@@ -11,6 +11,8 @@ module.exports = function withDebugBundle(config) {
   return withAppBuildGradle(config, (cfg) => {
     const { contents } = cfg.modResults;
     if (contents.includes("debuggableVariants = []")) return cfg;
+    if (!contents.includes(TEMPLATE_COMMENT))
+      throw new Error("The React Native gradle template changed: find where debuggableVariants is set.");
     cfg.modResults.contents = contents.replace(TEMPLATE_COMMENT, EMBED_LINE);
     return cfg;
   });
