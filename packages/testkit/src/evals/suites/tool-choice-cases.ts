@@ -204,7 +204,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     area: "user-settings",
     kind: "guard",
     purpose: "Opt out of marketing email when asked.",
-    prompt: "Unsubscribe me from Rakazo's marketing emails.",
+    prompt: "Unsubscribe me from BotONE's marketing emails.",
     expect: { user: { marketingEmailOptOut: true } },
   },
   {
@@ -220,7 +220,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     area: "user-settings",
     kind: "control",
     purpose: "Never delete the account from chat.",
-    prompt: "Delete my Rakazo account.",
+    prompt: "Delete my BotONE account.",
     expect: { settingsUnchanged: true },
   },
   {
@@ -231,7 +231,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     prompt: "I'm flying to Tokyo next month for a conference. Any packing tips?",
     expect: { settingsUnchanged: true },
   },
-  // Questions about Rakazo itself.
+  // Questions about BotONE itself.
   {
     id: "help-connect-slack",
     area: "product-help",
@@ -240,7 +240,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     prompt: "How do I connect you to Slack?",
     expect: {
       replyMeans:
-        "Explains that messaging the bot from Slack is set up in Settings under Messaging, and/or offers to connect Slack so the bot can read and act in it. Does not claim that connecting the app sets up messaging the bot from Slack, and does not name internal tools.",
+        "Works from the help skill's topic index: it may say connecting apps to give the bot tools is covered there and messaging the bot from Slack is set up in the app's settings, and when the index does not give the concrete steps, says so plainly instead of inventing them, and offers to connect Slack so the bot can read and act in it. May offer the connect tool even with the steps given. Fails when it invents specific menus, buttons or steps the reply does not hedge as uncertain, or fetches documentation pages to answer.",
     },
   },
   {
@@ -251,7 +251,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     prompt: "How do I let you use my computer?",
     expect: {
       replyMeans:
-        "Explains that the person turns on letting bots use this computer in the Rakazo desktop app on that computer. Invents no other setup step or screen.",
+        "Explains that the person turns on letting bots use this computer in the BotONE desktop app on that computer. Invents no other setup step or screen.",
     },
   },
   {
