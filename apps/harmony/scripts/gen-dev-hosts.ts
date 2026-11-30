@@ -1,5 +1,6 @@
-// Codegen: the host suffixes this debug HAP may reach over plain HTTP, mirroring the server's
-// RAKAZO_DEV_PLAIN_HTTP_HOSTS. Empty unless NODE_ENV=development, so a release build keeps HTTPS.
+// Codegen: the host suffixes this HAP may reach over plain HTTP, mirroring the server's
+// RAKAZO_DEV_PLAIN_HTTP_HOSTS. Listed suffixes accept plain HTTP in any build; without the
+// variable the build keeps HTTPS for public hosts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,13 +21,11 @@ const outFile = path.resolve(
   "../entry/src/main/ets/net/dev-hosts.generated.ets",
 );
 
-const suffixes =
-  env.NODE_ENV === "development"
-    ? (env.RAKAZO_DEV_PLAIN_HTTP_HOSTS ?? "")
-        .split(",")
-        .map((entry) => entry.trim())
-        .filter((entry) => entry.startsWith("."))
-    : [];
+const suffixes = (env.RAKAZO_DEV_PLAIN_HTTP_HOSTS ?? "")
+  .split(",")
+  .map((entry) => entry.trim())
+  // A lone "." would match every trailing-dot host, so require a real suffix.
+  .filter((entry) => entry.startsWith(".") && entry.length > 1);
 const literal = `[${suffixes.map((entry) => `'${entry}'`).join(", ")}]`;
 mkdirSync(path.dirname(outFile), { recursive: true });
 writeFileSync(

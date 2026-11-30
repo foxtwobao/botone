@@ -120,7 +120,7 @@ function parseAuthorizationUrl(raw: string): string | null {
   } catch (err) {
     return null;
   }
-  // A development tunnel domain (codegen list) may serve the identity provider over plain HTTP.
+  // A tunnel domain from the build-time list may serve the identity provider over plain HTTP.
   const plainHttpTunnel =
     parsed.protocol === 'http:' && DEV_PLAIN_HTTP_HOST_SUFFIXES.some((suffix) => parsed.hostname.endsWith(suffix));
   if ((parsed.protocol !== 'https:' && !plainHttpTunnel) || !parsed.params.get('state')) {

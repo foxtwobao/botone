@@ -57,6 +57,9 @@ jobs:
           export ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm_config_prefer_offline=true
           pnpm install --frozen-lockfile
       - name: Generate tokens, catalogs and fixture constants
+        # Not a secret: a public host-suffix list. Lets the HAP reach a listed plain-HTTP tunnel.
+        env:
+          RAKAZO_DEV_PLAIN_HTTP_HOSTS: ${{ vars.RAKAZO_DEV_PLAIN_HTTP_HOSTS }}
         run: pnpm --filter @rakazo/harmony harmony:codegen
       # The committed build profile has no signing configuration, so this package is unsigned,
       # exactly like the pull-request build in harmony.yml. Signing stays a separate workflow.
