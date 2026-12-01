@@ -74,3 +74,11 @@ jobs:
           platform: windows
           artifact: botone-windows-release-selfhosted-${{ github.run_number }}
           signing: Unsigned installer built on a self-hosted runner. Download updates manually from this repository.
+
+  mirror:
+    needs: publish
+    uses: ./.github/workflows/botone-mirror-gitcode.yml
+    with:
+      tag: botone-windows-${{ github.run_id }}
+    secrets:
+      GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}

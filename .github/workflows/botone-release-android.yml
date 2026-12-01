@@ -88,3 +88,11 @@ jobs:
           platform: android
           artifact: botone-android-release-${{ github.run_number }}
           signing: Signed with the configured release key. The AAB remains in Actions artifacts; no store submission is performed.
+
+  mirror:
+    needs: publish
+    uses: ./.github/workflows/botone-mirror-gitcode.yml
+    with:
+      tag: botone-android-${{ github.run_id }}
+    secrets:
+      GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}

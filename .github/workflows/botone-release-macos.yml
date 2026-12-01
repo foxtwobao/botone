@@ -94,3 +94,11 @@ jobs:
           platform: macos
           artifact: botone-macos-release-${{ github.run_number }}-${{ inputs.arch || 'universal' }}
           signing: Developer ID signed and notarized. Download updates manually from this repository.
+
+  mirror:
+    needs: publish
+    uses: ./.github/workflows/botone-mirror-gitcode.yml
+    with:
+      tag: botone-macos-${{ github.run_id }}
+    secrets:
+      GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}

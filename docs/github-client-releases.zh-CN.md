@@ -63,3 +63,13 @@ Android/iOS 的 `build_number` 可留空，默认使用该 workflow 的运行编
 当前暂不签名，仅需配置通用的 `EXPO_PUBLIC_API_URL` 和 `BOTONE_DESKTOP_APP_ID`，无需 Azure 签名参数或 `desktop-release` environment。生成的 EXE 上传独立 GitHub Release，并注明未签名；Windows 可能显示未知发布者或 SmartScreen 提示。
 
 这些流程不需要 `EXPO_TOKEN`、`DESKTOP_PUBLISH_ENABLED` 或 `MOBILE_PUBLISH_ENABLED`。
+
+## GitCode 下载镜像
+
+GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同步到 GitCode。同步使用同一个 tag，并在完成后从 GitCode 匿名下载附件，核对文件大小和 GitHub 记录的 SHA-256。
+
+1. 确认 [GitCode 的 BotONE 项目](https://gitcode.com/foxtwobao/botone) 是公开、可写的普通仓库。若尚无默认分支，先从 GitHub 导入源码。用于同步的账号需要能推送 `botone-*` tag、创建 Release 和上传附件。
+2. 在 [GitCode 的访问令牌设置](https://docs.gitcode.com/docs/help/home/user_center/security_management/user_pat/) 生成有项目写权限的个人访问令牌。
+3. 在 [GitHub Actions 设置](https://github.com/foxtwobao/botone/settings/secrets/actions) 创建 Repository secret `GITCODE_TOKEN`，并在 Variables 页创建 `GITCODE_USERNAME`，填令牌所属的 GitCode 用户名。
+
+配置后，三个平台的新发布会自动同步。也可以在 Actions 手动运行 **Mirror BotONE release to GitCode**，填入已发布的单平台 GitHub tag，补传或重试无需重新打包。已存在的同名附件会重新校验。若字节不一致，请用新的 GitHub Release 发布修正后的安装包。

@@ -1,0 +1,49 @@
+name: Mirror BotONE release to GitCode
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Published GitHub client release tag
+        required: true
+        type: string
+    secrets:
+      GITCODE_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub client release tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: github.repository == 'foxtwobao/botone'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: botone-gitcode-${{ inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mirror and verify installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          GITCODE_USERNAME: ${{ vars.GITCODE_USERNAME }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          MANUAL_RUN: ${{ github.workflow == 'Mirror BotONE release to GitCode' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GITCODE_TOKEN" && "$MANUAL_RUN" != true ]]; then
+            echo 'GitCode mirror skipped. Configure the GITCODE_TOKEN secret to enable it.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 .github/builds/gitcode/mirror-release.py "$RELEASE_TAG"
