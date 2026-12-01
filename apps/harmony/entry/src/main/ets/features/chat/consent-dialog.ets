@@ -7,6 +7,7 @@
 import type { AiRecipient } from '../../net/consent';
 import { consentBody } from '../../net/consent';
 import { setConsentPrompt } from '../../net/consent';
+import { holdConsentPrompt } from '../../net/consent-hold';
 import { t } from '../../i18n/i18n';
 import { consentTitle } from '../../i18n/harmony-strings';
 import { app } from '../../app/app-state';
@@ -68,8 +69,5 @@ function askOnce(recipient: AiRecipient, privacyUrl: string | undefined): Promis
 
 /** Install the native dialog as the gate's prompt; the returned function removes it. */
 export function installConsentDialog(): () => void {
-  setConsentPrompt(askOnce);
-  return (): void => {
-    setConsentPrompt(null);
-  };
+  return holdConsentPrompt(askOnce, setConsentPrompt);
 }
