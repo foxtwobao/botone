@@ -182,6 +182,15 @@ export default function SettingsLayout() {
             contentStyle: { backgroundColor: native.groupedPage },
           }}
         />
+        <Stack.Screen name="market/index" options={glassHeaderOptions(t`Bot market`)} />
+        {/* The listing's name heads the page itself. */}
+        <Stack.Screen
+          name="market/detail"
+          options={{
+            ...glassHeaderOptions(""),
+            contentStyle: { backgroundColor: native.groupedPage },
+          }}
+        />
         {/* Titled by the screen once the skill loads. */}
         <Stack.Screen name="skill" options={glassHeaderOptions("")} />
         <Stack.Screen

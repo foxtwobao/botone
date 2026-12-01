@@ -26,6 +26,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BotMarketIcon } from "../../components/bots/bot-market-icon";
 import { BotTemplateIcon } from "../../components/bots/bot-template-icon";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
 import {
@@ -503,6 +504,18 @@ export default function Integrations() {
               >
                 <BotTemplateIcon size={LOGO_SIZE} />
                 <Text style={[styles.title, styles.grow]}>{t`Templates`}</Text>
+                <Chevron />
+              </Pressable>
+            ) : null}
+            {!detailItem && !filtering ? (
+              <Pressable
+                testID="open-bot-market"
+                accessibilityRole="button"
+                onPress={() => router.push("/market")}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <BotMarketIcon size={LOGO_SIZE} />
+                <Text style={[styles.title, styles.grow]}>{t`Bot market`}</Text>
                 <Chevron />
               </Pressable>
             ) : null}

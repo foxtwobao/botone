@@ -15,6 +15,7 @@ const settingsScreens = new Set([
   "archived-bots",
   "bot-template",
   "bot-templates",
+  "market",
   "change-password",
   "computers",
   "general",
