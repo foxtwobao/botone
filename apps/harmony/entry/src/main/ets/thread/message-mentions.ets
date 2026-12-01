@@ -1,10 +1,12 @@
 // Which @Name runs a message highlights (M5), ported from the shared packages: where a text
 // names one of several names with `@` (core group-mentions, the sent-message rules), the targets
 // a group message can name (mobile userMentionTargets), and a sent message cut into the runs the
-// user bubble draws. A link (the plain-text link parts in message-links) is never searched for
-// names.
+// user bubble draws. Two link notions: the bubble's rendered parts come from message-links
+// (linkify; a bare domain renders as text), while the mention suppression ranges are scanned
+// here with core's own LINK pattern (MENTION_LINK below), so a bare domain suppresses a name
+// even where nothing is rendered as a link.
 import { displayName } from './message-text';
-import { explicitLinkMatches, plainTextLinkParts } from './message-links';
+import { plainTextLinkParts } from './message-links';
 
 export interface UserMentionTarget {
   kind: string;
@@ -331,18 +333,20 @@ function collectInlineCode(line: string, base: number, out: [number, number][]):
   }
 }
 
-/** A mention's quoted URL runs to whitespace or closing full-width punctuation (the reference LINK). */
-const LINK_REACH = /[^\s\u3000-\u303f\uff00-\uff65)\]>"']/;
+// A link, with or without its scheme ("x.com/path"), runs to the next space, full-width
+// punctuation ("x.com/a，@所有人"), closing bracket or quote ("[docs](https://x.com/a)@all").
+// Chinese text can sit inside its path ("x.com/你好@all"). Ported verbatim from core
+// group-mentions, so bare domains are quoted too; its trailing class already equals the old
+// LINK_REACH reach, so a match gives start and end.
+const MENTION_LINK =
+  /(?:\bhttps?:\/\/|\bwww\.|(?<![\w.-])(?=([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}))\1\/)[^\s\u3000-\u303f\uff00-\uff65)\]>"']*/giu;
 
 function collectUrlRanges(text: string, out: [number, number][]): void {
-  for (const match of explicitLinkMatches(text)) {
-    // The reference's reach for mentions is its own: from the link's start, stop at whitespace or
-    // closing full-width punctuation, so "x.com/a，@all" keeps the mention outside the URL.
-    let end = match.index;
-    while (end < text.length && LINK_REACH.test(text[end])) {
-      end += 1;
-    }
-    out.push([match.index, end]);
+  MENTION_LINK.lastIndex = 0;
+  let match = MENTION_LINK.exec(text);
+  while (match !== null) {
+    out.push([match.index, match.index + match[0].length]);
+    match = MENTION_LINK.exec(text);
   }
 }
 
