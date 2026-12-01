@@ -92,7 +92,7 @@ done
 # and plaintext is streamed straight into age, so it never touches disk.
 age_args=()
 read -r -a recipients <<<"${RAKAZO_BACKUP_AGE_RECIPIENTS:-}"
-for recipient in "${recipients[@]}"; do age_args+=(-r "${recipient}"); done
+for recipient in "${recipients[@]+"${recipients[@]}"}"; do age_args+=(-r "${recipient}"); done
 RECIPIENTS_FILE="${RAKAZO_BACKUP_AGE_RECIPIENTS_FILE:-}"
 if [[ -n "${RECIPIENTS_FILE}" ]]; then
   [[ -r "${RECIPIENTS_FILE}" && -s "${RECIPIENTS_FILE}" ]] || {
