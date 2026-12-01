@@ -20,7 +20,8 @@ const stripped = source.replace(
   'import type { ConsentPrompt } from "./consent";',
   "type ConsentPrompt = unknown;",
 );
-if (stripped === source) throw new Error("consent-hold.ets no longer imports ConsentPrompt as expected");
+if (stripped === source)
+  throw new Error("consent-hold.ets no longer imports ConsentPrompt as expected");
 writeFileSync(path.join(directory, "consent-hold.ts"), stripped);
 const hold: typeof consentHold = await import(
   pathToFileURL(path.join(directory, "consent-hold.ts")).href
@@ -29,7 +30,7 @@ const hold: typeof consentHold = await import(
 // A fake prompt: never actually called by holdConsentPrompt, only passed through to set.
 const prompt: unknown = async () => true;
 const recorder = () => {
-  const calls: (unknown)[] = [];
+  const calls: unknown[] = [];
   return {
     set: (p: unknown): void => {
       calls.push(p);
