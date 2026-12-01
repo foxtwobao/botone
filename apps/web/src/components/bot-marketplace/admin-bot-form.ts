@@ -128,39 +128,72 @@ const words = (text: string) =>
 const optional = (text: string) => text.trim() || undefined;
 
 /**
+ * Listing fields the form reshapes (trim, join, split). A JSON import or the edited row keeps
+ * their values verbatim in `buildListing` until the field's own control is edited.
+ */
+type ReshapedField =
+  | "name"
+  | "tagline"
+  | "outcomes"
+  | "sample"
+  | "instructions"
+  | "apps"
+  | "intro"
+  | "firstQuestion";
+
+/**
  * The listing the form describes, in the shape the schema checks. A new listing's slug comes
  * from its name, or from `fallbackId` when the name has nothing a slug can keep.
+ *
+ * `kept` is the listing a JSON import or the edited row last parsed: its values pass through
+ * verbatim for every field whose control has not been edited since, so a value the form would
+ * reshape (a line break inside an outcome, leading space in a required field) survives until
+ * someone actually touches that control.
  */
-export function buildListing(form: ListingForm, base: ListingBase, fallbackId: string) {
+export function buildListing(
+  form: ListingForm,
+  base: ListingBase,
+  fallbackId: string,
+  kept: MarketplaceBot | null = null,
+  edited: ReadonlySet<string> = new Set(),
+) {
   const tagline = form.tagline.trim();
+  const fromListing = <K extends ReshapedField>(field: K, reshaped: MarketplaceBot[K]) =>
+    kept && !edited.has(field) ? kept[field] : reshaped;
   return {
     id: base.id || slugFromName(form.name) || fallbackId,
     version: base.version,
-    name: form.name.trim(),
+    name: fromListing("name", form.name.trim()),
     summary: base.summary || tagline.slice(0, 120),
-    sample: form.sample.trim(),
+    sample: fromListing("sample", form.sample.trim()),
     description: form.description,
-    instructions: form.instructions.trim(),
+    instructions: fromListing("instructions", form.instructions.trim()),
     skills: form.skills,
     routines: form.routines,
-    apps: words(form.apps),
+    apps: fromListing("apps", words(form.apps)),
     author: base.author,
     license: base.license,
     category: form.category,
-    tagline,
-    outcomes: lines(form.outcomes),
+    tagline: fromListing("tagline", tagline),
+    outcomes: fromListing("outcomes", lines(form.outcomes)),
     setupMinutes: base.setupMinutes,
     homepage: base.homepage,
     tags: base.tags,
     versionNote: base.versionNote,
-    intro: optional(form.intro),
-    firstQuestion: optional(form.firstQuestion),
+    intro: fromListing("intro", optional(form.intro)),
+    firstQuestion: fromListing("firstQuestion", optional(form.firstQuestion)),
   };
 }
 
 /** The listing the form describes, checked by the schema the server enforces. */
-export function parseListing(form: ListingForm, base: ListingBase, fallbackId: string) {
-  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId));
+export function parseListing(
+  form: ListingForm,
+  base: ListingBase,
+  fallbackId: string,
+  kept: MarketplaceBot | null = null,
+  edited: ReadonlySet<string> = new Set(),
+) {
+  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId, kept, edited));
 }
 
 export type FormIssue = {

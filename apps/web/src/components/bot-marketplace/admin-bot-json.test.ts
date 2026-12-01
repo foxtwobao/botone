@@ -1,6 +1,6 @@
 import { MarketplaceBotSchema } from "@rakazo/contracts";
 import { expect, it } from "vitest";
-import { listingFields, newListing } from "./admin-bot-form";
+import { buildListing, listingFields, newListing } from "./admin-bot-form";
 import { importListingJson, listingJson } from "./admin-bot-json";
 
 const listing = MarketplaceBotSchema.parse({
@@ -39,12 +39,60 @@ it("imports a pasted listing into every form field, including the base it does n
   if (!imported.ok) return;
   expect(imported.form).toEqual(listingFields(listing).form);
   expect(imported.base).toEqual(listingFields(listing).base);
+  expect(imported.listing).toEqual(listing);
   expect(imported.form.outcomes).toBe("A scannable briefing.");
   expect(imported.form.apps).toBe("gmail");
   expect(imported.base.author).toEqual({ name: "Someone", url: "https://example.com" });
   expect(imported.base.homepage).toBe("https://example.com/bot");
   expect(imported.base.setupMinutes).toBe(5);
   expect(imported.base.versionNote).toBe("Added weather.");
+});
+
+it("keeps an outcome with a line break inside and a value with leading space through a form round-trip", () => {
+  const pasted = MarketplaceBotSchema.parse({
+    ...listing,
+    outcomes: ["First\nsecond"],
+    tagline: "  Spaced tagline  ",
+  });
+  const imported = importListingJson(JSON.stringify(pasted));
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+  // Unedited fields carry the parsed values verbatim, not the form's reshape of them.
+  const rebuilt = buildListing(imported.form, imported.base, "bot-fallback", imported.listing);
+  expect(rebuilt.outcomes).toEqual(["First\nsecond"]);
+  expect(rebuilt.tagline).toBe("  Spaced tagline  ");
+});
+
+it("reshapes a field once its own control is edited", () => {
+  const imported = importListingJson(JSON.stringify(listing));
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+  const rebuilt = buildListing(
+    { ...imported.form, outcomes: "First\nsecond" },
+    imported.base,
+    "bot-fallback",
+    imported.listing,
+    new Set(["outcomes"]),
+  );
+  expect(rebuilt.outcomes).toEqual(["First", "second"]);
+});
+
+it("labels a root-level schema failure as JSON", () => {
+  const imported = importListingJson("[]");
+  expect(imported.ok).toBe(false);
+  if (imported.ok) return;
+  expect(imported.issues[0]?.field).toBe("JSON");
+});
+
+it("refuses a paste that renames a listing under edit, and accepts it when new", () => {
+  const renamed = JSON.stringify({ ...listing, id: "evening-briefing" });
+  const underEdit = importListingJson(renamed, listing.id);
+  expect(underEdit.ok).toBe(false);
+  if (underEdit.ok) return;
+  expect(underEdit.issues).toEqual([
+    { field: "id", message: expect.stringContaining("evening-briefing") },
+  ]);
+  expect(importListingJson(renamed).ok).toBe(true);
 });
 
 it("reports the field a schema-breaking paste broke, and imports nothing", () => {
@@ -63,7 +111,7 @@ it("reports nested paths and unknown fields of a broken paste", () => {
   if (imported.ok) return;
   expect(imported.issues).toEqual([
     { field: "author.url", message: expect.any(String) },
-    { field: "", message: expect.stringContaining("extra") },
+    { field: "JSON", message: expect.stringContaining("extra") },
   ]);
 });
 

@@ -1,56 +1,54 @@
+import { useLingui } from "@lingui/react/macro";
 import { Button, FieldError, FieldGroup, Textarea, writeClipboard } from "@rakazo/ui-web";
 import { useState } from "react";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
 import type { JsonImportIssue } from "./admin-bot-json";
-import { importListingJson, listingJson } from "./admin-bot-json";
+import { listingJson } from "./admin-bot-json";
 
 /**
  * The form's listing as one editable JSON document: paste a full listing here (for example one
  * an AI wrote) and the form fields take its values, or copy the current one out to edit.
+ *
+ * The parent owns the pasted-but-unapplied text and the apply, so a paste survives tab
+ * switches and is applied before a save; `draft` is null when the document shows the form's
+ * own listing again.
  */
 export function AdminBotJsonView({
   form,
   base,
   fallbackId,
-  onImport,
+  draft,
+  onDraftChange,
+  issues,
+  onApply,
 }: {
   form: ListingForm;
   base: ListingBase;
   fallbackId: string;
-  onImport: (next: { form: ListingForm; base: ListingBase }) => void;
+  /** Unapplied paste, or null when the document shows the form's listing. */
+  draft: string | null;
+  onDraftChange: (text: string | null) => void;
+  /** Problems of the last apply attempt, or null when none. */
+  issues: JsonImportIssue[] | null;
+  onApply: () => void;
 }) {
-  const [issues, setIssues] = useState<JsonImportIssue[]>([]);
+  const { t } = useLingui();
   const [copied, setCopied] = useState(false);
-  // A paste in progress, kept with the listing JSON the form had when it started: once the form
-  // moves on (another view changed a field), the paste no longer matches and is dropped.
-  const [draft, setDraft] = useState<{ text: string; from: string } | null>(null);
-  const current = listingJson(form, base, fallbackId);
-  const value = draft && draft.from === current ? draft.text : current;
-
-  const apply = () => {
-    const tried = importListingJson(value);
-    if (tried.ok) {
-      setIssues([]);
-      setDraft(null);
-      onImport(tried);
-    } else {
-      setIssues(tried.issues);
-    }
-  };
+  const value = draft ?? listingJson(form, base, fallbackId);
 
   return (
     <section className="space-y-4">
       <FieldGroup>
         <Textarea
-          aria-label="Listing JSON"
+          aria-label={t`Listing JSON`}
           className="font-mono"
           rows={20}
           spellCheck={false}
           value={value}
-          aria-invalid={issues.length > 0}
-          onChange={(event) => setDraft({ text: event.target.value, from: current })}
+          aria-invalid={Boolean(issues?.length)}
+          onChange={(event) => onDraftChange(event.target.value)}
         />
-        {issues.length ? (
+        {issues?.length ? (
           <div role="alert" className="space-y-1 text-body-sm text-destructive">
             {issues.map((issue, index) => (
               // Issues can repeat a path (author.url and author.name both fail), so they are
@@ -59,25 +57,26 @@ export function AdminBotJsonView({
                 <span className="font-mono">{issue.field}</span>: {issue.message}
               </p>
             ))}
-            <FieldError>The listing was not changed.</FieldError>
+            <FieldError>{t`The listing was not changed.`}</FieldError>
           </div>
         ) : null}
       </FieldGroup>
       <div className="flex flex-wrap items-center justify-end gap-3">
         <p aria-live="polite" className="mr-auto text-body-sm text-muted-foreground">
-          {copied ? "Copied" : ""}
+          {copied ? t`Copied` : ""}
         </p>
         <Button
           type="button"
           variant="outline"
           onClick={() => {
-            void writeClipboard(current).then((ok) => setCopied(ok));
+            // Copies the text the field shows, paste included, not the last applied listing.
+            void writeClipboard(value).then((ok) => setCopied(ok));
           }}
         >
-          Copy JSON
+          {t`Copy JSON`}
         </Button>
-        <Button type="button" disabled={draft === null} onClick={apply}>
-          Apply JSON
+        <Button type="button" variant="secondary" disabled={draft === null} onClick={onApply}>
+          {t`Apply JSON`}
         </Button>
       </div>
     </section>

@@ -1,5 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MarketplaceBotAdminRow, MarketplaceBotSource } from "@rakazo/contracts";
+import type {
+  MarketplaceBot,
+  MarketplaceBotAdminRow,
+  MarketplaceBotSource,
+} from "@rakazo/contracts";
 import { formatCron } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import {
@@ -33,9 +37,23 @@ import {
   newListing,
   parseListing,
 } from "./admin-bot-form";
+import type { JsonImportIssue } from "./admin-bot-json";
+import { importListingJson } from "./admin-bot-json";
 import { AdminBotJsonView } from "./admin-bot-json-view";
 import { AdminBotListingPreview } from "./admin-bot-listing-preview";
 import { AdminBotSourcePicker, NameTile, SourceCounts } from "./admin-bot-source-picker";
+
+/** Fields whose value the JSON view or the row carries; an import counts them as unedited. */
+const IMPORTED_FIELDS = [
+  "name",
+  "tagline",
+  "outcomes",
+  "sample",
+  "instructions",
+  "apps",
+  "intro",
+  "firstQuestion",
+] as const;
 
 const EXAMPLE_FIELDS = new Set(["sample", "intro", "firstQuestion"]);
 const COPIED_FIELDS = new Set(["instructions", "skills", "routines", "apps"]);
@@ -164,7 +182,11 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const navigate = useNavigate();
   const queries = useSpaceQueries();
   const [initial] = useState(() => (row ? listingFields(row.listing) : newListing()));
-  const [initialJson] = useState(() => JSON.stringify(initial.form));
+  // The row's own listing, or the last JSON import: its reshaped values (an outcome with a line
+  // break inside, a required field with leading space) pass through verbatim until that
+  // field's control is edited.
+  const [kept, setKept] = useState<MarketplaceBot | null>(row?.listing ?? null);
+  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<ListingForm>(initial.form);
   const [base, setBase] = useState<ListingBase>(initial.base);
   const [fallbackId] = useState(() => `bot-${crypto.randomUUID().slice(0, 8)}`);
@@ -172,6 +194,9 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const [nameEdited, setNameEdited] = useState(Boolean(row));
   const [step, setStep] = useState<"edit" | "preview">("edit");
   const [view, setView] = useState<"form" | "json">("form");
+  // A paste not yet applied; kept across tab switches and applied before a save.
+  const [jsonDraft, setJsonDraft] = useState<string | null>(null);
+  const [jsonIssues, setJsonIssues] = useState<JsonImportIssue[] | null>(null);
   const [tried, setTried] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const [copiedOpen, setCopiedOpen] = useState(false);
@@ -181,12 +206,17 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   // A listing made before a failed publish is changed, not made again, when saved once more.
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 
-  const parsed = useMemo(() => parseListing(form, base, fallbackId), [form, base, fallbackId]);
+  const parsed = useMemo(
+    () => parseListing(form, base, fallbackId, kept, edited),
+    [form, base, fallbackId, kept, edited],
+  );
   const issues = useMemo(
     () => (parsed.success ? new Map() : issuesByField(parsed.error.issues)),
     [parsed],
   );
-  const dirty = JSON.stringify(form) !== initialJson;
+  const dirty =
+    JSON.stringify(form) !== JSON.stringify(initial.form) ||
+    JSON.stringify(base) !== JSON.stringify(initial.base);
 
   const copy = useSave({
     save: async (picked: MarketplaceBotSource, client) => ({
@@ -220,8 +250,10 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
     onSaved: () => navigate("/admin/bots"),
   });
 
-  const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) =>
+  const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
+    setEdited((current) => new Set(current).add(key));
     setForm((current) => ({ ...current, [key]: value }));
+  };
 
   function problem(key: string): string | undefined {
     const issue = tried ? issues.get(key) : undefined;
@@ -231,18 +263,64 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   }
 
   /** Opens the sections holding a problem, and says whether the form can go on. */
-  function check(): boolean {
+  function check(currentParsed: typeof parsed): boolean {
     setTried(true);
-    if (parsed.success) return true;
+    if (currentParsed.success) return true;
     const keys = [...issues.keys()];
     if (keys.some((key) => EXAMPLE_FIELDS.has(key))) setExampleOpen(true);
     if (keys.some((key) => COPIED_FIELDS.has(key))) setCopiedOpen(true);
     return false;
   }
 
+  /**
+   * A paste that was never applied must not be silently saved over: it is applied here first,
+   * and a failed apply stops the save in the JSON view with the errors shown.
+   */
+  /** Takes a pasted listing in; a refusal is shown on the JSON view and nothing changes. */
+  function applyJson(): boolean {
+    if (jsonDraft === null) return false;
+    const tried = importListingJson(jsonDraft, row?.listing.id ?? null);
+    if (!tried.ok) {
+      setJsonIssues(tried.issues);
+      return false;
+    }
+    const imported = new Set(IMPORTED_FIELDS);
+    setEdited(imported);
+    setKept(tried.listing);
+    setForm(tried.form);
+    setSkillChoices(tried.form.skills);
+    if (tried.base.id !== initial.base.id) setNameEdited(true);
+    setBase(tried.base);
+    setJsonDraft(null);
+    setJsonIssues(null);
+    return true;
+  }
+
   function finish(publish: boolean) {
-    if (!check() || !parsed.success) return;
-    save.run({ listing: parsed.data, publish });
+    // A paste that was never applied must not be silently saved over: it is applied here
+    // first, and a failed apply stops the save in the JSON view with the errors shown.
+    let checked = parsed;
+    if (jsonDraft !== null) {
+      setView("json");
+      const tried = importListingJson(jsonDraft, row?.listing.id ?? null);
+      if (!tried.ok) {
+        setJsonIssues(tried.issues);
+        return;
+      }
+      const imported = new Set(IMPORTED_FIELDS);
+      setEdited(imported);
+      setKept(tried.listing);
+      setForm(tried.form);
+      setSkillChoices(tried.form.skills);
+      if (tried.base.id !== initial.base.id) setNameEdited(true);
+      setBase(tried.base);
+      setJsonDraft(null);
+      setJsonIssues(null);
+      // The memo still holds the pre-apply parse; the applied paste was schema-checked above.
+      checked = parseListing(tried.form, tried.base, fallbackId, tried.listing, imported);
+    }
+    if (!check(checked) || !checked.success) return;
+    save.run({ listing: checked.data, publish });
   }
 
   const categoryLabels = {
@@ -266,7 +344,7 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         className="space-y-8"
         onSubmit={(event) => {
           event.preventDefault();
-          if (step === "edit" && check()) setStep("preview");
+          if (step === "edit" && check(parsed)) setStep("preview");
         }}
       >
         <header className="space-y-3 border-b pb-5">
@@ -499,12 +577,13 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
                 form={form}
                 base={base}
                 fallbackId={fallbackId}
-                onImport={(next) => {
-                  setForm(next.form);
-                  setSkillChoices(next.form.skills);
-                  if (next.base.id !== initial.base.id) setNameEdited(true);
-                  setBase(next.base);
+                draft={jsonDraft}
+                onDraftChange={(text) => {
+                  setJsonDraft(text);
+                  setJsonIssues(null);
                 }}
+                issues={jsonIssues}
+                onApply={applyJson}
               />
             </TabsContent>
           </Tabs>

@@ -280,7 +280,7 @@ it("carries a JSON edit into the form fields and a form edit back into JSON", as
     tagline: "Your weekday morning overview.",
   });
 
-  // A paste applied in JSON fills the form fields it covers.
+  // A paste applied in JSON fills the form fields it covers, including the base author.
   const changed = { ...listing, tagline: "From JSON.", author: { name: "Someone Else" } };
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
@@ -299,6 +299,128 @@ it("carries a JSON edit into the form fields and a form edit back into JSON", as
   await vi.waitFor(() =>
     expect(JSON.parse(document().value)).toMatchObject({ tagline: "Back on the form." }),
   );
+});
+
+it("carries an applied paste's base fields, like the author, into the save", async () => {
+  await open(row("draft"));
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  const changed = { ...listing, tagline: "From JSON.", author: { name: "Someone Else" } };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify(changed, null, 2),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("Apply JSON"));
+  await click(button("Form"));
+  await writeListing();
+  await click(button("Save draft"));
+  await vi.waitFor(() => expect(api.update).toHaveBeenCalled());
+  expect(api.update).toHaveBeenCalledWith({
+    slug: "morning-briefing",
+    listing: expect.objectContaining({
+      tagline: "Know which meetings need prep.",
+      author: { name: "Someone Else" },
+    }),
+  });
+});
+
+it("saves the applied paste when save is pressed before Apply", async () => {
+  await open(row("draft"));
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify({ ...listing, tagline: "Applied at save." }, null, 2),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("Save draft"));
+  await vi.waitFor(() => expect(api.update).toHaveBeenCalled());
+  expect(api.update).toHaveBeenCalledWith({
+    slug: "morning-briefing",
+    listing: expect.objectContaining({ tagline: "Applied at save." }),
+  });
+});
+
+it("refuses to save when the unapplied paste is broken, and shows the JSON view", async () => {
+  await open(row("draft"));
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify({ ...listing, tagline: "" }),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("Save draft"));
+  expect(api.update).not.toHaveBeenCalled();
+  // The JSON view is shown with the field-level problem.
+  await vi.waitFor(() => expect(document()).not.toBeNull());
+  expect(scope().querySelector('[role="alert"]')?.textContent).toContain("tagline");
+});
+
+it("keeps an unapplied paste when switching tabs, and refuses to save one that renames the listing", async () => {
+  await open(row("draft"));
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify({ ...listing, id: "other-slug", tagline: "Pasted." }),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  // The paste survives a trip through the form tab.
+  await click(button("Form"));
+  await click(button("JSON"));
+  expect(JSON.parse(document().value)).toMatchObject({ id: "other-slug", tagline: "Pasted." });
+
+  // Saving does not apply it: the id would change under an existing listing.
+  await click(button("Save draft"));
+  expect(api.update).not.toHaveBeenCalled();
+  expect(scope().querySelector('[role="alert"]')?.textContent).toContain("id");
+});
+
+it("shows Unsaved when only a base field changed", async () => {
+  await open(row("published"));
+  expect(scope().textContent).not.toContain("Unsaved");
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify({ ...listing, tags: ["morning"] }),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("Apply JSON"));
+  expect(scope().textContent).toContain("Unsaved");
 });
 
 it("saves a new listing as a draft without publishing", async () => {

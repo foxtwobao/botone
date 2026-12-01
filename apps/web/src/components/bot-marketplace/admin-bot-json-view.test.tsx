@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { MarketplaceBotSchema } from "@rakazo/contracts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { listingFields } from "./admin-bot-form";
 import { AdminBotJsonView } from "./admin-bot-json-view";
 
-const listing = MarketplaceBotSchema.parse({
+const { form, base } = listingFields({
   id: "morning-briefing",
   version: 3,
   name: "Morning briefing",
@@ -23,27 +22,44 @@ const listing = MarketplaceBotSchema.parse({
   tagline: "Your weekday morning overview.",
   outcomes: ["A scannable briefing."],
   tags: ["morning"],
-});
+} as Parameters<typeof listingFields>[0]);
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let imported: { form: unknown; base: unknown } | null = null;
+let draft: string | null = null;
+let applied = false;
 let copiedText: string | null = null;
+let issues: { field: string; message: string }[] | null = null;
 
-async function open(props: { name?: string } = {}) {
-  const { form, base } = listingFields(listing);
+function view() {
+  return (
+    <AdminBotJsonView
+      form={form}
+      base={base}
+      fallbackId="bot-fallback"
+      draft={draft}
+      onDraftChange={(text) => {
+        draft = text;
+      }}
+      issues={issues}
+      onApply={() => {
+        applied = true;
+      }}
+    />
+  );
+}
+
+async function rerender() {
   await act(async () => {
-    root.render(
-      <AdminBotJsonView
-        form={props.name ? { ...form, name: props.name } : form}
-        base={base}
-        fallbackId="bot-fallback"
-        onImport={(next) => {
-          imported = next;
-        }}
-      />,
-    );
+    root.render(view());
   });
+}
+
+async function open() {
+  draft = null;
+  issues = null;
+  applied = false;
+  await rerender();
 }
 
 beforeEach(() => {
@@ -59,8 +75,10 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  imported = null;
+  draft = null;
+  applied = false;
   copiedText = null;
+  issues = null;
 });
 
 afterEach(async () => {
@@ -99,34 +117,45 @@ async function edit(text: string) {
     );
     target.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  // The textarea is controlled by the parent's draft state; take the change in.
+  await rerender();
 }
 
-it("shows the whole form listing as JSON, and copying exports it", async () => {
-  await open({ name: "Renamed" });
-  expect(JSON.parse(field().value)).toMatchObject({ id: "morning-briefing", name: "Renamed" });
+it("shows the whole form listing as JSON", async () => {
+  await open();
+  expect(JSON.parse(field().value)).toMatchObject({ id: "morning-briefing" });
+});
+
+it("hands Apply to the parent and reports its issues", async () => {
+  await open();
+  await edit(JSON.stringify({ id: "evening-briefing" }));
+  expect(applied).toBe(false);
+  await click(button("Apply JSON"));
+  expect(applied).toBe(true);
+  // The parent's refusal comes back as the issues prop, on the field and the alert.
+  issues = [{ field: "id", message: "kept" }];
+  await rerender();
+  await vi.waitFor(() => expect(field().getAttribute("aria-invalid")).toBe("true"));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("id");
+  // Editing again clears the refusal, as the parent does on every change.
+  issues = null;
+  draft = null;
+  await rerender();
+  expect(field().getAttribute("aria-invalid")).toBe("false");
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("refuses Apply until a paste differs from the form's listing", async () => {
+  await open();
+  expect((button("Apply JSON") as HTMLButtonElement).disabled).toBe(true);
+  await edit("{}");
+  expect((button("Apply JSON") as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("copies the text the field shows, not the last applied listing", async () => {
+  await open();
+  await edit(JSON.stringify({ id: "typed-over", name: "Typed" }));
   await click(button("Copy JSON"));
   await vi.waitFor(() => expect(copiedText).not.toBeNull());
-  expect(JSON.parse(copiedText!)).toMatchObject({ id: "morning-briefing", name: "Renamed" });
-});
-
-it("applies a pasted listing to the form", async () => {
-  await open();
-  const changed = { ...listing, name: "Pasted bot", tagline: "From JSON." };
-  await edit(JSON.stringify(changed, null, 2));
-  await click(button("Apply JSON"));
-  await vi.waitFor(() => expect(imported).not.toBeNull());
-  expect(imported!.form).toMatchObject(listingFields(changed).form);
-  expect(imported!.base).toEqual(listingFields(changed).base);
-  // The document shows the form again once the paste has been taken in.
-  await vi.waitFor(() => expect(field().value).not.toContain("From JSON."));
-});
-
-it("reports a broken paste by field and changes nothing", async () => {
-  await open();
-  await edit(JSON.stringify({ ...listing, tagline: "" }));
-  await click(button("Apply JSON"));
-  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain("tagline");
-  expect(imported).toBeNull();
-  expect(copiedText).toBeNull();
+  expect(JSON.parse(copiedText!)).toMatchObject({ id: "typed-over" });
 });

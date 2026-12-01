@@ -1,3 +1,4 @@
+import type { MarketplaceBot } from "@rakazo/contracts";
 import { MarketplaceBotSchema } from "@rakazo/contracts";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
 import { buildListing, listingFields } from "./admin-bot-form";
@@ -15,14 +16,15 @@ export type JsonImportIssue = {
 };
 
 export type JsonImport =
-  | { ok: true; form: ListingForm; base: ListingBase }
+  | { ok: true; form: ListingForm; base: ListingBase; listing: MarketplaceBot }
   | { ok: false; issues: JsonImportIssue[] };
 
 /**
  * Reads a pasted listing: it must match `MarketplaceBotSchema`, the one check the server
- * enforces. Nothing is written until it parses cleanly.
+ * enforces. `currentId` rejects a paste that would rename a listing being edited, which the
+ * server refuses. Nothing is written until it parses cleanly.
  */
-export function importListingJson(text: string): JsonImport {
+export function importListingJson(text: string, currentId: string | null = null): JsonImport {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -34,10 +36,24 @@ export function importListingJson(text: string): JsonImport {
     return {
       ok: false,
       issues: parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
+        field: issue.path.length
+          ? issue.path.map(String).join(".")
+          : // A root failure (an array, a bare string) names no field, so say it is the JSON itself.
+            "JSON",
         message: issue.message,
       })),
     };
   }
-  return { ok: true, ...listingFields(parsed.data) };
+  if (currentId && parsed.data.id !== currentId) {
+    return {
+      ok: false,
+      issues: [
+        {
+          field: "id",
+          message: `A listing keeps its id "${currentId}"; create a new bot for "${parsed.data.id}".`,
+        },
+      ],
+    };
+  }
+  return { ok: true, ...listingFields(parsed.data), listing: parsed.data };
 }
