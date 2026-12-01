@@ -200,13 +200,13 @@ function send(target, signum) {
   if (result !== 0 && result !== 3) throw new Error('host_process_signal_unavailable');
   return result === 0;
 }
-async function cleanup(root, marker, family = new Set(root ? [root.unique] : [])) {
+async function cleanup(root, marker, family = new Set(root ? [root.unique] : []), budgetMs = 10000) {
   // Stop the root first. Its unique ID survives exec; pidversion prevents signalling
   // a different exec image between reading its identity and the native signal call.
   marker.guard.validate();
   const current = root && identity(root.pid);
   if (current && current.unique === root.unique) { send(current, 17); send(current, 9); }
-  const deadline = Date.now() + 10000;
+  const deadline = Date.now() + budgetMs;
   let empty;
   while (Date.now() < deadline) {
     const owned = [];
@@ -281,15 +281,29 @@ async function probe() {
     selfMatch = matches(process.pid, marker);
     if (!root || !positive || negative || selfMatch) throw new Error('host_process_label_unavailable');
     stage = 'signal';
-    // sandbox-exec can exec after its label becomes visible. Refresh the audit
-    // token so admission also tests signalling the final executable identity.
-    const current = identity(child.pid);
-    if (!current || current.unique !== root.unique || !send(current, 17) || !send(current, 9))
-      throw new Error('host_process_signal_unavailable');
+    // sandbox-exec can exec after its label becomes visible. The label loop may
+    // have captured a mid-exec identity, so refresh until the kernel accepts a
+    // signal through a freshly read token; a raced token fails ESRCH and the
+    // loop waits out the exec. A token that never signals still throws, so a
+    // host lacking the capability is judged unsupported, not retried forever.
+    const signaled = await ${probeSignalWithRetries.toString()}(
+      () => {
+        const current = identity(child.pid);
+        return current && current.unique === root.unique ? current : undefined;
+      },
+      current => send(current, 17) && send(current, 9),
+      20,
+      25,
+      pause,
+    );
+    if (!signaled) throw new Error('host_process_signal_unavailable');
     stage = 'exit';
     await closed;
     stage = 'cleanup';
-    await cleanup(root, marker);
+    // Probe-scoped cleanup budget: leaves 9s of the parent's 15s for startup,
+    // the label and signal loops, and diagnostics, so a busy machine cannot
+    // SIGKILL the child mid-cleanup and turn a slow host into an unsupported one.
+    await cleanup(root, marker, undefined, 6000);
     marker.guard.remove();
   } catch (error) {
     // Only capability facts, never PIDs, command output, paths, or account data.
@@ -361,6 +375,31 @@ main().catch(error => {
 });
 `;
 
+/**
+ * Signal stage of the macOS admission probe. Each attempt reads a fresh
+ * identity and signals through it, so a token captured mid-exec is rejected
+ * by the kernel and the loop waits out the transition; a settled token
+ * signals. Returns false only when every attempt was rejected or the
+ * identity died or was replaced, so a host without the capability still
+ * fails admission. Interpolated into MACOS_HOST_OWNER (the only caller) to
+ * keep this loop unit-testable on every platform.
+ */
+export async function probeSignalWithRetries(
+  identity: () => { unique: bigint } | undefined,
+  send: (current: { unique: bigint }) => boolean,
+  attempts: number,
+  pauseMs: number,
+  pause: (ms: number) => Promise<void>,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const current = identity();
+    if (!current) return false;
+    if (send(current)) return true;
+    await pause(pauseMs);
+  }
+  return false;
+}
+
 const modulePath = () => createHostRequire(import.meta.url).resolve("koffi");
 
 export async function probeMacosHostOwnership(): Promise<{
@@ -382,7 +421,14 @@ export async function probeMacosHostOwnership(): Promise<{
     releaseMarker(marker, !child.pid);
     return await new Promise((resolve) => {
       let stderr = "";
-      const timer = setTimeout(() => child.kill("SIGKILL"), 3000);
+      // Probe budget: node+koffi startup ~500ms, label loop 50x10ms = 500ms,
+      // signal retries 20x25ms = 500ms, exit close <100ms, cleanup scans
+      // 2x20ms + enumeration <100ms. Nominal stages total ~1.7s; under heavy
+      // scheduler load the in-kernel work multiplies by ~3, giving ~4.8s
+      // pre-cleanup. Cleanup adds its own 6s probe-scoped budget, so the worst
+      // sum is ~10.8s and 15s leaves ~1.4x margin over it while keeping
+      // admission bounded.
+      const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
       child.stderr!.setEncoding("utf8");
       child.stderr!.on("data", (data: string) => {
         if (stderr.length < 1024) stderr += data;
