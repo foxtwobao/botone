@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const clientUpdateUrl =
-  "https://api.gitcode.com/api/v5/repos/foxtwobao/botone/raw/latest.json?ref=main";
+  "https://raw.gitcode.com/foxtwobao/botone/raw/main/latest.json?preview=0";
 
 export function desktopReleaseVersion(value) {
   if (
