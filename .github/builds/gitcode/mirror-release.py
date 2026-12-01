@@ -140,6 +140,7 @@ def mirror(tag, token, username):
     assets = installer_assets(release, match[1])
     push_tag(tag, username, token)
 
+    print(f"Preparing GitCode release {tag}.", flush=True)
     existing = gitcode_json(f"/tags/{tag}", token, missing_ok=True)
     if existing is None:
         existing = gitcode_json("", token, payload={
@@ -153,12 +154,21 @@ def mirror(tag, token, username):
         for asset in assets:
             name = asset["name"]
             if name not in mirrored_names:
+                print(f"Downloading {name} from GitHub.", flush=True)
+                source = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{quote(name, safe='')}"
                 subprocess.run(
-                    ["gh", "release", "download", tag, "--repo", REPOSITORY,
-                     "--pattern", name, "--dir", directory],
+                    [
+                        "curl", "--fail", "--silent", "--show-error", "--location",
+                        "--proto", "=https", "--proto-redir", "=https",
+                        "--connect-timeout", "30", "--max-time", "180",
+                        "--retry", "2", "--retry-max-time", "360",
+                        "--output", str(files / name), source,
+                    ],
                     check=True,
                 )
+                print(f"Uploading {name} to GitCode.", flush=True)
                 upload(tag, token, asset, files / name)
+            print(f"Verifying the public GitCode download for {name}.", flush=True)
             verify_mirror(tag, asset)
             print(f"Verified GitCode download for {name}.", flush=True)
 
