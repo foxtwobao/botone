@@ -1,7 +1,7 @@
 // Market rules (M14): the grouping, the outdated check, the listing-changed recognition and the
 // install body. Pure — no device, no network — so the vitest contract suite loads this file as
 // TypeScript and replays the same decisions.
-import type { MarketCatalogEntryView } from '../../contract/decode-market';
+import type { MarketCatalogEntryView, MarketListingResultView } from '../../contract/decode-market';
 import type { RpcError } from '../../net/errors';
 
 /** contracts' MarketplaceBotSchema category order; the market list groups in it. */
@@ -30,6 +30,15 @@ export function groupCatalogEntries(entries: MarketCatalogEntryView[]): MarketCa
 /** The user's bot was made from an older listing: the detail page says a newer version exists. */
 export function listingHasNewerVersion(installedVersion: number | null, version: number): boolean {
   return installedVersion !== null && installedVersion < version;
+}
+
+/** The listing a detail page may show and act on: only a listing the store holds for the very
+ *  slug this page's route asked for. The store keeps the last rows while a read is in flight or
+ *  has failed, so every render and every write must pass through this gate — another visit's
+ *  listing reads as no data. */
+export function listingForSlug(listing: MarketListingResultView | null, listingSlug: string,
+  slug: string): MarketListingResultView | null {
+  return listing !== null && listingSlug === slug ? listing : null;
 }
 
 /** contracts BOT_MARKETPLACE_CHANGED, sent as the error's data.reason on a 412. */

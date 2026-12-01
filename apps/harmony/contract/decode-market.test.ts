@@ -248,4 +248,27 @@ describe("harmony market rules", () => {
     expect(rules.listingHasNewerVersion(4, 3)).toBe(false);
     expect(rules.listingHasNewerVersion(null, 3)).toBe(false);
   });
+
+  it("shows a listing only to the page whose slug asked for it", () => {
+    // The store keeps the last rows while a read is in flight or has failed; the gate is what
+    // keeps an earlier visit's listing off a page whose route named another slug — render and
+    // install both read through it.
+    const listing = {
+      listing: { id: "topic-watch", version: 2, name: "Topic Watch" },
+      botId: null,
+      installedVersion: null,
+    } as unknown as Parameters<typeof rules.listingForSlug>[0];
+    const stale = {
+      listing: { id: "pr-reviewer", version: 1, name: "PR Reviewer" },
+      botId: "bot-2",
+      installedVersion: 1,
+    } as unknown as Parameters<typeof rules.listingForSlug>[0];
+    expect(rules.listingForSlug(listing, "topic-watch", "topic-watch")).toBe(listing);
+    // Another page's slug: no data, no matter what the store still paints.
+    expect(rules.listingForSlug(listing, "topic-watch", "pr-reviewer")).toBeNull();
+    // The same shape after a failed re-read left the old rows: the gate refuses them too.
+    expect(rules.listingForSlug(stale, "pr-reviewer", "topic-watch")).toBeNull();
+    // No listing at all.
+    expect(rules.listingForSlug(null, "", "topic-watch")).toBeNull();
+  });
 });

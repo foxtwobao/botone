@@ -128,5 +128,82 @@ export default function marketTest() {
       expect(error!.reason).assertEqual('listing_changed');
       expect(isMarketplaceChanged(error)).assertTrue();
     });
+    it('the_detail_page_reread_updates_the_version_the_retry_sends', 0, async () => {
+      // The 412 flow's guard rail (the page disables install while the re-read runs and the
+      // retry sends the refreshed version): bump past the shown version, prove the stale one
+      // refuses, re-read like MarketBotPage's onFailed does, and prove the same installInput
+      // over the refreshed listing now passes the server's version check.
+      const body: Record<string, Object> = {};
+      body['bump'] = 'topic-watch';
+      await control(body);
+      await marketStore.loadListing('topic-watch');
+      const stale = marketStore.listing!.listing.version - 1;
+      let refused = false;
+      try {
+        await rpc('botMarketplace/install', installInput('topic-watch', stale));
+      } catch (err) {
+        refused = err instanceof RpcError && (err as RpcError).status === 412;
+      }
+      expect(refused).assertTrue();
+      // MarketBotPage's refusal handler re-reads before the user can retry.
+      await marketStore.loadListing('topic-watch');
+      const fresh = marketStore.listing!.listing.version;
+      expect(fresh).assertEqual(stale + 1);
+      const retried = decodeMarketInstallOutput(await rpc('botMarketplace/install',
+        installInput('topic-watch', fresh)));
+      expect(retried !== null).assertTrue();
+      expect(retried!.created).assertTrue();
+    });
+    it('the_failed_re_read_clears_the_stale_listing_before_the_retry', 0, async () => {
+      // A read failure must not leave the previous visit's listing for the page to act on: the
+      // store drops the rows the moment it starts reading a different slug, so the page shows
+      // its error branch (with Retry) instead of the stale body.
+      await marketStore.loadListing('topic-watch');
+      expect(marketStore.listing !== null).assertTrue();
+      const body: Record<string, Object> = {};
+      body['failReads'] = true;
+      await control(body);
+      await marketStore.loadListing('pr-reviewer');
+      // The old slug's rows are gone the moment the new slug's read started.
+      expect(marketStore.listingSlug).assertEqual('pr-reviewer');
+      expect(marketStore.listing).assertNull();
+      expect(marketStore.listingError !== '').assertTrue();
+      const body2: Record<string, Object> = {};
+      body2['failReads'] = false;
+      await control(body2);
+    });
+    it('letting_go_of_the_last_hold_drops_the_scope_data', 0, async () => {
+      // Leaving the market must not carry the painted rows into the next session or Space:
+      // the last stop() unlinks and resets, so nothing survives as an offline fallback.
+      marketStore.start();
+      await marketStore.load();
+      expect(marketStore.entries.length > 0).assertTrue();
+      marketStore.stop();
+      expect(marketStore.entries.length).assertEqual(0);
+      expect(marketStore.loaded).assertFalse();
+      // A session change while the wiring lives clears through the listener; releasing then
+      // drops nothing new but stays safe.
+      marketStore.start();
+      await marketStore.load();
+      expect(marketStore.entries.length > 0).assertTrue();
+      await clearSessionToken();
+      setSelectedSpace('');
+      expect(marketStore.entries.length).assertEqual(0);
+      marketStore.stop();
+      expect(marketStore.entries.length).assertEqual(0);
+      // Restore the session the suite's afterEach expects.
+      await saveSessionToken('fake-token');
+      setSelectedSpace('space-fake');
+      // A nested hold (list covered by detail) keeps the wiring and the rows alive.
+      marketStore.start();
+      marketStore.start();
+      await marketStore.load();
+      expect(marketStore.entries.length > 0).assertTrue();
+      marketStore.stop();
+      expect(marketStore.entries.length > 0).assertTrue();
+      marketStore.stop();
+      expect(marketStore.entries.length).assertEqual(0);
+      marketStore.stopAll();
+    });
   });
 }

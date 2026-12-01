@@ -3,13 +3,21 @@
 // listing_changed refusal, the page says so, resets the controller and re-reads the listing.
 // An installed listing offers Open instead of Add bot. The sample renders through the chat's
 // markdown renderer (the same trust level as a bot message; links keep the scheme sanitize and
-// open in the system browser). Deliberate cuts vs the Expo detail page: no Works with group and
-// no routine schedules; installed routines stay paused until the user turns them on elsewhere.
+// open in the system browser). Every render and every write goes through the route slug: the
+// store keeps the last rows while a read is in flight or has failed, so a listing for another
+// slug reads as no data and no button acts on it. During a listing re-read (412, install) the
+// install button is disabled — the shown version is stale — and a failed re-read offers Retry.
+// Deliberate cuts vs the Expo detail page: no Works with group and no routine schedules;
+// installed routines stay paused until the user turns them on elsewhere.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar } from '../../uikit/avatar';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
+import { MARKET_BOT, MARKET_BOT_UPDATED_NOTICE, MARKET_CATEGORY_ENGINEERING,
+  MARKET_CATEGORY_OPERATIONS, MARKET_CATEGORY_SALES, MARKET_COULD_NOT_ADD,
+  MARKET_DEMO_DATA_NOTE, MARKET_NEWER_VERSION_NOTICE, MARKET_WHAT_YOU_GET, ADD_BOT }
+  from '../../i18n/harmony-strings';
 import { selectedSpaceId } from '../../net/session';
 import { rosterStore } from '../../stores/roster-store';
 import { marketStore } from '../../stores/market-store';
@@ -20,7 +28,8 @@ import { decodeMarketInstallOutput } from '../../contract/decode-market';
 import type { MarketSkillView, MarketRoutineView } from '../../contract/decode-market';
 import { MarkdownText } from '../chat/MessageBubble';
 import type { ThreadRoute } from '../chat/thread-route';
-import { installInput, isMarketplaceChanged, listingHasNewerVersion } from './market-rules';
+import { installInput, isMarketplaceChanged, listingForSlug, listingHasNewerVersion }
+  from './market-rules';
 import type { MarketListingResultView } from '../../contract/decode-market';
 
 @ComponentV2
@@ -66,11 +75,11 @@ export struct MarketBotPage {
         // The SaveController already wrote the server's refusal into error; this page shows
         // its own copy, so forget it and refresh the listing the user is looking at.
         this.install.reset();
-        this.changed = t('This bot was just updated. Check it again.');
+        this.changed = MARKET_BOT_UPDATED_NOTICE;
         void marketStore.loadListing(this.slug);
       } else {
         this.changed = '';
-        this.installError = errorText(error, t('Could not add the bot'));
+        this.installError = errorText(error, MARKET_COULD_NOT_ADD);
       }
     },
   });
@@ -124,11 +133,17 @@ export struct MarketBotPage {
   }
 
   private openInstalled(): void {
-    const listing = marketStore.listing;
+    const listing = this.currentListing();
     if (listing === null || listing.botId === null) {
       return;
     }
     this.openBot(listing.botId, this.rosterTitle(listing.botId, listing.listing.name));
+  }
+
+  /** The listing this page may show and act on: the store's only when it answers this page's
+   *  route slug, so another visit's rows can never render or feed a write here. */
+  private currentListing(): MarketListingResultView | null {
+    return listingForSlug(marketStore.listing, marketStore.listingSlug, this.slug);
   }
 
   @Builder
@@ -142,7 +157,7 @@ export struct MarketBotPage {
         .onClick((): void => {
           this.stack.pop();
         })
-      Text(t('Bot market'))
+      Text(MARKET_BOT)
         .fontSize(typeScale.title.fontSize)
         .fontWeight(FontWeight.Bold)
         .fontColor(appearance.tokens().foreground)
@@ -181,7 +196,7 @@ export struct MarketBotPage {
     .width('100%')
     if (listingHasNewerVersion(listing.installedVersion, listing.listing.version)) {
       Column({ space: 4 }) {
-        Text(t('A newer version of this bot is available.'))
+        Text(MARKET_NEWER_VERSION_NOTICE)
           .fontSize(typeScale.body.fontSize)
           .fontWeight(FontWeight.Medium)
           .fontColor(appearance.tokens().foreground)
@@ -203,7 +218,7 @@ export struct MarketBotPage {
       .fontColor(appearance.tokens().foreground)
       .width('100%')
     Column({ space: 8 }) {
-      Text(t('What you get'))
+      Text(MARKET_WHAT_YOU_GET)
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
         .width('100%')
@@ -219,12 +234,15 @@ export struct MarketBotPage {
     ErrorText({ message: this.changed })
     ErrorText({ message: this.installError })
     ActionButton({
-      label: listing.botId !== null ? t('Open') : t('Add bot'),
+      label: listing.botId !== null ? t('Open') : ADD_BOT,
       busy: this.install.pending,
+      // A re-read is refetching the version this button would send (412, install): the shown
+      // one is stale, so the button waits rather than re-submitting it.
+      disabled: marketStore.listingLoading,
       onTap: (): void => {
         // The live store value, not the builder's snapshot: after a listing_changed re-read the
         // label's condition may not have re-run, and the install must send the shown version.
-        const current = marketStore.listing;
+        const current = this.currentListing();
         if (current !== null && current.botId !== null) {
           this.openInstalled();
         } else if (current !== null) {
@@ -234,7 +252,7 @@ export struct MarketBotPage {
     })
     Column({ space: 8 }) {
       MarkdownText({ text: listing.listing.sample, color: appearance.tokens().foreground })
-      Text(t('Demo data, not your real content.'))
+      Text(MARKET_DEMO_DATA_NOTE)
         .fontSize(typeScale.caption.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
         .width('100%')
@@ -291,19 +309,19 @@ export struct MarketBotPage {
       return t('Personal');
     }
     if (category === 'engineering') {
-      return t('Engineering');
+      return t(MARKET_CATEGORY_ENGINEERING);
     }
     if (category === 'sales') {
-      return t('Sales');
+      return t(MARKET_CATEGORY_SALES);
     }
-    return t('Operations');
+    return t(MARKET_CATEGORY_OPERATIONS);
   }
 
   build() {
     NavDestination() {
       Column() {
         this.headerRow()
-        if (marketStore.listingLoading && marketStore.listing === null) {
+        if (marketStore.listingLoading && this.currentListing() === null) {
           Row() {
             LoadingProgress()
               .width(28)
@@ -313,7 +331,7 @@ export struct MarketBotPage {
           .width('100%')
           .padding(30)
           .justifyContent(FlexAlign.Center)
-        } else if (marketStore.listingError && marketStore.listing === null) {
+        } else if (marketStore.listingError && this.currentListing() === null) {
           Column({ space: 16 }) {
             ErrorText({ message: marketStore.listingError })
             ActionButton({
@@ -326,10 +344,10 @@ export struct MarketBotPage {
           }
           .width('100%')
           .padding(20)
-        } else if (marketStore.listing !== null) {
+        } else if (this.currentListing() !== null) {
           Scroll() {
             Column({ space: 16 }) {
-              this.listingBody(marketStore.listing)
+              this.listingBody(this.currentListing()!)
             }
             .width('100%')
             .padding({ left: 16, right: 16, top: 8, bottom: 24 })

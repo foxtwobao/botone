@@ -28,12 +28,18 @@ with screenshots under `docs/screenshots/m14-real-*.jpeg`.
 
 ## Copy and i18n (plan §8, plus the owner's ruling)
 
-The plan's 21 msgids all existed in the shared catalog, so `harmony-strings.ets` gained exactly
-one entry: `GET_A_BOT = 'Get a bot'` — the owner ruled mid-flight that the "+" menu's second item
-says "Get a bot" (the action, not the destination) while the list and detail pages keep the
-catalog's `Bot market` msgid. Under zh-CN the catalog translations that exist today render
-(个人, 已添加, 打开, 已暂停, 添加, 返回, 重试, 将添加); the other thirteen render in English
-until the translation workflow picks them up — walked through on the device (zh screenshots).
+Only 8 of the plan's 21 msgids exist in the shared catalog (Get a bot's placeholder aside). The
+market's strings split two ways, per the ruling: `harmony-strings.ets` carries the fourteen with
+no catalog msgid — `GET_A_BOT` (the "+" menu's second item; the owner ruled it says "Get a bot",
+the action, not the destination) and the thirteen market strings (`Bot market`, `Add bot`,
+`Engineering`, `Sales`, `Operations`, `No bots on the market yet.`, `Could not load the market`,
+`Could not load the bot`, `Could not add the bot`, `A newer version of this bot is available.`,
+`What you get`, `Demo data, not your real content.`, `This bot was just updated. Check it
+again.`), rendered verbatim without a catalog lookup. The eight that DO have msgids stay `t()`
+calls: 个人 (`Personal`), 已添加 (`Added`), 打开 (`Open`), 已暂停 (`Paused`), 添加 (`Add`),
+返回 (`Back`), 重试 (`Retry`), and 将添加 (`Adds`) — those render translated today. The
+`contract/i18n-market-strings.test.ts` case pins the split: no harmony-strings constant may
+duplicate a catalog msgid, and no market page may pass a harmony-strings constant through `t()`.
 `smoke.mjs` matches the English-only `Get a bot`.
 
 ## Two bugs found by the real-backend walkthrough (both fixed)

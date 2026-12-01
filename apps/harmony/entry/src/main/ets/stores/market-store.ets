@@ -2,19 +2,21 @@
 // visit holds. It reads through the QueryCache like the roster does, and re-reads on a roster
 // signal or on returning to the foreground — the catalog's Added marks come from the roster the
 // server folds into each answer (botId), so a roster change can move them. The last rows stay
-// painted while a read is in flight or has failed.
+// painted while a read is in flight or has failed. The wiring holds while any market page holds
+// it (counted, the holdRoster shape) and the listeners follow the whole market navigation, not
+// one screen; letting go of the last hold also drops the painted rows, so a dead scope's data
+// never survives into the next session or Space as an offline fallback.
 import { rpc } from '../net/rpc';
 import type { RpcContext } from '../net/rpc';
 import { RpcError, errorText } from '../net/errors';
 import { decodeMarketCatalog, decodeMarketListingResult } from '../contract/decode-market';
 import type { MarketCatalogEntryView, MarketListingResultView } from '../contract/decode-market';
 import { queryCache } from '../query/query-cache';
-import { selectedSpaceId, subscribeSpaceSelection } from '../net/session';
+import { MARKET_COULD_NOT_LOAD, MARKET_COULD_NOT_LOAD_BOT } from '../i18n/harmony-strings';
+import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../net/session';
 import { subscribeRoster } from '../realtime/roster';
 import { foreground } from '../realtime/foreground';
-
 const EMPTY_INPUT: Record<string, Object> = {};
-
 @ObservedV2
 export class MarketStore {
   @Trace entries: MarketCatalogEntryView[] = [];
@@ -28,13 +30,21 @@ export class MarketStore {
   @Trace listingError: string = '';
   private requestId: number = 0;
   private listingRequestId: number = 0;
+  private holds: number = 0;
   private unlisten: (() => void) | null = null;
-
-  /** Wires the signal + foreground catch-up once; the market pages start and stop it. */
+  /** Holds the signal + foreground + session catch-up while a market page is on the stack; the
+   *  wiring lives for the whole market visit (list covered by detail), and the last release
+   *  drops it with the painted rows. */
   start(): void {
+    this.holds += 1;
     if (this.unlisten !== null) {
       return;
     }
+    const offSession = subscribeSession((): void => {
+      // A sign-out (clearSessionToken publishes without a Space claim) leaves no scope to read
+      // for; the Space listener covers the switches that do claim one.
+      this.reset();
+    });
     const offSpace = subscribeSpaceSelection((): void => {
       this.reset();
     });
@@ -49,17 +59,34 @@ export class MarketStore {
       }
     });
     this.unlisten = (): void => {
+      offSession();
       offSpace();
       offRoster();
       offForeground();
     };
   }
-
   stop(): void {
-    this.unlisten?.();
-    this.unlisten = null;
+    if (this.holds > 0) {
+      this.holds -= 1;
+    }
+    if (this.holds === 0 && this.unlisten !== null) {
+      this.unlisten();
+      this.unlisten = null;
+      this.reset();
+    }
   }
-
+  /** Test seam: releases every hold (ohosTest cases must not leak one into the next). */
+  stopAll(): void {
+    while (this.holds > 0) {
+      this.stop();
+    }
+    this.holds = 0;
+    if (this.unlisten !== null) {
+      this.unlisten();
+      this.unlisten = null;
+    }
+    this.reset();
+  }
   reset(): void {
     this.requestId += 1;
     this.listingRequestId += 1;
@@ -72,7 +99,6 @@ export class MarketStore {
     this.listingError = '';
     this.listingLoading = false;
   }
-
   /** Whether the catalog says the user already has this listing's bot. */
   installedBotId(slug: string): string | null {
     for (const entry of this.entries) {
@@ -82,7 +108,6 @@ export class MarketStore {
     }
     return null;
   }
-
   async load(): Promise<void> {
     // Phase 1 is single-Space: no selected Space means no session to read for.
     if (!selectedSpaceId()) {
@@ -121,14 +146,13 @@ export class MarketStore {
       if (error !== null && error.status === 401) {
         return;
       }
-      this.error = errorText(error, 'Could not load the market');
+      this.error = errorText(error, MARKET_COULD_NOT_LOAD);
     } finally {
       if (requestId === this.requestId) {
         this.loading = false;
       }
     }
   }
-
   /** The catalog read's failure copy; empty while the last rows are worth showing. */
   async loadListing(slug: string): Promise<void> {
     if (!selectedSpaceId()) {
@@ -137,7 +161,12 @@ export class MarketStore {
     const requestId = ++this.listingRequestId;
     this.listingLoading = true;
     this.listingError = '';
-    this.listingSlug = slug;
+    // A different visit than the one on screen: the old listing stops being shown at once, so
+    // no render and no write can act on it while this read is in flight or has failed.
+    if (this.listingSlug !== slug) {
+      this.listingSlug = slug;
+      this.listing = null;
+    }
     const input: Record<string, Object> = {};
     input['slug'] = slug;
     try {
@@ -162,14 +191,13 @@ export class MarketStore {
       }
       // The server's own copy travels (a missing slug says "No bot has that slug.");
       // a transport failure becomes the local copy.
-      this.listingError = errorText(error, 'Could not load the bot');
+      this.listingError = errorText(error, MARKET_COULD_NOT_LOAD_BOT);
     } finally {
       if (requestId === this.listingRequestId) {
         this.listingLoading = false;
       }
     }
   }
-
   /** Re-reads the listing this page is showing, after an install or a changed-listing refusal. */
   private async reloadListing(): Promise<void> {
     if (this.listingSlug) {
@@ -177,5 +205,4 @@ export class MarketStore {
     }
   }
 }
-
 export const marketStore: MarketStore = new MarketStore();

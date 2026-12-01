@@ -1,11 +1,13 @@
 // MarketPage (M14): the bot market's list, grouped by the contract's category order with each
 // group's heading. A row's Added mark comes from the answer's own botId; the row opens the
-// listing page. Copy reuses catalog msgids.
+// listing page. Copy reuses catalog msgids where they exist; the rest live in harmony-strings.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar } from '../../uikit/avatar';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
+import { MARKET_BOT, MARKET_CATEGORY_ENGINEERING, MARKET_CATEGORY_OPERATIONS,
+  MARKET_CATEGORY_SALES, MARKET_EMPTY_CATALOG } from '../../i18n/harmony-strings';
 import { marketStore } from '../../stores/market-store';
 import { groupCatalogEntries } from './market-rules';
 import type { MarketCatalogEntryView } from '../../contract/decode-market';
@@ -16,12 +18,12 @@ function categoryLabel(category: string): string {
     return t('Personal');
   }
   if (category === 'engineering') {
-    return t('Engineering');
+    return t(MARKET_CATEGORY_ENGINEERING);
   }
   if (category === 'sales') {
-    return t('Sales');
+    return t(MARKET_CATEGORY_SALES);
   }
-  return t('Operations');
+  return t(MARKET_CATEGORY_OPERATIONS);
 }
 
 @ComponentV2
@@ -65,7 +67,7 @@ export struct MarketPage {
               .onClick((): void => {
                 this.stack.pop();
               })
-            Text(t('Bot market'))
+            Text(MARKET_BOT)
               .fontSize(typeScale.title.fontSize)
               .fontWeight(FontWeight.Bold)
               .fontColor(appearance.tokens().foreground)
@@ -93,7 +95,7 @@ export struct MarketPage {
             })
           }
           if (marketStore.loaded && marketStore.entries.length === 0) {
-            Text(t('No bots on the market yet.'))
+            Text(MARKET_EMPTY_CATALOG)
               .fontSize(typeScale.secondary.fontSize)
               .fontColor(appearance.tokens().mutedForeground)
               .width('100%')
