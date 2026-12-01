@@ -20,6 +20,7 @@ import { ensureOrganizations } from "./organizations";
 import { forgetReferrals, rememberReferral } from "./referral";
 import { saveInbox } from "./saved-chats";
 import { currentSessionGeneration } from "./session";
+import { IN_APP_PAYMENTS } from "./store-payments";
 import type { LoadFailureKind } from "./user-error";
 import { errorText, loadFailureKind } from "./user-error";
 
@@ -76,7 +77,7 @@ export function useHomeInbox(
         apiBase !== currentApiBase()
       )
         return;
-      if (!nextMe.billingEnabled) forgetReferrals();
+      if (!nextMe.billingEnabled || !IN_APP_PAYMENTS) forgetReferrals();
       else {
         // Filed under the Space it was fetched for, so a late answer never shows in another.
         const spaceId = selectedSpaceId();
@@ -89,7 +90,13 @@ export function useHomeInbox(
             // Only while this session is still the live one: a reply after sign-out must not
             // restore the previous owner's link.
             if (current) rememberReferral(spaceId, billing.referral);
-            if (current && billing.funding !== undefined && !billing.access && !isPaywallShown())
+            if (
+              IN_APP_PAYMENTS &&
+              current &&
+              billing.funding !== undefined &&
+              !billing.access &&
+              !isPaywallShown()
+            )
               router.push("/paywall");
           })
           .catch(() => undefined);

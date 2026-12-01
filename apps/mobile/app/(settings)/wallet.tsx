@@ -1,13 +1,14 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Me, PaymentWalletStatus } from "@rakazo/contracts";
-import { useFocusEffect } from "expo-router";
+import { Redirect, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, AppState, Linking, ScrollView, StyleSheet } from "react-native";
 import { LoadFailure } from "../../components/load-failure";
 import { SettingsGroup, SettingsRow, useStackedSettings } from "../../components/settings-group";
 import { rpc } from "../../lib/api";
 import { useSideInsets } from "../../lib/side-insets";
+import { IN_APP_PAYMENTS } from "../../lib/store-payments";
 import { errorText } from "../../lib/user-error";
 
 /** How often an open sign-in asks whether the provider finished it. */
@@ -16,7 +17,7 @@ export const WALLET_POLL_MS = 3_000;
 type Provider = NonNullable<Me["paymentWalletProvider"]>;
 
 /** Connects the wallet the user's bots spend from. */
-export default function WalletSettings() {
+function WalletSettings() {
   const { t } = useLingui();
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
@@ -150,3 +151,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   compactContent: { paddingHorizontal: 8 },
 });
+
+/** Store builds sell nothing in the app, so a link here goes home instead. */
+export default function WalletSettingsRoute() {
+  return IN_APP_PAYMENTS ? <WalletSettings /> : <Redirect href="/" />;
+}

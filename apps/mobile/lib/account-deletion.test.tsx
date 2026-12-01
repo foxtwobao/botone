@@ -117,7 +117,10 @@ vi.mock("./native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
-vi.mock("./auth-routing", () => ({ replaceWithSignIn: vi.fn() }));
+vi.mock("./auth-routing", () => ({
+  explicitSignInRoute: { pathname: "/sign-in", params: { mode: "in" } },
+  replaceWithSignIn: vi.fn(),
+}));
 vi.mock("./delete-account-prompt", () => ({ promptAccountDeletion: vi.fn(() => false) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 vi.mock("./returning-user", () => ({ forgetSignedIn: vi.fn() }));
@@ -216,7 +219,10 @@ describe("passwordless account deletion", () => {
     await click("Delete");
     expect(deleteAccount).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
     expect(forgetSignedIn).toHaveBeenCalledOnce();
-    expect(replaceWithSignIn).toHaveBeenCalledExactlyOnceWith("/sign-in");
+    expect(replaceWithSignIn).toHaveBeenCalledExactlyOnceWith({
+      pathname: "/sign-in",
+      params: { mode: "in" },
+    });
   });
 
   it("cannot be swiped away while a deletion is in flight", async () => {

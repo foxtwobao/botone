@@ -14,7 +14,7 @@ import {
   MODEL_CREDIT_AMOUNTS,
   ModelCreditAmountSchema,
 } from "@rakazo/contracts";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, AppState, ScrollView, Share, StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow, useStackedSettings } from "../../components/settings-group";
@@ -29,6 +29,7 @@ import { dateLocaleForUi } from "../../lib/i18n";
 import { rememberReferral } from "../../lib/referral";
 import { openFromSettingsSheet } from "../../lib/settings-sheet";
 import { useSideInsets } from "../../lib/side-insets";
+import { IN_APP_PAYMENTS } from "../../lib/store-payments";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(dateLocaleForUi(), {
@@ -38,7 +39,7 @@ function formatDate(iso: string) {
   });
 }
 
-export default function BillingScreen() {
+function BillingScreen() {
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
   const { t } = useLingui();
@@ -429,3 +430,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
 });
+
+/** Store builds sell nothing in the app, so a link here goes home instead. */
+export default function BillingScreenRoute() {
+  return IN_APP_PAYMENTS ? <BillingScreen /> : <Redirect href="/" />;
+}

@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { deleteAccount, fetchAccountSecurity, requestAccountDeletionCode } from "../lib/api-auth";
 import { mobileTokens } from "../lib/appearance";
-import { replaceWithSignIn } from "../lib/auth-routing";
+import { explicitSignInRoute, replaceWithSignIn } from "../lib/auth-routing";
 import { promptAccountDeletion } from "../lib/delete-account-prompt";
 import { native, useThemedStyles } from "../lib/native";
 import { forgetSignedIn } from "../lib/returning-user";
@@ -127,7 +127,7 @@ export function useAccountDeletion({
       }
       setOpen(false);
       await forgetSignedIn();
-      replaceWithSignIn("/sign-in");
+      replaceWithSignIn(explicitSignInRoute);
     } catch (err) {
       setError(errorText(err, t`Could not delete account`));
     } finally {

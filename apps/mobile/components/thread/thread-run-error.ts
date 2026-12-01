@@ -6,6 +6,7 @@ import { rpc } from "../../lib/api";
 import type { MobileSnapshot } from "../../lib/mobile-types";
 import { openModelSettings } from "../../lib/model-settings";
 import { computerHoursOutCopy, runErrorActionLabel } from "../../lib/run-error-presentation";
+import { IN_APP_PAYMENTS } from "../../lib/store-payments";
 import { useRunError } from "../run-error-sheet";
 
 /** The chat's failed run: its error, the recovery action, and whether its details are open. */
@@ -34,7 +35,7 @@ export function useThreadRunError(run: MobileSnapshot["run"] | undefined, botId?
   const normalizedRunError =
     classified && hoursOut ? { ...classified, summary: hoursOut.summary } : classified;
   const label = needsPlan
-    ? billing?.canManage
+    ? IN_APP_PAYMENTS && billing?.canManage
       ? (hoursOut?.action ?? null)
       : null
     : normalizedRunError

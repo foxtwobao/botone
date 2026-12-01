@@ -29,6 +29,7 @@ import { createSettingsPageStyles } from "../../lib/settings-page-styles";
 import { isSettingsLink, openFromSettingsSheet } from "../../lib/settings-sheet";
 import { ACCOUNT_SETTINGS } from "../../lib/settings-target";
 import { useSideInsets } from "../../lib/side-insets";
+import { IN_APP_PAYMENTS } from "../../lib/store-payments";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/store-update";
 import { confirmUnsentSendLoss } from "../../lib/unsent-send-warning";
 import { errorText } from "../../lib/user-error";
@@ -313,7 +314,7 @@ export default function Account() {
             href: "/vault",
             icon: { ios: "key", android: "key-outline" },
           })}
-          {me?.paymentWalletProvider
+          {IN_APP_PAYMENTS && me?.paymentWalletProvider
             ? settingsLink({
                 title: t`Wallet`,
                 href: "/wallet",
@@ -374,7 +375,7 @@ export default function Account() {
                 icon: { ios: "person.2", android: "people-outline" },
               })
             : null}
-          {me?.billingEnabled
+          {IN_APP_PAYMENTS && me?.billingEnabled
             ? settingsLink({
                 title: t`Billing`,
                 href: "/billing",

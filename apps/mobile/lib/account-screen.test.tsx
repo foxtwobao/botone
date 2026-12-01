@@ -302,7 +302,10 @@ vi.mock("./archived-chats", () => ({
   archivedChatCounts: () => ({ bots: 0, groups: 0 }),
   loadArchivedChats: vi.fn(async () => ({ bots: [], groups: [] })),
 }));
-vi.mock("./auth-routing", () => ({ replaceWithSignIn: vi.fn() }));
+vi.mock("./auth-routing", () => ({
+  explicitSignInRoute: { pathname: "/sign-in", params: { mode: "in" } },
+  replaceWithSignIn: vi.fn(),
+}));
 vi.mock("./call-session", () => ({ endCallBeforeSessionEnd: vi.fn(async () => undefined) }));
 vi.mock("./delete-account-prompt", () => ({ promptAccountDeletion: vi.fn() }));
 const haptics = vi.hoisted(() => ({
@@ -673,7 +676,7 @@ it("asks for the current password, shows a failed delete, and signs out after a 
   expect(view.alert()).toBeNull();
   await view.press("Delete");
   expect(deleteAccount).toHaveBeenLastCalledWith("correct horse");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
+  expect(replaceWithSignIn).toHaveBeenCalledWith({ pathname: "/sign-in", params: { mode: "in" } });
   expect(view.screen.querySelector("section")).toBeNull();
 });
 
@@ -685,7 +688,7 @@ it("deletes with the password from the native prompt when one is shown", async (
   const [{ onSubmit }] = vi.mocked(promptAccountDeletion).mock.calls[0]!;
   await act(async () => onSubmit("hunter2"));
   expect(deleteAccount).toHaveBeenCalledWith("hunter2");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
+  expect(replaceWithSignIn).toHaveBeenCalledWith({ pathname: "/sign-in", params: { mode: "in" } });
 });
 
 it("refreshes an expired sign-in proof and keeps the deletion dialog open", async () => {
@@ -714,7 +717,7 @@ it("deletes with a still-fresh sign-in proof", async () => {
   await view.press("Delete account");
   await view.press("Delete");
   expect(deleteAccount).toHaveBeenCalledWith(undefined, undefined);
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
+  expect(replaceWithSignIn).toHaveBeenCalledWith({ pathname: "/sign-in", params: { mode: "in" } });
 });
 
 it("submits only a trimmed deletion code, never whitespace", async () => {
@@ -736,7 +739,7 @@ it("submits only a trimmed deletion code, never whitespace", async () => {
   await view.type("Deletion code", " 123456 ");
   await view.press("Delete");
   expect(deleteAccount).toHaveBeenCalledWith(undefined, "123456");
-  expect(replaceWithSignIn).toHaveBeenCalledWith("/sign-in");
+  expect(replaceWithSignIn).toHaveBeenCalledWith({ pathname: "/sign-in", params: { mode: "in" } });
 });
 
 it.each([undefined, true, false])(

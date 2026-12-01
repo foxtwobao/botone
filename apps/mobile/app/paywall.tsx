@@ -10,7 +10,7 @@ import {
 } from "@rakazo/contracts";
 import { canDeleteOrganization } from "@rakazo/core";
 import { botColors, botEyeColor, typeScale } from "@rakazo/ui-tokens";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -56,6 +56,7 @@ import {
   organizationSwitchActions,
   useOrganizations,
 } from "../lib/organizations";
+import { IN_APP_PAYMENTS } from "../lib/store-payments";
 import { confirmUnsentSendLoss } from "../lib/unsent-send-warning";
 import { errorText } from "../lib/user-error";
 
@@ -77,7 +78,7 @@ const CREW = [
  * The plan choice. Shown over the app until the organization can run bots, and from Billing
  * (`?dismissible=1`) to pick a plan without leaving what was open.
  */
-export default function Paywall() {
+function Paywall() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
@@ -745,3 +746,8 @@ const styles = StyleSheet.create({
   failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
   done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32 },
 });
+
+/** Store builds sell nothing in the app, so a link here goes home instead. */
+export default function PaywallRoute() {
+  return IN_APP_PAYMENTS ? <Paywall /> : <Redirect href="/" />;
+}

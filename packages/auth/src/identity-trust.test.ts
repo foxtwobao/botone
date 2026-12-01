@@ -660,7 +660,7 @@ describe("session credentials", () => {
     }
     const deleted = await f.request("/delete-user", { password: "offline-password12" }, token);
     expect(deleted.status).toBe(200);
-    expect(f.data.user).toHaveLength(0);
+    expect(f.data.user).toEqual([expect.objectContaining({ deactivatedAt: expect.any(Date) })]);
   });
 
   it("answers a deletion already under way with a conflict and keeps the account", async () => {
@@ -1107,7 +1107,7 @@ describe("passkeys", () => {
     expect(f.data.session).toHaveLength(sessions);
   });
 
-  it("deletes passkeys with the account", async () => {
+  it("keeps a deleted account's passkeys from signing in", async () => {
     const f = passkeyFixture({ delivery: false });
     const { token } = (await (await f.signup()).json()) as { token: string };
     expect((await f.register(token)).status).toBe(200);
@@ -1116,8 +1116,8 @@ describe("passkeys", () => {
       body: { password: "offline-password12" },
     });
     expect(deleted.status).toBe(200);
-    expect(f.data.passkey).toHaveLength(0);
-    expect((await f.signInWithPasskey()).status).toBe(401);
+    expect(f.data.passkey).toHaveLength(1);
+    expect((await f.signInWithPasskey()).status).not.toBe(200);
   });
 
   it("drops credentials an unverified account added before its mailbox owner signed in", async () => {

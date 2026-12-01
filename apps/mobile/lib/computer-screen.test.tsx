@@ -34,6 +34,8 @@ const picker = vi.hoisted(() => ({
 }));
 
 vi.mock("./side-insets", () => ({ useSideInsets: () => ({}) }));
+// These screens are reachable only where the app sells plans; store builds hide them.
+vi.mock("./store-payments", () => ({ IN_APP_PAYMENTS: true }));
 vi.mock("react-native", () => {
   function MockView(props: {
     children?: ReactNode;

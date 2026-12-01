@@ -370,11 +370,13 @@ export async function readSharedPage(
         updatedAt: true,
         id: true,
         shareSecretId: true,
+        user: { select: { deactivatedAt: true } },
       },
     }),
   );
-  // A link lives only while its sealed token does, whatever removed the token.
-  if (page?.visibility !== "link" || !page.shareSecretId) return null;
+  // A link lives only while its sealed token does, whatever removed the token, and while its
+  // owner's account is on: a deleted account is kept deactivated, and its links stop.
+  if (page?.visibility !== "link" || !page.shareSecretId || page.user.deactivatedAt) return null;
   const version = await runAsSystem("page share link", () =>
     prisma.pageVersion.findUnique({
       where: { pageId_version: { pageId: page.id, version: page.currentVersion } },

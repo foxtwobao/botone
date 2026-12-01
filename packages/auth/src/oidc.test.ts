@@ -483,7 +483,7 @@ describe("OIDC callbacks", () => {
     });
     const deleted = await request("/delete-user", { token: "legacy-code" });
     expect(deleted.status, await deleted.clone().text()).toBe(200);
-    expect(rows("user")).toHaveLength(0);
+    expect(rows("user")).toEqual([expect.objectContaining({ deactivatedAt: expect.any(Date) })]);
   });
   it("does not reuse identities after changing the configured issuer", async () => {
     setup();
@@ -1392,7 +1392,7 @@ describe("SSO-only account deletion", () => {
       freshOidcAuth: true,
     });
     expect((await request("/delete-user", {})).status).toBe(200);
-    expect(rows("user")).toHaveLength(0);
+    expect(rows("user")).toEqual([expect.objectContaining({ deactivatedAt: expect.any(Date) })]);
   });
   it("confirms identity for the session a fresh SSO sign-in creates", async () => {
     setup();
@@ -1423,7 +1423,7 @@ describe("SSO-only account deletion", () => {
     expect((await request("/delete-user", {})).status).toBe(403);
     await request(await start(undefined, false, `${origin}/app`, true));
     expect((await request("/delete-user", {})).status).toBe(200);
-    expect(rows("user")).toHaveLength(0);
+    expect(rows("user")).toEqual([expect.objectContaining({ deactivatedAt: expect.any(Date) })]);
   });
   it("accepts an emailed deletion code from a stale bearer session", async () => {
     setup();
@@ -1444,7 +1444,7 @@ describe("SSO-only account deletion", () => {
     const code = sentCodes.at(-1)!.match(/\b[a-f0-9]{32}\b/)![0];
     const deleted = await request("/delete-user", { token: code }, sessionToken);
     expect(deleted.status, await deleted.clone().text()).toBe(200);
-    expect(rows("user")).toHaveLength(0);
+    expect(rows("user")).toEqual([expect.objectContaining({ deactivatedAt: expect.any(Date) })]);
   });
   it("binds provider reauthentication to the signed-in account", async () => {
     setup();

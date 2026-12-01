@@ -65,6 +65,7 @@ import { useFoldRegions } from "../lib/fold-regions";
 import { useMobileTokens } from "../lib/native";
 import { iosAtLeast } from "../lib/native-controls";
 import { useSideInsets } from "../lib/side-insets";
+import { IN_APP_PAYMENTS } from "../lib/store-payments";
 import { stacksAtTextScale } from "../lib/text-scale";
 import { useComputerBoot } from "../lib/use-computer-boot";
 import { errorText } from "../lib/user-error";
@@ -471,7 +472,7 @@ export default function Computer() {
         </Text>
       ) : null}
       {retryScreenAction}
-      {allowanceUsed ? (
+      {allowanceUsed && IN_APP_PAYMENTS ? (
         <NativeActionButton
           label={t`Upgrade`}
           prominence="primary"
