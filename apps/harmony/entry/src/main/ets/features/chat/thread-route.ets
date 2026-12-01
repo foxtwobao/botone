@@ -7,4 +7,6 @@ export interface ThreadRoute {
   /** The Space the chat was opened in (A2): the page closes when the selection leaves it. */
   spaceId?: string;
   share?: ShareContent;
+  /** M14: the market slug that opened this route; only the marketBot destination reads it. */
+  slug?: string;
 }

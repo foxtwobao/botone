@@ -17,6 +17,7 @@ const EMAIL = "ada@example.com";
 const PASSWORD = "good";
 const MESSAGE = "smoke hello";
 const REPLY = "smoke reply";
+const MARKET_BOT = "Topic Watch";
 
 const run = (file, args, opts = {}) =>
   execFileSync(file, args, {
@@ -47,10 +48,12 @@ function dumpNodes() {
     return [];
   }
   const start = raw.indexOf("[");
-  if (start < 0) return [];
+  const end = raw.lastIndexOf("]");
+  if (start < 0 || end <= start) return [];
   let parsed;
   try {
-    parsed = JSON.parse(raw.slice(start));
+    // devecocli may print a "New cli version" notice after the JSON; cut at the last bracket.
+    parsed = JSON.parse(raw.slice(start, end + 1));
   } catch {
     return [];
   }
@@ -61,7 +64,9 @@ function dumpNodes() {
       return;
     }
     const text = typeof node.text === "string" ? node.text : "";
-    if (text || node.id) out.push({ text, id: node.id, bounds: node.bounds ?? [] });
+    if (text || node.id || node.type === "TextInput") {
+      out.push({ text, id: node.id, bounds: node.bounds ?? [], input: node.type === "TextInput" });
+    }
     for (const child of node.children ?? []) walk(child);
   };
   walk(parsed);
@@ -132,10 +137,14 @@ try {
 
   // A leftover session would land on the inbox; sign out first so every pass starts clean.
   step("clean session if present", () => {
-    if (findNode("聊天", "Chats")) {
-      tap(1168, 234); // the account avatar opens settings
+    if (findNode("Alpha", "Beta")) {
+      // The account avatar sits right of the Archived link in the inbox header.
+      const archived = findNode("已归档", "Archived");
+      if (archived) {
+        tap(archived.bounds[2] + 80, 205); // the avatar's row
+      }
       tapText("退出登录", "Sign out");
-      waitFor("sign-in", ["欢迎回来", "Welcome back"]);
+      waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
     }
   });
 
@@ -147,30 +156,80 @@ try {
   });
 
   step("sign in", () => {
-    const inputs = dumpNodes().length; // screen settled
-    if (inputs < 0) throw new Error("unreachable");
-    typeAt(300, 1250, EMAIL);
-    typeAt(300, 1560, PASSWORD);
+    // The app opens on the sign-up tab (three fields, one named Name). The fixture's
+    // ada@example.com has an account, so switch to the sign-in tab when it is showing.
+    const nameTab = dumpNodes().find((e) => e.text === "名称" || e.text === "Name");
+    if (nameTab) {
+      // The tab link: 已有账户？ and 登录 are separate text nodes side by side; the link is
+      // the 登录/Sign in node right of the sentence.
+      const link = dumpNodes().find(
+        (e) =>
+          (e.text === "登录" || e.text === "Sign in") &&
+          e.bounds[1] >= nameTab.bounds[1] &&
+          e.bounds[0] > nameTab.bounds[0],
+      );
+      if (link) {
+        const [x, y] = center(link.bounds);
+        tap(x, y);
+        sleep(800);
+      }
+    }
+    // The login form's inputs, top to bottom: email, then password. Drive each field by its own
+    // node so the layout can shift.
+    const fields = dumpNodes()
+      .filter((e) => e.input)
+      .sort((a, b) => a.bounds[1] - b.bounds[1]);
+    if (fields.length < 2) throw new Error(`expected two fields, saw ${fields.length}`);
+    typeAt(...center(fields[0].bounds), EMAIL);
+    typeAt(...center(fields[1].bounds), PASSWORD);
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(500);
-    // The form's submit button (not the 登录 tab): the lowest matching text on screen.
+    // The form's submit button: the lowest matching text on screen.
     const submit = dumpNodes()
-      .filter((e) => e.text === "登录" || e.text === "Sign in")
+      .filter(
+        (e) =>
+          e.text === "继续" || e.text === "Continue" || e.text === "登录" || e.text === "Sign in",
+      )
       .sort((a, b) => a.bounds[1] - b.bounds[1])
       .pop();
     if (!submit) throw new Error("no submit button");
     const [x, y] = center(submit.bounds);
     tap(x, y);
-    waitFor("inbox", ["聊天", "Chats"]);
+    waitFor("inbox", ["Alpha", "Beta"]);
   });
 
   step("open chat", () => {
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
   });
+  step("market via the + menu", () => {
+    // Back to the inbox first: the + button lives there.
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(1200);
+    tapText("+", "添加");
+    tapText("Get a bot");
+    waitFor("market list", [MARKET_BOT, "Added", "已添加", "暂无机器人"]);
+    tapText(MARKET_BOT);
+    waitFor("listing", ["Add bot", "添加机器人", "Open", "打开"]);
+    tapText("Add bot", "添加机器人");
+    // The install lands the chat: the composer proves the bot thread opened.
+    waitFor("chat after install", ["thread-send"], 15_000);
+    // The install's navigation clears the stack, so the rest of the pass runs in the Alpha
+    // thread again: back to the inbox, then reopen it.
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(1200);
+    tapText("Alpha");
+    waitFor("composer", ["thread-send"]);
+  });
 
   step("send through the consent gate", () => {
-    typeAt(640, 2600, MESSAGE);
+    // The composer input, found by node so the layout can shift; thread-send anchors the row.
+    waitFor("composer", ["thread-send"]);
+    const composer = dumpNodes()
+      .filter((e) => e.input)
+      .sort((a, b) => b.bounds[1] - a.bounds[1])[0];
+    if (!composer) throw new Error("no composer input");
+    typeAt(...center(composer.bounds), MESSAGE);
     // Fold the keyboard first: while it is open the transcript's rows are not in the layout
     // tree, so the echo cannot be verified, and the send button sits at a moving position.
     sh('hdc shell "uitest uiInput keyEvent Back"');
@@ -224,7 +283,10 @@ try {
   step("settings", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
-    tap(1168, 234); // the account avatar opens settings
+    // The account avatar sits right of the Archived link in the inbox header.
+    const archived = findNode("已归档", "Archived");
+    if (!archived) throw new Error("inbox header missing");
+    tap(archived.bounds[2] + 80, 205);
     waitFor("settings", ["退出登录", "Sign out"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
@@ -232,7 +294,7 @@ try {
 
   step("sign out", () => {
     tapText("退出登录", "Sign out");
-    waitFor("sign-in", ["欢迎回来", "Welcome back"]);
+    waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
   });
 
   console.log("SMOKE PASS");

@@ -1,0 +1,133 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "botId": {
+      "type": ["string", "null"]
+    },
+    "installedVersion": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "listing": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["name"],
+          "type": "object"
+        },
+        "category": {
+          "enum": ["personal", "engineering", "sales", "operations"],
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "license": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "outcomes": {
+          "items": {
+            "maxLength": 240,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "type": "array"
+        },
+        "routines": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["name"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sample": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "skills": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 64,
+                "pattern": "^[A-Za-z][\\w-]*(?: [A-Za-z][\\w-]*){0,5}$",
+                "type": "string"
+              }
+            },
+            "required": ["name", "description"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "tagline": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        },
+        "versionNote": {
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "category",
+        "tagline",
+        "description",
+        "sample",
+        "outcomes",
+        "skills",
+        "routines",
+        "author",
+        "license"
+      ],
+      "type": "object"
+    }
+  },
+  "required": ["listing", "botId", "installedVersion"],
+  "type": "object"
+}

@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 import { getEventIteratorSchemaDetails } from "@orpc/contract";
 import {
   appContract,
+  MarketplaceBotCatalogEntrySchema,
+  MarketplaceBotInstallInput,
+  MarketplaceBotInstallOutput,
+  MarketplaceBotListingSchema,
   MessageBlock,
   MessageRole,
   ProductEventType,
@@ -23,6 +27,10 @@ import {
   groupMemberView,
   groupsListArchivedView,
   groupView,
+  marketplaceCatalogEntryView,
+  marketplaceInstallInputView,
+  marketplaceInstallOutputView,
+  marketplaceListingView,
   messageBlockKindsView,
   meView,
   modelCatalogEntryView,
@@ -220,6 +228,50 @@ describe("harmony layer-1 contract snapshots", () => {
         (probeSource.shape as Record<string, unknown>)[key],
       );
     }
+    // M14: the market views project the real listing schema's own fields (a rebind or a field
+    // type mutation goes red); skills/routines/author narrow to the rows the detail page reads.
+    const listingSource = MarketplaceBotListingSchema.shape.listing;
+    expectFields(marketplaceListingView.shape.listing, listingSource, "marketplace.listing", [
+      "skills",
+      "routines",
+      "author",
+    ]);
+    expectFields(
+      marketplaceListingView.shape.listing.shape.skills.element,
+      listingSource.shape.skills.element,
+      "marketplace.skill",
+      ["body"],
+    );
+    expectFields(
+      marketplaceListingView.shape.listing.shape.routines.element,
+      listingSource.shape.routines.element,
+      "marketplace.routine",
+      ["prompt", "crons"],
+    );
+    expectFields(
+      marketplaceListingView.shape.listing.shape.author,
+      listingSource.shape.author,
+      "marketplace.author",
+      ["url"],
+    );
+    const catalogSource = MarketplaceBotCatalogEntrySchema;
+    expectFields(marketplaceCatalogEntryView, catalogSource, "marketplace.catalog", [
+      "featured",
+      "sortOrder",
+      "apps",
+      "author",
+    ]);
+    expectFields(marketplaceInstallInputView, MarketplaceBotInstallInput, "marketplace.install", [
+      "name",
+    ]);
+    expectFields(
+      marketplaceInstallOutputView.shape.bot,
+      MarketplaceBotInstallOutput.shape.bot,
+      "marketplace.install.bot",
+    );
+    expect(marketplaceInstallOutputView.shape.created).toBe(
+      MarketplaceBotInstallOutput.shape.created,
+    );
   });
 
   for (const [name, schema] of Object.entries(snapshotViews)) {

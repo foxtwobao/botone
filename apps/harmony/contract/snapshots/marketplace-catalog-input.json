@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "enum": ["personal", "engineering", "sales", "operations"],
+      "type": "string"
+    },
+    "query": {
+      "default": "",
+      "maxLength": 200,
+      "type": "string"
+    }
+  },
+  "required": ["query"],
+  "type": "object"
+}

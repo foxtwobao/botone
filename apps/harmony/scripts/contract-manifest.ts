@@ -13,6 +13,12 @@ import {
   appContract,
   authCapabilitiesSchema,
   GroupMemberSchema,
+  MarketplaceBotCatalogEntrySchema,
+  MarketplaceBotCatalogInput,
+  MarketplaceBotGetInput,
+  MarketplaceBotInstallInput,
+  MarketplaceBotInstallOutput,
+  MarketplaceBotListingSchema,
   MessageBlock,
   MessageRole,
   ProductEventType,
@@ -571,6 +577,74 @@ export const voiceSetSpeechModelInputView = procedureInput(appContract.voice.set
 export const voicePrepareInputView = procedureInput(appContract.voice.prepare);
 export const voicePrepareOutputView = procedureOutput(appContract.voice.prepare);
 
+// ── M14: the bot market surface ──
+
+/** botMarketplace/catalog input: consumed whole (the client sends {} today). */
+export const marketplaceCatalogInputView = MarketplaceBotCatalogInput;
+
+/** botMarketplace/get input: consumed whole ({slug}). */
+export const marketplaceGetInputView = MarketplaceBotGetInput;
+
+/** A market list row: the fields the market screen renders (the Added mark is botId). */
+export const marketplaceCatalogEntryView = MarketplaceBotCatalogEntrySchema.pick({
+  slug: true,
+  name: true,
+  tagline: true,
+  category: true,
+  version: true,
+  botId: true,
+});
+
+/** A listing as the detail page reads it: the copy it renders, the Adds rows it lists, the
+ *  author line, plus the reader's own install (botId, installedVersion). */
+export const marketplaceListingView = MarketplaceBotListingSchema.pick({
+  listing: true,
+  botId: true,
+  installedVersion: true,
+}).extend({
+  listing: MarketplaceBotListingSchema.shape.listing
+    .pick({
+      id: true,
+      version: true,
+      name: true,
+      category: true,
+      tagline: true,
+      description: true,
+      sample: true,
+      outcomes: true,
+      versionNote: true,
+      skills: true,
+      routines: true,
+      author: true,
+      license: true,
+    })
+    .extend({
+      skills: zod.array(
+        MarketplaceBotListingSchema.shape.listing.shape.skills.element.pick({
+          name: true,
+          description: true,
+        }),
+      ),
+      routines: zod.array(
+        MarketplaceBotListingSchema.shape.listing.shape.routines.element.pick({ name: true }),
+      ),
+      author: MarketplaceBotListingSchema.shape.listing.shape.author.pick({ name: true }),
+    }),
+});
+
+/** botMarketplace/install input: what the page sends ({slug, version}); the optional name stays
+ *  off (the server takes the listing's name, as Web does). */
+export const marketplaceInstallInputView = MarketplaceBotInstallInput.pick({
+  slug: true,
+  version: true,
+});
+
+/** botMarketplace/install output: the bot made (or returned) and whether this call created it. */
+export const marketplaceInstallOutputView = MarketplaceBotInstallOutput.pick({
+  bot: true,
+  created: true,
+}).extend({ bot: MarketplaceBotInstallOutput.shape.bot.pick({ id: true, name: true }) });
+
 /** Every snapshot the layer-1 test pins, keyed by the file name under snapshots/. */
 export const snapshotViews: Record<string, z.ZodType> = {
   health: healthView,
@@ -672,4 +746,11 @@ export const snapshotViews: Record<string, z.ZodType> = {
   "model-connect-output": modelConnectOutputView,
   "model-probe-input": modelProbeInputView,
   "model-probe-output": modelProbeOutputView,
+  // M14 market surface
+  "marketplace-catalog-input": marketplaceCatalogInputView,
+  "marketplace-catalog": marketplaceCatalogEntryView,
+  "marketplace-get-input": marketplaceGetInputView,
+  "marketplace-listing": marketplaceListingView,
+  "marketplace-install-input": marketplaceInstallInputView,
+  "marketplace-install-output": marketplaceInstallOutputView,
 };

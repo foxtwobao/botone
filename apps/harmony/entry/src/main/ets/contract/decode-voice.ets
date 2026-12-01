@@ -2,7 +2,7 @@
 // one by one with runtime type guards. A decoder answers null when a consumed field is missing or
 // mistyped; the rest of the row is ignored (forward compatible). The layer-1 snapshots pin these
 // views to the real contract schemas (voice-*.json).
-import { asRecord, readBoolean, readString } from './decode';
+import { asRecord, readBoolean, readOptionalText, readString } from './decode';
 
 /** A voice connection the server offers (voice/catalog). */
 export interface VoiceCatalogView {
@@ -68,16 +68,6 @@ export interface VoicePrepareView {
 function readFlag(record: Record<string, Object>, key: string): boolean | undefined {
   const value = record[key];
   return typeof value === 'boolean' ? value as boolean : undefined;
-}
-
-/** An optional text, as a catalog entry's sign-in or a credential's model connection: absent or
- * null reads as none (null); a value of another type fails the row (undefined). */
-function readOptionalText(record: Record<string, Object>, key: string): string | null | undefined {
-  const value = record[key];
-  if (value === undefined || value === null) {
-    return null;
-  }
-  return typeof value === 'string' ? value as string : undefined;
 }
 
 /** A catalog entry's model connections: absent or null reads as none; a value of another shape

@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "botId": {
+      "type": ["string", "null"]
+    },
+    "category": {
+      "enum": ["personal", "engineering", "sales", "operations"],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "slug": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "type": "string"
+    },
+    "tagline": {
+      "type": "string"
+    },
+    "version": {
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "type": "integer"
+    }
+  },
+  "required": ["slug", "name", "tagline", "category", "version", "botId"],
+  "type": "object"
+}

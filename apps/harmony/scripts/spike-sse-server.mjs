@@ -15,6 +15,7 @@ import {
 import * as auth from "./auth-fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
+import { handleMarketControl, handleMarketRpc, resetMarketFixture } from "./market-fixture.mjs";
 import { handleModelsControl, handleModelsRpc, resetModelsFixture } from "./model-fixture.mjs";
 import {
   handleOutboxControl,
@@ -867,6 +868,7 @@ createServer((req, res) => {
       threadRefusals = 0;
       threadStall = null;
       resetModelsFixture(ME);
+      resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
       resetConsent();
@@ -893,6 +895,7 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleMarketControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
     if (handleVoiceControl(req, res, body)) return;
     if (handleGroupsControl(req, res, body)) return;
@@ -906,6 +909,7 @@ createServer((req, res) => {
     if (req.url.startsWith("/rpc/threads/")) return handleThreadRpc(req, res, body);
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
     if (handleModelsRpc(req, res, body, ME)) return;
+    if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);
     if (req.url.startsWith("/api/auth/")) return auth.handleAuth(req, res, body);
     if (req.url.startsWith("/sse")) {

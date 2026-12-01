@@ -286,9 +286,9 @@ struct MarkdownNode {
   }
 }
 
-/** A bot text block: its markdown tree. */
+/** A bot text block: its markdown tree. (Exported for the market listing's sample, M14.) */
 @ComponentV2
-struct MarkdownText {
+export struct MarkdownText {
   @Param text: string = '';
   @Param color: string = '';
   @Local tree: MdNode | null = null;
