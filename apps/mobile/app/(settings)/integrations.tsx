@@ -515,7 +515,10 @@ export default function Integrations() {
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
                 <BotMarketIcon size={LOGO_SIZE} />
-                <Text style={[styles.title, styles.grow]}>{t`Bot market`}</Text>
+                <View style={styles.grow}>
+                  <Text style={styles.title}>{t`Get a bot`}</Text>
+                  <Text style={styles.secondary}>{t`Browse the market and add a bot`}</Text>
+                </View>
                 <Chevron />
               </Pressable>
             ) : null}
