@@ -14,6 +14,11 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      runner:
+        description: Runner for a manual mirror
+        type: choice
+        default: hosted
+        options: [hosted, self-hosted]
       tag:
         description: Published GitHub client release tag
         required: true
@@ -25,7 +30,7 @@ permissions:
 jobs:
   mirror:
     if: github.repository == 'foxtwobao/botone'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runner == 'self-hosted' && '["self-hosted","ubuntu-24.04"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 90
     concurrency:
       group: botone-gitcode-${{ inputs.tag }}
