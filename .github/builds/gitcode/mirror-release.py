@@ -123,17 +123,24 @@ def upload(tag, token, asset, file):
     name = asset["name"]
     with file.open("rb") as stream:
         verify(stream, asset)
-        stream.seek(0)
-        target = gitcode_json(f"/{tag}/upload_url", token, query={"file_name": name})
-        url = urlsplit(target["url"])
-        if url.scheme != "https" or url.username or url.password:
-            raise RuntimeError("GitCode did not return a secure upload URL.")
-        headers = {**target["headers"], "Content-Length": str(asset["size"])}
-        try:
-            with request(target["url"], method="PUT", data=stream, headers=headers):
-                pass
-        except HTTPError as error:
-            raise RuntimeError(f"Upload of {name} failed (HTTP {error.code}).") from None
+    target = gitcode_json(f"/{tag}/upload_url", token, query={"file_name": name})
+    url = urlsplit(target["url"])
+    if url.scheme != "https" or url.username or url.password:
+        raise RuntimeError("GitCode did not return a secure upload URL.")
+    # Send the signed URL and headers over stdin so they stay out of the command line.
+    config = [f"url = {json.dumps(target['url'])}"]
+    for key, value in target["headers"].items():
+        config.append(f"header = {json.dumps(f'{key}: {value}')}")
+    result = subprocess.run(
+        [
+            "curl", "--disable", "--config", "-", "--proto", "=https", "--fail", "--silent",
+            "--output", os.devnull, "--write-out", "HTTP %{http_code}, %{size_upload} bytes sent",
+            "--connect-timeout", "30", "--max-time", "360", "--upload-file", str(file),
+        ],
+        input="\n".join(config) + "\n", text=True, capture_output=True,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Upload of {name} failed (curl {result.returncode}, {result.stdout}).")
 
 
 def download_asset(tag, asset, directory):
