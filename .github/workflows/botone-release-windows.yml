@@ -67,3 +67,11 @@ jobs:
           platform: windows
           artifact: botone-windows-release-${{ github.run_number }}
           signing: Unsigned installer. Download updates manually from this repository.
+
+  mirror:
+    needs: publish
+    uses: ./.github/workflows/botone-mirror-gitcode.yml
+    with:
+      tag: botone-windows-${{ github.run_id }}
+    secrets:
+      GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
