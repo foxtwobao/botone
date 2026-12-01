@@ -68,7 +68,7 @@ Android/iOS 的 `build_number` 可留空，默认使用该 workflow 的运行编
 
 GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同步到 GitCode。同步使用同一个 tag，并在完成后从 GitCode 匿名下载附件，核对文件大小和 GitHub 记录的 SHA-256。
 
-1. 确认 [GitCode 的 BotONE 项目](https://gitcode.com/foxtwobao/botone) 是公开、可写的普通仓库。若尚无默认分支，先从 GitHub 导入源码。用于同步的账号需要能推送 `botone-*` tag、创建 Release 和上传附件。
+1. 确认 [GitCode 的 BotONE 项目](https://gitcode.com/foxtwobao/botone) 是公开、可写的普通仓库。若尚无 `main`，创建一个初始分支即可，例如添加 README。用于同步的账号需要能推送 `botone-*` tag、创建 Release、上传附件，以及更新 `main` 中的 `latest.json`。
 2. 在 [GitCode 的访问令牌设置](https://docs.gitcode.com/docs/help/home/user_center/security_management/user_pat/) 生成有项目写权限的个人访问令牌。
 3. 在 [GitHub Actions 设置](https://github.com/foxtwobao/botone/settings/secrets/actions) 创建 Repository secret `GITCODE_TOKEN`，并在 Variables 页创建 `GITCODE_USERNAME`，填令牌所属的 GitCode 用户名。
 
@@ -78,7 +78,7 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 
 Android 和 macOS 发包默认仍使用自托管 runner。它们离线时，手动运行发包流程并选 `runner: hosted` 可继续打包。
 
-GitCode 安装包通过完整校验后，发布任务才更新 GitCode `updates` 分支根目录的 [latest.json](https://api.gitcode.com/api/v5/repos/foxtwobao/botone/raw/latest.json?ref=updates)。三端共用这份 JSON，各自读取 `android`、`macos`、`windows` 字段。发布单个平台时，其他平台的版本和下载地址会保留。只有带更新元数据的构建能推进清单。
+GitCode 安装包通过完整校验后，发布任务才更新 GitCode `main` 分支根目录的 [latest.json](https://api.gitcode.com/api/v5/repos/foxtwobao/botone/raw/latest.json?ref=main)。三端共用这份 JSON，各自读取 `android`、`macos`、`windows` 字段。发布单个平台时，其他平台的版本和下载地址会保留。发布任务只提交 `latest.json`，独立于 GitHub 源码。只有带更新元数据的构建能推进清单。
 
 - **Android**：启动及回到前台时检查新版，按实际 APK 的 `versionCode` 比较。用户确认后下载 APK，再由系统确认安装。更新必须沿用安装包的包名和签名证书。
 - **macOS**：客户端使用已签名、公证的通用 ZIP 更新。单架构构建也读取通用频道，只有通用版发包能推进清单。发布时可填写 `version`，新版本必须高于已发布的更新版本。

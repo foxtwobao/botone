@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 MANIFEST_FILE = "latest.json"
-MANIFEST_BRANCH = "refs/heads/updates"
+MANIFEST_BRANCH = "refs/heads/main"
 TARGET_SUFFIX = {"android": ".apk", "macos": ".zip", "windows": ".exe"}
 SEMVER = re.compile(r"(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})")
 
@@ -101,33 +101,35 @@ def publish_feed(platform, feed, remote, git_env):
 
         git("init", "--quiet")
         for attempt in range(4):
-            parent = remote_head()
+            if remote_head() is None:
+                raise RuntimeError("GitCode main must exist before publishing an update.")
+            git("fetch", "--depth=1", "--no-tags", remote, MANIFEST_BRANCH)
+            parent = git("rev-parse", "FETCH_HEAD").decode()
             manifest = {}
-            if parent:
-                git("fetch", "--no-tags", remote, MANIFEST_BRANCH)
-                parent = git("rev-parse", "FETCH_HEAD").decode()
+            if git("ls-tree", parent, "--", MANIFEST_FILE):
                 manifest = json.loads(git("show", f"{parent}:{MANIFEST_FILE}"))
-                current = manifest.get(platform)
-                if current is not None:
-                    current_version = update_version(platform, current)
-                    if current_version > version or current == feed:
-                        return
-                    if current_version == version:
-                        raise RuntimeError("This update version is already published. Use a higher version.")
+            current = manifest.get(platform)
+            if current is not None:
+                current_version = update_version(platform, current)
+                if current_version > version or current == feed:
+                    return
+                if current_version == version:
+                    raise RuntimeError("This update version is already published. Use a higher version.")
             manifest[platform] = feed
             content = json.dumps(manifest, indent=2, sort_keys=True).encode() + b"\n"
             blob = git("hash-object", "-w", "--stdin", data=content)
-            tree = git("mktree", data=b"100644 blob " + blob + b"\t" + MANIFEST_FILE.encode() + b"\n")
+            git("read-tree", parent)
+            git("update-index", "--add", "--cacheinfo", f"100644,{blob.decode()},{MANIFEST_FILE}")
+            tree = git("write-tree")
             git("var", "GIT_AUTHOR_IDENT")
             git("var", "GIT_COMMITTER_IDENT")
-            parents = ("-p", parent) if parent else ()
-            commit = git("commit-tree", tree.decode(), *parents, "-m", f"Publish {platform} update")
+            commit = git("commit-tree", tree.decode(), "-p", parent, "-m", f"Publish {platform} update")
             try:
                 git("push", remote, f"{commit.decode()}:{MANIFEST_BRANCH}")
             except subprocess.CalledProcessError:
                 # Another completed release can have advanced the shared file in the meantime.
                 if attempt == 3 or remote_head() == parent:
-                    raise
+                    raise RuntimeError("Could not publish latest.json to GitCode main. Check branch access or retry.") from None
             else:
                 print(f"Published {platform} in {MANIFEST_FILE}.", flush=True)
                 return
