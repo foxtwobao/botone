@@ -516,7 +516,13 @@ app.whenReady().then(async () => {
     async () => {
       const module = await import("electron-updater");
       const updater = (module.default ?? module).autoUpdater;
-      if (verifiesWindowsUpdates) updater.disableDifferentialDownload = true;
+      const { configureClientManifestFeed } = await import("./updates/client-manifest-provider.js");
+      await configureClientManifestFeed(
+        updater,
+        app.getAppPath(),
+        process.platform,
+        (url, signal) => net.fetch(url, { signal, cache: "no-store" }),
+      );
       return updater as unknown as ElectronAutoUpdater;
     },
     undefined,

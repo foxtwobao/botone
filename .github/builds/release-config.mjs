@@ -100,7 +100,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     );
     if (platform === "android") {
       const app = result.expo;
-      app.extra.androidUpdateUrl = clientUpdateUrl("android", "android.json");
+      app.extra.androidUpdateUrl = clientUpdateUrl;
       app.android.permissions = [
         ...(app.android.permissions ?? []),
         "android.permission.REQUEST_INSTALL_PACKAGES",

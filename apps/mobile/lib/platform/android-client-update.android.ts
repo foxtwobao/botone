@@ -1,30 +1,25 @@
 import { t } from "@lingui/core/macro";
+import type { AndroidClientUpdate } from "@rakazo/contracts/client-update-manifest";
+import { clientUpdateManifest } from "@rakazo/contracts/client-update-manifest";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { Directory, File, Paths } from "expo-file-system";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { Alert, AppState, ToastAndroid } from "react-native";
-import { z } from "zod";
 
 const UPDATE_CHECK_INTERVAL = 60 * 60_000;
 const UPDATE_CHECK_TIMEOUT = 10_000;
 const UPDATE_DOWNLOAD_TIMEOUT = 5 * 60_000;
 
-const manifest = z.object({
-  versionCode: z.number().int().positive().max(2_100_000_000),
-  size: z.number().int().positive().max(1_000_000_000),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
-  url: z.url({ protocol: /^https$/ }),
-});
+const androidManifest = clientUpdateManifest.pick({ android: true });
 
-type AndroidUpdate = z.infer<typeof manifest>;
 type Installer = {
   checkPermission(): Promise<boolean>;
   install(versionCode: number, size: number, sha256: string): Promise<void>;
 };
 
-async function install(update: AndroidUpdate, installer: Installer) {
+async function install(update: AndroidClientUpdate, installer: Installer) {
   const directory = new Directory(Paths.cache, "client-updates");
   directory.create({ idempotent: true });
   const file = new File(directory, "update.apk");
@@ -71,8 +66,9 @@ export function watchAndroidClientUpdates(): () => void {
     const response = await fetch(url, { signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT) });
     if (response.status === 404) return;
     if (!response.ok) throw new Error(`Update check failed (HTTP ${response.status}).`);
-    const update = manifest.parse(await response.json());
+    const { android: update } = androidManifest.parse(await response.json());
     if (
+      !update ||
       closed ||
       AppState.currentState !== "active" ||
       update.versionCode <= Math.max(installed, lastOffered)

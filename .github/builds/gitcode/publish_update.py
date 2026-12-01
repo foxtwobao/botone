@@ -9,7 +9,8 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-FEED_FILES = {"android": "android.json", "macos": "latest-mac.yml", "windows": "latest.yml"}
+MANIFEST_FILE = "latest.json"
+MANIFEST_BRANCH = "refs/heads/updates"
 TARGET_SUFFIX = {"android": ".apk", "macos": ".zip", "windows": ".exe"}
 SEMVER = re.compile(r"(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})")
 
@@ -69,7 +70,9 @@ def build_feed(platform, tag, metadata, installers):
         raise RuntimeError("The stable macOS feed requires a universal ZIP.")
     feed = {
         "version": version,
-        "files": [{"url": url, "size": asset["size"], "sha512": base64.b64encode(sha512).decode()}],
+        "url": url,
+        "size": asset["size"],
+        "sha512": base64.b64encode(sha512).decode(),
     }
     if platform == "windows":
         feed["botoneSignature"] = windows_signature(version, sha512.hex())
@@ -77,8 +80,6 @@ def build_feed(platform, tag, metadata, installers):
 
 
 def publish_feed(platform, feed, remote, git_env):
-    filename = FEED_FILES[platform]
-    ref = f"refs/heads/updates-{platform}"
     version = update_version(platform, feed)
     env = dict(
         git_env,
@@ -94,21 +95,39 @@ def publish_feed(platform, feed, remote, git_env):
                 cwd=directory, env=env, input=data, stderr=subprocess.DEVNULL,
             ).strip()
 
+        def remote_head():
+            output = git("ls-remote", "--heads", remote, MANIFEST_BRANCH)
+            return output.split()[0].decode() if output else None
+
         git("init", "--quiet")
-        exists = git("ls-remote", "--heads", remote, ref)
-        if exists:
-            git("fetch", "--no-tags", remote, ref)
-            current = json.loads(git("show", f"FETCH_HEAD:{filename}"))
-            current_version = update_version(platform, current)
-            if current_version > version or current == feed:
+        for attempt in range(4):
+            parent = remote_head()
+            manifest = {}
+            if parent:
+                git("fetch", "--no-tags", remote, MANIFEST_BRANCH)
+                parent = git("rev-parse", "FETCH_HEAD").decode()
+                manifest = json.loads(git("show", f"{parent}:{MANIFEST_FILE}"))
+                current = manifest.get(platform)
+                if current is not None:
+                    current_version = update_version(platform, current)
+                    if current_version > version or current == feed:
+                        return
+                    if current_version == version:
+                        raise RuntimeError("This update version is already published. Use a higher version.")
+            manifest[platform] = feed
+            content = json.dumps(manifest, indent=2, sort_keys=True).encode() + b"\n"
+            blob = git("hash-object", "-w", "--stdin", data=content)
+            tree = git("mktree", data=b"100644 blob " + blob + b"\t" + MANIFEST_FILE.encode() + b"\n")
+            git("var", "GIT_AUTHOR_IDENT")
+            git("var", "GIT_COMMITTER_IDENT")
+            parents = ("-p", parent) if parent else ()
+            commit = git("commit-tree", tree.decode(), *parents, "-m", f"Publish {platform} update")
+            try:
+                git("push", remote, f"{commit.decode()}:{MANIFEST_BRANCH}")
+            except subprocess.CalledProcessError:
+                # Another completed release can have advanced the shared file in the meantime.
+                if attempt == 3 or remote_head() == parent:
+                    raise
+            else:
+                print(f"Published {platform} in {MANIFEST_FILE}.", flush=True)
                 return
-            if current_version == version:
-                raise RuntimeError("This update version is already published. Use a higher version.")
-        blob = git("hash-object", "-w", "--stdin", data=json.dumps(feed, indent=2).encode() + b"\n")
-        tree = git("mktree", data=b"100644 blob " + blob + b"\t" + filename.encode() + b"\n")
-        git("var", "GIT_AUTHOR_IDENT")
-        git("var", "GIT_COMMITTER_IDENT")
-        parents = ("-p", "FETCH_HEAD") if exists else ()
-        commit = git("commit-tree", tree.decode(), *parents, "-m", f"Publish {platform} update")
-        git("push", remote, f"{commit.decode()}:{ref}")
-        print(f"Published {platform} update feed.", flush=True)

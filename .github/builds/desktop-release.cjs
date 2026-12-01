@@ -25,9 +25,10 @@ module.exports = {
     productName: "BotONE",
     defaultServerUrl: releaseServer(process.env.EXPO_PUBLIC_API_URL),
     startAtDefaultServer: true,
+    ...(platform ? { clientUpdateManifestUrl: clientUpdateUrl } : {}),
   },
   // Independent downloads must never inherit the upstream automatic update channel.
-  publish: platform ? { provider: "generic", url: clientUpdateUrl(platform) } : null,
+  publish: platform ? { provider: "generic", url: clientUpdateUrl } : null,
   extraResources: [...build.extraResources, ...windowsVerification],
   forceCodeSigning: true,
   mac: {
