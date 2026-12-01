@@ -12,6 +12,10 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from "@rakazo/ui-web";
 import { ArrowLeft } from "lucide-react";
@@ -20,7 +24,7 @@ import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
-import type { ListingForm } from "./admin-bot-form";
+import type { ListingBase, ListingForm } from "./admin-bot-form";
 import {
   BOT_CATEGORIES,
   copyFromBot,
@@ -29,6 +33,7 @@ import {
   newListing,
   parseListing,
 } from "./admin-bot-form";
+import { AdminBotJsonView } from "./admin-bot-json-view";
 import { AdminBotListingPreview } from "./admin-bot-listing-preview";
 import { AdminBotSourcePicker, NameTile, SourceCounts } from "./admin-bot-source-picker";
 
@@ -161,10 +166,12 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const [initial] = useState(() => (row ? listingFields(row.listing) : newListing()));
   const [initialJson] = useState(() => JSON.stringify(initial.form));
   const [form, setForm] = useState<ListingForm>(initial.form);
+  const [base, setBase] = useState<ListingBase>(initial.base);
   const [fallbackId] = useState(() => `bot-${crypto.randomUUID().slice(0, 8)}`);
   const [source, setSource] = useState<MarketplaceBotSource | null>(null);
   const [nameEdited, setNameEdited] = useState(Boolean(row));
   const [step, setStep] = useState<"edit" | "preview">("edit");
+  const [view, setView] = useState<"form" | "json">("form");
   const [tried, setTried] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const [copiedOpen, setCopiedOpen] = useState(false);
@@ -174,10 +181,7 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   // A listing made before a failed publish is changed, not made again, when saved once more.
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 
-  const parsed = useMemo(
-    () => parseListing(form, initial.base, fallbackId),
-    [form, initial.base, fallbackId],
-  );
+  const parsed = useMemo(() => parseListing(form, base, fallbackId), [form, base, fallbackId]);
   const issues = useMemo(
     () => (parsed.success ? new Map() : issuesByField(parsed.error.issues)),
     [parsed],
@@ -299,181 +303,211 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         </header>
 
         {step === "edit" ? (
-          <>
-            <section className="space-y-3">
-              <Heading>
-                <Trans>Source bot</Trans>
-              </Heading>
-              <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3.5">
-                {sourceName ? <NameTile name={sourceName} /> : null}
-                <div className="min-w-0 flex-1">
-                  {sourceName ? (
-                    <>
-                      <p className="truncate text-body-lg font-semibold text-foreground">
-                        {sourceName}
+          <Tabs value={view} onValueChange={(value) => setView(value as "form" | "json")}>
+            <TabsList aria-label={t`Listing views`}>
+              <TabsTrigger value="form" className="px-3">
+                <Trans>Form</Trans>
+              </TabsTrigger>
+              <TabsTrigger value="json" className="px-3">
+                <Trans>JSON</Trans>
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="form">
+              <section className="space-y-3">
+                <Heading>
+                  <Trans>Source bot</Trans>
+                </Heading>
+                <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3.5">
+                  {sourceName ? <NameTile name={sourceName} /> : null}
+                  <div className="min-w-0 flex-1">
+                    {sourceName ? (
+                      <>
+                        <p className="truncate text-body-lg font-semibold text-foreground">
+                          {sourceName}
+                        </p>
+                        <SourceCounts
+                          space={source?.spaceName}
+                          skills={form.skills.length}
+                          routines={form.routines.length}
+                        />
+                      </>
+                    ) : (
+                      <p className="text-body text-muted-foreground">
+                        <Trans>No bot chosen</Trans>
                       </p>
-                      <SourceCounts
-                        space={source?.spaceName}
-                        skills={form.skills.length}
-                        routines={form.routines.length}
-                      />
-                    </>
-                  ) : (
-                    <p className="text-body text-muted-foreground">
-                      <Trans>No bot chosen</Trans>
-                    </p>
-                  )}
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPicking(true)}
+                  >
+                    {sourceName ? <Trans>Change</Trans> : <Trans>Choose a bot</Trans>}
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
-                  {sourceName ? <Trans>Change</Trans> : <Trans>Choose a bot</Trans>}
-                </Button>
-              </div>
-            </section>
+              </section>
 
-            <section className="space-y-4">
-              <Heading>
-                <Trans>Listing</Trans>
-              </Heading>
-              <FieldGroup>
-                <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
-                  <TextField
-                    label={t`Display name`}
-                    required
-                    value={form.name}
-                    error={problem("name")}
-                    onChange={(value) => {
-                      setNameEdited(true);
-                      set("name", value);
-                    }}
-                  />
-                  <Field>
-                    <FieldLabel htmlFor={categoryId}>
-                      <Label required>
-                        <Trans>Category</Trans>
-                      </Label>
-                    </FieldLabel>
-                    <OptionSelect
-                      id={categoryId}
+              <section className="space-y-4">
+                <Heading>
+                  <Trans>Listing</Trans>
+                </Heading>
+                <FieldGroup>
+                  <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
+                    <TextField
+                      label={t`Display name`}
                       required
-                      value={form.category}
-                      options={BOT_CATEGORIES.map((value) => ({
-                        value,
-                        label: categoryLabels[value],
-                      }))}
-                      onValueChange={(value) => set("category", value)}
+                      value={form.name}
+                      error={problem("name")}
+                      onChange={(value) => {
+                        setNameEdited(true);
+                        set("name", value);
+                      }}
                     />
-                  </Field>
-                </div>
-                <TextField
-                  label={t`One-line intro`}
-                  required
-                  value={form.tagline}
-                  error={problem("tagline")}
-                  onChange={(value) => set("tagline", value)}
-                />
-                <AreaField
-                  label={t`What it does for users`}
-                  required
-                  value={form.outcomes}
-                  error={problem("outcomes")}
-                  onChange={(value) => set("outcomes", value)}
-                />
-              </FieldGroup>
-            </section>
-
-            <div className="divide-y divide-border border-y border-border">
-              <Fold
-                open={exampleOpen}
-                onOpenChange={setExampleOpen}
-                title={<Trans>Example and opening line</Trans>}
-              >
-                <FieldGroup>
-                  <AreaField
-                    label={t`Example output`}
-                    required
-                    value={form.sample}
-                    error={problem("sample")}
-                    onChange={(value) => set("sample", value)}
-                  />
-                  <AreaField
-                    label={t`First message after install`}
-                    value={form.intro}
-                    error={problem("intro")}
-                    onChange={(value) => set("intro", value)}
-                  />
-                  <TextField
-                    label={t`First question`}
-                    value={form.firstQuestion}
-                    error={problem("firstQuestion")}
-                    onChange={(value) => set("firstQuestion", value)}
-                  />
-                </FieldGroup>
-              </Fold>
-              <Fold
-                open={copiedOpen}
-                onOpenChange={setCopiedOpen}
-                title={<Trans>Copied with the template</Trans>}
-              >
-                <FieldGroup>
-                  <AreaField
-                    label={t`Instructions`}
-                    required
-                    rows={6}
-                    value={form.instructions}
-                    error={problem("instructions")}
-                    onChange={(value) => set("instructions", value)}
-                  />
-                  <TextField
-                    label={t`Apps`}
-                    value={form.apps}
-                    error={problem("apps")}
-                    placeholder="gmail, googlecalendar"
-                    onChange={(value) => set("apps", value)}
-                  />
-                  {skillChoices.length ? (
-                    <fieldset className="space-y-2">
-                      <legend className="mb-2 text-body font-semibold text-foreground">
-                        <Trans>Skills</Trans>
-                      </legend>
-                      {skillChoices.map((skill) => (
-                        <ControlLabel key={skill.name} className="font-normal text-foreground">
-                          <Checkbox
-                            checked={form.skills.some((chosen) => chosen.name === skill.name)}
-                            onCheckedChange={(checked) =>
-                              set(
-                                "skills",
-                                skillChoices.filter((choice) =>
-                                  choice.name === skill.name
-                                    ? checked
-                                    : form.skills.some((chosen) => chosen.name === choice.name),
-                                ),
-                              )
-                            }
-                          />
-                          <span className="min-w-0 break-words">{skill.name}</span>
-                        </ControlLabel>
-                      ))}
-                    </fieldset>
-                  ) : null}
-                  {form.routines.length ? (
                     <Field>
-                      <FieldLabel>
-                        <Trans>Routines</Trans>
+                      <FieldLabel htmlFor={categoryId}>
+                        <Label required>
+                          <Trans>Category</Trans>
+                        </Label>
                       </FieldLabel>
-                      <ul className="space-y-1 text-body">
-                        {form.routines.map((routine) => (
-                          <li key={routine.name} className="flex flex-wrap gap-x-3">
-                            <span>{routine.name}</span>
-                            <span className="text-muted-foreground">{schedule(routine.crons)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <OptionSelect
+                        id={categoryId}
+                        required
+                        value={form.category}
+                        options={BOT_CATEGORIES.map((value) => ({
+                          value,
+                          label: categoryLabels[value],
+                        }))}
+                        onValueChange={(value) => set("category", value)}
+                      />
                     </Field>
-                  ) : null}
+                  </div>
+                  <TextField
+                    label={t`One-line intro`}
+                    required
+                    value={form.tagline}
+                    error={problem("tagline")}
+                    onChange={(value) => set("tagline", value)}
+                  />
+                  <AreaField
+                    label={t`What it does for users`}
+                    required
+                    value={form.outcomes}
+                    error={problem("outcomes")}
+                    onChange={(value) => set("outcomes", value)}
+                  />
                 </FieldGroup>
-              </Fold>
-            </div>
-          </>
+              </section>
+
+              <div className="divide-y divide-border border-y border-border">
+                <Fold
+                  open={exampleOpen}
+                  onOpenChange={setExampleOpen}
+                  title={<Trans>Example and opening line</Trans>}
+                >
+                  <FieldGroup>
+                    <AreaField
+                      label={t`Example output`}
+                      required
+                      value={form.sample}
+                      error={problem("sample")}
+                      onChange={(value) => set("sample", value)}
+                    />
+                    <AreaField
+                      label={t`First message after install`}
+                      value={form.intro}
+                      error={problem("intro")}
+                      onChange={(value) => set("intro", value)}
+                    />
+                    <TextField
+                      label={t`First question`}
+                      value={form.firstQuestion}
+                      error={problem("firstQuestion")}
+                      onChange={(value) => set("firstQuestion", value)}
+                    />
+                  </FieldGroup>
+                </Fold>
+                <Fold
+                  open={copiedOpen}
+                  onOpenChange={setCopiedOpen}
+                  title={<Trans>Copied with the template</Trans>}
+                >
+                  <FieldGroup>
+                    <AreaField
+                      label={t`Instructions`}
+                      required
+                      rows={6}
+                      value={form.instructions}
+                      error={problem("instructions")}
+                      onChange={(value) => set("instructions", value)}
+                    />
+                    <TextField
+                      label={t`Apps`}
+                      value={form.apps}
+                      error={problem("apps")}
+                      placeholder="gmail, googlecalendar"
+                      onChange={(value) => set("apps", value)}
+                    />
+                    {skillChoices.length ? (
+                      <fieldset className="space-y-2">
+                        <legend className="mb-2 text-body font-semibold text-foreground">
+                          <Trans>Skills</Trans>
+                        </legend>
+                        {skillChoices.map((skill) => (
+                          <ControlLabel key={skill.name} className="font-normal text-foreground">
+                            <Checkbox
+                              checked={form.skills.some((chosen) => chosen.name === skill.name)}
+                              onCheckedChange={(checked) =>
+                                set(
+                                  "skills",
+                                  skillChoices.filter((choice) =>
+                                    choice.name === skill.name
+                                      ? checked
+                                      : form.skills.some((chosen) => chosen.name === choice.name),
+                                  ),
+                                )
+                              }
+                            />
+                            <span className="min-w-0 break-words">{skill.name}</span>
+                          </ControlLabel>
+                        ))}
+                      </fieldset>
+                    ) : null}
+                    {form.routines.length ? (
+                      <Field>
+                        <FieldLabel>
+                          <Trans>Routines</Trans>
+                        </FieldLabel>
+                        <ul className="space-y-1 text-body">
+                          {form.routines.map((routine) => (
+                            <li key={routine.name} className="flex flex-wrap gap-x-3">
+                              <span>{routine.name}</span>
+                              <span className="text-muted-foreground">
+                                {schedule(routine.crons)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Field>
+                    ) : null}
+                  </FieldGroup>
+                </Fold>
+              </div>
+            </TabsContent>
+            <TabsContent value="json">
+              <AdminBotJsonView
+                form={form}
+                base={base}
+                fallbackId={fallbackId}
+                onImport={(next) => {
+                  setForm(next.form);
+                  setSkillChoices(next.form.skills);
+                  if (next.base.id !== initial.base.id) setNameEdited(true);
+                  setBase(next.base);
+                }}
+              />
+            </TabsContent>
+          </Tabs>
         ) : (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">

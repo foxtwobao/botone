@@ -267,6 +267,40 @@ it("keeps a typed name when another bot is chosen", async () => {
   expect(control("Display name").value).toBe("My briefing");
 });
 
+it("carries a JSON edit into the form fields and a form edit back into JSON", async () => {
+  await open(row("draft"));
+  await click(button("JSON"));
+  const document = () => {
+    const found = scope().querySelector<HTMLTextAreaElement>('[aria-label="Listing JSON"]');
+    if (!found) throw new Error("Missing JSON view");
+    return found;
+  };
+  expect(JSON.parse(document().value)).toMatchObject({
+    id: "morning-briefing",
+    tagline: "Your weekday morning overview.",
+  });
+
+  // A paste applied in JSON fills the form fields it covers.
+  const changed = { ...listing, tagline: "From JSON.", author: { name: "Someone Else" } };
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+      document(),
+      JSON.stringify(changed, null, 2),
+    );
+    document().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("Apply JSON"));
+  await click(button("Form"));
+  await vi.waitFor(() => expect(control("One-line intro").value).toBe("From JSON."));
+
+  // Editing a field afterwards updates the JSON document again.
+  await fill("One-line intro", "Back on the form.");
+  await click(button("JSON"));
+  await vi.waitFor(() =>
+    expect(JSON.parse(document().value)).toMatchObject({ tagline: "Back on the form." }),
+  );
+});
+
 it("saves a new listing as a draft without publishing", async () => {
   await open(null);
   await fill("Display name", "Daily Digest");

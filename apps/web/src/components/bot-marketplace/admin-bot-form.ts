@@ -128,12 +128,12 @@ const words = (text: string) =>
 const optional = (text: string) => text.trim() || undefined;
 
 /**
- * The listing the form describes, checked by the schema the server enforces. A new listing's slug
- * comes from its name, or from `fallbackId` when the name has nothing a slug can keep.
+ * The listing the form describes, in the shape the schema checks. A new listing's slug comes
+ * from its name, or from `fallbackId` when the name has nothing a slug can keep.
  */
-export function parseListing(form: ListingForm, base: ListingBase, fallbackId: string) {
+export function buildListing(form: ListingForm, base: ListingBase, fallbackId: string) {
   const tagline = form.tagline.trim();
-  return MarketplaceBotSchema.safeParse({
+  return {
     id: base.id || slugFromName(form.name) || fallbackId,
     version: base.version,
     name: form.name.trim(),
@@ -155,7 +155,12 @@ export function parseListing(form: ListingForm, base: ListingBase, fallbackId: s
     versionNote: base.versionNote,
     intro: optional(form.intro),
     firstQuestion: optional(form.firstQuestion),
-  });
+  };
+}
+
+/** The listing the form describes, checked by the schema the server enforces. */
+export function parseListing(form: ListingForm, base: ListingBase, fallbackId: string) {
+  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId));
 }
 
 export type FormIssue = {
