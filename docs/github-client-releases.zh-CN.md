@@ -72,7 +72,7 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 2. 在 [GitCode 的访问令牌设置](https://docs.gitcode.com/docs/help/home/user_center/security_management/user_pat/) 生成有项目写权限的个人访问令牌。
 3. 在 [GitHub Actions 设置](https://github.com/foxtwobao/botone/settings/secrets/actions) 创建 Repository secret `GITCODE_TOKEN`，并在 Variables 页创建 `GITCODE_USERNAME`，填令牌所属的 GitCode 用户名。
 
-配置后，三个平台的新发布会自动同步。也可以在 Actions 手动运行 **Mirror BotONE release to GitCode**，填入已发布的单平台 GitHub tag，补传或重试无需重新打包。托管 runner 向 GitCode 上传缓慢时，可选 `runner: self-hosted`。已存在的同名附件会重新校验。若字节不一致，请用新的 GitHub Release 发布修正后的安装包。
+配置后，三个平台的新发布会自动同步。也可以在 Actions 手动运行 **Mirror BotONE release to GitCode**，填入已发布的单平台 GitHub tag，补传或重试无需重新打包。默认使用托管 Linux runner。传输缓慢时可改选 `hosted-macos` 或 `self-hosted`。已存在的同名附件会重新校验。若字节不一致，请用新的 GitHub Release 发布修正后的安装包。
 
 ## BotONE 应用内更新
 
