@@ -3,6 +3,11 @@ name: BotONE macOS release
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: Runner for the signed build
+        type: choice
+        default: self-hosted
+        options: [self-hosted, hosted]
       version:
         description: Desktop version for this build (major.minor.patch, empty uses the source version)
         type: string
@@ -18,7 +23,7 @@ permissions:
 jobs:
   build:
     name: Signed and notarized macOS installers
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ${{ fromJSON(inputs.runner == 'hosted' && '["macos-26"]' || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 120
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}
@@ -26,8 +31,8 @@ jobs:
       BOTONE_UPDATE_PLATFORM: macos
       BOTONE_RELEASE_VERSION: ${{ inputs.version }}
       # The self-hosted Mac reaches GitHub and nodejs.org only through its local proxy.
-      HTTPS_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
-      HTTP_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
+      HTTPS_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
+      HTTP_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
       NO_PROXY: localhost,127.0.0.1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

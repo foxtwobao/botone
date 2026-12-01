@@ -76,6 +76,8 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 
 ## BotONE 应用内更新
 
+Android 和 macOS 发包默认仍使用自托管 runner。它们离线时，手动运行发包流程并选 `runner: hosted` 可继续打包。
+
 GitCode 安装包通过完整校验后，发布任务才推进对应平台的更新清单。清单保存在 GitCode 的 `updates-android`、`updates-macos`、`updates-windows` 分支。已发布的旧版安装包也可以补传，但只有带更新元数据的构建能推进清单。
 
 - **Android**：启动及回到前台时检查新版，按实际 APK 的 `versionCode` 比较。用户确认后下载 APK，再由系统确认安装。更新必须沿用安装包的包名和签名证书。
