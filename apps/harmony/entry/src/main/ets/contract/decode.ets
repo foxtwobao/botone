@@ -172,6 +172,22 @@ export function readBoolean(record: Record<string, Object>, key: string): boolea
   return typeof value === 'boolean' ? value as boolean : null;
 }
 
+export function readNumber(record: Record<string, Object>, key: string): number | null {
+  const value = record[key];
+  return typeof value === 'number' ? value as number : null;
+}
+
+/** An optional text: absent or null reads as none (null); a value of another type fails the row
+ *  (undefined), so the decoder that calls it answers null for its row. */
+export function readOptionalText(record: Record<string, Object>, key: string): string | null
+  | undefined {
+  const value = record[key];
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return typeof value === 'string' ? value as string : undefined;
+}
+
 function readNullableString(record: Record<string, Object>, key: string): string | null | undefined {
   const value = record[key];
   if (value === null) {

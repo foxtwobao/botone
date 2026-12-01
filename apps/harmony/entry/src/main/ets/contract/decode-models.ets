@@ -3,7 +3,7 @@
 // runtime guards; a decoder answers null when a consumed field is missing or mistyped, the rest
 // of the row is ignored (forward compatible). The layer-1 snapshots pin these views to the real
 // contract schemas (model-credentials, model-credential, model-probe-output).
-import { asRecord, decodeRows, readBoolean, readString } from './decode';
+import { asRecord, decodeRows, readBoolean, readOptionalText, readString } from './decode';
 
 /** A saved connection; never carries the key. */
 export interface ModelCredentialView {
@@ -15,15 +15,6 @@ export interface ModelCredentialView {
   modelId: string | null;
   /** A compatible server's address. */
   baseUrl: string | null;
-}
-
-/** An optional text: absent or null reads as none (null); a value of another type fails the row. */
-function readOptionalText(record: Record<string, Object>, key: string): string | null | undefined {
-  const value = record[key];
-  if (value === undefined || value === null) {
-    return null;
-  }
-  return typeof value === 'string' ? value as string : undefined;
 }
 
 export function decodeModelCredential(json: Object | null): ModelCredentialView | null {

@@ -1,0 +1,94 @@
+# M14 notes — The bot market on the entry (inbox → list → detail → install)
+
+Scope (task_002, the reviewed plan): the HarmonyOS client gets the bot market — an entry in the
+inbox's "+" menu, a grouped list, a listing detail page, and install into a chat — against the
+existing contract and RPC with zero changes to `packages/contracts`, `apps/api`, web, Expo or
+Exact. Feature-map has no harmony face, so it is untouched, as agreed.
+
+**Status: shipped and verified.** Offline gates (harmony codegen, the vitest contract suite 212,
+`pnpm checks` 178) all green; both HAPs build clean; the full hypium suite passes 321/321 on the
+emulator (including the new 3-case `MarketAgainstFixtureServer`); `smoke.mjs` passes three
+consecutive runs after the market step was added; the real-backend walkthrough ran all 8 steps
+with screenshots under `docs/screenshots/m14-real-*.jpeg`.
+
+## What ships
+
+| Layer | File | What it does |
+| --- | --- | --- |
+| decode | `contract/decode-market.ets` | catalog entry, listing, listing-result and install-output views, field-by-field guards; reads `botId`/`installedVersion` as nullable-optional |
+| rules | `features/market/market-rules.ets` | pure: the contract's category order, the newer-version flag, the 412 `listing_changed` recognition, the install body `{slug, version}` |
+| list | `features/market/MarketPage.ets` | grouped list (personal / engineering / sales / operations, empty groups dropped, server order within a group), Added marks from the answer's `botId`, loading/error/empty states |
+| detail | `features/market/MarketBotPage.ets` | header, newer-version banner, description, outcomes, Open / Add bot, the sample through `MarkdownText` (same trust level as a bot message), Adds (skills; routines marked Paused) |
+| store | `stores/market-store.ets` | catalog + listing reads through the QueryCache, `start()`/`stop()` on roster signals and foreground, request-id guards |
+| entry | `features/inbox/InboxPage.ets` | the "+" menu's second item `Get a bot` (harmony-strings, no catalog msgid); the "+" accessible label is the catalog's `Add` msgid |
+| routing | `pages/Index.ets`, `features/chat/thread-route.ets` | `market` and `marketBot` destinations; `slug?: string` on `ThreadRoute`; install lands the chat via `stack.clear()` + push (the share-target shape) |
+| refactor | `contract/decode.ets`, `decode-models.ets`, `decode-voice.ets` | `readOptionalText` hoisted to the shared decode module (was duplicated in two files) |
+| fixture | `scripts/market-fixture.mjs` | catalog/get/install routes plus `/__marketControl` (`failReads`, `bump`); install records into the roster; mounted by `spike-sse-server.mjs` |
+| tests | `contract/decode-market.test.ts`, `contract/snapshots/marketplace-*.json` (6), `ohosTest Market.test.ets`, `scripts/contract-manifest.ts`, `smoke.mjs` | 7 vitest cases pinning the decoders and rules to the real contracts; 6 layer-1 snapshots with projection assertions; 3 device cases (read, install idempotent, 412 changed); a smoke pass over entry → list → detail → install → chat |
+
+## Copy and i18n (plan §8, plus the owner's ruling)
+
+The plan's 21 msgids all existed in the shared catalog, so `harmony-strings.ets` gained exactly
+one entry: `GET_A_BOT = 'Get a bot'` — the owner ruled mid-flight that the "+" menu's second item
+says "Get a bot" (the action, not the destination) while the list and detail pages keep the
+catalog's `Bot market` msgid. Under zh-CN the catalog translations that exist today render
+(个人, 已添加, 打开, 已暂停, 添加, 返回, 重试, 将添加); the other thirteen render in English
+until the translation workflow picks them up — walked through on the device (zh screenshots).
+`smoke.mjs` matches the English-only `Get a bot`.
+
+## Two bugs found by the real-backend walkthrough (both fixed)
+
+1. **The install's navigation silently did nothing.** `onSaved` read the handoff ids from
+   `marketStore.listing.botId`, but nothing re-reads the listing before `onSaved` runs, so the
+   page still saw `botId: null` and returned early — the install landed but the user stayed on
+   the detail page. The fix reads the ids from the install answer itself (`decodeMarketInstallOutput`
+   in `save`), which is the only fresh source at that point.
+2. **After a `listing_changed` refusal the retry kept failing with 412.** The page's `@Builder`
+   passes `marketStore.listing` as a snapshot parameter, and the button's `onTap` sent the
+   version from that stale snapshot even after the re-read updated the store — the install kept
+   sending the version the server had moved past. The fix reads the live store value in `onTap`.
+
+## Known gaps (deliberate, plan §14)
+
+- Installed bots' routines stay paused and their apps stay disconnected; the HarmonyOS client
+  cannot turn them on yet — the detail page marks routines Paused and the intro's placeholder
+  block renders as the one-line "This content is not supported on this device yet." Turn them on
+  from web or Expo for now; the follow-up PR renders `app_connect` / `import_setup` cards.
+- Install sends no roster signal server-side (upstream gap 1, untouched here): other sessions of
+  the same account learn about a new bot on their next signal, same as web and Expo today.
+- No Works-with group, no routine schedules, no search — the plan's deliberate cuts.
+
+## Verification recipe (this machine)
+
+```bash
+# gates (repo root)
+pnpm --filter @rakazo/harmony harmony:codegen
+HARMONY_UPDATE_SNAPSHOTS=1 pnpm exec vitest run apps/harmony/contract   # once, then without the flag
+pnpm exec biome check --write <changed .ts/.mjs>
+pnpm checks
+
+# build + install (apps/harmony)
+export DEVECO_CLI_CLT_PATH="$HOME/harmonyos26/command-line-tools"
+devecocli signature generate --force    # writes build-profile.json5 — restore before committing
+devecocli build clean && devecocli build && devecocli build --modules entry@ohosTest
+git checkout -- build-profile.json5
+hdc install entry/build/default/outputs/default/entry-default-signed.hap
+hdc install entry/build/default/outputs/ohosTest/entry-ohosTest-signed.hap
+
+# device tests
+node scripts/spike-sse-server.mjs 8787 &   # plus a second instance on 8788 for the full suite
+node scripts/smoke.mjs && node scripts/smoke.mjs
+hdc shell aa test -b com.botone.app -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 90000
+
+# real backend: `API_PORT=3110 pnpm dev` from the repo root with a .env (DATABASE_URL must be the
+# migration owner `rakazo:rakazo@127.0.0.1:54318/rakazo`, not the runtime role), then
+# `DATABASE_URL=<same> pnpm --filter @rakazo/api marketplace:seed --publish` (the seed script does
+# not load .env). The emulator reaches the host at 10.0.2.2. The listing_changed step bumps the
+# row AND its listing JSON version in one SQL (the server compares the JSON).
+```
+
+Emulator notes for whoever runs this next: the smoke's UI assertions are layout-driven now (the
+login form's fields are found by node, the inbox avatar is found relative to the Archived link);
+`devecocli ui layout --format json` appends a "New cli version" notice after the JSON, so
+anything parsing it must cut at the last bracket (the smoke does). A Back keypress exits the app
+when no keyboard is up — fold the keyboard only when a field holds focus.

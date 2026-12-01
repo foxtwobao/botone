@@ -1,0 +1,349 @@
+// MarketBotPage (M14): one listing, the market detail page. The install is the page's own
+// SaveController (the GroupSettingsPage shape): a stale listing answers the server's 412
+// listing_changed refusal, the page says so, resets the controller and re-reads the listing.
+// An installed listing offers Open instead of Add bot. The sample renders through the chat's
+// markdown renderer (the same trust level as a bot message; links keep the scheme sanitize and
+// open in the system browser). Deliberate cuts vs the Expo detail page: no Works with group and
+// no routine schedules; installed routines stay paused until the user turns them on elsewhere.
+import { appearance } from '../../uikit/theme';
+import { typeScale } from '../../uikit/tokens.generated';
+import { ChatAvatar } from '../../uikit/avatar';
+import { ActionButton, ErrorText } from '../../uikit/controls';
+import { t } from '../../i18n/i18n';
+import { selectedSpaceId } from '../../net/session';
+import { rosterStore } from '../../stores/roster-store';
+import { marketStore } from '../../stores/market-store';
+import { SaveController } from '../../query/save-controller';
+import type { SaveSend } from '../../query/save-controller';
+import { RpcError, errorText } from '../../net/errors';
+import { decodeMarketInstallOutput } from '../../contract/decode-market';
+import type { MarketSkillView, MarketRoutineView } from '../../contract/decode-market';
+import { MarkdownText } from '../chat/MessageBubble';
+import type { ThreadRoute } from '../chat/thread-route';
+import { installInput, isMarketplaceChanged, listingHasNewerVersion } from './market-rules';
+import type { MarketListingResultView } from '../../contract/decode-market';
+
+@ComponentV2
+export struct MarketBotPage {
+  @Param stack: NavPathStack = new NavPathStack();
+  @Param slug: string = '';
+  @Local changed: string = '';
+  private active: boolean = false;
+  @Local install: SaveController = new SaveController({
+    save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
+      const output = decodeMarketInstallOutput(await send('botMarketplace/install', input));
+      if (output === null) {
+        throw new RpcError('Unexpected response from the server');
+      }
+      // The install answer is the only fresh source of the bot's id: the page's listing still
+      // reads botId null, and nothing re-reads it before onSaved runs.
+      this.installedBotId = output.botId;
+      this.installedBotName = output.botName;
+    },
+    stale: ['botMarketplace/catalog', 'botMarketplace/get', 'spaces/list'],
+    onSaved: (): void => {
+      // Backed out while the install was in flight: the page is gone.
+      if (!this.active) {
+        return;
+      }
+      // Install sends no roster signal, so the inbox needs this explicit re-read before the
+      // early-return test below decides anything.
+      void rosterStore.load();
+      if (!this.active) {
+        return;
+      }
+      const botId = this.installedBotId;
+      if (botId === '') {
+        return;
+      }
+      this.openBot(botId, this.rosterTitle(botId, this.installedBotName));
+    },
+    onFailed: (error: RpcError): void => {
+      if (!this.active) {
+        return;
+      }
+      if (isMarketplaceChanged(error)) {
+        // The SaveController already wrote the server's refusal into error; this page shows
+        // its own copy, so forget it and refresh the listing the user is looking at.
+        this.install.reset();
+        this.changed = t('This bot was just updated. Check it again.');
+        void marketStore.loadListing(this.slug);
+      } else {
+        this.changed = '';
+        this.installError = errorText(error, t('Could not add the bot'));
+      }
+    },
+  });
+  /** The failure copy of the last install attempt (the changed copy lives in `changed`). */
+  @Local installError: string = '';
+  /** The install answer's bot, consumed by onSaved for the handoff to the chat. */
+  private installedBotId: string = '';
+  private installedBotName: string = '';
+
+  aboutToAppear(): void {
+    this.active = true;
+    marketStore.start();
+    void marketStore.loadListing(this.slug);
+    void marketStore.load();
+    void rosterStore.load();
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    marketStore.stop();
+  }
+
+  /** The roster's current name for an installed bot, or the listing's when the roster has none. */
+  private rosterTitle(botId: string, listingName: string): string {
+    for (const bot of rosterStore.bots) {
+      if (bot.id === botId) {
+        return bot.name;
+      }
+    }
+    return listingName;
+  }
+
+  /** Leaves the whole stack behind: back from the chat lands on the inbox. */
+  private openBot(botId: string, title: string): void {
+    const route: ThreadRoute = {
+      botId: botId,
+      groupId: '',
+      title: title,
+      spaceId: selectedSpaceId(),
+    };
+    this.stack.clear();
+    this.stack.pushPathByName('chat', route);
+  }
+
+  private installNow(listing: MarketListingResultView): void {
+    this.installError = '';
+    this.changed = '';
+    this.installedBotId = '';
+    this.installedBotName = '';
+    this.install.run(installInput(listing.listing.id, listing.listing.version));
+  }
+
+  private openInstalled(): void {
+    const listing = marketStore.listing;
+    if (listing === null || listing.botId === null) {
+      return;
+    }
+    this.openBot(listing.botId, this.rosterTitle(listing.botId, listing.listing.name));
+  }
+
+  @Builder
+  headerRow() {
+    Row({ space: 12 }) {
+      SymbolGlyph($r('sys.symbol.chevron_left'))
+        .fontSize('24vp')
+        .fontColor([appearance.tokens().foreground])
+        .padding({ left: 8, right: 8 })
+        .accessibilityText(t('Back'))
+        .onClick((): void => {
+          this.stack.pop();
+        })
+      Text(t('Bot market'))
+        .fontSize(typeScale.title.fontSize)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(appearance.tokens().foreground)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ left: 8, right: 16, top: 12, bottom: 8 })
+  }
+
+  @Builder
+  listingBody(listing: MarketListingResultView) {
+    Row({ space: 16 }) {
+      ChatAvatar({ kind: 'bot', name: listing.listing.name, color: '', diameter: 56 })
+      Column({ space: 4 }) {
+        Text(listing.listing.name)
+          .fontSize(typeScale.headline.fontSize)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(appearance.tokens().foreground)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        Text(this.categoryLabel(listing.listing.category))
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().mutedForeground)
+          .width('100%')
+        Text(`${listing.listing.authorName}, ${listing.listing.license}`)
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().mutedForeground)
+          .width('100%')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    if (listingHasNewerVersion(listing.installedVersion, listing.listing.version)) {
+      Column({ space: 4 }) {
+        Text(t('A newer version of this bot is available.'))
+          .fontSize(typeScale.body.fontSize)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(appearance.tokens().foreground)
+          .width('100%')
+        if (listing.listing.versionNote !== null) {
+          Text(listing.listing.versionNote)
+            .fontSize(typeScale.secondary.fontSize)
+            .fontColor(appearance.tokens().mutedForeground)
+            .width('100%')
+        }
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor(appearance.tokens().card)
+      .borderRadius(12)
+    }
+    Text(listing.listing.description)
+      .fontSize(typeScale.body.fontSize)
+      .fontColor(appearance.tokens().foreground)
+      .width('100%')
+    Column({ space: 8 }) {
+      Text(t('What you get'))
+        .fontSize(typeScale.secondary.fontSize)
+        .fontColor(appearance.tokens().mutedForeground)
+        .width('100%')
+      ForEach(listing.listing.outcomes, (outcome: string): void => {
+        Text(outcome)
+          .fontSize(typeScale.body.fontSize)
+          .fontColor(appearance.tokens().foreground)
+          .width('100%')
+      }, (outcome: string): string => outcome)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    ErrorText({ message: this.changed })
+    ErrorText({ message: this.installError })
+    ActionButton({
+      label: listing.botId !== null ? t('Open') : t('Add bot'),
+      busy: this.install.pending,
+      onTap: (): void => {
+        // The live store value, not the builder's snapshot: after a listing_changed re-read the
+        // label's condition may not have re-run, and the install must send the shown version.
+        const current = marketStore.listing;
+        if (current !== null && current.botId !== null) {
+          this.openInstalled();
+        } else if (current !== null) {
+          this.installNow(current);
+        }
+      },
+    })
+    Column({ space: 8 }) {
+      MarkdownText({ text: listing.listing.sample, color: appearance.tokens().foreground })
+      Text(t('Demo data, not your real content.'))
+        .fontSize(typeScale.caption.fontSize)
+        .fontColor(appearance.tokens().mutedForeground)
+        .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(16)
+    .backgroundColor(appearance.tokens().card)
+    .borderRadius(12)
+    if (listing.listing.skills.length > 0 || listing.listing.routines.length > 0) {
+      Column({ space: 8 }) {
+        Text(t('Adds'))
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().mutedForeground)
+          .width('100%')
+        ForEach(listing.listing.skills, (skill: MarketSkillView): void => {
+          Column({ space: 2 }) {
+            Text(skill.name)
+              .fontSize(typeScale.body.fontSize)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(appearance.tokens().foreground)
+              .width('100%')
+            Text(skill.description)
+              .fontSize(typeScale.secondary.fontSize)
+              .fontColor(appearance.tokens().mutedForeground)
+              .width('100%')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+        }, (skill: MarketSkillView): string => `skill:${skill.name}`)
+        ForEach(listing.listing.routines, (routine: MarketRoutineView): void => {
+          Row({ space: 8 }) {
+            Text(routine.name)
+              .fontSize(typeScale.body.fontSize)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(appearance.tokens().foreground)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+            Text(t('Paused'))
+              .fontSize(typeScale.secondary.fontSize)
+              .fontColor(appearance.tokens().mutedForeground)
+          }
+          .width('100%')
+        }, (routine: MarketRoutineView): string => `routine:${routine.name}`)
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+    }
+  }
+
+  private categoryLabel(category: string): string {
+    if (category === 'personal') {
+      return t('Personal');
+    }
+    if (category === 'engineering') {
+      return t('Engineering');
+    }
+    if (category === 'sales') {
+      return t('Sales');
+    }
+    return t('Operations');
+  }
+
+  build() {
+    NavDestination() {
+      Column() {
+        this.headerRow()
+        if (marketStore.listingLoading && marketStore.listing === null) {
+          Row() {
+            LoadingProgress()
+              .width(28)
+              .height(28)
+              .color(appearance.tokens().foreground)
+          }
+          .width('100%')
+          .padding(30)
+          .justifyContent(FlexAlign.Center)
+        } else if (marketStore.listingError && marketStore.listing === null) {
+          Column({ space: 16 }) {
+            ErrorText({ message: marketStore.listingError })
+            ActionButton({
+              label: t('Retry'),
+              kind: 'secondary',
+              onTap: (): void => {
+                void marketStore.loadListing(this.slug);
+              },
+            })
+          }
+          .width('100%')
+          .padding(20)
+        } else if (marketStore.listing !== null) {
+          Scroll() {
+            Column({ space: 16 }) {
+              this.listingBody(marketStore.listing)
+            }
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 8, bottom: 24 })
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .scrollBar(BarState.Off)
+          .align(Alignment.Top)
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(appearance.tokens().background)
+    }
+    .hideTitleBar(true)
+  }
+}

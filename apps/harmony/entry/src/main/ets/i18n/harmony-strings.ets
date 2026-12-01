@@ -29,3 +29,7 @@ export function consentTitle(name: string): string {
 
 /** The T3 placeholder for a block this device cannot render (design §6.4; no catalog msgid yet). */
 export const UNSUPPORTED_BLOCK = 'This content is not supported on this device yet.';
+
+/** The inbox + menu's market entry (the action beats the destination's name; the market pages
+ * themselves keep the catalog's Bot market msgid). No catalog msgid yet. */
+export const GET_A_BOT = 'Get a bot';

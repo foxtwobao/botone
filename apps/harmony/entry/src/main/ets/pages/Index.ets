@@ -18,6 +18,8 @@ import { NewGroupPage } from '../features/groups/NewGroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { ModelsPage } from '../features/models/ModelsPage';
 import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
+import { MarketPage } from '../features/market/MarketPage';
+import { MarketBotPage } from '../features/market/MarketBotPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
 import { incomingShare } from '../stores/incoming-share-store';
 
@@ -50,6 +52,10 @@ struct Index {
       ModelConnectionPage({ stack: this.stack })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
+    } else if (name === 'market') {
+      MarketPage({ stack: this.stack })
+    } else if (name === 'marketBot') {
+      MarketBotPage({ stack: this.stack, slug: route.slug ?? '' })
     } else if (name === 'groupSettings') {
       GroupSettingsPage({ stack: this.stack, groupId: route.groupId })
     } else if (name === 'chat') {

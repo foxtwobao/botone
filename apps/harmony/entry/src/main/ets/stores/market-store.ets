@@ -1,0 +1,181 @@
+// MarketStore (M14): the market's two reads (catalog, listing) plus the current listing a detail
+// visit holds. It reads through the QueryCache like the roster does, and re-reads on a roster
+// signal or on returning to the foreground — the catalog's Added marks come from the roster the
+// server folds into each answer (botId), so a roster change can move them. The last rows stay
+// painted while a read is in flight or has failed.
+import { rpc } from '../net/rpc';
+import type { RpcContext } from '../net/rpc';
+import { RpcError, errorText } from '../net/errors';
+import { decodeMarketCatalog, decodeMarketListingResult } from '../contract/decode-market';
+import type { MarketCatalogEntryView, MarketListingResultView } from '../contract/decode-market';
+import { queryCache } from '../query/query-cache';
+import { selectedSpaceId, subscribeSpaceSelection } from '../net/session';
+import { subscribeRoster } from '../realtime/roster';
+import { foreground } from '../realtime/foreground';
+
+const EMPTY_INPUT: Record<string, Object> = {};
+
+@ObservedV2
+export class MarketStore {
+  @Trace entries: MarketCatalogEntryView[] = [];
+  @Trace loading: boolean = false;
+  @Trace error: string = '';
+  @Trace loaded: boolean = false;
+  /** The listing the detail page is showing, keyed by the slug it asked for. */
+  @Trace listingSlug: string = '';
+  @Trace listing: MarketListingResultView | null = null;
+  @Trace listingLoading: boolean = false;
+  @Trace listingError: string = '';
+  private requestId: number = 0;
+  private listingRequestId: number = 0;
+  private unlisten: (() => void) | null = null;
+
+  /** Wires the signal + foreground catch-up once; the market pages start and stop it. */
+  start(): void {
+    if (this.unlisten !== null) {
+      return;
+    }
+    const offSpace = subscribeSpaceSelection((): void => {
+      this.reset();
+    });
+    const offRoster = subscribeRoster((): void => {
+      void this.load();
+      void this.reloadListing();
+    });
+    const offForeground = foreground.subscribe((isForeground: boolean): void => {
+      if (isForeground) {
+        void this.load();
+        void this.reloadListing();
+      }
+    });
+    this.unlisten = (): void => {
+      offSpace();
+      offRoster();
+      offForeground();
+    };
+  }
+
+  stop(): void {
+    this.unlisten?.();
+    this.unlisten = null;
+  }
+
+  reset(): void {
+    this.requestId += 1;
+    this.listingRequestId += 1;
+    this.entries = [];
+    this.error = '';
+    this.loaded = false;
+    this.loading = false;
+    this.listingSlug = '';
+    this.listing = null;
+    this.listingError = '';
+    this.listingLoading = false;
+  }
+
+  /** Whether the catalog says the user already has this listing's bot. */
+  installedBotId(slug: string): string | null {
+    for (const entry of this.entries) {
+      if (entry.slug === slug) {
+        return entry.botId;
+      }
+    }
+    return null;
+  }
+
+  async load(): Promise<void> {
+    // Phase 1 is single-Space: no selected Space means no session to read for.
+    if (!selectedSpaceId()) {
+      return;
+    }
+    const requestId = ++this.requestId;
+    this.loading = true;
+    this.error = '';
+    // Paint what we last saw before the network answers.
+    const cached = queryCache.peek('botMarketplace/catalog', EMPTY_INPUT);
+    if (cached !== null) {
+      const catalog = decodeMarketCatalog(cached);
+      if (catalog !== null) {
+        this.entries = catalog;
+      }
+    }
+    try {
+      const value = await queryCache.read('botMarketplace/catalog', EMPTY_INPUT,
+        (context: RpcContext): Promise<Object> =>
+          rpc('botMarketplace/catalog', EMPTY_INPUT, { context: context }));
+      if (requestId !== this.requestId || value === null) {
+        return;
+      }
+      const catalog = decodeMarketCatalog(value);
+      if (catalog === null) {
+        throw new RpcError('Unexpected response from the server');
+      }
+      this.entries = catalog;
+      this.loaded = true;
+    } catch (err) {
+      if (requestId !== this.requestId) {
+        return;
+      }
+      const error = err instanceof RpcError ? err as RpcError : null;
+      // A 401 already cleared the session; the session listener owns the screen now.
+      if (error !== null && error.status === 401) {
+        return;
+      }
+      this.error = errorText(error, 'Could not load the market');
+    } finally {
+      if (requestId === this.requestId) {
+        this.loading = false;
+      }
+    }
+  }
+
+  /** The catalog read's failure copy; empty while the last rows are worth showing. */
+  async loadListing(slug: string): Promise<void> {
+    if (!selectedSpaceId()) {
+      return;
+    }
+    const requestId = ++this.listingRequestId;
+    this.listingLoading = true;
+    this.listingError = '';
+    this.listingSlug = slug;
+    const input: Record<string, Object> = {};
+    input['slug'] = slug;
+    try {
+      const value = await queryCache.read('botMarketplace/get', input,
+        (context: RpcContext): Promise<Object> =>
+          rpc('botMarketplace/get', input, { context: context }));
+      if (requestId !== this.listingRequestId || value === null) {
+        return;
+      }
+      const listing = decodeMarketListingResult(value);
+      if (listing === null) {
+        throw new RpcError('Unexpected response from the server');
+      }
+      this.listing = listing;
+    } catch (err) {
+      if (requestId !== this.listingRequestId) {
+        return;
+      }
+      const error = err instanceof RpcError ? err as RpcError : null;
+      if (error !== null && error.status === 401) {
+        return;
+      }
+      // The server's own copy travels (a missing slug says "No bot has that slug.");
+      // a transport failure becomes the local copy.
+      this.listingError = errorText(error, 'Could not load the bot');
+    } finally {
+      if (requestId === this.listingRequestId) {
+        this.listingLoading = false;
+      }
+    }
+  }
+
+  /** Re-reads the listing this page is showing, after an install or a changed-listing refusal. */
+  private async reloadListing(): Promise<void> {
+    if (this.listingSlug) {
+      await this.loadListing(this.listingSlug);
+    }
+  }
+}
+
+export const marketStore: MarketStore = new MarketStore();

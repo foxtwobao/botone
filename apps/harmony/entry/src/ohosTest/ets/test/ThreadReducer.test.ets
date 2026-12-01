@@ -388,32 +388,30 @@ export default function threadReducerTest() {
       let current = snapshotOf(JSON.parse(`{"threadId":"thread-1","botId":"bot-1","cursor":0,`
         + `"olderCursor":null,"messages":[],"run":null,"activeRuns":[]}`));
       const progress = (seq: number, delta: string): ThreadEvent => {
-        const event: ThreadEvent = { type: 'thread.progress', seq: seq, createdAt: T0 };
-        event.runId = 'run-1';
         const payload: Record<string, Object> = {};
         payload['delta'] = delta;
-        event.payload = payload;
+        const event: ThreadEvent = { type: 'thread.progress', seq: seq, createdAt: T0,
+          payload: payload };
+        event.runId = 'run-1';
         return event;
       };
       current = reduceThreadSnapshot(current!, progress(1, 'Working…'));
       expect(current!.messages.length).assertEqual(1);
+      const receiptPayload: Record<string, Object> = {};
+      receiptPayload['messageId'] = 'msg-r';
+      receiptPayload['seq'] = 8;
+      receiptPayload['role'] = 'bot';
       const receipt: ThreadEvent = {
-        type: 'thread.message.created', seq: 2, createdAt: T0,
+        type: 'thread.message.created', seq: 2, createdAt: T0, payload: receiptPayload,
       };
       receipt.runId = 'run-1';
       receipt.id = 'evt-2';
-      const payload: Record<string, Object> = {};
-      payload['messageId'] = 'msg-r';
-      payload['seq'] = 8;
-      payload['role'] = 'bot';
       const receiptBlock: Record<string, Object> = {};
       receiptBlock['kind'] = 'feedback_receipt';
       receiptBlock['reportId'] = 'rep-1';
       receiptBlock['reportKind'] = 'bug';
       receiptBlock['description'] = 'Broken';
-      const receiptBlocks: Object[] = [receiptBlock];
-      payload['blocks'] = receiptBlocks;
-      receipt.payload = payload;
+      receiptPayload['blocks'] = [receiptBlock] as Object[];
       current = reduceThreadSnapshot(current!, receipt);
       // The receipt message is saved and the live reply stays in the transcript.
       expect(current!.messages.length).assertEqual(2);

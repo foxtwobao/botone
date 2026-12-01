@@ -12,6 +12,7 @@ import { formatRowTime } from '../../i18n/dates';
 import { ListSource } from '../../uikit/list-source';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
+import { GET_A_BOT } from '../../i18n/harmony-strings';
 import { app } from '../../app/app-state';
 import { selectedSpaceId } from '../../net/session';
 import { spaceStore } from '../../stores/space-store';
@@ -223,6 +224,11 @@ export struct InboxPage {
         .onClick((): void => {
           this.stack.pushPathByName('newGroup', null);
         })
+      MenuItem({ content: GET_A_BOT })
+        .contentFontColor(appearance.tokens().foreground)
+        .onClick((): void => {
+          this.stack.pushPathByName('market', null);
+        })
     }
   }
 
@@ -275,7 +281,7 @@ export struct InboxPage {
           .fontSize(24)
           .fontColor(appearance.tokens().foreground)
           .padding({ left: 8, right: 8 })
-          .accessibilityText(t('New group chat'))
+          .accessibilityText(t('Add'))
           .bindMenu(this.newGroupMenu)
         Text(t('Archived'))
           .fontSize(typeScale.secondary.fontSize)
