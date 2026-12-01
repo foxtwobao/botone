@@ -271,4 +271,24 @@ describe("harmony market rules", () => {
     // No listing at all.
     expect(rules.listingForSlug(null, "", "topic-watch")).toBeNull();
   });
+
+  it("decides the install tap from the same gates the page renders", () => {
+    // MarketBotPage's onTap replays installTapDecision on its already slug-gated listing; these
+    // pin the three outcomes so a device test and the page cannot drift apart on when a
+    // refused version may be sent.
+    const listing = (botId: string | null) =>
+      ({
+        listing: { id: "topic-watch", version: 2, name: "Topic Watch" },
+        botId,
+        installedVersion: null,
+      }) as unknown as Parameters<typeof rules.installTapDecision>[0];
+    // A fresh uninstalled listing sends.
+    expect(rules.installTapDecision(listing(null), false)).toBe("send");
+    // A refused version is blocked past the disabled state, even with rows on screen.
+    expect(rules.installTapDecision(listing(null), true)).toBe("blocked");
+    // An installed listing opens instead of sending.
+    expect(rules.installTapDecision(listing("market-topic-watch"), false)).toBe("open");
+    // No listing this page may act on.
+    expect(rules.installTapDecision(null, false)).toBe("blocked");
+  });
 });

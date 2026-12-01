@@ -66,6 +66,21 @@ duplicate a catalog msgid, and no market page may pass a harmony-strings constan
   the same account learn about a new bot on their next signal, same as web and Expo today.
 - No Works-with group, no routine schedules, no search — the plan's deliberate cuts.
 
+## Device-test coverage boundary (the hypium headless facility)
+
+The `MarketAgainstFixtureServer` cases run headless on the emulator and cannot drive ArkUI
+components: no real button renders, no `disabled` state is observed, and no Retry control is
+tapped. What the 412 case (`a_refused_version_stays_un_submittable_until_a_read_confirms_a_fresh_one`)
+actually covers is the page's own logic one layer below the UI: the install runs in a
+`SaveController` built exactly like `MarketBotPage`'s (same save body and decoder, same
+`onFailed` handler), and every "tap" goes through `market-rules.installTapDecision`, the pure
+gate the page's `onTap` also runs, so a refused version cannot pass it. The fixture server's
+`/__state.streams` count confirms the server accepted the roster stream in the hold-release case,
+not just that the client-side stream object exists. What only the manual walkthrough (and
+`smoke.mjs`, layout-driven) covers: the button actually disabling while `listingLoading ||
+listingStale`, the Retry control rendering and its `onTap` firing, and the changed/error copy
+appearing on screen.
+
 ## Verification recipe (this machine)
 
 ```bash

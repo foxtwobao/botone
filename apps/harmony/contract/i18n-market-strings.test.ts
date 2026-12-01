@@ -74,7 +74,8 @@ describe("harmony market i18n split", () => {
 
   // The split's call-site half: a page that slipped a constant back into t() would still pass
   // the three cases above (they only read the constants and the catalog), so this scans the
-  // market pages' source text for `t(<CONSTANT>` combinations.
+  // market pages' source text for `t(<CONSTANT>` combinations. Comments are stripped first so
+  // a mentioned constant cannot look like a call.
   it("keeps no market page passing a harmony-strings constant through t()", () => {
     const pagesDir = path.join(appRoot, "entry/src/main/ets/features/market");
     const pagePaths: string[] = [];
@@ -84,12 +85,24 @@ describe("harmony market i18n split", () => {
       }
     }
     expect(pagePaths.length > 0, "the market pages moved — repoint this scan").toBe(true);
+    // Near-approximation: `//` and `/* */` are removed while string literals are kept, so a
+    // `//` inside a string literal ends the rest of that line's scan (a false negative, never a
+    // false positive). Upgrading to a real tokenizer only pays off if a page ever quotes `//`.
+    const stripComments = (source: string): string =>
+      source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "");
+    // Self-check on the stripper and the call pattern, so the scan's two failure directions are
+    // both guarded: a comment must not look like a call, and a spaced call must still be caught.
+    const callOf = (constantName: string): RegExp =>
+      new RegExp(`\\bt\\s*\\(\\s*${constantName}\\b`);
+    expect(stripComments("t('x') // t(MARKET_BOT)\n/* t(MARKET_BOT) */ t('y')")).not.toMatch(
+      callOf("MARKET_BOT"),
+    );
+    expect("return t (MARKET_BOT);").toMatch(callOf("MARKET_BOT"));
     for (const constantName of MARKET_STRINGS) {
       for (const pagePath of pagePaths) {
-        const source = readFileSync(pagePath, "utf8");
-        const call = new RegExp(`\\bt\\(\\s*${constantName}\\b`);
+        const source = stripComments(readFileSync(pagePath, "utf8"));
         expect(
-          call.test(source),
+          callOf(constantName).test(source),
           `${path.relative(appRoot, pagePath)} passes ${constantName} through t()`,
         ).toBe(false);
       }

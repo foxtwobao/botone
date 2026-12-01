@@ -56,3 +56,20 @@ export function installInput(slug: string, version: number): Record<string, Obje
   body['version'] = version;
   return body;
 }
+
+/** What the detail page's install tap does with its gate inputs — the same decision the
+ *  ActionButton's disabled state and onTap make, extracted so tests replay the page's own
+ *  path instead of bare RPC calls. `current` is the page's already slug-gated listing
+ *  (listingForSlug); a refused version (listingStale) is never sent again. */
+export type InstallTapDecision = 'send' | 'open' | 'blocked';
+
+export function installTapDecision(current: MarketListingResultView | null,
+  listingStale: boolean): InstallTapDecision {
+  if (current === null) {
+    return 'blocked';
+  }
+  if (current.botId !== null) {
+    return 'open';
+  }
+  return listingStale ? 'blocked' : 'send';
+}

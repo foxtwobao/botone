@@ -31,8 +31,8 @@ import { decodeMarketInstallOutput } from '../../contract/decode-market';
 import type { MarketSkillView, MarketRoutineView } from '../../contract/decode-market';
 import { MarkdownText } from '../chat/MessageBubble';
 import type { ThreadRoute } from '../chat/thread-route';
-import { installInput, isMarketplaceChanged, listingForSlug, listingHasNewerVersion }
-  from './market-rules';
+import { installInput, installTapDecision, isMarketplaceChanged, listingForSlug,
+  listingHasNewerVersion } from './market-rules';
 import type { MarketListingResultView } from '../../contract/decode-market';
 
 @ComponentV2
@@ -266,12 +266,13 @@ export struct MarketBotPage {
         // The live store value, not the builder's snapshot: after a listing_changed re-read the
         // label's condition may not have re-run, and the install must send the shown version.
         const current = this.currentListing();
-        if (current !== null && current.botId !== null) {
+        // The refusal gate again, past the disabled state: a version the server has refused
+        // once is never sent again until a read confirms a fresh one (installTapDecision).
+        const decision = installTapDecision(current, marketStore.listingStale);
+        if (decision === 'open') {
           this.openInstalled();
-        } else if (current !== null && !marketStore.listingStale) {
-          // The refusal gate again, past the disabled state: a version the server has refused
-          // once is never sent again until a read confirms a fresh one.
-          this.installNow(current);
+        } else if (decision === 'send') {
+          this.installNow(current!);
         }
       },
     })
