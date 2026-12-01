@@ -3,6 +3,10 @@ name: Mirror BotONE release to GitCode
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner for this mirror
+        type: string
+        default: hosted
       tag:
         description: Published GitHub client release tag
         required: true
@@ -14,6 +18,11 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      runner:
+        description: Runner for a manual mirror
+        type: choice
+        default: hosted
+        options: [hosted, hosted-macos, self-hosted]
       tag:
         description: Published GitHub client release tag
         required: true
@@ -25,7 +34,8 @@ permissions:
 jobs:
   mirror:
     if: github.repository == 'foxtwobao/botone'
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ fromJSON('{"hosted":["ubuntu-24.04"],"hosted-macos":["macos-26"],"self-hosted":["self-hosted","ubuntu-24.04"]}')[inputs.runner || 'hosted'] }}
     timeout-minutes: 90
     concurrency:
       group: botone-gitcode-${{ inputs.tag }}
