@@ -79,6 +79,7 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 Android 和 macOS 发包默认仍使用自托管 runner。它们离线时，手动运行发包流程并选 `runner: hosted` 可继续打包。
 
 GitCode 安装包通过完整校验后，发布任务才更新 GitCode `main` 分支根目录的 [latest.json](https://raw.gitcode.com/foxtwobao/botone/raw/main/latest.json?preview=0)。三端共用这份 JSON，各自读取 `android`、`macos`、`windows` 字段。发布单个平台时，其他平台的版本和下载地址会保留。发布任务只提交 `latest.json`，独立于 GitHub 源码。只有带更新元数据的构建能推进清单。
+客户端遇到直读地址不可用时，会尝试通过 GitCode API 读取同一份清单。
 
 - **Android**：启动及回到前台时检查新版，按实际 APK 的 `versionCode` 比较。用户确认后下载 APK，再由系统确认安装。更新必须沿用安装包的包名和签名证书。
 - **macOS**：客户端使用已签名、公证的通用 ZIP 更新。单架构构建也读取通用频道，只有通用版发包能推进清单。发布时可填写 `version`，新版本必须高于已发布的更新版本。

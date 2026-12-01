@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { clientUpdateManifest } from "@rakazo/contracts/client-update-manifest";
+import {
+  clientUpdateManifest,
+  fetchClientUpdateManifest,
+} from "@rakazo/contracts/client-update-manifest";
 import type { AppUpdater, UpdateInfo } from "electron-updater";
 import { Provider } from "electron-updater";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
@@ -40,11 +43,15 @@ export async function configureClientManifestFeed(
   fetchManifest: (url: string, signal: AbortSignal) => Promise<Response>,
 ) {
   if (platform !== "darwin" && platform !== "win32") return;
-  const { clientUpdateManifestUrl } = JSON.parse(
+  const { clientUpdateManifestUrl, clientUpdateManifestFallbackUrl } = JSON.parse(
     await readFile(path.join(appPath, "package.json"), "utf8"),
-  ) as { clientUpdateManifestUrl?: unknown };
+  ) as { clientUpdateManifestUrl?: unknown; clientUpdateManifestFallbackUrl?: unknown };
   if (typeof clientUpdateManifestUrl !== "string") return;
   const url = clientUpdateManifestUrl;
+  const fallbackUrl =
+    typeof clientUpdateManifestFallbackUrl === "string"
+      ? clientUpdateManifestFallbackUrl
+      : undefined;
   const key = platform === "darwin" ? "macos" : "windows";
   class ClientManifestProvider extends Provider<UpdateInfo> {
     constructor(_options: unknown, _updater: AppUpdater, runtimeOptions: ProviderRuntimeOptions) {
@@ -52,11 +59,11 @@ export async function configureClientManifestFeed(
     }
 
     async getLatestVersion() {
-      const response = await fetchManifest(url, AbortSignal.timeout(15_000));
-      if (!response.ok && response.status !== 404) {
-        throw new Error(`Could not check for updates (HTTP ${response.status}).`);
-      }
-      const manifest: unknown = response.status === 404 ? {} : await response.json();
+      const manifest = await fetchClientUpdateManifest(
+        (source) => fetchManifest(source, AbortSignal.timeout(15_000)),
+        url,
+        fallbackUrl,
+      );
       return readDesktopUpdate(manifest, key, updater.currentVersion.format());
     }
 

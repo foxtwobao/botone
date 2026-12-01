@@ -1,6 +1,9 @@
 import { t } from "@lingui/core/macro";
 import type { AndroidClientUpdate } from "@rakazo/contracts/client-update-manifest";
-import { clientUpdateManifest } from "@rakazo/contracts/client-update-manifest";
+import {
+  clientUpdateManifest,
+  fetchClientUpdateManifest,
+} from "@rakazo/contracts/client-update-manifest";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -39,6 +42,8 @@ async function install(update: AndroidClientUpdate, installer: Installer) {
 export function watchAndroidClientUpdates(): () => void {
   const url = Constants.expoConfig?.extra?.androidUpdateUrl;
   if (typeof url !== "string") return () => {};
+  const configuredFallback = Constants.expoConfig?.extra?.androidUpdateFallbackUrl;
+  const fallbackUrl = typeof configuredFallback === "string" ? configuredFallback : undefined;
   const installer = requireOptionalNativeModule<Installer>("RakazoClientUpdate");
   const installed = Number(Application.nativeBuildVersion);
   if (!installer || !Number.isSafeInteger(installed) || installed <= 0) return () => {};
@@ -63,10 +68,12 @@ export function watchAndroidClientUpdates(): () => void {
     )
       return;
     lastCheck = Date.now();
-    const response = await fetch(url, { signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT) });
-    if (response.status === 404) return;
-    if (!response.ok) throw new Error(`Update check failed (HTTP ${response.status}).`);
-    const { android: update } = androidManifest.parse(await response.json());
+    const manifest = await fetchClientUpdateManifest(
+      (source) => fetch(source, { signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT) }),
+      url,
+      fallbackUrl,
+    );
+    const { android: update } = androidManifest.parse(manifest);
     if (
       !update ||
       closed ||

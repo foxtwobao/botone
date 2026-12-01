@@ -2,7 +2,11 @@
 const { build, version } = require("../../apps/desktop/package.json");
 const { releaseIdentifier, releaseServer } = require("./release-config.mjs");
 
-const { clientUpdateUrl, desktopReleaseVersion } = require("./client-update-config.mjs");
+const {
+  clientUpdateFallbackUrl,
+  clientUpdateUrl,
+  desktopReleaseVersion,
+} = require("./client-update-config.mjs");
 const platform = process.env.BOTONE_UPDATE_PLATFORM;
 const windowsVerification =
   platform === "windows"
@@ -25,7 +29,12 @@ module.exports = {
     productName: "BotONE",
     defaultServerUrl: releaseServer(process.env.EXPO_PUBLIC_API_URL),
     startAtDefaultServer: true,
-    ...(platform ? { clientUpdateManifestUrl: clientUpdateUrl } : {}),
+    ...(platform
+      ? {
+          clientUpdateManifestUrl: clientUpdateUrl,
+          clientUpdateManifestFallbackUrl: clientUpdateFallbackUrl,
+        }
+      : {}),
   },
   // Independent downloads must never inherit the upstream automatic update channel.
   publish: platform ? { provider: "generic", url: clientUpdateUrl } : null,
