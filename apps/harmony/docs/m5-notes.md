@@ -266,9 +266,12 @@ cannot get from the screen alone:
 | `You` / `Bot` | 你 / Bot | reply line | the author when the parent is the signed-in member, or a bot the roster does not name |
 
 Each appears only on the surface it belongs to (menu, sheet, code block, reply line), so none is
-persistent chrome. `i18n/harmony-strings.ets` is unchanged: its five existing strings (the SSO
-notice, `AI_CONSENT_REQUIRED`, `consentSummary`, `consentTitle`, `UNSUPPORTED_BLOCK`) are what they
-were; the unsupported-block placeholder reuses `UNSUPPORTED_BLOCK`. `Reply` stays in the shared
+persistent chrome. The consent strings have since moved to the shared catalog (the #75 fix, after
+M7): `consentSummary` and
+`consentTitle` are gone, and the dialog reads `Send data to {name}?` plus the three per-use
+one-liners through `t()`. `i18n/harmony-strings.ets` keeps the strings no catalog entry covers yet
+(the SSO notice, `AI_CONSENT_REQUIRED`, `UNSUPPORTED_BLOCK`); the unsupported-block placeholder
+reuses `UNSUPPORTED_BLOCK`. `Reply` stays in the shared
 catalog for M6; nothing passes it to `t()` in this milestone now.
 
 ## Verification

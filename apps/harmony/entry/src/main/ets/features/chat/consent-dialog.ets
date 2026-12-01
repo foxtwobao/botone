@@ -8,7 +8,6 @@ import type { AiRecipient } from '../../net/consent';
 import { consentBody } from '../../net/consent';
 import { setConsentPrompt } from '../../net/consent';
 import { t } from '../../i18n/i18n';
-import { consentTitle } from '../../i18n/harmony-strings';
 import { app } from '../../app/app-state';
 import { appearance } from '../../uikit/theme';
 
@@ -53,8 +52,10 @@ function askOnce(recipient: AiRecipient, privacyUrl: string | undefined): Promis
       };
       buttons.unshift(link);
     }
+    const title: Record<string, string> = {};
+    title['name'] = recipient.name;
     AlertDialog.show({
-      title: consentTitle(recipient.name),
+      title: t('Send data to {name}?', title),
       message: consentBody(recipient),
       autoCancel: true,
       alignment: DialogAlignment.Center,
