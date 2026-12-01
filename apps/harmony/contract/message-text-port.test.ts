@@ -258,6 +258,23 @@ describe("harmony message-text port", () => {
       "@所有人",
       "@all",
       "@ALL",
+      // The issue's case: a bare domain followed by a paren and a mention.
+      "x.com/a(@所有人",
+      // Core's own no-mention-in-address cases (group-mentions.test.ts).
+      "https://example.test/@all",
+      "https://example.test/你好@all",
+      "看 www.example.test/文档@所有人 吧",
+      "看 x.com/你好@all",
+      "github.com/文档@所有人",
+      "dev+@all",
+      "张三@all.com",
+      "@@all",
+      "C:\\Users\\@all",
+      "C:\\Users\\@all\\docs",
+      "run `@all` here",
+      "```\nping @所有人\n```",
+      "cc:@all",
+      "`x` @所有人 `y`",
     ];
     for (const text of TEXTS) {
       check(
@@ -294,6 +311,74 @@ describe("harmony message-text port", () => {
       port.everyoneWords(MEMBER_NAMES),
     );
     check("everyoneWords-empty", "empty", core.everyoneWords([]), port.everyoneWords([]));
+
+    // A seeded, deterministic sweep over strings that mix bare domains, schemed URLs, CJK names,
+    // everyone words, code spans and labels: any residual disagreement between core's mention
+    // scan and the port replays here with its exact input.
+    const MENTION_ALPHABET = [
+      "a",
+      "b",
+      "x.com",
+      "example.test",
+      "www.",
+      "https://",
+      "http://",
+      "xn--p1ai",
+      "com",
+      "dev",
+      "/",
+      "@",
+      "@all",
+      "@所有人",
+      "@Writer",
+      "王五",
+      "文档",
+      "，",
+      "。",
+      "(",
+      ")",
+      "[",
+      "]",
+      "[docs]",
+      "(https://x.com/a)",
+      "`",
+      "``",
+      "~~~",
+      "\n",
+      " ",
+      ".",
+      "-",
+      "_",
+      "1",
+      ":",
+      "\\",
+      "C:",
+      "npm i",
+    ];
+    let mentionSeed = 0xa1101c5;
+    const mentionNext = (bound: number): number => {
+      mentionSeed = (Math.imul(mentionSeed, 1664525) + 1013904223) >>> 0;
+      return mentionSeed % bound;
+    };
+    for (let round = 0; round < 3_000; round += 1) {
+      let text = "";
+      const length = 1 + mentionNext(12);
+      for (let piece = 0; piece < length; piece += 1) {
+        text += MENTION_ALPHABET[mentionNext(MENTION_ALPHABET.length)];
+      }
+      check(
+        "mentionSpans-seeded",
+        text,
+        core.mentionSpans(text, MEMBER_NAMES, ["all", "所有人", "everyone"]),
+        port.mentionSpans(text, MEMBER_NAMES, ["all", "所有人", "everyone"]),
+      );
+      check(
+        "groupMentionNames-seeded",
+        text,
+        core.groupMentionNames(text, MEMBER_NAMES),
+        port.groupMentionNames(text, MEMBER_NAMES),
+      );
+    }
 
     // userMentionTargets / userTextRuns (splitMentionText over the link parts)
     const MEMBERS = [
