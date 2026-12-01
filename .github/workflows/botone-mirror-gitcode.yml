@@ -3,6 +3,10 @@ name: Mirror BotONE release to GitCode
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner for this mirror
+        type: string
+        default: hosted
       tag:
         description: Published GitHub client release tag
         required: true

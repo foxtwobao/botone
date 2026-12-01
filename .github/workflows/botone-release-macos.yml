@@ -114,6 +114,7 @@ jobs:
     needs: publish
     uses: ./.github/workflows/botone-mirror-gitcode.yml
     with:
+      runner: hosted-macos
       tag: botone-macos-${{ github.run_id }}
     secrets:
       GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
