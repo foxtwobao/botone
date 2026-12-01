@@ -94,6 +94,7 @@ import {
 import { useNotificationResponses } from "../lib/notifications/open-notification";
 import { invalidateWatchChat } from "../lib/notifications/watch-chat";
 import { startWorkActivities } from "../lib/notifications/work-activity";
+import { watchAndroidClientUpdates } from "../lib/platform/android-client-update";
 import { subscribeAppState } from "../lib/platform/app-foreground";
 import { setMobileMonitoringScreen } from "../lib/platform/monitoring";
 import {
@@ -394,6 +395,7 @@ function LayoutContent() {
   }, [ready]);
 
   useEffect(() => watchForegroundUpdates(), []);
+  useEffect(() => watchAndroidClientUpdates(), []);
 
   useEffect(
     () =>

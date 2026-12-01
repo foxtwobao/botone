@@ -3,6 +3,9 @@ name: BotONE macOS release
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: Desktop version for this build (major.minor.patch, empty uses the source version)
+        type: string
       arch:
         description: macOS architecture target
         type: choice
@@ -20,6 +23,8 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}
       BOTONE_DESKTOP_APP_ID: ${{ vars.BOTONE_DESKTOP_APP_ID }}
+      BOTONE_UPDATE_PLATFORM: macos
+      BOTONE_RELEASE_VERSION: ${{ inputs.version }}
       # The self-hosted Mac reaches GitHub and nodejs.org only through its local proxy.
       HTTPS_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
       HTTP_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
@@ -49,6 +54,10 @@ jobs:
           node -e 'require("node:fs").writeFileSync(process.env.APPLE_API_KEY, Buffer.from(process.env.APP_STORE_CONNECT_API_KEY_BASE64, "base64"), { mode: 0o600 })'
           pnpm --filter @rakazo/desktop exec electron-builder \
             --config ../../.github/builds/desktop-release.cjs --mac --${{ inputs.arch || 'universal' }} --publish never
+          if [[ "${{ inputs.arch || 'universal' }}" == universal ]]; then
+            version="${BOTONE_RELEASE_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}"
+            node .github/builds/client-update-config.mjs macos apps/desktop/out/botone-update.json "$version"
+          fi
       - name: Verify signature, notarization, and packaged server
         run: |
           set -euo pipefail
@@ -62,7 +71,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           xcrun stapler validate "$app"
           spctl --assess --type execute "$app"
-          test ! -e "$app/Contents/Resources/app-update.yml"
+          test -s "$app/Contents/Resources/app-update.yml"
           node .github/builds/verify-desktop-server.mjs "$app/Contents/Resources/app.asar"
       - name: Retain macOS installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -71,6 +80,7 @@ jobs:
           path: |
             apps/desktop/out/*.dmg
             apps/desktop/out/*.zip
+            apps/desktop/out/botone-update.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -93,7 +103,7 @@ jobs:
         with:
           platform: macos
           artifact: botone-macos-release-${{ github.run_number }}-${{ inputs.arch || 'universal' }}
-          signing: Developer ID signed and notarized. Download updates manually from this repository.
+          signing: Developer ID signed and notarized.
 
   mirror:
     needs: publish

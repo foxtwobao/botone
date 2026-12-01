@@ -58,13 +58,19 @@ jobs:
         run: |
           set -euo pipefail
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$signer" verify apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          apk="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          "$signer" verify "$apk"
+          code=$("${signer%/*}/aapt2" dump badging "$apk" | sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          test "$code" = "$BUILD_NUMBER"
+          node .github/builds/client-update-config.mjs android \
+            "${apk%/*}/botone-update.json" "$code"
       - name: Retain Android packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: botone-android-release-${{ github.run_number }}
           path: |
             apps/mobile/android/app/build/outputs/apk/release/*.apk
+            apps/mobile/android/app/build/outputs/apk/release/botone-update.json
             apps/mobile/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7

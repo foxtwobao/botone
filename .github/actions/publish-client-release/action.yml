@@ -26,7 +26,7 @@ runs:
         SOURCE_SHA: ${{ github.sha }}
       run: |
         set -euo pipefail
-        mapfile -d '' files < <(find client-downloads -type f \( -name '*.apk' -o -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \) -print0)
+        mapfile -d '' files < <(find client-downloads -type f \( -name '*.apk' -o -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name 'botone-update.json' \) -print0)
         (( ${#files[@]} > 0 ))
         tag="botone-$CLIENT_PLATFORM-$GITHUB_RUN_ID"
         notes="$RUNNER_TEMP/client-release-notes.md"

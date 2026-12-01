@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+        android:name="com.rakazo.clientupdate.UpdateFileProvider"
+        android:authorities="${applicationId}.clientupdates"
+        android:exported="false"
+        android:grantUriPermissions="true">
+      <meta-data
+          android:name="android.support.FILE_PROVIDER_PATHS"
+          android:resource="@xml/client_update_paths" />
+    </provider>
+  </application>
+</manifest>

@@ -279,6 +279,7 @@ export interface ElectronAutoUpdater {
 export interface DownloadedUpdate {
   version: string;
   downloadedFile: string;
+  signature?: string;
 }
 
 /** Rejects to keep a downloaded update from ever installing. */
@@ -434,6 +435,12 @@ export class DesktopUpdateController {
             ++this.verificationAttempt,
             version,
             downloadedFileFrom(payload),
+            payload &&
+              typeof payload === "object" &&
+              "botoneSignature" in payload &&
+              typeof payload.botoneSignature === "string"
+              ? payload.botoneSignature
+              : undefined,
           );
         });
         updater.on("error", (error) => {
@@ -452,10 +459,15 @@ export class DesktopUpdateController {
     return loading;
   }
 
-  private async verified(attempt: number, version: string, downloadedFile: string | null) {
+  private async verified(
+    attempt: number,
+    version: string,
+    downloadedFile: string | null,
+    signature: string | undefined,
+  ) {
     try {
       if (downloadedFile === null) throw new Error("The downloaded update signature has no file.");
-      await this.verifyDownload?.({ version, downloadedFile });
+      await this.verifyDownload?.({ version, downloadedFile, ...(signature ? { signature } : {}) });
       if (attempt === this.verificationAttempt) this.push({ type: "downloaded", version });
     } catch (error) {
       if (attempt === this.verificationAttempt)

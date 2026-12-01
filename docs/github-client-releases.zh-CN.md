@@ -73,3 +73,13 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 3. 在 [GitHub Actions 设置](https://github.com/foxtwobao/botone/settings/secrets/actions) 创建 Repository secret `GITCODE_TOKEN`，并在 Variables 页创建 `GITCODE_USERNAME`，填令牌所属的 GitCode 用户名。
 
 配置后，三个平台的新发布会自动同步。也可以在 Actions 手动运行 **Mirror BotONE release to GitCode**，填入已发布的单平台 GitHub tag，补传或重试无需重新打包。已存在的同名附件会重新校验。若字节不一致，请用新的 GitHub Release 发布修正后的安装包。
+
+## BotONE 应用内更新
+
+GitCode 安装包通过完整校验后，发布任务才推进对应平台的更新清单。清单保存在 GitCode 的 `updates-android`、`updates-macos`、`updates-windows` 分支。已发布的旧版安装包也可以补传，但只有带更新元数据的构建能推进清单。
+
+- **Android**：启动及回到前台时检查新版，按实际 APK 的 `versionCode` 比较。用户确认后下载 APK，再由系统确认安装。更新必须沿用安装包的包名和签名证书。
+- **macOS**：客户端使用已签名、公证的通用 ZIP 更新。单架构构建也读取通用频道，只有通用版发包能推进清单。发布时可填写 `version`，新版本必须高于已发布的更新版本。
+- **Windows**：在应用内下载并验证更新包签名。发布任务用 Actions Secret `BOTONE_WINDOWS_UPDATE_SIGNING_KEY` 签名，应用用内置公钥核验。这个签名供 BotONE 更新器验证，Windows 系统仍可能提示未知发布者。发布时可填写递增的 `version`。
+
+启用前用发行构建连续验证两个递增版本。已有用户需手动覆盖安装一次带更新源的构建。Windows 更新私钥应保留在发布环境中，并在轮换前先把新公钥随受旧公钥信任的版本发给用户。
