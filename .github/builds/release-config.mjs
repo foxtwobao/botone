@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/noUndeclaredEnvVars: CI packaging runs directly, outside Turbo.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { clientUpdateUrl } from "./client-update-config.mjs";
+import { clientUpdateFallbackUrl, clientUpdateUrl } from "./client-update-config.mjs";
 
 export function releaseIdentifier(value) {
   if (!value || !/^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+$/.test(value)) {
@@ -101,6 +101,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (platform === "android") {
       const app = result.expo;
       app.extra.androidUpdateUrl = clientUpdateUrl;
+      app.extra.androidUpdateFallbackUrl = clientUpdateFallbackUrl;
       app.android.permissions = [
         ...(app.android.permissions ?? []),
         "android.permission.REQUEST_INSTALL_PACKAGES",

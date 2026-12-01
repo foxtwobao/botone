@@ -26,3 +26,27 @@ export const clientUpdateManifest = z.object({
 });
 
 export type AndroidClientUpdate = z.infer<typeof androidUpdate>;
+
+export async function fetchClientUpdateManifest(
+  fetchManifest: (url: string) => Promise<Response>,
+  url: string,
+  fallbackUrl?: string,
+): Promise<unknown> {
+  const read = async (source: string, allowMissing: boolean): Promise<unknown> => {
+    const response = await fetchManifest(source);
+    if (allowMissing && response.status === 404) return {};
+    if (!response.ok) {
+      throw Object.assign(new Error(`Update check failed (HTTP ${response.status}).`), {
+        statusCode: response.status,
+      });
+    }
+    return response.json();
+  };
+
+  try {
+    return await read(url, !fallbackUrl);
+  } catch (error) {
+    if (!fallbackUrl) throw error;
+    return read(fallbackUrl, true);
+  }
+}
