@@ -543,6 +543,14 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "bot-marketplace",
+        name: "Browse and add bots from the market",
+        web: ["overlay:market"],
+        mobile: ["(settings)/market/index", "(settings)/market/detail"],
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "agent-import",
         name: "Import an agent from elsewhere",
         web: ["overlay:import"],
