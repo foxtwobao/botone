@@ -1,7 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { writeSaved } from "@rakazo/core/query";
-import { useFocusEffect } from "expo-router";
+import { Redirect, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, ScrollView, StyleSheet } from "react-native";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../components/settings/settings-group";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { errorText } from "../../lib/api/user-error";
+import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
@@ -21,7 +22,7 @@ import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
 export const WALLET_POLL_MS = 3_000;
 
 /** Connects the wallet the user's bots spend from. */
-export default function WalletSettings() {
+function WalletSettings() {
   const { t } = useLingui();
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
@@ -136,3 +137,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   compactContent: { paddingHorizontal: 8 },
 });
+
+/** Store builds sell nothing in the app, so a link here goes home instead. */
+export default function WalletSettingsRoute() {
+  return IN_APP_PAYMENTS ? <WalletSettings /> : <Redirect href="/" />;
+}

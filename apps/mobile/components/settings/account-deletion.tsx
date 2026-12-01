@@ -21,7 +21,7 @@ import {
   fetchAccountSecurity,
   requestAccountDeletionCode,
 } from "../../lib/auth/api-auth";
-import { replaceWithSignIn } from "../../lib/auth/auth-routing";
+import { explicitSignInRoute, replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { forgetSignedIn } from "../../lib/auth/returning-user";
 import { continueWithSso } from "../../lib/auth/sso";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -143,7 +143,7 @@ export function useAccountDeletion({
       }
       setOpen(false);
       await forgetSignedIn();
-      replaceWithSignIn("/sign-in");
+      replaceWithSignIn(explicitSignInRoute);
     } catch (err) {
       setError(errorText(err, t`Could not delete account`));
     } finally {

@@ -125,7 +125,10 @@ vi.mock("../../lib/native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
-vi.mock("../../lib/auth/auth-routing", () => ({ replaceWithSignIn: vi.fn() }));
+vi.mock("../../lib/auth/auth-routing", () => ({
+  explicitSignInRoute: { pathname: "/sign-in", params: { mode: "in" } },
+  replaceWithSignIn: vi.fn(),
+}));
 vi.mock("../../lib/account/delete-account-prompt", () => ({
   promptAccountDeletion: vi.fn(() => false),
 }));
@@ -226,7 +229,10 @@ describe("passwordless account deletion", () => {
     await click("Delete");
     expect(deleteAccount).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
     expect(forgetSignedIn).toHaveBeenCalledOnce();
-    expect(replaceWithSignIn).toHaveBeenCalledExactlyOnceWith("/sign-in");
+    expect(replaceWithSignIn).toHaveBeenCalledExactlyOnceWith({
+      pathname: "/sign-in",
+      params: { mode: "in" },
+    });
   });
 
   it("cannot be swiped away while a deletion is in flight", async () => {

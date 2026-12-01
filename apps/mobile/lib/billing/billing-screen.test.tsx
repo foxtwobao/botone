@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   alert: vi.fn(),
   openAuthSessionAsync: vi.fn(async () => ({ type: "dismiss" })),
 }));
+// These screens are reachable only where the app sells plans; store builds hide them.
+vi.mock("./store-payments", () => ({ IN_APP_PAYMENTS: true }));
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../i18n/i18n", () => ({ useDateLocale: () => mocks.locale }));

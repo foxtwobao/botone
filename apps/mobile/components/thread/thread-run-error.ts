@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import type { MobileSnapshot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
+import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
 import { computerHoursOutCopy, runErrorActionLabel } from "../../lib/cards/run-error-presentation";
 import { openModelSettings } from "../../lib/models/model-settings";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
@@ -48,7 +49,7 @@ export function useThreadRunError(
   const normalizedRunError =
     classified && hoursOut ? { ...classified, summary: hoursOut.summary } : classified;
   const label = needsPlan
-    ? billing?.canManage
+    ? IN_APP_PAYMENTS && billing?.canManage
       ? (hoursOut?.action ?? null)
       : null
     : normalizedRunError

@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   t: (text: string, values?: Record<string, unknown>) =>
     text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? "")),
 }));
+// These screens are reachable only where the app sells plans; store builds hide them.
+vi.mock("../billing/store-payments", () => ({ IN_APP_PAYMENTS: true }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {

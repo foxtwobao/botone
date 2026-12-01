@@ -163,8 +163,11 @@ export function oidcDiscovery(config: OidcConfig) {
           const url = await (await getProvider()).createAuthorizationURL(data);
           // Only authenticated, server-bound reauthentication needs an interactive
           // provider login. Apply these last so client parameters cannot weaken it.
-          const expectedUser = (await getOAuthState())?.serverContext?.reauthUserId;
-          if (typeof expectedUser === "string") {
+          const state = await getOAuthState();
+          const expectedUser = state?.serverContext?.reauthUserId;
+          // A client may also ask for a fresh login, as after deleting its account, so the
+          // provider's remembered sign-in does not sign straight back in. It can only add this.
+          if (typeof expectedUser === "string" || state?.promptLogin === true) {
             url.searchParams.set("prompt", "login");
             url.searchParams.set("max_age", "0");
           }

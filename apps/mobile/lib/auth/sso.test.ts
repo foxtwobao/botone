@@ -8,6 +8,7 @@ import {
   replaceSessionTokenIfCurrent,
   rotateSessionTokenIfCurrent,
 } from "../api/session";
+import { hasSignedInBefore } from "./returning-user";
 import { continueWithSso } from "./sso";
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
@@ -21,6 +22,7 @@ vi.mock("../api/api", () => ({
   currentApiBase: vi.fn(() => "https://rakazo.example.test"),
   fetchMobileJson: vi.fn(),
 }));
+vi.mock("./returning-user", () => ({ hasSignedInBefore: vi.fn(async () => true) }));
 vi.mock("../api/api-server", () => ({
   clearSpace: vi.fn(async () => true),
 }));
@@ -67,6 +69,20 @@ it("uses the Expo proxy, validates the session, and saves the existing session s
   expect(new URL(url).searchParams.get("oauthState")).toBe("encrypted-state");
   expect(replaceSessionTokenIfCurrent).toHaveBeenCalledWith(1, "new-session");
   expect(clearSpace).toHaveBeenCalledOnce();
+});
+it("asks for a fresh provider login only when no account has signed in on this device", async () => {
+  const sentBody = () => JSON.parse(String(vi.mocked(fetchMobileJson).mock.calls.at(0)?.[1]?.body));
+  await continueWithSso();
+  expect(sentBody().additionalData).toBeUndefined();
+
+  vi.mocked(fetchMobileJson).mockClear();
+  vi.mocked(fetchMobileJson).mockResolvedValueOnce({
+    response: new Response(null),
+    body: { url: "https://identity.example.test/authorize?state=test-state" },
+  });
+  vi.mocked(hasSignedInBefore).mockResolvedValueOnce(false);
+  await continueWithSso();
+  expect(sentBody().additionalData).toEqual({ promptLogin: true });
 });
 it.each([WebBrowserResultType.CANCEL, WebBrowserResultType.DISMISS])(
   "does not store a session on %s",

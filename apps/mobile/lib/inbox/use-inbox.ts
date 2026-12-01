@@ -17,6 +17,7 @@ import type { LoadFailureKind } from "../api/user-error";
 import { errorText, loadFailureKind } from "../api/user-error";
 import { isPaywallShown } from "../billing/billing";
 import { forgetReferrals, rememberReferral } from "../billing/referral";
+import { IN_APP_PAYMENTS } from "../billing/store-payments";
 import { checkDeviceTimezone } from "../i18n/device-timezone";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { appBadgeGeneration } from "../notifications/app-badge";
@@ -78,7 +79,7 @@ export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: 
         apiBase !== currentApiBase()
       )
         return;
-      if (!nextMe.billingEnabled) forgetReferrals();
+      if (!nextMe.billingEnabled || !IN_APP_PAYMENTS) forgetReferrals();
       else {
         // Filed under the Space it was fetched for, so a late answer never shows in another.
         const spaceId = selectedSpaceId();
@@ -91,7 +92,13 @@ export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: 
             // Only while this session is still the live one: a reply after sign-out must not
             // restore the previous owner's link.
             if (current) rememberReferral(spaceId, billing.referral);
-            if (current && billing.funding !== undefined && !billing.access && !isPaywallShown())
+            if (
+              IN_APP_PAYMENTS &&
+              current &&
+              billing.funding !== undefined &&
+              !billing.access &&
+              !isPaywallShown()
+            )
               router.push("/paywall");
           })
           .catch(() => undefined);

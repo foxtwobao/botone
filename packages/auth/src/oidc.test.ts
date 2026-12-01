@@ -225,8 +225,9 @@ async function start(
   const url = new URL(((await response.json()) as { url: string }).url);
   const code = `code-${++sequence}`;
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-  expect(url.searchParams.get("prompt")).toBe(reauthenticate ? "login" : null);
-  expect(url.searchParams.get("max_age")).toBe(reauthenticate ? "0" : null);
+  const promptLogin = reauthenticate || additionalData.promptLogin === true;
+  expect(url.searchParams.get("prompt")).toBe(promptLogin ? "login" : null);
+  expect(url.searchParams.get("max_age")).toBe(promptLogin ? "0" : null);
   codes.set(code, {
     challenge: url.searchParams.get("code_challenge")!,
     nonce: url.searchParams.get("nonce")!,
@@ -570,6 +571,10 @@ describe("OIDC callbacks", () => {
     });
     expect(await encryptStoredOAuthTokens(prisma as never, secret)).toBe(0);
     expect(account.accessToken).toBe("refreshed-access-token");
+  });
+  it("asks the provider for a fresh login when the client requests one", async () => {
+    // start() asserts prompt=login and max_age=0 for this request.
+    await start(undefined, false, `${origin}/app`, false, { promptLogin: true });
   });
   it("stores deletion codes hashed and accepts one stored before hashing", async () => {
     setup();

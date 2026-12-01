@@ -18,7 +18,7 @@ import { ownKeySubscriptionCents, subscribedTier, tierPriceCents } from "@rakazo
 import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount, formatBillingDate, formatMonthlyPrice } from "@rakazo/i18n/billing";
 import { computerUsageDetails, tierComputerDescription } from "@rakazo/i18n/computer-usage";
-import { useIsFocused, useRouter } from "expo-router";
+import { Redirect, useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet } from "react-native";
 import {
@@ -29,6 +29,7 @@ import {
 import { selectedSpaceId } from "../../lib/api/api";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
 import { rememberReferral } from "../../lib/billing/referral";
+import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { analyticsClient } from "../../lib/native/analytics-surface";
@@ -38,7 +39,7 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 
-export default function BillingScreen() {
+function BillingScreen() {
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
   const { t } = useLingui();
@@ -481,3 +482,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
 });
+
+/** Store builds sell nothing in the app, so a link here goes home instead. */
+export default function BillingScreenRoute() {
+  return IN_APP_PAYMENTS ? <BillingScreen /> : <Redirect href="/" />;
+}
