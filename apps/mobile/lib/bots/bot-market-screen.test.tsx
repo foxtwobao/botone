@@ -89,13 +89,15 @@ vi.mock("../../components/settings/settings-group", () => ({
   SettingsRow: ({
     title,
     detail,
+    accessibilityState,
     onPress,
   }: {
     title: string;
     detail?: string;
+    accessibilityState?: { expanded?: boolean };
     onPress?: () => void;
   }) => (
-    <button type="button" onClick={onPress}>
+    <button type="button" aria-expanded={accessibilityState?.expanded} onClick={onPress}>
       {title}
       {detail}
     </button>
@@ -300,4 +302,65 @@ it("says in an alert why a bot was not installed", async () => {
   expect(action().getAttribute("aria-busy")).toBe("false");
   expect(mocks.addToSearchInbox).not.toHaveBeenCalled();
   expect(mocks.openFromSettingsSheet).not.toHaveBeenCalled();
+});
+
+it("previews the instructions and skill body folded away before install", async () => {
+  mocks.params = { slug: "standup-scribe" };
+  mocks.rpc.mockResolvedValue({
+    listing: {
+      ...listing,
+      instructions: "Ask each person, then post the round.",
+      skills: [{ name: "Collect", description: "Gathers updates", body: "Read every thread." }],
+    },
+    botId: null,
+    installedVersion: null,
+  });
+  await render(<BotMarketDetailScreen />);
+  // The instructions row carries the listing's name as its detail.
+  const configRow = () =>
+    [...container.querySelectorAll("button")].find((entry) =>
+      entry.textContent?.startsWith("InstructionsStandup Scribe"),
+    );
+  // The instructions fold away behind their row; nothing shows until it opens.
+  expect(container.textContent).not.toContain("Ask each person, then post the round.");
+  expect(configRow()?.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => configRow()?.click());
+  await settle();
+  expect(configRow()?.getAttribute("aria-expanded")).toBe("true");
+  expect(container.textContent).toContain("Ask each person, then post the round.");
+
+  const skillRow = () =>
+    [...container.querySelectorAll("button")].find((entry) =>
+      entry.textContent?.startsWith("CollectGathers updates"),
+    );
+  await act(async () => skillRow()?.click());
+  await settle();
+  expect(container.textContent).toContain("Read every thread.");
+});
+
+it("shows a listing app the catalog does not know as its slug", async () => {
+  mocks.params = { slug: "standup-scribe" };
+  const catalogItem = {
+    connectorId: "test",
+    slug: "example",
+    name: "Example app",
+    logo: null,
+    connected: false,
+    noAuth: false,
+  };
+  mocks.rpc.mockImplementation((proc: string) =>
+    proc === "connections/catalog"
+      ? Promise.resolve([catalogItem])
+      : proc === "bots/get"
+        ? Promise.resolve(bot)
+        : Promise.resolve({
+            listing: { ...listing, apps: ["example", "unlisted-app"] },
+            botId: null,
+            installedVersion: null,
+          }),
+  );
+  await render(<BotMarketDetailScreen />);
+  // The known app shows its catalog name; the unknown one still shows, as its slug.
+  await vi.waitFor(() => expect(container.textContent).toContain("Example app"));
+  expect(container.textContent).toContain("unlisted-app");
 });

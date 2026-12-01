@@ -105,6 +105,12 @@
     "screens": ["skills", "skill", "plugin", "bot-templates", "bot-template"]
   },
   {
+    "id": "market",
+    "title": "Bot market",
+    "flow": "flows/market.yaml",
+    "screens": ["market/index", "market/detail"]
+  },
+  {
     "id": "memory",
     "title": "Memory",
     "flow": "flows/memory.yaml",

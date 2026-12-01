@@ -3,13 +3,16 @@ import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
 import type { MarketplaceBot } from "@rakazo/contracts";
 import { isBotMarketplaceChanged } from "@rakazo/contracts";
-import { botTemplateApps, formatCron } from "@rakazo/core";
+import { formatCron, matchAppCatalog } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotMarketIcon } from "../../../components/bots/bot-market-icon";
 import { ConnectorIcon } from "../../../components/integrations/connector-icon";
+import { SkillSymbol } from "../../../components/integrations/skill-symbol";
 import { NativeActionButton } from "../../../components/native/native-action-button";
 import { NativeSymbol } from "../../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../../components/settings/settings-group";
@@ -94,9 +97,45 @@ function ListingDetail({
     { ...rpcQuery("connections/catalog", {}), enabled: listing.apps.length > 0 },
     queryClient,
   );
-  const apps = botTemplateApps(listing, catalog.data ?? []);
+  // An app the catalog does not know still shows, as its slug, so "Works with" never hides
+  // a connection the bot asks for; a failed catalog read shows the slugs instead of nothing.
+  const apps = listing.apps.map((app) => {
+    const entry = matchAppCatalog(catalog.data ?? [], app);
+    return entry ?? { slug: app, name: app, logo: null, connected: false, noAuth: false };
+  });
   const labels = cronLabels(locale);
   const categoryLabels = marketplaceCategoryLabels();
+  // The configuration web previews in a Disclosure: what installs, folded away until asked.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const configRows: {
+    key: string;
+    title: string;
+    detail: string;
+    body: string;
+    icon: ReactNode;
+  }[] = [
+    {
+      key: "instructions",
+      title: t`Instructions`,
+      detail: listing.name,
+      body: listing.instructions,
+      icon: <NativeSymbol ios="text.alignleft" android="reader-outline" size={16} />,
+    },
+    ...listing.skills.map((skill) => ({
+      key: `skill:${skill.name}`,
+      title: skill.name,
+      detail: skill.description,
+      body: skill.body,
+      icon: <SkillSymbol size={16} />,
+    })),
+    ...listing.routines.map((routine, index) => ({
+      key: `routine:${index}`,
+      title: routine.name,
+      detail: t`${ph({ schedule: routine.crons.map((cron) => formatCron(cron, labels)).join(", ") })}, paused until you turn it on`,
+      body: routine.prompt,
+      icon: <NativeSymbol ios="clock" android="time-outline" size={16} />,
+    })),
+  ];
 
   function openBot(bot: Pick<MarketplaceBot, "id" | "name">) {
     // The chat is not a settings page, so it opens on the root stack once the sheet closes.
@@ -168,24 +207,32 @@ function ListingDetail({
         </ChatMarkdown>
       </View>
       <Text style={styles.caption}>{t`Demo data, not your real content.`}</Text>
-      {listing.skills.length || listing.routines.length ? (
-        <SettingsGroup label={t`Adds`}>
-          {listing.skills.map((skill) => (
+      <SettingsGroup label={t`Configuration`}>
+        {configRows.flatMap((row) => {
+          const open = expanded === row.key;
+          return [
             <SettingsRow
-              key={`skill:${skill.name}`}
-              title={skill.name}
-              detail={skill.description}
-            />
-          ))}
-          {listing.routines.map((routine) => (
-            <SettingsRow
-              key={`routine:${routine.name}`}
-              title={routine.name}
-              detail={t`${ph({ schedule: routine.crons.map((cron) => formatCron(cron, labels)).join(", ") })}, paused until you turn it on`}
-            />
-          ))}
-        </SettingsGroup>
-      ) : null}
+              key={row.key}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              title={row.title}
+              detail={row.detail}
+              leading={row.icon}
+              chevron={open ? "down" : "right"}
+              onPress={() => setExpanded(open ? null : row.key)}
+            />,
+            ...(open
+              ? [
+                  <View key={`${row.key}:body`} style={styles.expandedBody}>
+                    <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
+                      {row.body}
+                    </ChatMarkdown>
+                  </View>,
+                ]
+              : []),
+          ];
+        })}
+      </SettingsGroup>
       {apps.length ? (
         <SettingsGroup label={t`Works with`}>
           {apps.map((app) => (
@@ -238,5 +285,6 @@ function createStyles() {
       borderCurve: "continuous",
       backgroundColor: native.groupedCell,
     },
+    expandedBody: { paddingHorizontal: 16, paddingBottom: 14, paddingTop: 10 },
   });
 }

@@ -368,6 +368,15 @@ it("leads from an app that is also a chat app here to messaging", async () => {
   await act(async () => links[0]!.click());
   expect(state.push).toHaveBeenCalledWith("/messaging");
 });
+it("opens the bot market from its entry", async () => {
+  await render();
+  await act(async () => catalog.resolve([item]));
+  await settle();
+  const entry = container.querySelector('[data-testid="open-bot-market"]');
+  expect(entry?.textContent).toContain("Bot market");
+  await act(async () => (entry as HTMLElement)?.click());
+  expect(state.push).toHaveBeenCalledWith("/market");
+});
 it("paints the cached list and Added state before replacing it in the background", async () => {
   cached([item], [account]);
   await render();

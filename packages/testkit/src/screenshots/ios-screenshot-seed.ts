@@ -5,6 +5,7 @@ import { allocateTicketNumber, createDb, createThreadMessage, ensureBoard } from
 import { pageViewerCode } from "@rakazo/page-kit/compile";
 import { PNG } from "pngjs";
 import { sessionCookieHeader } from "../index.js";
+import { ensureMarketListing } from "./market-listing-fixture.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";
 
 const MARKER = "marigold checklist";
@@ -366,6 +367,7 @@ export async function seedIosScreenshotFixture(input: {
         update: {},
       });
     }
+    await ensureMarketListing(db.prisma);
     return {
       botId: researcher.id,
       peerBotId: writer.id,
