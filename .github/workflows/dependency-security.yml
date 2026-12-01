@@ -27,8 +27,17 @@ concurrency:
 
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    # Maintainer-triggered events audit on the landing-151 self-hosted runner. Pull requests
+    # keep hosted runners: the audit step executes this branch's check script, so a fork PR
+    # must not land on that machine.
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["landing-151"]') }}
     timeout-minutes: 10
+    env:
+      # npmjs and the GitHub API are reachable directly from that runner today; the proxy is
+      # the same fallback the other self-hosted workflows use when its network degrades.
+      # Hosted PR runs get an empty value, which every HTTP client treats as unset.
+      HTTPS_PROXY: ${{ github.event_name != 'pull_request' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
+      NO_PROXY: localhost,127.0.0.1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -52,8 +61,11 @@ jobs:
           if-no-files-found: error
 
   protected-browser-audit:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["landing-151"]') }}
     timeout-minutes: 5
+    env:
+      HTTPS_PROXY: ${{ github.event_name != 'pull_request' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
+      NO_PROXY: localhost,127.0.0.1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
