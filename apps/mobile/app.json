@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "plugins": [
+      "./plugins/without-apple-sign-in",
       [
         "expo-splash-screen",
         {
