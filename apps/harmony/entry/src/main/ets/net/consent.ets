@@ -14,7 +14,7 @@ import { RpcError, errorText } from './errors';
 import { currentSessionGeneration } from './session';
 import { asRecord } from '../contract/decode';
 import { t } from '../i18n/i18n';
-import { AI_CONSENT_REQUIRED, consentSummary } from '../i18n/harmony-strings';
+import { AI_CONSENT_REQUIRED } from '../i18n/harmony-strings';
 
 /** One recipient the server reports for a use of AI data (AiRecipientSchema's consumed fields). */
 export interface AiRecipient {
@@ -132,7 +132,19 @@ function askUser(recipient: AiRecipient, privacyUrl: string | undefined): Promis
 
 /** The one-line body: the server's detail when it has one, else the local per-use summary. */
 export function consentBody(recipient: AiRecipient): string {
-  return recipient.detail.trim() ? recipient.detail : consentSummary(recipient.use);
+  if (recipient.detail.trim()) {
+    return recipient.detail;
+  }
+  if (recipient.use === 'model') {
+    return t('Messages, files, bot instructions, memories and connected-app content are sent to run your bots.');
+  }
+  if (recipient.use === 'memory') {
+    return t('Conversations, names and searches are sent to store and recall context.');
+  }
+  if (recipient.use === 'voice') {
+    return t('Your recordings and the text you play are sent for transcription and speech.');
+  }
+  return '';
 }
 
 /** The privacy link the prompt offers: the recipient's own, else the deployment's. */
