@@ -18,12 +18,12 @@ function categoryLabel(category: string): string {
     return t('Personal');
   }
   if (category === 'engineering') {
-    return t(MARKET_CATEGORY_ENGINEERING);
+    return MARKET_CATEGORY_ENGINEERING;
   }
   if (category === 'sales') {
-    return t(MARKET_CATEGORY_SALES);
+    return MARKET_CATEGORY_SALES;
   }
-  return t(MARKET_CATEGORY_OPERATIONS);
+  return MARKET_CATEGORY_OPERATIONS;
 }
 
 @ComponentV2

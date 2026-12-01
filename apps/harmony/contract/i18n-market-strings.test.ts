@@ -5,7 +5,7 @@
 // entry for it — both drift silently, so this case replays the real catalog (through lingui's
 // PO parser) to hold the line. The .ets source loads as erasable TypeScript (the trick the
 // other harmony port tests use).
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -69,6 +69,30 @@ describe("harmony market i18n split", () => {
   it("renders the market pages' catalog msgids through t(), not constants", () => {
     for (const msgid of ["Personal", "Added", "Open", "Paused", "Add", "Back", "Retry", "Adds"]) {
       expect(catalog[msgid], `the catalog lost ${JSON.stringify(msgid)}`).toBeDefined();
+    }
+  });
+
+  // The split's call-site half: a page that slipped a constant back into t() would still pass
+  // the three cases above (they only read the constants and the catalog), so this scans the
+  // market pages' source text for `t(<CONSTANT>` combinations.
+  it("keeps no market page passing a harmony-strings constant through t()", () => {
+    const pagesDir = path.join(appRoot, "entry/src/main/ets/features/market");
+    const pagePaths: string[] = [];
+    for (const name of readdirSync(pagesDir)) {
+      if (name.endsWith(".ets")) {
+        pagePaths.push(path.join(pagesDir, name));
+      }
+    }
+    expect(pagePaths.length > 0, "the market pages moved — repoint this scan").toBe(true);
+    for (const constantName of MARKET_STRINGS) {
+      for (const pagePath of pagePaths) {
+        const source = readFileSync(pagePath, "utf8");
+        const call = new RegExp(`\\bt\\(\\s*${constantName}\\b`);
+        expect(
+          call.test(source),
+          `${path.relative(appRoot, pagePath)} passes ${constantName} through t()`,
+        ).toBe(false);
+      }
     }
   });
 });

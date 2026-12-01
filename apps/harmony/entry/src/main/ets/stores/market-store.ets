@@ -28,6 +28,9 @@ export class MarketStore {
   @Trace listing: MarketListingResultView | null = null;
   @Trace listingLoading: boolean = false;
   @Trace listingError: string = '';
+  /** The server refused the shown version (412 listing_changed) and no read has confirmed a
+   *  newer one yet: the detail page must not submit this version again until it clears. */
+  @Trace listingStale: boolean = false;
   private requestId: number = 0;
   private listingRequestId: number = 0;
   private holds: number = 0;
@@ -98,6 +101,12 @@ export class MarketStore {
     this.listing = null;
     this.listingError = '';
     this.listingLoading = false;
+    this.listingStale = false;
+  }
+  /** Marks the held listing refused (the detail page's 412 listing_changed handler): no install
+   *  may send its version again until a read confirms a fresh one. */
+  markListingStale(): void {
+    this.listingStale = true;
   }
   /** Whether the catalog says the user already has this listing's bot. */
   installedBotId(slug: string): string | null {
@@ -162,10 +171,12 @@ export class MarketStore {
     this.listingLoading = true;
     this.listingError = '';
     // A different visit than the one on screen: the old listing stops being shown at once, so
-    // no render and no write can act on it while this read is in flight or has failed.
+    // no render and no write can act on it while this read is in flight or has failed. Its
+    // refusal (listingStale) dies with it — the new read starts without one.
     if (this.listingSlug !== slug) {
       this.listingSlug = slug;
       this.listing = null;
+      this.listingStale = false;
     }
     const input: Record<string, Object> = {};
     input['slug'] = slug;
@@ -181,6 +192,9 @@ export class MarketStore {
         throw new RpcError('Unexpected response from the server');
       }
       this.listing = listing;
+      // Only a read that answered lifts the refusal: a failed one leaves the shown version
+      // unconfirmed, so the page keeps it un-submittable.
+      this.listingStale = false;
     } catch (err) {
       if (requestId !== this.listingRequestId) {
         return;

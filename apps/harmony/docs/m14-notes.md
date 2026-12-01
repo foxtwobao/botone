@@ -24,7 +24,7 @@ with screenshots under `docs/screenshots/m14-real-*.jpeg`.
 | routing | `pages/Index.ets`, `features/chat/thread-route.ets` | `market` and `marketBot` destinations; `slug?: string` on `ThreadRoute`; install lands the chat via `stack.clear()` + push (the share-target shape) |
 | refactor | `contract/decode.ets`, `decode-models.ets`, `decode-voice.ets` | `readOptionalText` hoisted to the shared decode module (was duplicated in two files) |
 | fixture | `scripts/market-fixture.mjs` | catalog/get/install routes plus `/__marketControl` (`failReads`, `bump`); install records into the roster; mounted by `spike-sse-server.mjs` |
-| tests | `contract/decode-market.test.ts`, `contract/snapshots/marketplace-*.json` (6), `ohosTest Market.test.ets`, `scripts/contract-manifest.ts`, `smoke.mjs` | 7 vitest cases pinning the decoders and rules to the real contracts; 6 layer-1 snapshots with projection assertions; 3 device cases (read, install idempotent, 412 changed); a smoke pass over entry → list → detail → install → chat |
+| tests | `contract/decode-market.test.ts`, `contract/snapshots/marketplace-*.json` (6), `ohosTest Market.test.ets`, `scripts/contract-manifest.ts`, `smoke.mjs` | 7 vitest cases pinning the decoders and rules to the real contracts; 6 layer-1 snapshots with projection assertions; 7 device cases (read, install idempotent, 412 changed, re-read updates the retry, refused version stays un-submittable through a failed re-read, failed re-read clears the rows, hold release drops the scope and stops signal re-reads); a smoke pass over entry → list → detail → install → chat |
 
 ## Copy and i18n (plan §8, plus the owner's ruling)
 
@@ -35,11 +35,13 @@ the action, not the destination) and the thirteen market strings (`Bot market`, 
 `Engineering`, `Sales`, `Operations`, `No bots on the market yet.`, `Could not load the market`,
 `Could not load the bot`, `Could not add the bot`, `A newer version of this bot is available.`,
 `What you get`, `Demo data, not your real content.`, `This bot was just updated. Check it
-again.`), rendered verbatim without a catalog lookup. The eight that DO have msgids stay `t()`
+again.`). Those render verbatim: the pages reference the constants directly, never through `t()`,
+since the catalog has no msgid for them to translate. The eight that DO have msgids stay `t()`
 calls: 个人 (`Personal`), 已添加 (`Added`), 打开 (`Open`), 已暂停 (`Paused`), 添加 (`Add`),
 返回 (`Back`), 重试 (`Retry`), and 将添加 (`Adds`) — those render translated today. The
 `contract/i18n-market-strings.test.ts` case pins the split: no harmony-strings constant may
-duplicate a catalog msgid, and no market page may pass a harmony-strings constant through `t()`.
+duplicate a catalog msgid, and no market page may pass a harmony-strings constant through `t()`
+(a source-text scan over the market pages holds both directions).
 `smoke.mjs` matches the English-only `Get a bot`.
 
 ## Two bugs found by the real-backend walkthrough (both fixed)

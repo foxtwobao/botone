@@ -1,6 +1,9 @@
 // MarketBotPage (M14): one listing, the market detail page. The install is the page's own
 // SaveController (the GroupSettingsPage shape): a stale listing answers the server's 412
-// listing_changed refusal, the page says so, resets the controller and re-reads the listing.
+// listing_changed refusal, the page says so, marks the listing refused in the store and
+// re-reads it. An install of a refused version stays impossible — the button is disabled and
+// the tap re-checks — until a read confirms a fresh one; a failed re-read keeps the refused
+// rows un-submittable and offers its own Retry.
 // An installed listing offers Open instead of Add bot. The sample renders through the chat's
 // markdown renderer (the same trust level as a bot message; links keep the scheme sanitize and
 // open in the system browser). Every render and every write goes through the route slug: the
@@ -73,9 +76,11 @@ export struct MarketBotPage {
       }
       if (isMarketplaceChanged(error)) {
         // The SaveController already wrote the server's refusal into error; this page shows
-        // its own copy, so forget it and refresh the listing the user is looking at.
+        // its own copy, so forget it and refresh the listing the user is looking at. The
+        // refused version stays un-submittable until a read confirms a fresh one.
         this.install.reset();
         this.changed = MARKET_BOT_UPDATED_NOTICE;
+        marketStore.markListingStale();
         void marketStore.loadListing(this.slug);
       } else {
         this.changed = '';
@@ -233,19 +238,39 @@ export struct MarketBotPage {
     .alignItems(HorizontalAlign.Start)
     ErrorText({ message: this.changed })
     ErrorText({ message: this.installError })
+    if (marketStore.listingError) {
+      // A re-read of the very listing on screen failed: its rows stay painted, so the failure
+      // needs its own inline notice and Retry (the page-level error branch only shows when the
+      // read left no listing at all).
+      Column({ space: 8 }) {
+        ErrorText({ message: marketStore.listingError })
+        ActionButton({
+          label: t('Retry'),
+          kind: 'secondary',
+          onTap: (): void => {
+            void marketStore.loadListing(this.slug);
+          },
+        })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+    }
     ActionButton({
       label: listing.botId !== null ? t('Open') : ADD_BOT,
       busy: this.install.pending,
       // A re-read is refetching the version this button would send (412, install): the shown
-      // one is stale, so the button waits rather than re-submitting it.
-      disabled: marketStore.listingLoading,
+      // one is stale, so the button waits rather than re-submitting it — and it stays disabled
+      // while a refused version awaits confirmation, even when the re-read has failed.
+      disabled: marketStore.listingLoading || marketStore.listingStale,
       onTap: (): void => {
         // The live store value, not the builder's snapshot: after a listing_changed re-read the
         // label's condition may not have re-run, and the install must send the shown version.
         const current = this.currentListing();
         if (current !== null && current.botId !== null) {
           this.openInstalled();
-        } else if (current !== null) {
+        } else if (current !== null && !marketStore.listingStale) {
+          // The refusal gate again, past the disabled state: a version the server has refused
+          // once is never sent again until a read confirms a fresh one.
           this.installNow(current);
         }
       },
@@ -309,12 +334,12 @@ export struct MarketBotPage {
       return t('Personal');
     }
     if (category === 'engineering') {
-      return t(MARKET_CATEGORY_ENGINEERING);
+      return MARKET_CATEGORY_ENGINEERING;
     }
     if (category === 'sales') {
-      return t(MARKET_CATEGORY_SALES);
+      return MARKET_CATEGORY_SALES;
     }
-    return t(MARKET_CATEGORY_OPERATIONS);
+    return MARKET_CATEGORY_OPERATIONS;
   }
 
   build() {

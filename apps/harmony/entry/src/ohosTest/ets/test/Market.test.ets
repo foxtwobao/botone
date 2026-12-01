@@ -11,6 +11,7 @@ import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../
 import { rpc } from '../../../main/ets/net/rpc';
 import { RpcError } from '../../../main/ets/net/errors';
 import { getJson, parseJsonObject, postJson } from '../../../main/ets/net/http';
+import { activeRosterStream, holdRoster } from '../../../main/ets/realtime/roster';
 import { queryCache } from '../../../main/ets/query/query-cache';
 import { rosterStore } from '../../../main/ets/stores/roster-store';
 import { marketStore } from '../../../main/ets/stores/market-store';
@@ -35,6 +36,27 @@ async function control(body: Record<string, Object>): Promise<void> {
   const headers: Record<string, string> = {};
   headers['content-type'] = 'application/json';
   await postJson(`${BASE}/__marketControl`, headers, JSON.stringify(body), 8000, 64 * 1024);
+}
+async function signal(type: string): Promise<void> {
+  const input: Record<string, Object> = {};
+  input['type'] = type;
+  await postJson(`${BASE}/__signal`, {}, JSON.stringify(input), 8000, 64 * 1024);
+}
+/** The fixture server's log of botMarketplace/catalog reads, so a leaked listener is caught
+ *  by its own re-read rather than by painted data that could predate the release. */
+async function marketCatalogCount(): Promise<number> {
+  const response = await getJson(`${BASE}/__requests`, {}, 8000, 256 * 1024);
+  const body = parseJsonObject(response.body);
+  let count = 0;
+  if (body !== null) {
+    for (const item of body['requests'] as Object[]) {
+      const record = item as Record<string, Object>;
+      if (record['path'] === '/rpc/botMarketplace/catalog') {
+        count += 1;
+      }
+    }
+  }
+  return count;
 }
 export default function marketTest() {
   describe('MarketAgainstFixtureServer', () => {
@@ -154,6 +176,54 @@ export default function marketTest() {
       expect(retried !== null).assertTrue();
       expect(retried!.created).assertTrue();
     });
+    it('a_refused_version_stays_un_submittable_until_a_read_confirms_a_fresh_one', 0, async () => {
+      // MarketBotPage's 412 path, replayed against the same store calls its handler makes: the
+      // refusal marks the listing stale (the flag the button's disabled and tap gate read),
+      // the same-slug re-read leaves the rows painted, and when THAT re-read fails the version
+      // stays un-submittable with the failure visible (Retry's label copy), until a Retry
+      // read finally succeeds and unblocks the retry install.
+      const body: Record<string, Object> = {};
+      body['bump'] = 'topic-watch';
+      await control(body);
+      await marketStore.loadListing('topic-watch');
+      const stale = marketStore.listing!.listing.version - 1;
+      let refused = false;
+      try {
+        await rpc('botMarketplace/install', installInput('topic-watch', stale));
+      } catch (err) {
+        refused = err instanceof RpcError && (err as RpcError).status === 412;
+      }
+      expect(refused).assertTrue();
+      // The page's onFailed: markListingStale() then loadListing(this.slug) — the same slug,
+      // so the rows stay painted and the gate must hold across the re-read.
+      marketStore.markListingStale();
+      expect(marketStore.listingStale).assertTrue();
+      const failReads: Record<string, Object> = {};
+      failReads['failReads'] = true;
+      await control(failReads);
+      await marketStore.loadListing('topic-watch');
+      expect(marketStore.listingError !== '').assertTrue();
+      expect(marketStore.listing !== null).assertTrue();
+      expect(marketStore.listingStale).assertTrue();
+      // The page binds disabled to (listingLoading || listingStale): the refused version
+      // cannot be submitted even though the listing is on screen.
+      expect(marketStore.listingLoading || marketStore.listingStale).assertTrue();
+      // The user taps Retry (the visible retry's handler): the read succeeds, the gate lifts,
+      // and only now does the retry install pass the server's version check.
+      const retryOff: Record<string, Object> = {};
+      retryOff['failReads'] = false;
+      await control(retryOff);
+      await marketStore.loadListing('topic-watch');
+      expect(marketStore.listingError).assertEqual('');
+      expect(marketStore.listingStale).assertFalse();
+      expect(marketStore.listingLoading || marketStore.listingStale).assertFalse();
+      const fresh = marketStore.listing!.listing.version;
+      expect(fresh).assertEqual(stale + 1);
+      const retried = decodeMarketInstallOutput(await rpc('botMarketplace/install',
+        installInput('topic-watch', fresh)));
+      expect(retried !== null).assertTrue();
+      expect(retried!.created).assertTrue();
+    });
     it('the_failed_re_read_clears_the_stale_listing_before_the_retry', 0, async () => {
       // A read failure must not leave the previous visit's listing for the page to act on: the
       // store drops the rows the moment it starts reading a different slug, so the page shows
@@ -181,18 +251,38 @@ export default function marketTest() {
       marketStore.stop();
       expect(marketStore.entries.length).assertEqual(0);
       expect(marketStore.loaded).assertFalse();
-      // A session change while the wiring lives clears through the listener; releasing then
-      // drops nothing new but stays safe.
+      // The unlinking itself: with the stream held open so a signal truly travels, a roster
+      // signal after the release drives no re-read (the request log stays flat) — a leaked
+      // listener would read the catalog again here.
+      const release = holdRoster();
+      try {
+        await waitFor((): boolean => activeRosterStream() !== null, 'roster stream open');
+        await pause(800);
+        const baseline = await marketCatalogCount();
+        await signal('roster');
+        await pause(800);
+        expect(await marketCatalogCount()).assertEqual(baseline);
+      } finally {
+        release();
+      }
+      // A session sign-out alone clears through the session listener: no Space claim runs
+      // here, so only that listener can reset the held store.
       marketStore.start();
       await marketStore.load();
       expect(marketStore.entries.length > 0).assertTrue();
       await clearSessionToken();
-      setSelectedSpace('');
       expect(marketStore.entries.length).assertEqual(0);
       marketStore.stop();
-      expect(marketStore.entries.length).assertEqual(0);
       // Restore the session the suite's afterEach expects.
       await saveSessionToken('fake-token');
+      setSelectedSpace('space-fake');
+      // A Space switch while the wiring lives clears through the Space listener.
+      marketStore.start();
+      await marketStore.load();
+      expect(marketStore.entries.length > 0).assertTrue();
+      setSelectedSpace('space-other');
+      expect(marketStore.entries.length).assertEqual(0);
+      marketStore.stop();
       setSelectedSpace('space-fake');
       // A nested hold (list covered by detail) keeps the wiring and the rows alive.
       marketStore.start();
