@@ -37,23 +37,11 @@ import {
   newListing,
   parseListing,
 } from "./admin-bot-form";
-import type { JsonImportIssue } from "./admin-bot-json";
+import type { JsonImport, JsonImportIssue, RenameRefusal } from "./admin-bot-json";
 import { importListingJson } from "./admin-bot-json";
 import { AdminBotJsonView } from "./admin-bot-json-view";
 import { AdminBotListingPreview } from "./admin-bot-listing-preview";
 import { AdminBotSourcePicker, NameTile, SourceCounts } from "./admin-bot-source-picker";
-
-/** Fields whose value the JSON view or the row carries; an import counts them as unedited. */
-const IMPORTED_FIELDS = [
-  "name",
-  "tagline",
-  "outcomes",
-  "sample",
-  "instructions",
-  "apps",
-  "intro",
-  "firstQuestion",
-] as const;
 
 const EXAMPLE_FIELDS = new Set(["sample", "intro", "firstQuestion"]);
 const COPIED_FIELDS = new Set(["instructions", "skills", "routines", "apps"]);
@@ -182,11 +170,11 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const navigate = useNavigate();
   const queries = useSpaceQueries();
   const [initial] = useState(() => (row ? listingFields(row.listing) : newListing()));
-  // The row's own listing, or the last JSON import: its reshaped values (an outcome with a line
-  // break inside, a required field with leading space) pass through verbatim until that
-  // field's control is edited.
+  // The listing last applied: the edited row, or a JSON import once applied. Every build of
+  // the listing passes a reshaped field through from kept verbatim while the control still
+  // shows kept's rendered value, so a line break inside an outcome or a leading space in a
+  // required field survives until that control is actually changed.
   const [kept, setKept] = useState<MarketplaceBot | null>(row?.listing ?? null);
-  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<ListingForm>(initial.form);
   const [base, setBase] = useState<ListingBase>(initial.base);
   const [fallbackId] = useState(() => `bot-${crypto.randomUUID().slice(0, 8)}`);
@@ -207,8 +195,8 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 
   const parsed = useMemo(
-    () => parseListing(form, base, fallbackId, kept, edited),
-    [form, base, fallbackId, kept, edited],
+    () => parseListing(form, base, fallbackId, kept),
+    [form, base, fallbackId, kept],
   );
   const issues = useMemo(
     () => (parsed.success ? new Map() : issuesByField(parsed.error.issues)),
@@ -251,7 +239,6 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   });
 
   const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
-    setEdited((current) => new Set(current).add(key));
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -272,20 +259,30 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
     return false;
   }
 
+  /** Words the id-rename refusal, the one message `importListingJson` leaves to the caller. */
+  const renameRefusal = (refusal: RenameRefusal): string =>
+    t`A listing keeps its id "${refusal.keptId}"; create a new bot for "${refusal.pastedId}".`;
+
   /**
-   * A paste that was never applied must not be silently saved over: it is applied here first,
-   * and a failed apply stops the save in the JSON view with the errors shown.
+   * Reads the unapplied paste against the id this form may write under: the row's listing, or
+   * the slug a first create made when a publish failed and a save retries.
    */
-  /** Takes a pasted listing in; a refusal is shown on the JSON view and nothing changes. */
-  function applyJson(): boolean {
-    if (jsonDraft === null) return false;
-    const tried = importListingJson(jsonDraft, row?.listing.id ?? null);
+  function readPaste(draft: string) {
+    return importListingJson(draft, row?.listing.id ?? createdSlug, renameRefusal);
+  }
+
+  /**
+   * Applies the unapplied paste to the form; null when there is none. A paste that was never
+   * applied must not be silently saved or previewed over, so a save and a preview apply it
+   * first. A refusal goes to `onRefuse` and nothing changes.
+   */
+  function applyDraft(onRefuse: (issues: JsonImportIssue[]) => void): JsonImport | null {
+    if (jsonDraft === null) return null;
+    const tried = readPaste(jsonDraft);
     if (!tried.ok) {
-      setJsonIssues(tried.issues);
-      return false;
+      onRefuse(tried.issues);
+      return tried;
     }
-    const imported = new Set(IMPORTED_FIELDS);
-    setEdited(imported);
     setKept(tried.listing);
     setForm(tried.form);
     setSkillChoices(tried.form.skills);
@@ -293,33 +290,41 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
     setBase(tried.base);
     setJsonDraft(null);
     setJsonIssues(null);
-    return true;
+    return tried;
+  }
+
+  /** Apply on the JSON view: a refusal shows there and nothing changes. */
+  function applyJson(): boolean {
+    const tried = applyDraft(setJsonIssues);
+    return tried === null || tried.ok;
+  }
+
+  /** Shows an apply refusal: the JSON tab of the edit step, with the field-level problems. */
+  function refusePaste(issues: JsonImportIssue[]) {
+    setJsonIssues(issues);
+    setStep("edit");
+    setView("json");
+  }
+
+  /**
+   * The parse a save or a preview goes on with: an unapplied paste is applied first, so both
+   * act on exactly what would be saved. Null when a failed apply stopped in the JSON view.
+   */
+  function checkedAfterApply(): typeof parsed | null {
+    const tried = applyDraft(refusePaste);
+    if (tried === null) return parsed;
+    if (!tried.ok) return null;
+    // The memo still holds the pre-apply parse; the applied paste was schema-checked above.
+    return parseListing(tried.form, tried.base, fallbackId, tried.listing);
   }
 
   function finish(publish: boolean) {
-    // A paste that was never applied must not be silently saved over: it is applied here
-    // first, and a failed apply stops the save in the JSON view with the errors shown.
-    let checked = parsed;
-    if (jsonDraft !== null) {
-      setView("json");
-      const tried = importListingJson(jsonDraft, row?.listing.id ?? null);
-      if (!tried.ok) {
-        setJsonIssues(tried.issues);
-        return;
-      }
-      const imported = new Set(IMPORTED_FIELDS);
-      setEdited(imported);
-      setKept(tried.listing);
-      setForm(tried.form);
-      setSkillChoices(tried.form.skills);
-      if (tried.base.id !== initial.base.id) setNameEdited(true);
-      setBase(tried.base);
-      setJsonDraft(null);
-      setJsonIssues(null);
-      // The memo still holds the pre-apply parse; the applied paste was schema-checked above.
-      checked = parseListing(tried.form, tried.base, fallbackId, tried.listing, imported);
+    const checked = checkedAfterApply();
+    if (!checked || !check(checked) || !checked.success) {
+      // The attempt stops here; an RPC error left by the last run no longer describes this draft.
+      save.reset();
+      return;
     }
-    if (!check(checked) || !checked.success) return;
     save.run({ listing: checked.data, publish });
   }
 
@@ -344,7 +349,10 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         className="space-y-8"
         onSubmit={(event) => {
           event.preventDefault();
-          if (step === "edit" && check(parsed)) setStep("preview");
+          // The preview must show exactly what a save would save, so the paste is applied
+          // first and a failed apply returns to the edit step with its errors.
+          const checked = step === "edit" ? checkedAfterApply() : parsed;
+          if (checked && check(checked) && checked.success) setStep("preview");
         }}
       >
         <header className="space-y-3 border-b pb-5">
@@ -577,6 +585,7 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
                 form={form}
                 base={base}
                 fallbackId={fallbackId}
+                kept={kept}
                 draft={jsonDraft}
                 onDraftChange={(text) => {
                   setJsonDraft(text);

@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { MarketplaceBot } from "@rakazo/contracts";
 import { Button, FieldError, FieldGroup, Textarea, writeClipboard } from "@rakazo/ui-web";
 import { useState } from "react";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
@@ -11,12 +12,14 @@ import { listingJson } from "./admin-bot-json";
  *
  * The parent owns the pasted-but-unapplied text and the apply, so a paste survives tab
  * switches and is applied before a save; `draft` is null when the document shows the form's
- * own listing again.
+ * own listing again. `kept` is the listing last applied, and the document is built exactly
+ * like a save builds it, so what the copy exports is what a save would save.
  */
 export function AdminBotJsonView({
   form,
   base,
   fallbackId,
+  kept,
   draft,
   onDraftChange,
   issues,
@@ -25,6 +28,8 @@ export function AdminBotJsonView({
   form: ListingForm;
   base: ListingBase;
   fallbackId: string;
+  /** The listing last applied, whose untouched reshaped fields pass through verbatim. */
+  kept: MarketplaceBot | null;
   /** Unapplied paste, or null when the document shows the form's listing. */
   draft: string | null;
   onDraftChange: (text: string | null) => void;
@@ -34,7 +39,7 @@ export function AdminBotJsonView({
 }) {
   const { t } = useLingui();
   const [copied, setCopied] = useState(false);
-  const value = draft ?? listingJson(form, base, fallbackId);
+  const value = draft ?? listingJson(form, base, fallbackId, kept);
 
   return (
     <section className="space-y-4">

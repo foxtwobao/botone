@@ -127,10 +127,7 @@ const words = (text: string) =>
     .filter(Boolean);
 const optional = (text: string) => text.trim() || undefined;
 
-/**
- * Listing fields the form reshapes (trim, join, split). A JSON import or the edited row keeps
- * their values verbatim in `buildListing` until the field's own control is edited.
- */
+/** Listing fields the form reshapes (trim, join, split); see `buildListing` for their `kept`. */
 type ReshapedField =
   | "name"
   | "tagline"
@@ -145,21 +142,22 @@ type ReshapedField =
  * The listing the form describes, in the shape the schema checks. A new listing's slug comes
  * from its name, or from `fallbackId` when the name has nothing a slug can keep.
  *
- * `kept` is the listing a JSON import or the edited row last parsed: its values pass through
- * verbatim for every field whose control has not been edited since, so a value the form would
- * reshape (a line break inside an outcome, leading space in a required field) survives until
- * someone actually touches that control.
+ * `kept` is the listing last applied (the edited row or a JSON import): a reshaped field whose
+ * control still shows kept's rendered form passes through verbatim, so a value the form would
+ * reshape (a line break inside an outcome, a leading space in a required field) survives until
+ * the operator actually changes that control. The comparison reads the same rendering
+ * `listingFields` produces, so import and export agree on what "unchanged" means.
  */
 export function buildListing(
   form: ListingForm,
   base: ListingBase,
   fallbackId: string,
   kept: MarketplaceBot | null = null,
-  edited: ReadonlySet<string> = new Set(),
 ) {
   const tagline = form.tagline.trim();
+  const rendered = kept ? listingFields(kept).form : null;
   const fromListing = <K extends ReshapedField>(field: K, reshaped: MarketplaceBot[K]) =>
-    kept && !edited.has(field) ? kept[field] : reshaped;
+    rendered && form[field] === rendered[field] ? kept![field] : reshaped;
   return {
     id: base.id || slugFromName(form.name) || fallbackId,
     version: base.version,
@@ -191,9 +189,8 @@ export function parseListing(
   base: ListingBase,
   fallbackId: string,
   kept: MarketplaceBot | null = null,
-  edited: ReadonlySet<string> = new Set(),
 ) {
-  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId, kept, edited));
+  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId, kept));
 }
 
 export type FormIssue = {

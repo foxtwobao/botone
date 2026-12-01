@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { listingFields } from "./admin-bot-form";
 import { AdminBotJsonView } from "./admin-bot-json-view";
 
-const { form, base } = listingFields({
+const listing = {
   id: "morning-briefing",
   version: 3,
   name: "Morning briefing",
@@ -22,10 +22,12 @@ const { form, base } = listingFields({
   tagline: "Your weekday morning overview.",
   outcomes: ["A scannable briefing."],
   tags: ["morning"],
-} as Parameters<typeof listingFields>[0]);
+} as Parameters<typeof listingFields>[0];
+const { form, base } = listingFields(listing);
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+let kept: typeof listing | null = listing;
 let draft: string | null = null;
 let applied = false;
 let copiedText: string | null = null;
@@ -37,6 +39,7 @@ function view() {
       form={form}
       base={base}
       fallbackId="bot-fallback"
+      kept={kept}
       draft={draft}
       onDraftChange={(text) => {
         draft = text;
@@ -59,6 +62,7 @@ async function open() {
   draft = null;
   issues = null;
   applied = false;
+  kept = listing;
   await rerender();
 }
 

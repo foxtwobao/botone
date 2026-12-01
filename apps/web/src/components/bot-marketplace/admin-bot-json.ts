@@ -3,9 +3,17 @@ import { MarketplaceBotSchema } from "@rakazo/contracts";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
 import { buildListing, listingFields } from "./admin-bot-form";
 
-/** The complete listing the form describes, pretty-printed for pasting into an AI chat. */
-export function listingJson(form: ListingForm, base: ListingBase, fallbackId: string): string {
-  return JSON.stringify(buildListing(form, base, fallbackId), null, 2);
+/**
+ * The complete listing the form describes, pretty-printed for pasting into an AI chat. `kept`
+ * passes through exactly as a save would save it: the document shows what would be saved.
+ */
+export function listingJson(
+  form: ListingForm,
+  base: ListingBase,
+  fallbackId: string,
+  kept: MarketplaceBot | null = null,
+): string {
+  return JSON.stringify(buildListing(form, base, fallbackId, kept), null, 2);
 }
 
 /** Where a pasted JSON went wrong, ready for the form's field-error display. */
@@ -19,12 +27,21 @@ export type JsonImport =
   | { ok: true; form: ListingForm; base: ListingBase; listing: MarketplaceBot }
   | { ok: false; issues: JsonImportIssue[] };
 
+/** The plain pieces of the rename refusal, worded where the language lives. */
+export type RenameRefusal = { keptId: string; pastedId: string };
+
 /**
  * Reads a pasted listing: it must match `MarketplaceBotSchema`, the one check the server
  * enforces. `currentId` rejects a paste that would rename a listing being edited, which the
- * server refuses. Nothing is written until it parses cleanly.
+ * server refuses. `renameRefusal` words that one refusal, since the message belongs to the
+ * caller's language. Nothing is written until it parses cleanly.
  */
-export function importListingJson(text: string, currentId: string | null = null): JsonImport {
+export function importListingJson(
+  text: string,
+  currentId: string | null = null,
+  renameRefusal: (refusal: RenameRefusal) => string = ({ pastedId }) =>
+    `A listing keeps its id; create a new bot for "${pastedId}".`,
+): JsonImport {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -50,7 +67,7 @@ export function importListingJson(text: string, currentId: string | null = null)
       issues: [
         {
           field: "id",
-          message: `A listing keeps its id "${currentId}"; create a new bot for "${parsed.data.id}".`,
+          message: renameRefusal({ keptId: currentId, pastedId: parsed.data.id }),
         },
       ],
     };
