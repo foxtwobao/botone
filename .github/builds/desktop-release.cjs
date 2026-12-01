@@ -1,11 +1,11 @@
 // biome-ignore-all lint/suspicious/noUndeclaredEnvVars: CI packaging runs directly, outside Turbo.
-const { build, version } = require("../../apps/desktop/package.json");
+const { build } = require("../../apps/desktop/package.json");
 const { releaseIdentifier, releaseServer } = require("./release-config.mjs");
 
 const {
   clientUpdateFallbackUrl,
   clientUpdateUrl,
-  desktopReleaseVersion,
+  releaseVersion,
 } = require("./client-update-config.mjs");
 const platform = process.env.BOTONE_UPDATE_PLATFORM;
 const windowsVerification =
@@ -25,7 +25,7 @@ module.exports = {
   extraMetadata: {
     ...build.extraMetadata,
     name: "botone",
-    version: desktopReleaseVersion(process.env.BOTONE_RELEASE_VERSION || version),
+    version: releaseVersion,
     productName: "BotONE",
     defaultServerUrl: releaseServer(process.env.EXPO_PUBLIC_API_URL),
     startAtDefaultServer: true,

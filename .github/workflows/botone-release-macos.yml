@@ -8,9 +8,6 @@ on:
         type: choice
         default: self-hosted
         options: [self-hosted, hosted]
-      version:
-        description: Desktop version for this build (major.minor.patch, empty uses the source version)
-        type: string
       arch:
         description: macOS architecture target
         type: choice
@@ -29,7 +26,6 @@ jobs:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}
       BOTONE_DESKTOP_APP_ID: ${{ vars.BOTONE_DESKTOP_APP_ID }}
       BOTONE_UPDATE_PLATFORM: macos
-      BOTONE_RELEASE_VERSION: ${{ inputs.version }}
       # The self-hosted Mac reaches GitHub and nodejs.org only through its local proxy.
       HTTPS_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
       HTTP_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
@@ -60,8 +56,7 @@ jobs:
           pnpm --filter @rakazo/desktop exec electron-builder \
             --config ../../.github/builds/desktop-release.cjs --mac --${{ inputs.arch || 'universal' }} --publish never
           if [[ "${{ inputs.arch || 'universal' }}" == universal ]]; then
-            version="${BOTONE_RELEASE_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}"
-            node .github/builds/client-update-config.mjs macos apps/desktop/out/botone-update.json "$version"
+            node .github/builds/client-update-config.mjs macos apps/desktop/out/botone-update.json
           fi
       - name: Verify signature, notarization, and packaged server
         run: |

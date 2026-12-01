@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import release from "../../botone-release.json" with { type: "json" };
 
 export const clientUpdateUrl =
   "https://raw.gitcode.com/foxtwobao/botone/raw/main/latest.json?preview=0";
@@ -16,11 +17,21 @@ export function desktopReleaseVersion(value) {
   return value;
 }
 
+export const releaseVersion = desktopReleaseVersion(release.version);
+const [major, minor, patch] = releaseVersion.split(".").map(Number);
+export const androidBuildNumber = major * 1000000 + minor * 1000 + patch;
+if (minor >= 1000 || patch >= 1000 || androidBuildNumber < 1 || androidBuildNumber > 2100000000) {
+  throw new Error("Version exceeds the Android build number range.");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [platform, path, ...values] = process.argv.slice(2);
-  const metadata =
-    platform === "android"
-      ? { versionCode: Number(values[0]) }
-      : { version: desktopReleaseVersion(values[0]) };
+  const [platform, path, code, name] = process.argv.slice(2);
+  if (platform === "android" && (Number(code) !== androidBuildNumber || name !== releaseVersion)) {
+    throw new Error("Built APK version differs from the configured release.");
+  }
+  const metadata = {
+    version: releaseVersion,
+    ...(platform === "android" ? { versionCode: androidBuildNumber } : {}),
+  };
   writeFileSync(path, `${JSON.stringify(metadata)}\n`);
 }

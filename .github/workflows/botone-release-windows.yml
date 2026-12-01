@@ -2,10 +2,6 @@ name: BotONE Windows release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: Desktop version for this build (major.minor.patch, empty uses the source version)
-        type: string
 
 permissions:
   contents: read
@@ -22,7 +18,6 @@ jobs:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}
       BOTONE_DESKTOP_APP_ID: ${{ vars.BOTONE_DESKTOP_APP_ID }}
       BOTONE_UPDATE_PLATFORM: windows
-      BOTONE_RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -39,8 +34,7 @@ jobs:
           pnpm --filter @rakazo/desktop exec electron-builder \
             --config ../../.github/builds/desktop-release.cjs --win --x64 --publish never \
             -c.forceCodeSigning=false -c.win.signExecutable=false
-          version="${BOTONE_RELEASE_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}"
-          node .github/builds/client-update-config.mjs windows apps/desktop/out/botone-update.json "$version"
+          node .github/builds/client-update-config.mjs windows apps/desktop/out/botone-update.json
       - name: Verify Windows installer and packaged server
         shell: pwsh
         run: |

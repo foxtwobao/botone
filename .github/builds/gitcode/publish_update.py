@@ -59,30 +59,37 @@ def build_feed(platform, tag, metadata, installers):
     name = asset["name"]
     release_url = f"https://gitcode.com/foxtwobao/botone/releases/download/{tag}"
     url = f"{release_url}/{name}"
-    if platform == "android":
-        return {
-            "versionCode": metadata["versionCode"], "size": asset["size"],
-            "sha256": asset["digest"].removeprefix("sha256:"), "url": url,
-        }
     version = metadata["version"]
-    if f"-{version}." not in name and f"-{version}-" not in name:
+    if not SEMVER.fullmatch(version):
+        raise RuntimeError("Invalid release version.")
+    if platform != "android" and f"-{version}." not in name and f"-{version}-" not in name:
         raise RuntimeError("The desktop installer does not match its declared version.")
-    if platform == "macos" and not name.endswith("-universal-mac.zip"):
-        raise RuntimeError("The stable macOS feed requires a universal ZIP.")
+    installer = asset
     feed = {
-        "version": version,
-        "url": url,
-        "size": asset["size"],
-        "sha512": base64.b64encode(sha512).decode(),
+        "version": version, "url": url, "size": asset["size"],
+        "format": TARGET_SUFFIX[platform][1:], "sha256": asset["digest"].removeprefix("sha256:"),
     }
-    if platform == "macos":
-        [dmg] = [item for item, _ in installers if Path(item["name"]).suffix == ".dmg"]
-        if not dmg["name"].endswith(f"-{version}-universal.dmg"):
-            raise RuntimeError("The macOS DMG does not match its declared universal release.")
-        feed["downloadUrl"] = f"{release_url}/{dmg['name']}"
-        feed["downloadSize"] = dmg["size"]
-    elif platform == "windows":
-        feed["botoneSignature"] = windows_signature(version, sha512.hex())
+    if platform == "android":
+        feed["versionCode"] = metadata["versionCode"]
+        feed["verification"] = {"kind": "android-apk"}
+    else:
+        feed["sha512"] = base64.b64encode(sha512).decode()
+        if platform == "macos":
+            if not name.endswith("-universal-mac.zip"):
+                raise RuntimeError("The stable macOS feed requires a universal ZIP.")
+            [installer] = [item for item, _ in installers if item["name"].endswith(".dmg")]
+            if not installer["name"].endswith(f"-{version}-universal.dmg"):
+                raise RuntimeError("The macOS DMG does not match its declared universal release.")
+            feed["verification"] = {"kind": "electron-macos"}
+        else:
+            signature = windows_signature(version, sha512.hex())
+            feed["botoneSignature"] = signature
+            feed["verification"] = {"kind": "botone-ed25519", "signature": signature}
+    feed.update({
+        "downloadUrl": f"{release_url}/{installer['name']}", "downloadSize": installer["size"],
+        "downloadFormat": Path(installer["name"]).suffix[1:],
+        "downloadSha256": installer["digest"].removeprefix("sha256:"),
+    })
     return feed
 
 
@@ -121,12 +128,9 @@ def publish_feed(platform, feed, remote, git_env):
                 if current_version > version or current == feed:
                     return
                 if current_version == version:
-                    update_only = {
-                        key: value for key, value in feed.items()
-                        if key not in {"downloadUrl", "downloadSize"}
-                    }
-                    if platform != "macos" or current != update_only:
+                    if any(feed.get(key) != value for key, value in current.items()):
                         raise RuntimeError("This update version is already published. Use a higher version.")
+            manifest.update({"schemaVersion": 1, "product": "botone", "channel": "production"})
             manifest[platform] = feed
             content = json.dumps(manifest, indent=2, sort_keys=True).encode() + b"\n"
             blob = git("hash-object", "-w", "--stdin", data=content)
@@ -136,6 +140,10 @@ def publish_feed(platform, feed, remote, git_env):
             git("var", "GIT_AUTHOR_IDENT")
             git("var", "GIT_COMMITTER_IDENT")
             commit = git("commit-tree", tree.decode(), "-p", parent, "-m", f"Publish {platform} update")
+            expected = b"github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+            identities = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>", commit.decode())
+            if identities.splitlines() != [expected, expected]:
+                raise RuntimeError("Unexpected publisher Git identity.")
             try:
                 git("push", remote, f"{commit.decode()}:{MANIFEST_BRANCH}")
             except subprocess.CalledProcessError:
