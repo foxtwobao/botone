@@ -20,7 +20,7 @@ permissions:
 jobs:
   build:
     name: Signed and notarized macOS installers
-    runs-on: ${{ fromJSON(inputs.runner == 'hosted' && '["macos-15"]' || '["self-hosted","macOS","ARM64"]') }}
+    runs-on: ${{ fromJSON(inputs.runner == 'hosted' && '["macos-15-intel"]' || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 120
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}

@@ -35,7 +35,7 @@ jobs:
   mirror:
     if: github.repository == 'foxtwobao/botone'
     runs-on: >-
-      ${{ fromJSON('{"hosted":["ubuntu-24.04"],"hosted-macos":["macos-15"],"self-hosted":["self-hosted","ubuntu-24.04"]}')[inputs.runner || 'hosted'] }}
+      ${{ fromJSON('{"hosted":["ubuntu-24.04"],"hosted-macos":["macos-15-intel"],"self-hosted":["self-hosted","ubuntu-24.04"]}')[inputs.runner || 'hosted'] }}
     timeout-minutes: 90
     concurrency:
       group: botone-gitcode-${{ inputs.tag }}
