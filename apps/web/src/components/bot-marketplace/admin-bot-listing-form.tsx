@@ -1,5 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MarketplaceBotAdminRow, MarketplaceBotSource } from "@rakazo/contracts";
+import type {
+  MarketplaceBot,
+  MarketplaceBotAdminRow,
+  MarketplaceBotSource,
+} from "@rakazo/contracts";
 import { formatCron } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import {
@@ -12,6 +16,10 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from "@rakazo/ui-web";
 import { ArrowLeft } from "lucide-react";
@@ -20,7 +28,7 @@ import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
-import type { ListingForm } from "./admin-bot-form";
+import type { ListingBase, ListingForm } from "./admin-bot-form";
 import {
   BOT_CATEGORIES,
   copyFromBot,
@@ -29,6 +37,9 @@ import {
   newListing,
   parseListing,
 } from "./admin-bot-form";
+import type { JsonImport, JsonImportIssue, RenameRefusal } from "./admin-bot-json";
+import { importListingJson } from "./admin-bot-json";
+import { AdminBotJsonView } from "./admin-bot-json-view";
 import { AdminBotListingPreview } from "./admin-bot-listing-preview";
 import { AdminBotSourcePicker, NameTile, SourceCounts } from "./admin-bot-source-picker";
 
@@ -159,12 +170,21 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const navigate = useNavigate();
   const queries = useSpaceQueries();
   const [initial] = useState(() => (row ? listingFields(row.listing) : newListing()));
-  const [initialJson] = useState(() => JSON.stringify(initial.form));
+  // The listing last applied: the edited row, or a JSON import once applied. Every build of
+  // the listing passes a reshaped field through from kept verbatim while the control still
+  // shows kept's rendered value, so a line break inside an outcome or a leading space in a
+  // required field survives until that control is actually changed.
+  const [kept, setKept] = useState<MarketplaceBot | null>(row?.listing ?? null);
   const [form, setForm] = useState<ListingForm>(initial.form);
+  const [base, setBase] = useState<ListingBase>(initial.base);
   const [fallbackId] = useState(() => `bot-${crypto.randomUUID().slice(0, 8)}`);
   const [source, setSource] = useState<MarketplaceBotSource | null>(null);
   const [nameEdited, setNameEdited] = useState(Boolean(row));
   const [step, setStep] = useState<"edit" | "preview">("edit");
+  const [view, setView] = useState<"form" | "json">("form");
+  // A paste not yet applied; kept across tab switches and applied before a save.
+  const [jsonDraft, setJsonDraft] = useState<string | null>(null);
+  const [jsonIssues, setJsonIssues] = useState<JsonImportIssue[] | null>(null);
   const [tried, setTried] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const [copiedOpen, setCopiedOpen] = useState(false);
@@ -175,14 +195,16 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 
   const parsed = useMemo(
-    () => parseListing(form, initial.base, fallbackId),
-    [form, initial.base, fallbackId],
+    () => parseListing(form, base, fallbackId, kept),
+    [form, base, fallbackId, kept],
   );
   const issues = useMemo(
     () => (parsed.success ? new Map() : issuesByField(parsed.error.issues)),
     [parsed],
   );
-  const dirty = JSON.stringify(form) !== initialJson;
+  const dirty =
+    JSON.stringify(form) !== JSON.stringify(initial.form) ||
+    JSON.stringify(base) !== JSON.stringify(initial.base);
 
   const copy = useSave({
     save: async (picked: MarketplaceBotSource, client) => ({
@@ -216,8 +238,9 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
     onSaved: () => navigate("/admin/bots"),
   });
 
-  const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) =>
+  const set = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
 
   function problem(key: string): string | undefined {
     const issue = tried ? issues.get(key) : undefined;
@@ -227,18 +250,82 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   }
 
   /** Opens the sections holding a problem, and says whether the form can go on. */
-  function check(): boolean {
+  function check(currentParsed: typeof parsed): boolean {
     setTried(true);
-    if (parsed.success) return true;
+    if (currentParsed.success) return true;
     const keys = [...issues.keys()];
     if (keys.some((key) => EXAMPLE_FIELDS.has(key))) setExampleOpen(true);
     if (keys.some((key) => COPIED_FIELDS.has(key))) setCopiedOpen(true);
     return false;
   }
 
+  /** Words the id-rename refusal, the one message `importListingJson` leaves to the caller. */
+  const renameRefusal = (refusal: RenameRefusal): string =>
+    t`A listing keeps its id "${refusal.keptId}"; create a new bot for "${refusal.pastedId}".`;
+
+  /**
+   * Reads the unapplied paste against the id this form may write under: the row's listing, or
+   * the slug a first create made when a publish failed and a save retries.
+   */
+  function readPaste(draft: string) {
+    return importListingJson(draft, row?.listing.id ?? createdSlug, renameRefusal);
+  }
+
+  /**
+   * Applies the unapplied paste to the form; null when there is none. A paste that was never
+   * applied must not be silently saved or previewed over, so a save and a preview apply it
+   * first. A refusal goes to `onRefuse` and nothing changes.
+   */
+  function applyDraft(onRefuse: (issues: JsonImportIssue[]) => void): JsonImport | null {
+    if (jsonDraft === null) return null;
+    const tried = readPaste(jsonDraft);
+    if (!tried.ok) {
+      onRefuse(tried.issues);
+      return tried;
+    }
+    setKept(tried.listing);
+    setForm(tried.form);
+    setSkillChoices(tried.form.skills);
+    if (tried.base.id !== initial.base.id) setNameEdited(true);
+    setBase(tried.base);
+    setJsonDraft(null);
+    setJsonIssues(null);
+    return tried;
+  }
+
+  /** Apply on the JSON view: a refusal shows there and nothing changes. */
+  function applyJson(): boolean {
+    const tried = applyDraft(setJsonIssues);
+    return tried === null || tried.ok;
+  }
+
+  /** Shows an apply refusal: the JSON tab of the edit step, with the field-level problems. */
+  function refusePaste(issues: JsonImportIssue[]) {
+    setJsonIssues(issues);
+    setStep("edit");
+    setView("json");
+  }
+
+  /**
+   * The parse a save or a preview goes on with: an unapplied paste is applied first, so both
+   * act on exactly what would be saved. Null when a failed apply stopped in the JSON view.
+   */
+  function checkedAfterApply(): typeof parsed | null {
+    const tried = applyDraft(refusePaste);
+    if (tried === null) return parsed;
+    if (!tried.ok) return null;
+    // The memo still holds the pre-apply parse; the applied paste was schema-checked above.
+    return parseListing(tried.form, tried.base, fallbackId, tried.listing);
+  }
+
   function finish(publish: boolean) {
-    if (!check() || !parsed.success) return;
-    save.run({ listing: parsed.data, publish });
+    const checked = checkedAfterApply();
+    if (!checked || !check(checked) || !checked.success) {
+      // The attempt stops here; an RPC error left by the last run no longer describes this draft.
+      save.reset();
+      return;
+    }
+    save.run({ listing: checked.data, publish });
   }
 
   const categoryLabels = {
@@ -262,7 +349,10 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         className="space-y-8"
         onSubmit={(event) => {
           event.preventDefault();
-          if (step === "edit" && check()) setStep("preview");
+          // The preview must show exactly what a save would save, so the paste is applied
+          // first and a failed apply returns to the edit step with its errors.
+          const checked = step === "edit" ? checkedAfterApply() : parsed;
+          if (checked && check(checked) && checked.success) setStep("preview");
         }}
       >
         <header className="space-y-3 border-b pb-5">
@@ -299,181 +389,213 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         </header>
 
         {step === "edit" ? (
-          <>
-            <section className="space-y-3">
-              <Heading>
-                <Trans>Source bot</Trans>
-              </Heading>
-              <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3.5">
-                {sourceName ? <NameTile name={sourceName} /> : null}
-                <div className="min-w-0 flex-1">
-                  {sourceName ? (
-                    <>
-                      <p className="truncate text-body-lg font-semibold text-foreground">
-                        {sourceName}
+          <Tabs value={view} onValueChange={(value) => setView(value as "form" | "json")}>
+            <TabsList aria-label={t`Listing views`}>
+              <TabsTrigger value="form" className="px-3">
+                <Trans>Form</Trans>
+              </TabsTrigger>
+              <TabsTrigger value="json" className="px-3">
+                <Trans>JSON</Trans>
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="form">
+              <section className="space-y-3">
+                <Heading>
+                  <Trans>Source bot</Trans>
+                </Heading>
+                <div className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3.5">
+                  {sourceName ? <NameTile name={sourceName} /> : null}
+                  <div className="min-w-0 flex-1">
+                    {sourceName ? (
+                      <>
+                        <p className="truncate text-body-lg font-semibold text-foreground">
+                          {sourceName}
+                        </p>
+                        <SourceCounts
+                          space={source?.spaceName}
+                          skills={form.skills.length}
+                          routines={form.routines.length}
+                        />
+                      </>
+                    ) : (
+                      <p className="text-body text-muted-foreground">
+                        <Trans>No bot chosen</Trans>
                       </p>
-                      <SourceCounts
-                        space={source?.spaceName}
-                        skills={form.skills.length}
-                        routines={form.routines.length}
-                      />
-                    </>
-                  ) : (
-                    <p className="text-body text-muted-foreground">
-                      <Trans>No bot chosen</Trans>
-                    </p>
-                  )}
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPicking(true)}
+                  >
+                    {sourceName ? <Trans>Change</Trans> : <Trans>Choose a bot</Trans>}
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
-                  {sourceName ? <Trans>Change</Trans> : <Trans>Choose a bot</Trans>}
-                </Button>
-              </div>
-            </section>
+              </section>
 
-            <section className="space-y-4">
-              <Heading>
-                <Trans>Listing</Trans>
-              </Heading>
-              <FieldGroup>
-                <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
-                  <TextField
-                    label={t`Display name`}
-                    required
-                    value={form.name}
-                    error={problem("name")}
-                    onChange={(value) => {
-                      setNameEdited(true);
-                      set("name", value);
-                    }}
-                  />
-                  <Field>
-                    <FieldLabel htmlFor={categoryId}>
-                      <Label required>
-                        <Trans>Category</Trans>
-                      </Label>
-                    </FieldLabel>
-                    <OptionSelect
-                      id={categoryId}
+              <section className="space-y-4">
+                <Heading>
+                  <Trans>Listing</Trans>
+                </Heading>
+                <FieldGroup>
+                  <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
+                    <TextField
+                      label={t`Display name`}
                       required
-                      value={form.category}
-                      options={BOT_CATEGORIES.map((value) => ({
-                        value,
-                        label: categoryLabels[value],
-                      }))}
-                      onValueChange={(value) => set("category", value)}
+                      value={form.name}
+                      error={problem("name")}
+                      onChange={(value) => {
+                        setNameEdited(true);
+                        set("name", value);
+                      }}
                     />
-                  </Field>
-                </div>
-                <TextField
-                  label={t`One-line intro`}
-                  required
-                  value={form.tagline}
-                  error={problem("tagline")}
-                  onChange={(value) => set("tagline", value)}
-                />
-                <AreaField
-                  label={t`What it does for users`}
-                  required
-                  value={form.outcomes}
-                  error={problem("outcomes")}
-                  onChange={(value) => set("outcomes", value)}
-                />
-              </FieldGroup>
-            </section>
-
-            <div className="divide-y divide-border border-y border-border">
-              <Fold
-                open={exampleOpen}
-                onOpenChange={setExampleOpen}
-                title={<Trans>Example and opening line</Trans>}
-              >
-                <FieldGroup>
-                  <AreaField
-                    label={t`Example output`}
-                    required
-                    value={form.sample}
-                    error={problem("sample")}
-                    onChange={(value) => set("sample", value)}
-                  />
-                  <AreaField
-                    label={t`First message after install`}
-                    value={form.intro}
-                    error={problem("intro")}
-                    onChange={(value) => set("intro", value)}
-                  />
-                  <TextField
-                    label={t`First question`}
-                    value={form.firstQuestion}
-                    error={problem("firstQuestion")}
-                    onChange={(value) => set("firstQuestion", value)}
-                  />
-                </FieldGroup>
-              </Fold>
-              <Fold
-                open={copiedOpen}
-                onOpenChange={setCopiedOpen}
-                title={<Trans>Copied with the template</Trans>}
-              >
-                <FieldGroup>
-                  <AreaField
-                    label={t`Instructions`}
-                    required
-                    rows={6}
-                    value={form.instructions}
-                    error={problem("instructions")}
-                    onChange={(value) => set("instructions", value)}
-                  />
-                  <TextField
-                    label={t`Apps`}
-                    value={form.apps}
-                    error={problem("apps")}
-                    placeholder="gmail, googlecalendar"
-                    onChange={(value) => set("apps", value)}
-                  />
-                  {skillChoices.length ? (
-                    <fieldset className="space-y-2">
-                      <legend className="mb-2 text-body font-semibold text-foreground">
-                        <Trans>Skills</Trans>
-                      </legend>
-                      {skillChoices.map((skill) => (
-                        <ControlLabel key={skill.name} className="font-normal text-foreground">
-                          <Checkbox
-                            checked={form.skills.some((chosen) => chosen.name === skill.name)}
-                            onCheckedChange={(checked) =>
-                              set(
-                                "skills",
-                                skillChoices.filter((choice) =>
-                                  choice.name === skill.name
-                                    ? checked
-                                    : form.skills.some((chosen) => chosen.name === choice.name),
-                                ),
-                              )
-                            }
-                          />
-                          <span className="min-w-0 break-words">{skill.name}</span>
-                        </ControlLabel>
-                      ))}
-                    </fieldset>
-                  ) : null}
-                  {form.routines.length ? (
                     <Field>
-                      <FieldLabel>
-                        <Trans>Routines</Trans>
+                      <FieldLabel htmlFor={categoryId}>
+                        <Label required>
+                          <Trans>Category</Trans>
+                        </Label>
                       </FieldLabel>
-                      <ul className="space-y-1 text-body">
-                        {form.routines.map((routine) => (
-                          <li key={routine.name} className="flex flex-wrap gap-x-3">
-                            <span>{routine.name}</span>
-                            <span className="text-muted-foreground">{schedule(routine.crons)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <OptionSelect
+                        id={categoryId}
+                        required
+                        value={form.category}
+                        options={BOT_CATEGORIES.map((value) => ({
+                          value,
+                          label: categoryLabels[value],
+                        }))}
+                        onValueChange={(value) => set("category", value)}
+                      />
                     </Field>
-                  ) : null}
+                  </div>
+                  <TextField
+                    label={t`One-line intro`}
+                    required
+                    value={form.tagline}
+                    error={problem("tagline")}
+                    onChange={(value) => set("tagline", value)}
+                  />
+                  <AreaField
+                    label={t`What it does for users`}
+                    required
+                    value={form.outcomes}
+                    error={problem("outcomes")}
+                    onChange={(value) => set("outcomes", value)}
+                  />
                 </FieldGroup>
-              </Fold>
-            </div>
-          </>
+              </section>
+
+              <div className="divide-y divide-border border-y border-border">
+                <Fold
+                  open={exampleOpen}
+                  onOpenChange={setExampleOpen}
+                  title={<Trans>Example and opening line</Trans>}
+                >
+                  <FieldGroup>
+                    <AreaField
+                      label={t`Example output`}
+                      required
+                      value={form.sample}
+                      error={problem("sample")}
+                      onChange={(value) => set("sample", value)}
+                    />
+                    <AreaField
+                      label={t`First message after install`}
+                      value={form.intro}
+                      error={problem("intro")}
+                      onChange={(value) => set("intro", value)}
+                    />
+                    <TextField
+                      label={t`First question`}
+                      value={form.firstQuestion}
+                      error={problem("firstQuestion")}
+                      onChange={(value) => set("firstQuestion", value)}
+                    />
+                  </FieldGroup>
+                </Fold>
+                <Fold
+                  open={copiedOpen}
+                  onOpenChange={setCopiedOpen}
+                  title={<Trans>Copied with the template</Trans>}
+                >
+                  <FieldGroup>
+                    <AreaField
+                      label={t`Instructions`}
+                      required
+                      rows={6}
+                      value={form.instructions}
+                      error={problem("instructions")}
+                      onChange={(value) => set("instructions", value)}
+                    />
+                    <TextField
+                      label={t`Apps`}
+                      value={form.apps}
+                      error={problem("apps")}
+                      placeholder="gmail, googlecalendar"
+                      onChange={(value) => set("apps", value)}
+                    />
+                    {skillChoices.length ? (
+                      <fieldset className="space-y-2">
+                        <legend className="mb-2 text-body font-semibold text-foreground">
+                          <Trans>Skills</Trans>
+                        </legend>
+                        {skillChoices.map((skill) => (
+                          <ControlLabel key={skill.name} className="font-normal text-foreground">
+                            <Checkbox
+                              checked={form.skills.some((chosen) => chosen.name === skill.name)}
+                              onCheckedChange={(checked) =>
+                                set(
+                                  "skills",
+                                  skillChoices.filter((choice) =>
+                                    choice.name === skill.name
+                                      ? checked
+                                      : form.skills.some((chosen) => chosen.name === choice.name),
+                                  ),
+                                )
+                              }
+                            />
+                            <span className="min-w-0 break-words">{skill.name}</span>
+                          </ControlLabel>
+                        ))}
+                      </fieldset>
+                    ) : null}
+                    {form.routines.length ? (
+                      <Field>
+                        <FieldLabel>
+                          <Trans>Routines</Trans>
+                        </FieldLabel>
+                        <ul className="space-y-1 text-body">
+                          {form.routines.map((routine) => (
+                            <li key={routine.name} className="flex flex-wrap gap-x-3">
+                              <span>{routine.name}</span>
+                              <span className="text-muted-foreground">
+                                {schedule(routine.crons)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Field>
+                    ) : null}
+                  </FieldGroup>
+                </Fold>
+              </div>
+            </TabsContent>
+            <TabsContent value="json">
+              <AdminBotJsonView
+                form={form}
+                base={base}
+                fallbackId={fallbackId}
+                kept={kept}
+                draft={jsonDraft}
+                onDraftChange={(text) => {
+                  setJsonDraft(text);
+                  setJsonIssues(null);
+                }}
+                issues={jsonIssues}
+                onApply={applyJson}
+              />
+            </TabsContent>
+          </Tabs>
         ) : (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">

@@ -57,23 +57,26 @@ export function newListing(): { form: ListingForm; base: ListingBase } {
   };
 }
 
+/** What a textarea holds: browsers normalize CRLF and lone CR to LF when the value is read. */
+const asTextarea = (text: string) => text.replace(/\r\n?/g, "\n");
+
 export function listingFields(listing: MarketplaceBot): { form: ListingForm; base: ListingBase } {
   const { id, version, summary, author, license, tags, homepage, setupMinutes, versionNote } =
     listing;
   return {
     form: {
-      name: listing.name,
+      name: asTextarea(listing.name),
       category: listing.category,
-      tagline: listing.tagline,
-      outcomes: listing.outcomes.join("\n"),
-      sample: listing.sample,
-      intro: listing.intro ?? "",
-      firstQuestion: listing.firstQuestion ?? "",
-      description: listing.description,
-      instructions: listing.instructions,
+      tagline: asTextarea(listing.tagline),
+      outcomes: asTextarea(listing.outcomes.join("\n")),
+      sample: asTextarea(listing.sample),
+      intro: asTextarea(listing.intro ?? ""),
+      firstQuestion: asTextarea(listing.firstQuestion ?? ""),
+      description: asTextarea(listing.description),
+      instructions: asTextarea(listing.instructions),
       skills: listing.skills,
       routines: listing.routines,
-      apps: listing.apps.join(", "),
+      apps: asTextarea(listing.apps.join(", ")),
     },
     base: {
       id,
@@ -127,35 +130,70 @@ const words = (text: string) =>
     .filter(Boolean);
 const optional = (text: string) => text.trim() || undefined;
 
+/** Listing fields the form reshapes (trim, join, split); see `buildListing` for their `kept`. */
+type ReshapedField =
+  | "name"
+  | "tagline"
+  | "outcomes"
+  | "sample"
+  | "instructions"
+  | "apps"
+  | "intro"
+  | "firstQuestion";
+
 /**
- * The listing the form describes, checked by the schema the server enforces. A new listing's slug
- * comes from its name, or from `fallbackId` when the name has nothing a slug can keep.
+ * The listing the form describes, in the shape the schema checks. A new listing's slug comes
+ * from its name, or from `fallbackId` when the name has nothing a slug can keep.
+ *
+ * `kept` is the listing last applied (the edited row or a JSON import): a reshaped field whose
+ * control still shows kept's rendered form passes through verbatim, so a value the form would
+ * reshape (a line break inside an outcome, a leading space in a required field) survives until
+ * the operator actually changes that control. The comparison reads the same rendering
+ * `listingFields` produces, so import and export agree on what "unchanged" means.
  */
-export function parseListing(form: ListingForm, base: ListingBase, fallbackId: string) {
+export function buildListing(
+  form: ListingForm,
+  base: ListingBase,
+  fallbackId: string,
+  kept: MarketplaceBot | null = null,
+) {
   const tagline = form.tagline.trim();
-  return MarketplaceBotSchema.safeParse({
+  const rendered = kept ? listingFields(kept).form : null;
+  const fromListing = <K extends ReshapedField>(field: K, reshaped: MarketplaceBot[K]) =>
+    rendered && form[field] === rendered[field] ? kept![field] : reshaped;
+  return {
     id: base.id || slugFromName(form.name) || fallbackId,
     version: base.version,
-    name: form.name.trim(),
+    name: fromListing("name", form.name.trim()),
     summary: base.summary || tagline.slice(0, 120),
-    sample: form.sample.trim(),
+    sample: fromListing("sample", form.sample.trim()),
     description: form.description,
-    instructions: form.instructions.trim(),
+    instructions: fromListing("instructions", form.instructions.trim()),
     skills: form.skills,
     routines: form.routines,
-    apps: words(form.apps),
+    apps: fromListing("apps", words(form.apps)),
     author: base.author,
     license: base.license,
     category: form.category,
-    tagline,
-    outcomes: lines(form.outcomes),
+    tagline: fromListing("tagline", tagline),
+    outcomes: fromListing("outcomes", lines(form.outcomes)),
     setupMinutes: base.setupMinutes,
     homepage: base.homepage,
     tags: base.tags,
     versionNote: base.versionNote,
-    intro: optional(form.intro),
-    firstQuestion: optional(form.firstQuestion),
-  });
+    intro: fromListing("intro", optional(form.intro)),
+    firstQuestion: fromListing("firstQuestion", optional(form.firstQuestion)),
+  };
+}
+
+/** The listing the form describes, checked by the schema the server enforces. */
+export function parseListing(
+  form: ListingForm,
+  base: ListingBase,
+  fallbackId: string,
+  kept: MarketplaceBot | null = null,
+) {
+  return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId, kept));
 }
 
 export type FormIssue = {
