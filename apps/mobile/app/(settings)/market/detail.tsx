@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
 import type { MarketplaceBot } from "@rakazo/contracts";
 import { isBotMarketplaceChanged } from "@rakazo/contracts";
-import { formatCron, matchAppCatalog } from "@rakazo/core";
+import { formatCron, matchConnectedAppCatalog } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -99,8 +99,9 @@ function ListingDetail({
   );
   // An app the catalog does not know still shows, as its slug, so "Works with" never hides
   // a connection the bot asks for; a failed catalog read shows the slugs instead of nothing.
+  // A connected entry wins when the catalog aggregates several providers for one app.
   const apps = listing.apps.map((app) => {
-    const entry = matchAppCatalog(catalog.data ?? [], app);
+    const entry = matchConnectedAppCatalog(catalog.data ?? [], app);
     return entry ?? { slug: app, name: app, logo: null, connected: false, noAuth: false };
   });
   const labels = cronLabels(locale);

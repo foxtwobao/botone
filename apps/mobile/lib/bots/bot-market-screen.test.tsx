@@ -364,3 +364,46 @@ it("shows a listing app the catalog does not know as its slug", async () => {
   await vi.waitFor(() => expect(container.textContent).toContain("Example app"));
   expect(container.textContent).toContain("unlisted-app");
 });
+
+it("keeps showing listing apps as slugs when the catalog read fails", async () => {
+  mocks.params = { slug: "standup-scribe" };
+  mocks.rpc.mockImplementation((proc: string) =>
+    proc === "connections/catalog"
+      ? Promise.reject(new Error("Catalogue could not be reached"))
+      : proc === "bots/get"
+        ? Promise.resolve(bot)
+        : Promise.resolve({
+            listing: { ...listing, apps: ["unlisted-app"] },
+            botId: null,
+            installedVersion: null,
+          }),
+  );
+  await render(<BotMarketDetailScreen />);
+  expect(container.textContent).toContain("unlisted-app");
+});
+
+it("prefers the connected entry when the catalog lists one app twice", async () => {
+  mocks.params = { slug: "standup-scribe" };
+  const entry = (name: string, connected: boolean) => ({
+    connectorId: "test",
+    slug: "example",
+    name,
+    logo: null,
+    connected,
+    noAuth: false,
+  });
+  mocks.rpc.mockImplementation((proc: string) =>
+    proc === "connections/catalog"
+      ? Promise.resolve([entry("Example draft", false), entry("Example live", true)])
+      : proc === "bots/get"
+        ? Promise.resolve(bot)
+        : Promise.resolve({
+            listing: { ...listing, apps: ["example"] },
+            botId: null,
+            installedVersion: null,
+          }),
+  );
+  await render(<BotMarketDetailScreen />);
+  await vi.waitFor(() => expect(container.textContent).toContain("Example live"));
+  expect(container.textContent).not.toContain("Example draft");
+});
