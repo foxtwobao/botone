@@ -2,6 +2,7 @@ import { openAuthSessionAsync, WebBrowserResultType } from "expo-web-browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { authHeaders, currentApiBase, fetchMobileJson } from "./api";
 import { clearSpace } from "./api-server";
+import { hasSignedInBefore } from "./returning-user";
 import {
   currentSessionGeneration,
   loadSessionToken,
@@ -26,6 +27,7 @@ vi.mock("./api", () => ({
 vi.mock("./api-server", () => ({
   clearSpace: vi.fn(async () => true),
 }));
+vi.mock("./returning-user", () => ({ hasSignedInBefore: vi.fn(async () => true) }));
 vi.mock("./session", () => ({
   currentSessionGeneration: vi.fn(() => 1),
   loadSessionToken: vi.fn(async () => "old-session"),
@@ -69,6 +71,20 @@ it("uses the Expo proxy, validates the session, and saves the existing session s
   expect(new URL(url).searchParams.get("oauthState")).toBe("encrypted-state");
   expect(replaceSessionTokenIfCurrent).toHaveBeenCalledWith(1, "new-session");
   expect(clearSpace).toHaveBeenCalledOnce();
+});
+it("asks for a fresh provider login only when no account has signed in on this device", async () => {
+  const sentBody = () => JSON.parse(String(vi.mocked(fetchMobileJson).mock.calls.at(0)?.[1]?.body));
+  await continueWithSso();
+  expect(sentBody().additionalData).toBeUndefined();
+
+  vi.mocked(fetchMobileJson).mockClear();
+  vi.mocked(fetchMobileJson).mockResolvedValueOnce({
+    response: new Response(null),
+    body: { url: "https://identity.example.test/authorize?state=test-state" },
+  });
+  vi.mocked(hasSignedInBefore).mockResolvedValueOnce(false);
+  await continueWithSso();
+  expect(sentBody().additionalData).toEqual({ promptLogin: true });
 });
 it.each([WebBrowserResultType.CANCEL, WebBrowserResultType.DISMISS])(
   "does not store a session on %s",

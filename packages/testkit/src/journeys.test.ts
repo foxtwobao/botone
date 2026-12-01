@@ -1798,7 +1798,7 @@ describeJourneys("required product journeys", () => {
     expect(await prisma.memoryDocument.findUnique({ where: { id: forgetMemory.id } })).toBeNull();
   });
 
-  it("11: deleting an account deactivates it and keeps its data", async () => {
+  it("11: deleting an account removes the user and personal workspace data", async () => {
     const email = `account-delete-j-${stamp}@rakazo.test`;
     const cookie = await signup(app, email, "Delete Account");
     const me = await rpc<Me>(app, cookie, "me");
@@ -1821,16 +1821,10 @@ describeJourneys("required product journeys", () => {
     });
 
     expect(deleted.status).toBe(200);
-    const user = await prisma.user.findUnique({ where: { id: me.userId } });
-    expect(user?.deactivatedAt).toBeInstanceOf(Date);
-    expect(await prisma.bot.findUnique({ where: { id: bot.id } })).not.toBeNull();
+    expect(await prisma.user.findUnique({ where: { id: me.userId } })).toBeNull();
+    expect(await prisma.organization.findUnique({ where: { id: me.spaceId } })).toBeNull();
+    expect(await prisma.bot.findUnique({ where: { id: bot.id } })).toBeNull();
     expect((await raw(app, cookie, "me")).status).toBeGreaterThanOrEqual(400);
-    const signIn = await app.request("/api/auth/sign-in/email", {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
-      body: JSON.stringify({ email, password: "password12" }),
-    });
-    expect(signIn.status).toBeGreaterThanOrEqual(400);
   });
 
   it("12: a bot can spawn a regular bot and must confirm the name to delete it", async () => {

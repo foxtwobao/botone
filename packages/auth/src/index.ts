@@ -13,7 +13,12 @@ import {
   signupPolicyFromEnv,
 } from "@rakazo/core";
 import type { PrismaClient, SecurityEventType } from "@rakazo/db";
-import { bootstrapUserSpace, recordSecurityEvent, SpaceDeletionInProgressError } from "@rakazo/db";
+import {
+  bootstrapUserSpace,
+  personalOrganizationIds,
+  recordSecurityEvent,
+  SpaceDeletionInProgressError,
+} from "@rakazo/db";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -397,6 +402,19 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
               throw new APIError("CONFLICT", { message: error.message });
             throw error;
           }
+          const organizationIds = await personalOrganizationIds(prisma, user.id);
+
+          await prisma.$transaction(async (tx) => {
+            // Messaging identities are deliberately FK-free, so clear them
+            // here or the unique address would point at a deleted bot forever.
+            await tx.messagingIdentity.deleteMany({
+              where: { userId: user.id },
+            });
+            await tx.passkey.deleteMany({ where: { userId: user.id } });
+            await tx.organization.deleteMany({
+              where: { id: { in: organizationIds } },
+            });
+          });
         },
         afterDelete: async (user) => {
           await recordSecurityEvent({ type: "auth.account.deleted", userId: user.id });
@@ -592,7 +610,6 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
                 : {}),
               internalAdapter: {
                 ...ctx.context.internalAdapter,
-                ...(DELETE_USER_PATHS.has(ctx.path) ? softDeletion(updateUser) : {}),
                 // Better Auth drops an unverified account's logins and sessions when a
                 // code proves the mailbox; credentials Rakazo stores elsewhere go too.
                 ...(ctx.path === CODE_SIGN_IN_PATH
@@ -1016,24 +1033,7 @@ export function isBlockedAuthPath(path: string): boolean {
   return path.startsWith("/organization");
 }
 
-const DELETE_USER_PATHS = new Set(["/delete-user", "/delete-user/callback"]);
-
-/**
- * Deleting an account keeps its rows: the user is deactivated, which refuses every sign-in and
- * session from then on, and its logins stay so an operator can restore it.
- */
-function softDeletion(
-  updateUser: (userId: string, data: { deactivatedAt: Date }) => Promise<unknown>,
-) {
-  return {
-    deleteUser: async (userId: string) => {
-      await updateUser(userId, { deactivatedAt: new Date() });
-    },
-    deleteAccounts: async () => {},
-  };
-}
-
-/** Set while the directory has turned the account off, or after the account was deleted. */
+/** Set while the directory has turned the account off. */
 function deactivated(user: object): boolean {
   return "deactivatedAt" in user && Boolean(user.deactivatedAt);
 }

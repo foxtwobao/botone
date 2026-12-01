@@ -736,8 +736,9 @@ describePages("pages", () => {
       body: JSON.stringify({ password: "test-password-123" }),
     });
     expect(deleted.status).toBe(200);
-    // The account is kept deactivated, so its page stays stored but its link stops.
     expect((await read(leavers.token)).status).toBe(404);
+    expect(await db().page.count({ where: { userId: leaver.userId } })).toBe(0);
+    expect(await db().pageVersion.count({ where: { pageId: leavers.pageId } })).toBe(0);
 
     // A link whose sealed token went some other way dies with it.
     expect((await read(hosts.token)).status).toBe(200);

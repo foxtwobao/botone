@@ -61,6 +61,7 @@ import {
   piSessionsRoot,
   RunJobPublisher,
   RunStarter,
+  removePiUserSessions,
   resolveDeploymentModel,
   ScriptedAgentRuntime,
   SpaceMemoryProviderResolver,
@@ -93,7 +94,6 @@ import {
 import { encryptionKeyWarning, signupPolicyFromEnv } from "@rakazo/core";
 import type { Pool, PrismaClient } from "@rakazo/db";
 import {
-  cancelDeactivatedAccountRuns,
   configureProviderTransactionPool,
   createBoardEvents,
   createDb,
@@ -123,7 +123,7 @@ import { requestLogging } from "@rakazo/logging/hono";
 import { MarkdownMemoryStore } from "@rakazo/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { finishStalledOrganizationDeletions } from "./account-deletion.js";
+import { deleteAccountContent, finishStalledOrganizationDeletions } from "./account-deletion.js";
 import { mountAccountExportRoute } from "./account-export.js";
 import { mountAccountImportRoute } from "./account-import.js";
 import { settleDirectoryChange } from "./account-status.js";
@@ -170,7 +170,7 @@ import { mountSharedPages } from "./shared-pages.js";
 import { afterSpaceDeparture } from "./space-departure.js";
 import { createSpeechSummarizer } from "./speech-summary.js";
 import { settleWithTimeout } from "./team-chat-startup.js";
-import { endUserDeviceSession, mountUserDeviceRoutes, revokeUserDevices } from "./user-devices.js";
+import { endUserDeviceSession, mountUserDeviceRoutes } from "./user-devices.js";
 import { mountVoiceHttpRoutes } from "./voice.js";
 import { mountWebhookHttpRoutes } from "./webhook.js";
 
@@ -548,18 +548,30 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         : undefined,
     extraOrigins: [...MOBILE_AUTH_ORIGINS, ...env.extraAuthOrigins],
     androidAppCertFingerprints: env.passkeyAndroidCertFingerprints,
-    // Deleting an account deactivates it and keeps its data (see the auth package). A billing
-    // failure aborts with the account as it was; the rest ends its access like a deactivation.
     beforeDeleteUser: async (userId) => {
-      await billing?.cancelForDeletedUser(userId);
-      const cleanup = [
-        revokeUserDevices(deviceSessions, userId),
-        pushTokens.remove(userId),
-        cancelDeactivatedAccountRuns(prisma, events, userId),
-      ];
-      for (const result of await Promise.allSettled(cleanup))
-        if (result.status === "rejected")
-          getLogger().error("deleted account access cleanup failed", result.reason);
+      // Billing cancels inside, after the account's spaces are claimed and before anything is
+      // destroyed, so a provider failure aborts deletion with the account as it was.
+      await deleteAccountContent(
+        {
+          prisma,
+          sandbox,
+          home,
+          jobs,
+          memoryProviders,
+          artifacts,
+          dataDir: env.dataDir,
+          messagingInstallations,
+          secrets,
+          events,
+          billing,
+        },
+        userId,
+      );
+      await removePiUserSessions(env.dataDir, userId);
+      await pushTokens
+        .remove(userId)
+        .catch((error) => getLogger().error("push token removal failed", error));
+      // Before the rows go with the account, so its phones' cards end too.
       await workActivities
         ?.endUser(userId)
         .catch((error) => getLogger().error("live status card removal failed", error));

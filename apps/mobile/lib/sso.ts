@@ -3,6 +3,7 @@ import { SIGNUP_SURFACE_HEADER } from "@rakazo/contracts";
 import { Platform } from "react-native";
 import { authHeaders, currentApiBase, fetchMobileJson } from "./api";
 import { clearSpace } from "./api-server";
+import { hasSignedInBefore } from "./returning-user";
 import {
   currentSessionGeneration,
   replaceSessionTokenIfCurrent,
@@ -32,6 +33,9 @@ export async function continueWithSso(
     const previous = action === "reauthenticate" ? await sessionUser(apiBase, headers) : undefined;
     // The token the server replaces is the one these requests carry; a second read could differ.
     const previousToken = headers.authorization?.slice("Bearer ".length) ?? "";
+    // With no account signed in on this device yet (a new install or a deleted account), the
+    // provider asks for the username and password instead of reusing its remembered sign-in.
+    const promptLogin = action === "sign-in" && !(await hasSignedInBefore());
     if (action === "reauthenticate" && !previousToken) throw new Error(t`Could not continue`);
     requireCurrentSession();
     const { response, body, invalidJson } = await fetchMobileJson<{ url?: string; code?: string }>(
@@ -51,6 +55,7 @@ export async function continueWithSso(
           errorCallbackURL: callbackURL,
           disableRedirect: true,
           ...(action === "reauthenticate" ? { additionalData: { reauthenticate: true } } : {}),
+          ...(promptLogin ? { additionalData: { promptLogin: true } } : {}),
         }),
       },
       {},
