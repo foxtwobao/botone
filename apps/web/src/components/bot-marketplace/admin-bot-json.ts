@@ -38,9 +38,8 @@ export type RenameRefusal = { keptId: string; pastedId: string };
  */
 export function importListingJson(
   text: string,
-  currentId: string | null = null,
-  renameRefusal: (refusal: RenameRefusal) => string = ({ pastedId }) =>
-    `A listing keeps its id; create a new bot for "${pastedId}".`,
+  currentId: string | null,
+  renameRefusal: (refusal: RenameRefusal) => string,
 ): JsonImport {
   let data: unknown;
   try {

@@ -57,23 +57,26 @@ export function newListing(): { form: ListingForm; base: ListingBase } {
   };
 }
 
+/** What a textarea holds: browsers normalize CRLF and lone CR to LF when the value is read. */
+const asTextarea = (text: string) => text.replace(/\r\n?/g, "\n");
+
 export function listingFields(listing: MarketplaceBot): { form: ListingForm; base: ListingBase } {
   const { id, version, summary, author, license, tags, homepage, setupMinutes, versionNote } =
     listing;
   return {
     form: {
-      name: listing.name,
+      name: asTextarea(listing.name),
       category: listing.category,
-      tagline: listing.tagline,
-      outcomes: listing.outcomes.join("\n"),
-      sample: listing.sample,
-      intro: listing.intro ?? "",
-      firstQuestion: listing.firstQuestion ?? "",
-      description: listing.description,
-      instructions: listing.instructions,
+      tagline: asTextarea(listing.tagline),
+      outcomes: asTextarea(listing.outcomes.join("\n")),
+      sample: asTextarea(listing.sample),
+      intro: asTextarea(listing.intro ?? ""),
+      firstQuestion: asTextarea(listing.firstQuestion ?? ""),
+      description: asTextarea(listing.description),
+      instructions: asTextarea(listing.instructions),
       skills: listing.skills,
       routines: listing.routines,
-      apps: listing.apps.join(", "),
+      apps: asTextarea(listing.apps.join(", ")),
     },
     base: {
       id,

@@ -3,6 +3,9 @@ import { expect, it } from "vitest";
 import { listingFields, newListing, parseListing } from "./admin-bot-form";
 import { importListingJson, listingJson } from "./admin-bot-json";
 
+/** Tests that do not exercise the rename refusal still have to word it; this one stays unused. */
+const unusedCopy = () => "";
+
 const listing = MarketplaceBotSchema.parse({
   id: "morning-briefing",
   version: 3,
@@ -34,7 +37,7 @@ it("exports the whole listing the form describes, including fields it does not e
 });
 
 it("imports a pasted listing into every form field, including the base it does not edit", () => {
-  const imported = importListingJson(JSON.stringify(listing));
+  const imported = importListingJson(JSON.stringify(listing), null, unusedCopy);
   expect(imported.ok).toBe(true);
   if (!imported.ok) return;
   expect(imported.form).toEqual(listingFields(listing).form);
@@ -54,7 +57,7 @@ it("keeps an outcome with a line break inside and a spaced tagline through expor
     outcomes: ["First\nsecond"],
     tagline: "  Spaced tagline  ",
   });
-  const imported = importListingJson(JSON.stringify(pasted));
+  const imported = importListingJson(JSON.stringify(pasted), null, unusedCopy);
   expect(imported.ok).toBe(true);
   if (!imported.ok) return;
   // The document and the save are built the way the component builds them: untouched fields
@@ -66,8 +69,26 @@ it("keeps an outcome with a line break inside and a spaced tagline through expor
   expect(parsed.success && parsed.data).toEqual(pasted);
 });
 
+it("keeps an outcome that contains CRLF through export and save", () => {
+  const crlf = MarketplaceBotSchema.parse({
+    ...listing,
+    outcomes: ["One\r\nTwo"],
+    instructions: "Line one\r\nLine two",
+  });
+  const imported = importListingJson(JSON.stringify(crlf), null, unusedCopy);
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+  // A textarea reads CRLF as LF, so the control shows the same text the rendering produces.
+  expect(imported.form.outcomes).toBe("One\nTwo");
+  expect(
+    JSON.parse(listingJson(imported.form, imported.base, "bot-fallback", imported.listing)),
+  ).toEqual(crlf);
+  const parsed = parseListing(imported.form, imported.base, "bot-fallback", imported.listing);
+  expect(parsed.success && parsed.data.outcomes).toEqual(["One\r\nTwo"]);
+});
+
 it("reshapes a field once its control no longer shows the applied value", () => {
-  const imported = importListingJson(JSON.stringify(listing));
+  const imported = importListingJson(JSON.stringify(listing), null, unusedCopy);
   expect(imported.ok).toBe(true);
   if (!imported.ok) return;
   const parsed = parseListing(
@@ -80,7 +101,7 @@ it("reshapes a field once its control no longer shows the applied value", () => 
 });
 
 it("labels a root-level schema failure as JSON", () => {
-  const imported = importListingJson("[]");
+  const imported = importListingJson("[]", null, unusedCopy);
   expect(imported.ok).toBe(false);
   if (imported.ok) return;
   expect(imported.issues[0]?.field).toBe("JSON");
@@ -96,12 +117,12 @@ it("refuses a paste that renames a listing under edit, worded by the caller", ()
   expect(underEdit.ok).toBe(false);
   if (underEdit.ok) return;
   expect(underEdit.issues).toEqual([{ field: "id", message: "keep evening-briefing out" }]);
-  expect(importListingJson(renamed).ok).toBe(true);
+  expect(importListingJson(renamed, null, unusedCopy).ok).toBe(true);
 });
 
 it("reports the field a schema-breaking paste broke, and imports nothing", () => {
   const broken = { ...listing, tagline: "" };
-  const imported = importListingJson(JSON.stringify(broken));
+  const imported = importListingJson(JSON.stringify(broken), null, unusedCopy);
   expect(imported.ok).toBe(false);
   if (imported.ok) return;
   expect(imported.issues).toEqual([{ field: "tagline", message: expect.any(String) }]);
@@ -110,6 +131,8 @@ it("reports the field a schema-breaking paste broke, and imports nothing", () =>
 it("reports nested paths and unknown fields of a broken paste", () => {
   const imported = importListingJson(
     JSON.stringify({ ...listing, author: { name: "Someone", url: "ftp://x" }, extra: true }),
+    null,
+    unusedCopy,
   );
   expect(imported.ok).toBe(false);
   if (imported.ok) return;
@@ -120,7 +143,7 @@ it("reports nested paths and unknown fields of a broken paste", () => {
 });
 
 it("reports invalid JSON text itself", () => {
-  const imported = importListingJson("{not json");
+  const imported = importListingJson("{not json", null, unusedCopy);
   expect(imported).toEqual({
     ok: false,
     issues: [{ field: "json", message: expect.any(String) }],
@@ -138,7 +161,7 @@ it("round-trips a new listing through export and import", () => {
     instructions: "Summarise the day.",
   };
   const text = listingJson(filled, base, "bot-fallback");
-  const imported = importListingJson(text);
+  const imported = importListingJson(text, null, unusedCopy);
   expect(imported.ok).toBe(true);
   if (!imported.ok) return;
   expect(imported.form).toMatchObject({ name: "Daily Digest", tagline: "A digest." });
@@ -150,6 +173,6 @@ it("exports an incomplete new listing as-is, which import then refuses by schema
   const filled = { ...form, name: "Daily Digest", tagline: "A digest." };
   const text = listingJson(filled, base, "bot-fallback");
   expect(JSON.parse(text)).toMatchObject({ id: "daily-digest", name: "Daily Digest" });
-  const imported = importListingJson(text);
+  const imported = importListingJson(text, null, unusedCopy);
   expect(imported.ok).toBe(false);
 });
