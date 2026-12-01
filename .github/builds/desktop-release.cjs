@@ -1,6 +1,18 @@
 // biome-ignore-all lint/suspicious/noUndeclaredEnvVars: CI packaging runs directly, outside Turbo.
-const { build } = require("../../apps/desktop/package.json");
+const { build, version } = require("../../apps/desktop/package.json");
 const { releaseIdentifier, releaseServer } = require("./release-config.mjs");
+
+const { clientUpdateUrl, desktopReleaseVersion } = require("./client-update-config.mjs");
+const platform = process.env.BOTONE_UPDATE_PLATFORM;
+const windowsVerification =
+  platform === "windows"
+    ? [
+        {
+          from: "../../.github/builds/gitcode/windows-update-public.pem",
+          to: "windows-update-public.pem",
+        },
+      ]
+    : [];
 
 module.exports = {
   ...build,
@@ -9,12 +21,15 @@ module.exports = {
   extraMetadata: {
     ...build.extraMetadata,
     name: "botone",
+    version: desktopReleaseVersion(process.env.BOTONE_RELEASE_VERSION || version),
     productName: "BotONE",
     defaultServerUrl: releaseServer(process.env.EXPO_PUBLIC_API_URL),
     startAtDefaultServer: true,
+    ...(platform ? { clientUpdateManifestUrl: clientUpdateUrl } : {}),
   },
   // Independent downloads must never inherit the upstream automatic update channel.
-  publish: null,
+  publish: platform ? { provider: "generic", url: clientUpdateUrl } : null,
+  extraResources: [...build.extraResources, ...windowsVerification],
   forceCodeSigning: true,
   mac: {
     ...build.mac,

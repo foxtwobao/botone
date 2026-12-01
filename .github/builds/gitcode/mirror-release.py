@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from publish_update import build_feed, publish_feed
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -61,12 +62,7 @@ def installer_assets(release, platform):
     return assets
 
 
-def push_tag(tag, username, token):
-    ref = f"refs/tags/{tag}"
-    subprocess.run(
-        ["git", "fetch", "--no-tags", f"https://github.com/{REPOSITORY}.git", ref],
-        check=True,
-    )
+def gitcode_environment(username, token):
     credential = base64.b64encode(f"{username}:{token}".encode()).decode()
     # Restrict the credential to the GitCode origin and keep it out of command arguments.
     env = dict(os.environ, GIT_CONFIG_COUNT="2", GIT_TERMINAL_PROMPT="0")
@@ -76,9 +72,18 @@ def push_tag(tag, username, token):
         "GIT_CONFIG_KEY_1": "http.followRedirects",
         "GIT_CONFIG_VALUE_1": "false",
     })
+    return env
+
+
+def push_tag(tag, git_env):
+    ref = f"refs/tags/{tag}"
+    subprocess.run(
+        ["git", "fetch", "--no-tags", f"https://github.com/{REPOSITORY}.git", ref],
+        check=True,
+    )
     result = subprocess.run(
         ["git", "-c", "credential.helper=", "push", GITCODE_GIT, f"FETCH_HEAD:{ref}"],
-        env=env,
+        env=git_env,
         capture_output=True,
     )
     if result.returncode:
@@ -91,22 +96,25 @@ def push_tag(tag, username, token):
 def verify(stream, asset):
     expected_size = asset["size"]
     digest = hashlib.sha256()
+    sha512 = hashlib.sha512()
     size = 0
     while chunk := stream.read(1024 * 1024):
         size += len(chunk)
         if size > expected_size:
             break
         digest.update(chunk)
+        sha512.update(chunk)
     if size != expected_size or f"sha256:{digest.hexdigest()}" != asset["digest"]:
         raise RuntimeError(f"Size or SHA-256 mismatch for {asset['name']}.")
+    return sha512.digest()
 
 
 def verify_mirror(tag, asset):
     name = quote(asset["name"], safe="")
-    url = f"{RELEASES_API}/{tag}/attach_files/{name}/download"
+    url = f"https://gitcode.com/{REPOSITORY}/releases/download/{tag}/{name}"
     try:
         with request(url) as response:
-            verify(response, asset)
+            return verify(response, asset)
     except HTTPError as error:
         raise RuntimeError(f"Public download of {asset['name']} failed (HTTP {error.code}).") from None
 
@@ -128,6 +136,22 @@ def upload(tag, token, asset, file):
             raise RuntimeError(f"Upload of {name} failed (HTTP {error.code}).") from None
 
 
+def download_asset(tag, asset, directory):
+    name = asset["name"]
+    url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{quote(name, safe='')}"
+    file = directory / name
+    subprocess.run(
+        [
+            "curl", "--fail", "--silent", "--show-error", "--location",
+            "--proto", "=https", "--proto-redir", "=https",
+            "--connect-timeout", "30", "--max-time", "180",
+            "--retry", "2", "--retry-max-time", "360", "--output", str(file), url,
+        ],
+        check=True,
+    )
+    return file
+
+
 def mirror(tag, token, username):
     match = re.fullmatch(r"botone-(android|macos|windows)-[0-9]{1,20}", tag)
     if not match:
@@ -137,8 +161,10 @@ def mirror(tag, token, username):
     ))
     if release["draft"] or release["prerelease"]:
         raise RuntimeError("Only published, stable GitHub releases can be mirrored.")
-    assets = installer_assets(release, match[1])
-    push_tag(tag, username, token)
+    platform = match[1]
+    assets = installer_assets(release, platform)
+    git_env = gitcode_environment(username, token)
+    push_tag(tag, git_env)
 
     print(f"Preparing GitCode release {tag}.", flush=True)
     existing = gitcode_json(f"/tags/{tag}", token, missing_ok=True)
@@ -149,28 +175,28 @@ def mirror(tag, token, username):
             "body": f"{release['body'] or ''}\n\n[GitHub Release]({release['html_url']})",
         })
     mirrored_names = {item["name"] for item in existing["assets"]}
+    verified = []
     with tempfile.TemporaryDirectory(prefix="botone-release-") as directory:
         files = Path(directory)
         for asset in assets:
             name = asset["name"]
             if name not in mirrored_names:
                 print(f"Downloading {name} from GitHub.", flush=True)
-                source = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{quote(name, safe='')}"
-                subprocess.run(
-                    [
-                        "curl", "--fail", "--silent", "--show-error", "--location",
-                        "--proto", "=https", "--proto-redir", "=https",
-                        "--connect-timeout", "30", "--max-time", "180",
-                        "--retry", "2", "--retry-max-time", "360",
-                        "--output", str(files / name), source,
-                    ],
-                    check=True,
-                )
+                file = download_asset(tag, asset, files)
                 print(f"Uploading {name} to GitCode.", flush=True)
-                upload(tag, token, asset, files / name)
+                upload(tag, token, asset, file)
             print(f"Verifying the public GitCode download for {name}.", flush=True)
-            verify_mirror(tag, asset)
+            verified.append((asset, verify_mirror(tag, asset)))
             print(f"Verified GitCode download for {name}.", flush=True)
+        for asset in release["assets"]:
+            if asset["name"] == "botone-update.json":
+                if not 0 < asset["size"] <= 1024:
+                    raise RuntimeError("Invalid update metadata size.")
+                with download_asset(tag, asset, files).open("rb") as stream:
+                    verify(stream, asset)
+                    stream.seek(0)
+                    metadata = json.load(stream)
+                publish_feed(platform, build_feed(platform, tag, metadata, verified), GITCODE_GIT, git_env)
 
 
 if __name__ == "__main__":
@@ -180,7 +206,7 @@ if __name__ == "__main__":
         if not token or not username:
             raise RuntimeError("Configure GITCODE_TOKEN and GITCODE_USERNAME to mirror releases.")
         mirror(sys.argv[1], token, username)
-    except (URLError, OSError, subprocess.CalledProcessError, ValueError, KeyError):
+    except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError):
         sys.exit("Release mirror failed while reading data or contacting a remote. Retry the same tag.")
     except RuntimeError as error:
         sys.exit(str(error))

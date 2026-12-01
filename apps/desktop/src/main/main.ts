@@ -158,6 +158,8 @@ const fixedStartup = createFixedServerStartup(async (url) => {
   return desktop.setupError;
 });
 const reportsErrors = desktopReportsErrors(app.isPackaged);
+const windowsUpdatePublicKey = path.join(process.resourcesPath, "windows-update-public.pem");
+const verifiesWindowsUpdates = process.platform === "win32" && existsSync(windowsUpdatePublicKey);
 const updaterEnvironment = {
   // A `--dir` build has no update feed to read.
   packaged: app.isPackaged && existsSync(path.join(process.resourcesPath, "app-update.yml")),
@@ -513,7 +515,15 @@ app.whenReady().then(async () => {
     // Loaded only when a packaged build actually checks for updates.
     async () => {
       const module = await import("electron-updater");
-      return (module.default ?? module).autoUpdater as unknown as ElectronAutoUpdater;
+      const updater = (module.default ?? module).autoUpdater;
+      const { configureClientManifestFeed } = await import("./updates/client-manifest-provider.js");
+      await configureClientManifestFeed(
+        updater,
+        app.getAppPath(),
+        process.platform,
+        (url, signal) => net.fetch(url, { signal, cache: "no-store" }),
+      );
+      return updater as unknown as ElectronAutoUpdater;
     },
     undefined,
     () => {
@@ -521,7 +531,14 @@ app.whenReady().then(async () => {
     },
     process.platform === "linux"
       ? (update) => verifyDownloadedLinuxUpdate(update, (url, signal) => net.fetch(url, { signal }))
-      : undefined,
+      : verifiesWindowsUpdates
+        ? async (update) => {
+            const { verifyDownloadedWindowsUpdate } = await import(
+              "./updates/windows-update-signature.js"
+            );
+            await verifyDownloadedWindowsUpdate(update, windowsUpdatePublicKey);
+          }
+        : undefined,
   );
   followUpdateState(() => installApplicationMenu());
   desktop.desktopUpdater.subscribe((update) => prefetchForUpdate(desktop.localStack, update));

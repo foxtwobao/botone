@@ -2,6 +2,10 @@ name: BotONE Windows release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Desktop version for this build (major.minor.patch, empty uses the source version)
+        type: string
 
 permissions:
   contents: read
@@ -17,6 +21,8 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || secrets.EXPO_PUBLIC_API_URL }}
       BOTONE_DESKTOP_APP_ID: ${{ vars.BOTONE_DESKTOP_APP_ID }}
+      BOTONE_UPDATE_PLATFORM: windows
+      BOTONE_RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -33,20 +39,27 @@ jobs:
           pnpm --filter @rakazo/desktop exec electron-builder \
             --config ../../.github/builds/desktop-release.cjs --win --x64 --publish never \
             -c.forceCodeSigning=false -c.win.signExecutable=false
+          version="${BOTONE_RELEASE_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}"
+          node .github/builds/client-update-config.mjs windows apps/desktop/out/botone-update.json "$version"
       - name: Verify Windows installer and packaged server
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $executables = @(Get-ChildItem "apps/desktop/out/*.exe"; Get-ChildItem "apps/desktop/out/win-unpacked/BotONE.exe")
           if ($executables.Count -lt 2) { throw "Missing installer or application." }
-          if (Test-Path "apps/desktop/out/win-unpacked/resources/app-update.yml") { throw "Unexpected automatic update feed." }
+          if (!(Test-Path "apps/desktop/out/win-unpacked/resources/app-update.yml") -or
+              !(Test-Path "apps/desktop/out/win-unpacked/resources/windows-update-public.pem")) {
+            throw "Missing update feed or public key."
+          }
           node .github/builds/verify-desktop-server.mjs apps/desktop/out/win-unpacked/resources/app.asar
           if ($LASTEXITCODE -ne 0) { throw "Packaged server verification failed." }
       - name: Retain Windows installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: botone-windows-release-${{ github.run_number }}
-          path: apps/desktop/out/*.exe
+          path: |
+            apps/desktop/out/*.exe
+            apps/desktop/out/botone-update.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -66,7 +79,7 @@ jobs:
         with:
           platform: windows
           artifact: botone-windows-release-${{ github.run_number }}
-          signing: Unsigned installer. Download updates manually from this repository.
+          signing: Unsigned installer. Application updates are verified with the BotONE update signature.
 
   mirror:
     needs: publish
@@ -75,3 +88,4 @@ jobs:
       tag: botone-windows-${{ github.run_id }}
     secrets:
       GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+      BOTONE_WINDOWS_UPDATE_SIGNING_KEY: ${{ secrets.BOTONE_WINDOWS_UPDATE_SIGNING_KEY }}

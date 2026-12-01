@@ -16,6 +16,7 @@
       "development": "./src/bot-access/mcp-paths.ts",
       "default": "./src/bot-access/mcp-paths.ts"
     },
+    "./client-update-manifest": "./src/clients/client-update-manifest.ts",
     "./client-build": {
       "types": "./src/clients/client-build.ts",
       "development": "./src/clients/client-build.ts",

@@ -10,6 +10,8 @@ on:
     secrets:
       GITCODE_TOKEN:
         required: false
+      BOTONE_WINDOWS_UPDATE_SIGNING_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -37,6 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          BOTONE_WINDOWS_UPDATE_SIGNING_KEY: ${{ secrets.BOTONE_WINDOWS_UPDATE_SIGNING_KEY }}
           GITCODE_USERNAME: ${{ vars.GITCODE_USERNAME }}
           RELEASE_TAG: ${{ inputs.tag }}
           MANUAL_RUN: ${{ github.workflow == 'Mirror BotONE release to GitCode' }}
