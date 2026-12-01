@@ -57,7 +57,8 @@ def build_feed(platform, tag, metadata, installers):
         if Path(asset["name"]).suffix == TARGET_SUFFIX[platform]
     ]
     name = asset["name"]
-    url = f"https://gitcode.com/foxtwobao/botone/releases/download/{tag}/{name}"
+    release_url = f"https://gitcode.com/foxtwobao/botone/releases/download/{tag}"
+    url = f"{release_url}/{name}"
     if platform == "android":
         return {
             "versionCode": metadata["versionCode"], "size": asset["size"],
@@ -74,7 +75,13 @@ def build_feed(platform, tag, metadata, installers):
         "size": asset["size"],
         "sha512": base64.b64encode(sha512).decode(),
     }
-    if platform == "windows":
+    if platform == "macos":
+        [dmg] = [item for item, _ in installers if Path(item["name"]).suffix == ".dmg"]
+        if not dmg["name"].endswith(f"-{version}-universal.dmg"):
+            raise RuntimeError("The macOS DMG does not match its declared universal release.")
+        feed["downloadUrl"] = f"{release_url}/{dmg['name']}"
+        feed["downloadSize"] = dmg["size"]
+    elif platform == "windows":
         feed["botoneSignature"] = windows_signature(version, sha512.hex())
     return feed
 
@@ -114,7 +121,12 @@ def publish_feed(platform, feed, remote, git_env):
                 if current_version > version or current == feed:
                     return
                 if current_version == version:
-                    raise RuntimeError("This update version is already published. Use a higher version.")
+                    update_only = {
+                        key: value for key, value in feed.items()
+                        if key not in {"downloadUrl", "downloadSize"}
+                    }
+                    if platform != "macos" or current != update_only:
+                        raise RuntimeError("This update version is already published. Use a higher version.")
             manifest[platform] = feed
             content = json.dumps(manifest, indent=2, sort_keys=True).encode() + b"\n"
             blob = git("hash-object", "-w", "--stdin", data=content)
