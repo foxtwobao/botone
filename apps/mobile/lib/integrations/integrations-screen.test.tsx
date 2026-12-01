@@ -373,7 +373,8 @@ it("opens the bot market from its entry", async () => {
   await act(async () => catalog.resolve([item]));
   await settle();
   const entry = container.querySelector('[data-testid="open-bot-market"]');
-  expect(entry?.textContent).toContain("Bot market");
+  expect(entry?.textContent).toContain("Get a bot");
+  expect(entry?.textContent).toContain("Browse the market and add a bot");
   await act(async () => (entry as HTMLElement)?.click());
   expect(state.push).toHaveBeenCalledWith("/market");
 });
