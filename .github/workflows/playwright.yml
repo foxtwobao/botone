@@ -327,7 +327,9 @@ jobs:
         # The exact version the shards ran, so the blob format matches.
         run: |
           version="$(jq -r '.devDependencies["@playwright/test"]' package.json)"
-          npx --yes --package="@playwright/test@$version" playwright merge-reports --reporter html "$GITHUB_WORKSPACE/blob-report"
+          # -c forces one testDir: the runner pool mixes machines whose absolute paths differ,
+          # which merge-reports otherwise refuses to combine.
+          npx --yes --package="@playwright/test@$version" playwright merge-reports --reporter html --config playwright.merge.config.ts "$GITHUB_WORKSPACE/blob-report"
       - name: Record Playwright result
         if: ${{ !cancelled() && inputs.upload_artifacts }}
         env:
