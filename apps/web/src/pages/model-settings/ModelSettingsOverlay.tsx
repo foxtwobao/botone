@@ -35,7 +35,6 @@ import { useSpaceQueries } from "../../lib/query/query";
 import { ModelSettingsEntry } from "../model-account/ModelSettingsEntry";
 import { CompatibleModelFields } from "./compatible-model-fields";
 import { CompatibleKeyInput, ConnectionControls } from "./connection-controls";
-import { DeploymentModelSettings } from "./deployment-model-settings";
 import type { ModelRoleConnectIntent } from "./ModelRoleSettings";
 import { ModelRoleSettings, useModelRole } from "./ModelRoleSettings";
 import { MediaModelSettings } from "./media-model-settings";
@@ -466,7 +465,6 @@ function ConnectionModelSettings({
               panel={connectionAt === "providers:add" ? panelFor(true) : null}
             />
           )}
-          {scope === "account" && me.isAdmin ? <DeploymentModelSettings /> : null}
         </>
       ) : loading ? (
         <div className="grid place-items-center py-10">

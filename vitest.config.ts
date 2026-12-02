@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { lingui } from "@lingui/vite-plugin";
 import { defineConfig } from "vitest/config";
+import { isolatedTestFiles } from "./scripts/vitest-project-paths.ts";
 
 const include = [
   ".agents/skills/*/*.test.ts",
@@ -43,16 +44,15 @@ const mutatesSharedState =
 // their expected values are generated in a fixed zone. Pinning it here keeps the committed
 // fixtures valid on every host and on CI, which runs in UTC.
 const harmonyContract = globSync("apps/harmony/contract/**/*.test.ts", { cwd: root });
-const isolated = include
-  .flatMap((pattern) => globSync(pattern, { cwd: root }))
-  .filter((file) => !processes.includes(file))
-  .filter((file) => !harmonyContract.includes(file))
-  .filter(
-    (file) =>
-      // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by the testkit harness so each database test runs on its own copy.
-      process.env.COPY_TEST_DATABASE ||
-      mutatesSharedState.test(readFileSync(path.join(root, file), "utf8")),
-  );
+const isolated = isolatedTestFiles(
+  include
+    .flatMap((pattern) => globSync(pattern, { cwd: root }))
+    .filter((file) => !harmonyContract.includes(file)),
+  processes,
+  (file) =>
+    Boolean(process.env.COPY_TEST_DATABASE) ||
+    mutatesSharedState.test(readFileSync(path.join(root, file), "utf8")),
+);
 
 export default defineConfig({
   // Mobile imports its translation catalogs as `.po` files.
@@ -94,7 +94,7 @@ export default defineConfig({
       // source; stub them out in tests (they never render anyway).
       ...["react-native-fit-image", "@react-native-vector-icons/material-design-icons"].map(
         (dep) => ({
-          find: new RegExp(`^${dep.replace(/[/]/g, "\\/")}$`),
+          find: new RegExp(`^${dep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
           replacement: fileURLToPath(
             new URL("./packages/chat-ui/src/native-test-stubs.tsx", import.meta.url),
           ),
