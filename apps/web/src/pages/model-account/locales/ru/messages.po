@@ -99,7 +99,7 @@ msgstr "Подключено"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "Лимит контекста"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -115,7 +115,7 @@ msgstr "Не удалось продолжить"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "Не удалось сохранить настройки модели"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -128,7 +128,7 @@ msgstr "Отключение ожидает подтверждения."
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "Введите целые положительные числа. Вывод должен быть меньше лимита контекста."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -144,7 +144,7 @@ msgstr "Основная модель"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "Максимум выходных токенов"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -157,7 +157,7 @@ msgstr "Аккаунт моделей недоступен"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "Параметры модели"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -193,7 +193,7 @@ msgstr "Удалить"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "Восстановить значения по умолчанию"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -207,7 +207,7 @@ msgstr "Повторить отключение"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "Сохранить"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

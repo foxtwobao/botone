@@ -99,7 +99,7 @@ msgstr "연결됨"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "컨텍스트 한도"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -115,7 +115,7 @@ msgstr "계속 진행하지 못했습니다."
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "모델 설정을 저장하지 못했습니다"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -128,7 +128,7 @@ msgstr "연결 해제가 확인을 기다리는 중입니다."
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "양의 정수를 입력하세요. 출력은 컨텍스트 한도 미만이어야 합니다."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -144,7 +144,7 @@ msgstr "기본 모델"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "최대 출력 토큰"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -157,7 +157,7 @@ msgstr "모델 계정을 사용할 수 없음"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "모델 옵션"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -193,7 +193,7 @@ msgstr "삭제"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "기본값 복원"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -207,7 +207,7 @@ msgstr "연결 해제 다시 시도"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "저장"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

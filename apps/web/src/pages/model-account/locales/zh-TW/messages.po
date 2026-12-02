@@ -100,7 +100,7 @@ msgstr "已連線"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "內容上限"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -116,7 +116,7 @@ msgstr "無法繼續"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "無法儲存模型設定"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -129,7 +129,7 @@ msgstr "正在等待確認中斷連線的結果。"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "請輸入正整數。輸出必須低於內容上限。"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -145,7 +145,7 @@ msgstr "主模型"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "最大輸出權杖數"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -158,7 +158,7 @@ msgstr "模型帳戶暫時無法使用"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "模型選項"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -194,7 +194,7 @@ msgstr "移除"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "還原預設"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -208,7 +208,7 @@ msgstr "重試中斷連線"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "儲存"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

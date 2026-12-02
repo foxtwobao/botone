@@ -99,7 +99,7 @@ msgstr "Conectado"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "Limite de contexto"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -115,7 +115,7 @@ msgstr "Não foi possível continuar"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "Não foi possível salvar as configurações do modelo"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -128,7 +128,7 @@ msgstr "Desconexão aguardando confirmação."
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "Informe números inteiros positivos. A saída deve ficar abaixo do limite de contexto."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -144,7 +144,7 @@ msgstr "Modelo principal"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "Máximo de tokens de saída"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -157,7 +157,7 @@ msgstr "Conta de modelos indisponível"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "Opções do modelo"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -193,7 +193,7 @@ msgstr "Remover"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "Restaurar padrões"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -207,7 +207,7 @@ msgstr "Tentar desconectar novamente"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "Salvar"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

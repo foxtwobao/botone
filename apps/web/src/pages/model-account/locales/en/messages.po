@@ -99,7 +99,7 @@ msgstr "Connected"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "Context limit"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -115,7 +115,7 @@ msgstr "Could not continue"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "Could not save model settings"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -128,7 +128,7 @@ msgstr "Disconnection pending confirmation."
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "Enter positive whole numbers. Output must be below the context limit."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -144,7 +144,7 @@ msgstr "Main model"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "Maximum output tokens"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -157,7 +157,7 @@ msgstr "Model account unavailable"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "Model options"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -193,7 +193,7 @@ msgstr "Remove"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "Restore defaults"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -207,7 +207,7 @@ msgstr "Retry disconnect"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "Save"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

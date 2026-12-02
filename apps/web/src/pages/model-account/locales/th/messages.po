@@ -99,7 +99,7 @@ msgstr "เชื่อมต่อแล้ว"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Context limit"
-msgstr ""
+msgstr "ขีดจำกัดคอนเท็กซ์"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
@@ -115,7 +115,7 @@ msgstr "ไม่สามารถดำเนินการต่อได้
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Could not save model settings"
-msgstr ""
+msgstr "บันทึกการตั้งค่าโมเดลไม่สำเร็จ"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -128,7 +128,7 @@ msgstr "การยกเลิกการเชื่อมต่อกำล
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Enter positive whole numbers. Output must be below the context limit."
-msgstr ""
+msgstr "ป้อนจำนวนเต็มบวก ผลลัพธ์ต้องอยู่ต่ำกว่าขีดจำกัดคอนเท็กซ์"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -144,7 +144,7 @@ msgstr "โมเดลหลัก"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Maximum output tokens"
-msgstr ""
+msgstr "โทเค็นผลลัพธ์สูงสุด"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
@@ -157,7 +157,7 @@ msgstr "บัญชีโมเดลไม่พร้อมใช้งาน
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Model options"
-msgstr ""
+msgstr "ตัวเลือกโมเดล"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -193,7 +193,7 @@ msgstr "ลบ"
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Restore defaults"
-msgstr ""
+msgstr "คืนค่าเริ่มต้น"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -207,7 +207,7 @@ msgstr "ลองยกเลิกการเชื่อมต่ออีก
 
 #: apps/web/src/pages/model-account/AccountModelLimits.tsx
 msgid "Save"
-msgstr ""
+msgstr "บันทึก"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."

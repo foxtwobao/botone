@@ -55,7 +55,7 @@ msgstr "{0, plural, one {Jeszcze #} few {Jeszcze #} many {Jeszcze #} other {Jesz
 #. placeholder {0}: listing.routines.length
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "{0, plural, one {# routine, paused after install} other {# routines, paused after install}}"
-msgstr ""
+msgstr "{0, plural, one {# rutyna, wstrzymana po instalacji} few {# rutyny, wstrzymane po instalacji} many {# rutyn, wstrzymane po instalacji} other {# rutyny, wstrzymane po instalacji}}"
 
 #. placeholder {0}: listing.skills.length
 #. placeholder {0}: skillCount(install)
@@ -182,7 +182,7 @@ msgstr "Pozostało {0} z {1}"
 #. placeholder {0}: entry.label
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "{0} options"
-msgstr ""
+msgstr "{0} opcji"
 
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
@@ -198,7 +198,7 @@ msgstr "{0} TB"
 #. placeholder {1}: listing.license
 #: apps/mobile/app/(settings)/market/detail.tsx
 msgid "{0}, {1}"
-msgstr ""
+msgstr "{0}, {1}"
 
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
@@ -222,7 +222,7 @@ msgstr "{0}: tokeny – {1}, {2}"
 #. placeholder {1}: schedule(routine.crons)
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "{0}: {1}, paused until you turn it on"
-msgstr ""
+msgstr "{0}: {1}, wstrzymana, dopóki jej nie włączysz"
 
 #. placeholder {0}: Math.round(used)
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -741,7 +741,7 @@ msgstr "Pozostało {remaining}"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "{routines, plural, one {# routine} other {# routines}}"
-msgstr ""
+msgstr "{routines, plural, one {# rutyna} few {# rutyny} many {# rutyn} other {# rutyny}}"
 
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{runs} runs, {tokens} tokens"
@@ -798,7 +798,7 @@ msgstr "{size} B"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "{skills, plural, one {# skill} other {# skills}}"
-msgstr ""
+msgstr "{skills, plural, one {# umiejętność} few {# umiejętności} many {# umiejętności} other {# umiejętności}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1020,7 +1020,7 @@ msgstr "Tablica kanban ze zgłoszeniami, nad którymi mogą pracować Twoje boty
 #. placeholder {1}: refusal.pastedId
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "A listing keeps its id \"{0}\"; create a new bot for \"{1}\"."
-msgstr ""
+msgstr "Wpis zachowuje swoje id „{0}”; utwórz nowego bota dla „{1}”."
 
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
@@ -1030,7 +1030,7 @@ msgstr "Model zatwierdza rutynowe działania, a o resztę pyta ciebie."
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "A newer version of this bot is available."
-msgstr ""
+msgstr "Dostępna jest nowsza wersja tego bota."
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools."
@@ -1253,7 +1253,7 @@ msgstr "Dodaj kolejne {name}"
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "Add bot"
-msgstr ""
+msgstr "Dodaj bota"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
@@ -1850,7 +1850,7 @@ msgstr "Zastosuj"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 msgid "Apply JSON"
-msgstr ""
+msgstr "Zastosuj JSON"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2127,7 +2127,7 @@ msgstr "Wstecz lub dalej"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Back to Bot market"
-msgstr ""
+msgstr "Wróć do rynku botów"
 
 #: apps/web/src/components/pages/PageNotice.tsx
 msgid "Back to chat"
@@ -2140,7 +2140,7 @@ msgstr "Wróć do komentarzy"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Back to edit"
-msgstr ""
+msgstr "Wróć do edycji"
 
 #: apps/mobile/app/shared-pages.tsx
 msgid "Back to first page"
@@ -2163,7 +2163,7 @@ msgstr "Wróć do logowania"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Back to the market"
-msgstr ""
+msgstr "Wróć do rynku"
 
 #: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
@@ -2320,7 +2320,7 @@ msgstr "Bot obserwuje, bez wykonywania działań"
 #: apps/web/src/pages/AdminBotsPage.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 msgid "Bot market"
-msgstr ""
+msgstr "Rynek botów"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Bot models"
@@ -2410,7 +2410,7 @@ msgstr "Etykieta mózgu"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Breadcrumb"
-msgstr ""
+msgstr "Ścieżka nawigacji"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -2424,7 +2424,7 @@ msgstr "Przeglądaj serwery MCP"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Browse the market and add a bot"
-msgstr ""
+msgstr "Przejrzyj rynek i dodaj bota"
 
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
@@ -2683,7 +2683,7 @@ msgstr "Karty"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Categories"
-msgstr ""
+msgstr "Kategorie"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
@@ -2692,7 +2692,7 @@ msgstr "Kategoria"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Change"
-msgstr ""
+msgstr "Zmień"
 
 #. placeholder {0}: titles[role]
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
@@ -2734,7 +2734,7 @@ msgstr "Zmień serwer"
 
 #: apps/web/src/components/HostExecutionTarget.tsx
 msgid "Change workspace"
-msgstr ""
+msgstr "Zmień obszar roboczy"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Changing…"
@@ -2873,7 +2873,7 @@ msgstr "Wybierz"
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "Choose a bot"
-msgstr ""
+msgstr "Wybierz bota"
 
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
@@ -2950,7 +2950,7 @@ msgstr "Wybierz sposób korzystania z BotONE"
 
 #: apps/web/src/components/HostExecutionTarget.tsx
 msgid "Choose workspace"
-msgstr ""
+msgstr "Wybierz obszar roboczy"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -3124,7 +3124,7 @@ msgstr "Zamknij tabelę"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Close the market"
-msgstr ""
+msgstr "Zamknij rynek"
 
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Close user settings"
@@ -3300,7 +3300,7 @@ msgstr "Klawiatura komputera"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Computer stopped"
-msgstr ""
+msgstr "Komputer zatrzymany"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
@@ -3327,7 +3327,7 @@ msgstr "Komputery są wyłączone na tym serwerze."
 
 #: apps/mobile/app/(settings)/market/detail.tsx
 msgid "Configuration"
-msgstr ""
+msgstr "Konfiguracja"
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Confirm delete"
@@ -3657,7 +3657,7 @@ msgstr "Skopiowano"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Copied with the template"
-msgstr ""
+msgstr "Skopiowane z szablonem"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Copied, open again"
@@ -3719,7 +3719,7 @@ msgstr "Skopiuj go teraz. Nie zostanie pokazany ponownie."
 
 #: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 msgid "Copy JSON"
-msgstr ""
+msgstr "Kopiuj JSON"
 
 #: apps/mobile/components/thread/routine-event-row.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
@@ -3780,7 +3780,7 @@ msgstr "Nie udało się dodać źródła"
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Could not add the bot"
-msgstr ""
+msgstr "Nie udało się dodać bota"
 
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Could not approve plugin"
@@ -3958,7 +3958,7 @@ msgstr "Nie udało się kontynuować"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "Could not copy from that bot"
-msgstr ""
+msgstr "Nie udało się skopiować z tego bota"
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not copy the code. Try again."
@@ -4173,7 +4173,7 @@ msgstr "Nie udało się zainstalować wtyczki"
 
 #: apps/mobile/lib/platform/android-client-update.android.ts
 msgid "Could not install the update"
-msgstr ""
+msgstr "Nie udało się zainstalować aktualizacji"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
@@ -4335,7 +4335,7 @@ msgstr "Nie udało się wczytać ustawień modeli"
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Could not load organization models"
-msgstr ""
+msgstr "Nie udało się wczytać modeli organizacji"
 
 #: apps/mobile/app/pages.tsx
 msgid "Could not load pages."
@@ -4391,7 +4391,7 @@ msgstr "Nie udało się wczytać szablonów"
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Could not load the bot"
-msgstr ""
+msgstr "Nie udało się wczytać bota"
 
 #: apps/mobile/app/computer.tsx
 msgid "Could not load the desktop. This device cannot reach the screen URL."
@@ -4404,7 +4404,7 @@ msgstr "Nie udało się wczytać dziennika."
 #: apps/mobile/app/(settings)/market/index.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Could not load the market"
-msgstr ""
+msgstr "Nie udało się wczytać rynku"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -4449,7 +4449,7 @@ msgstr "Nie udało się wczytać portfela"
 
 #: apps/mobile/app/(settings)/skills.tsx
 msgid "Could not load your skills"
-msgstr ""
+msgstr "Nie udało się wczytać twoich umiejętności"
 
 #: apps/web/src/lib/auth/sign-out.ts
 msgid "Could not log out. Try again."
@@ -4708,7 +4708,7 @@ msgstr "Nie udało się zapisać: {0}"
 
 #: apps/mobile/components/execution-settings.tsx
 msgid "Could not save agent settings"
-msgstr ""
+msgstr "Nie udało się zapisać ustawień agenta"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
@@ -4807,7 +4807,7 @@ msgstr "Nie udało się zapisać domyślnej przestrzeni"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Could not save the listing"
-msgstr ""
+msgstr "Nie udało się zapisać wpisu"
 
 #: apps/mobile/lib/api/api-server.ts
 msgid "Could not save the previous server session"
@@ -4930,7 +4930,7 @@ msgstr "Nie udało się rozpocząć rozmowy"
 
 #: apps/web/src/lib/auth/sign-out.ts
 msgid "Could not stop the local task. Stop it and try again."
-msgstr ""
+msgstr "Nie udało się zatrzymać lokalnego zadania. Zatrzymaj je i spróbuj ponownie."
 
 #: apps/mobile/components/cards/AskActions.tsx
 msgid "Could not submit answer"
@@ -5047,7 +5047,7 @@ msgstr "Nie udało się zaktualizować rutyny"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Could not update the bot"
-msgstr ""
+msgstr "Nie udało się zaktualizować bota"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Could not update the default memory scope"
@@ -5092,7 +5092,7 @@ msgstr "Nie udało się wczytać zgłoszeń"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Couldn't load the catalog"
-msgstr ""
+msgstr "Nie udało się wczytać katalogu"
 
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Couldn't load this page. Try again."
@@ -5100,7 +5100,7 @@ msgstr "Nie udało się wczytać tej strony. Spróbuj ponownie."
 
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "Couldn't load your bots"
-msgstr ""
+msgstr "Nie udało się wczytać twoich botów"
 
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 msgid "Couldn't load your wallet"
@@ -5652,12 +5652,12 @@ msgstr "Kod usunięcia"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "Demo data"
-msgstr ""
+msgstr "Dane demonstracyjne"
 
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "Demo data, not your real content."
-msgstr ""
+msgstr "Dane demonstracyjne, nie twoja prawdziwa treść."
 
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
@@ -5969,7 +5969,7 @@ msgstr "Pobierz PDF"
 
 #: apps/mobile/lib/platform/android-client-update.android.ts
 msgid "Downloading update…"
-msgstr ""
+msgstr "Pobieranie aktualizacji…"
 
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Downloading…"
@@ -5977,7 +5977,7 @@ msgstr "Pobieranie…"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Draft"
-msgstr ""
+msgstr "Szkic"
 
 #: packages/i18n/src/page-review.ts
 msgid "Draft ready"
@@ -5989,7 +5989,7 @@ msgstr "Wersja robocza"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Drafts"
-msgstr ""
+msgstr "Szkice"
 
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Drag, drop, or paste an image"
@@ -6030,7 +6030,7 @@ msgstr "Edytuj awatar"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Edit listing"
-msgstr ""
+msgstr "Edytuj wpis"
 
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -6129,7 +6129,7 @@ msgstr "Koniec {day}"
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Engineering"
-msgstr ""
+msgstr "Inżynieria"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
@@ -6300,13 +6300,13 @@ msgstr "dokladny-identyfikator-modelu"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Example and opening line"
-msgstr ""
+msgstr "Przykład i zdanie początkowe"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "Example output"
-msgstr ""
+msgstr "Przykładowe wyjście"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Expand"
@@ -6426,7 +6426,7 @@ msgstr "Niepowodzenie."
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Featured"
-msgstr ""
+msgstr "Polecane"
 
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
@@ -6543,11 +6543,11 @@ msgstr "Kończenie połączenia MCP…"
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "First message after install"
-msgstr ""
+msgstr "Pierwsza wiadomość po instalacji"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "First question"
-msgstr ""
+msgstr "Pierwsze pytanie"
 
 #: packages/i18n/src/app-icon.ts
 msgid "Flower"
@@ -6564,7 +6564,7 @@ msgstr "Nie pamiętasz hasła?"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Form"
-msgstr ""
+msgstr "Formularz"
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/billing/CreditChoice.tsx
@@ -6655,7 +6655,7 @@ msgstr "Ogólne"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Get a bot"
-msgstr ""
+msgstr "Zdobądź bota"
 
 #: apps/mobile/app/(settings)/billing.tsx
 msgid "Get a free month for each friend who starts a trial."
@@ -7309,7 +7309,7 @@ msgstr "Nie udało się otworzyć. Spróbuj ponownie z paska bocznego."
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "It helps you"
-msgstr ""
+msgstr "Pomaga ci w"
 
 #: apps/web/src/components/pages/PageViewHost.tsx
 #: apps/web/src/pages/PageAppPage.tsx
@@ -7380,7 +7380,7 @@ msgstr "Dołączanie…"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "JSON"
-msgstr ""
+msgstr "JSON"
 
 #: apps/mobile/components/thread/thread-list-controls.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
@@ -7596,19 +7596,19 @@ msgstr "Nasłuchiwanie…"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Listing"
-msgstr ""
+msgstr "Wpis"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 msgid "Listing JSON"
-msgstr ""
+msgstr "JSON wpisu"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Listing views"
-msgstr ""
+msgstr "Widoki wpisu"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Listings"
-msgstr ""
+msgstr "Wpisy"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Live update settings"
@@ -7762,7 +7762,7 @@ msgstr "Dostęp lokalny pozwala botom uruchamiać polecenia bez pytania. Unikaj 
 
 #: apps/web/src/lib/host-harness.ts
 msgid "Local agents accept text messages. Send attachments, replies and routines with a server agent."
-msgstr ""
+msgstr "Agenci lokalni przyjmują tylko wiadomości tekstowe. Załączniki, odpowiedzi i rutyny wysyłaj przez agenta serwerowego."
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local computer access requires the latest desktop app."
@@ -7770,7 +7770,7 @@ msgstr "Dostęp do lokalnego komputera wymaga najnowszej aplikacji komputerowej.
 
 #: apps/web/src/components/HostExecutionTarget.tsx
 msgid "Local workspace"
-msgstr ""
+msgstr "Lokalny obszar roboczy"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
@@ -8147,7 +8147,7 @@ msgstr "Wiadomości, pliki, instrukcje botów, wspomnienia i treści z połączo
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Messages, files, bot instructions, memories and connected-app content are sent when a helper or backup model uses it. Not now: bots in this Space won't use it."
-msgstr ""
+msgstr "Gdy korzysta z niego model pomocniczy lub zapasowy, wysyłane są wiadomości, pliki, instrukcje botów, wspomnienia i treści z połączonych aplikacji. Nie teraz: boty w tej Przestrzeni nie będą go używać."
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
@@ -8245,7 +8245,7 @@ msgstr "Dostawca modelu"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Model unavailable"
-msgstr ""
+msgstr "Model niedostępny"
 
 #: apps/mobile/components/composer/composer-model-chip.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
@@ -8583,7 +8583,7 @@ msgstr "Nowy element"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "New listing"
-msgstr ""
+msgstr "Nowy wpis"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New login"
@@ -8733,7 +8733,7 @@ msgstr "Bez uwierzytelniania"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "No bot chosen"
-msgstr ""
+msgstr "Nie wybrano bota"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -8746,11 +8746,11 @@ msgstr "Brak botów"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "No bots found."
-msgstr ""
+msgstr "Nie znaleziono botów."
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "No bots here yet."
-msgstr ""
+msgstr "Tu nie ma jeszcze botów."
 
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
@@ -8759,7 +8759,7 @@ msgstr "Brak pasujących botów"
 
 #: apps/mobile/app/(settings)/market/index.tsx
 msgid "No bots on the market yet."
-msgstr ""
+msgstr "Na rynku nie ma jeszcze botów."
 
 #: apps/mobile/lib/pages/page-review-comments.tsx
 msgid "No comments yet."
@@ -8771,7 +8771,7 @@ msgstr "Nie wykorzystano jeszcze godzin pracy komputera"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "No connections needed"
-msgstr ""
+msgstr "Połączenia nie są potrzebne"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/thread/ask-block.tsx
@@ -9011,7 +9011,7 @@ msgstr "Poza katalogiem wtyczek"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Not installed"
-msgstr ""
+msgstr "Nie zainstalowano"
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 #: apps/mobile/lib/auth/passkey.ts
@@ -9180,7 +9180,7 @@ msgstr "Na przycisku"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "One-line intro"
-msgstr ""
+msgstr "Wprowadzenie w jednym wierszu"
 
 #: packages/i18n/src/cron.ts
 msgid "One-time"
@@ -9322,7 +9322,7 @@ msgstr "Otwórz link"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "Open my bot"
-msgstr ""
+msgstr "Otwórz mojego bota"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
@@ -9382,7 +9382,7 @@ msgstr "Otwiera okno drukowania przeglądarki. Jako drukarkę wybierz Zapisz jak
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Operations"
-msgstr ""
+msgstr "Operacje"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/signup-survey.tsx
@@ -9444,7 +9444,7 @@ msgstr "Klucz API organizacji"
 
 #: apps/mobile/app/(settings)/organization/models.tsx
 msgid "Organization not found"
-msgstr ""
+msgstr "Nie znaleziono organizacji"
 
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Organization options"
@@ -9898,7 +9898,7 @@ msgstr "Podgląd nie jest dostępny dla tego typu pliku. Pobierz go, aby go wyś
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Preview listing"
-msgstr ""
+msgstr "Podgląd wpisu"
 
 #: apps/web/src/components/pages/PageCard.tsx
 msgid "Preview of {title}"
@@ -10034,7 +10034,7 @@ msgstr "Publiczne serwery wymagają https://. HTTP działa tylko w sieci lokalne
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Publish"
-msgstr ""
+msgstr "Opublikuj"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -10043,11 +10043,11 @@ msgstr "Opublikuj wersję"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Publish to market"
-msgstr ""
+msgstr "Opublikuj na rynku"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Published"
-msgstr ""
+msgstr "Opublikowano"
 
 #: packages/i18n/src/page-review.ts
 msgid "Published in revision {version}"
@@ -10447,7 +10447,7 @@ msgstr "Usuń {label}"
 
 #: apps/mobile/app/(settings)/organization/models.tsx
 msgid "Remove {label} for everyone in the organization?"
-msgstr ""
+msgstr "Usunąć {label} dla wszystkich w organizacji?"
 
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Remove {memberName}?"
@@ -10703,7 +10703,7 @@ msgstr "Żądania"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Required"
-msgstr ""
+msgstr "Wymagane"
 
 #. placeholder {0}: requiredInJson.join(", ")
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
@@ -11087,7 +11087,7 @@ msgstr "Uruchamia się, gdy bot otrzyma zweryfikowaną wiadomość od tego dosta
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Sales"
-msgstr ""
+msgstr "Sprzedaż"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -11175,7 +11175,7 @@ msgstr "Zapisz i zaloguj się"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Save draft"
-msgstr ""
+msgstr "Zapisz szkic"
 
 #: apps/mobile/app/(settings)/memory-note.tsx
 msgid "Save mine"
@@ -11895,7 +11895,7 @@ msgstr "Zaloguj się na {host}, a następnie wklej tutaj wyświetlony kod."
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Sign in required"
-msgstr ""
+msgstr "Wymagane zalogowanie"
 
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -12178,7 +12178,7 @@ msgstr "Źródło"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Source bot"
-msgstr ""
+msgstr "Bot źródłowy"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
@@ -12367,12 +12367,12 @@ msgstr "Zatrzymaj"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Stop and switch"
-msgstr ""
+msgstr "Zatrzymaj i przełącz"
 
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Stop current tasks?"
-msgstr ""
+msgstr "Zatrzymać bieżące zadania?"
 
 #: apps/mobile/components/composer/dictation-bar.tsx
 msgid "Stop dictating"
@@ -12611,7 +12611,7 @@ msgstr "Szablon"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "Template setup"
-msgstr ""
+msgstr "Konfiguracja szablonu"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/skills.tsx
@@ -12660,7 +12660,7 @@ msgstr "To nie jest eksport z Grok Bot. Wklej całą odpowiedź Bota."
 
 #: apps/web/src/pages/AdminBotListingPage.tsx
 msgid "That listing no longer exists."
-msgstr ""
+msgstr "Ten wpis już nie istnieje."
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
@@ -12726,7 +12726,7 @@ msgstr "Grupy {names} również zostaną usunięte wraz z ich wiadomościami, pl
 
 #: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 msgid "The listing was not changed."
-msgstr ""
+msgstr "Wpis nie został zmieniony."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -12908,7 +12908,7 @@ msgstr "Ten bot nie ma nazwy. Przejrzyj go, aby ją nadać."
 
 #: apps/mobile/app/(settings)/market/detail.tsx
 msgid "This bot is no longer on the market."
-msgstr ""
+msgstr "Tego bota nie ma już na rynku."
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -12917,7 +12917,7 @@ msgstr "Ten bot działa na tym komputerze, bez pulpitu Linuksa. Powłoka i pliki
 #: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "This bot was just updated. Check it again."
-msgstr ""
+msgstr "Ten bot został właśnie zaktualizowany. Sprawdź go ponownie."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "This bot's reply stopped at its key's daily limit. Your own key has its own limits."
@@ -13005,7 +13005,7 @@ msgstr "Ta wersja robocza jest niedostępna"
 
 #: packages/i18n/src/user-error.ts
 msgid "This email already has an account. Sign in the way you did before, then link this sign-in method in settings."
-msgstr ""
+msgstr "Ten e-mail ma już konto. Zaloguj się tak jak wcześniej, a następnie połącz tę metodę logowania w ustawieniach."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
@@ -13556,7 +13556,7 @@ msgstr "Nieprzypisane"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Unavailable"
-msgstr ""
+msgstr "Niedostępny"
 
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -13571,7 +13571,7 @@ msgstr "Cofnij"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Unfinished tasks will stop before the new agent settings are applied."
-msgstr ""
+msgstr "Niedokończone zadania zostaną zatrzymane, zanim zostaną zastosowane nowe ustawienia agenta."
 
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -13606,11 +13606,11 @@ msgstr "Odepnij"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Unpublish"
-msgstr ""
+msgstr "Cofnij publikację"
 
 #: apps/web/src/pages/AdminBotsPanel.tsx
 msgid "Unpublished"
-msgstr ""
+msgstr "Publikacja cofnięta"
 
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "unread"
@@ -13623,7 +13623,7 @@ msgstr "Nieprzeczytane"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Unsaved"
-msgstr ""
+msgstr "Niezapisane"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Unsent messages"
@@ -13649,7 +13649,7 @@ msgstr "Nieobsługiwany typ pliku: {0}"
 #: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/ExecutionSettings.tsx
 msgid "Unsupported version"
-msgstr ""
+msgstr "Nieobsługiwana wersja"
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
@@ -13692,7 +13692,7 @@ msgstr "Aktualizuj"
 
 #: apps/mobile/lib/platform/android-client-update.android.ts
 msgid "Update available"
-msgstr ""
+msgstr "Dostępna aktualizacja"
 
 #: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -14012,7 +14012,7 @@ msgstr "Sejf pełny"
 
 #: apps/mobile/components/execution-settings.tsx
 msgid "Verification required"
-msgstr ""
+msgstr "Wymagane potwierdzenie"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
@@ -14048,7 +14048,7 @@ msgstr "Zobacz wszystkie"
 
 #: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 msgid "View configuration"
-msgstr ""
+msgstr "Pokaż konfigurację"
 
 #: apps/mobile/app/page-review.tsx
 msgid "View page"
@@ -14206,7 +14206,7 @@ msgstr "Od czego mam zacząć?"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "What it does for users"
-msgstr ""
+msgstr "Co robi dla użytkowników"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What it needs"
@@ -14239,11 +14239,11 @@ msgstr "Co obserwować"
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "What users see"
-msgstr ""
+msgstr "Co widzą użytkownicy"
 
 #: apps/mobile/app/(settings)/market/detail.tsx
 msgid "What you get"
-msgstr ""
+msgstr "Co otrzymujesz"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What you get back"
@@ -14353,7 +14353,7 @@ msgstr "Praca"
 
 #: apps/web/src/components/HostExecutionTarget.tsx
 msgid "Work on"
-msgstr ""
+msgstr "Pracuj w"
 
 #: apps/mobile/components/bots/bot-avatar.tsx
 #: apps/mobile/components/inbox/inbox-activity.tsx
@@ -14460,7 +14460,7 @@ msgstr "Otrzymasz bezpłatny miesiąc, gdy rozpoczną okres próbny z nową kart
 
 #: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 msgid "You have no bots in this Space yet."
-msgstr ""
+msgstr "W tej Przestrzeni nie masz jeszcze botów."
 
 #: apps/mobile/app/paywall.tsx
 msgid "You're all set"
