@@ -545,6 +545,17 @@ it("previews an unapplied paste's values, and a broken paste returns to the edit
   expect(api.update).not.toHaveBeenCalled();
 });
 
+it("opens the new-listing form on a plain-HTTP server where crypto.randomUUID is missing", async () => {
+  vi.stubGlobal("crypto", {
+    getRandomValues: (bytes: Uint8Array) => {
+      bytes.fill(7);
+      return bytes;
+    },
+  });
+  await open(null);
+  expect(scope().textContent).toContain("Display name");
+});
+
 it("saves the new bot's instructions after the source bot is changed", async () => {
   api.fromBot.mockResolvedValue({
     name: "晨间简报",
