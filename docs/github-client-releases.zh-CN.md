@@ -1,6 +1,6 @@
 # GitHub 四端正式构建
 
-四个独立入口均在 Actions 中手动点击 **Run workflow**，选择构建分支。不监听 push、PR 或 tag，不自动提交商店审核。原有上游发布流程继续关闭；测试包仍使用 `BotONE client test builds`。
+四个独立入口均在 Actions 中手动点击 **Run workflow**，选择构建分支。这些入口不监听 push、PR，也不自动提交商店审核；稳定 `vX.Y.Z` tag 另由「BotONE release on tag」一次触发四端发布（见下文「按 tag 发布」）。原有上游发布流程继续关闭；测试包仍使用 `BotONE client test builds`。
 
 | Actions 名称 | 产物 | 保存位置 |
 | --- | --- | --- |
@@ -22,6 +22,34 @@ iOS 的 `build_number` 可留空，默认使用该 workflow 的运行编号。�
 | EXPO_PUBLIC_API_URL | 默认服务器 HTTPS 根地址；兼容同名 Repository Secret |
 | BOTONE_MOBILE_APP_ID | Android/iOS 应用 ID，例如 `work.example.bot` |
 | BOTONE_DESKTOP_APP_ID | 桌面应用 ID，例如 `work.example.bot.desktop` |
+| CLIENTS_PUBLISH_ENABLED | 设为 `true` 才允许按 tag 自动发布四端客户端；不设或为其他值时 tag 流程的 validate 直接失败 |
+
+## 按 tag 发布
+
+推送稳定的 `vX.Y.Z` tag（例如 `v0.16.5`）会触发一次「BotONE release on tag」，校验通过后同时构建四个客户端。规则：
+
+- `CLIENTS_PUBLISH_ENABLED` 变量必须为 `true`，否则 validate 直接失败，什么都不发布。
+- tag 指向的 commit 必须已经在 `main` 上。
+- tag 名必须等于根目录 `botone-release.json` 的 `version`，例如 `"version": "0.16.4"` 时只能推 `v0.16.4`。
+
+只按名字推单个轻量 tag：
+
+```sh
+git tag v0.16.5 <commit>
+git push origin refs/tags/v0.16.5
+```
+
+一次 push 超过 3 个 tag 不产生 tag 事件，逐个推。推 tag 会同时出现「BotONE release on tag」和 publish-server-image 两个 run，后者会为同一 commit 生成镜像 `latest`。
+
+iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，不使用运行编号；同版本手动重传时要填更大的编号。
+
+失败恢复：
+
+- validate 红：什么都没发，修正后重推 tag 或手动跑对应平台。
+- 某个平台构建失败：只允许在原 run **Re-run failed jobs**；任何 **Re-run all** 都会因同名 artifact 已存在而失败。自托管 runner 离线时，取消该 run，手动跑对应平台并选 `runner: hosted`。
+- 镜像同步失败：在原 run 重跑失败 job，或手动跑 **Mirror BotONE release to GitCode** 并选 `self-hosted`。
+- iOS 上传失败：在原 run **Re-run failed jobs**。构建号已被 Apple 记录且有问题时，手动跑 iOS workflow 填更大的 `build_number`。
+- 同版本重发时 GitCode 清单会拒绝；用新的 GitHub Release 发布修正后的安装包。
 
 构建只修改 runner 的临时 checkout，不将应用 ID、服务器地址或签名资料写回 Git。移动端不连接上游 OTA 或推送项目；既有登录回调协议保持不变。
 

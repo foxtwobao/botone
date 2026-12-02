@@ -1,6 +1,7 @@
 name: BotONE Android release
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       runner:
