@@ -53,14 +53,7 @@ msgstr "{0, plural, other {# 張圖片}}"
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, other {另有 # 項}}"
 
-#. placeholder {0}: listing.routines.length
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-msgid "{0, plural, one {# routine, paused after install} other {# routines, paused after install}}"
-msgstr "{0, plural, other {# 項例行任務，安裝後暫停}}"
-
-#. placeholder {0}: listing.skills.length
 #. placeholder {0}: skillCount(install)
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
 msgstr "{0, plural, other {# 項技能}}"
@@ -195,12 +188,6 @@ msgstr "{0} 彙整時數"
 msgid "{0} TB"
 msgstr "{0} TB"
 
-#. placeholder {0}: listing.author.name
-#. placeholder {1}: listing.license
-#: apps/mobile/app/(settings)/market/detail.tsx
-msgid "{0}, {1}"
-msgstr "{0}，{1}"
-
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "{0}, paused until you turn it on"
@@ -218,12 +205,6 @@ msgstr "{0}：{1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens, {2}"
 msgstr "{0}：{1} 個 token，{2}"
-
-#. placeholder {0}: routine.name
-#. placeholder {1}: schedule(routine.crons)
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "{0}: {1}, paused until you turn it on"
-msgstr "{0}：{1}，開啟前保持暫停"
 
 #. placeholder {0}: Math.round(used)
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -630,6 +611,7 @@ msgid "{price} / month. Cancel anytime."
 msgstr "每月 {price}。可隨時取消。"
 
 #: apps/mobile/app/(settings)/billing.tsx
+#: apps/mobile/app/paywall.tsx
 msgid "{price} / year"
 msgstr "每年 {price}"
 
@@ -740,16 +722,11 @@ msgstr "{provider} 回應超時。請重試。"
 msgid "{remaining} left"
 msgstr "剩餘 {remaining}"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "{routines, plural, one {# routine} other {# routines}}"
-msgstr "{routines, plural, other {# 項例行任務}}"
-
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{runs} runs, {tokens} tokens"
 msgstr "{runs} 次執行，{tokens} 個 token"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 msgid "{schedule}, paused until you turn it on"
 msgstr "{schedule}，開啟前保持暫停"
 
@@ -796,10 +773,6 @@ msgstr "今天已花費 {shown}"
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{size} B"
 msgstr "{size} B"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "{skills, plural, one {# skill} other {# skills}}"
-msgstr "{skills, plural, other {# 項技能}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1017,25 +990,18 @@ msgstr "命令的輸出"
 msgid "A kanban board of tickets your bots can work on"
 msgstr "以看板管理機器人可處理的工單"
 
-#. placeholder {0}: refusal.keptId
-#. placeholder {1}: refusal.pastedId
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "A listing keeps its id \"{0}\"; create a new bot for \"{1}\"."
-msgstr "上架條目會保留其 id「{0}」；請為「{1}」建立一個新機器人。"
-
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "由模型核准例行操作，其餘的再詢問你。"
 
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "A newer version of this bot is available."
-msgstr "此機器人有新版本可用。"
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools."
 msgstr "沙箱會限制對你電腦的存取，以提升安全性。使用 {hostLabel} 可讓機器人使用你的本機檔案和工具。"
+
+#: apps/mobile/app/paywall.tsx
+msgid "A subscription is required to use Rakazo."
+msgstr "使用 Rakazo 需要訂閱。"
 
 #: apps/mobile/lib/bots/bot-template-copy.ts
 #: apps/web/src/components/bot-templates/bot-template-copy.ts
@@ -1157,7 +1123,6 @@ msgstr "活動紀錄"
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/pages/PagePeople.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -1251,11 +1216,6 @@ msgstr "再新增一個"
 msgid "Add another {name}"
 msgstr "再新增一個 {name}"
 
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "Add bot"
-msgstr "新增機器人"
-
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "要新增日曆活動嗎？"
@@ -1269,10 +1229,6 @@ msgstr "加值"
 #: apps/web/src/pages/plugins/add-menu.tsx
 msgid "Add custom"
 msgstr "新增自訂項目"
-
-#: apps/mobile/app/routine.tsx
-msgid "Add email trigger"
-msgstr "新增電子郵件觸發條件"
 
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -1342,10 +1298,6 @@ msgstr "要新增提醒事項嗎？"
 msgid "Add rule"
 msgstr "新增規則"
 
-#: apps/mobile/app/routine.tsx
-msgid "Add schedule"
-msgstr "新增排程"
-
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Add server"
@@ -1368,6 +1320,7 @@ msgstr "新增技能"
 msgid "Add to routine"
 msgstr "加入例行任務"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 msgid "Add trigger"
 msgstr "新增觸發器"
@@ -1383,12 +1336,10 @@ msgid "Added"
 msgstr "已新增"
 
 #: apps/mobile/app/(settings)/integrations.tsx
-#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-catalog-search.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 msgid "Added"
@@ -1399,7 +1350,6 @@ msgid "Added: {name}"
 msgstr "已新增：{name}"
 
 #: apps/mobile/app/(settings)/plugin.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -1448,9 +1398,7 @@ msgstr "進階"
 msgid "Advanced..."
 msgstr "進階..."
 
-#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Agent"
 msgstr "代理程式"
 
@@ -1474,9 +1422,7 @@ msgstr "AI 模型"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/vault.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
-#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 msgid "All"
 msgstr "全部"
@@ -1515,6 +1461,10 @@ msgstr "所有模型"
 #: apps/mobile/components/settings/space-availability.tsx
 #: apps/web/src/components/integrations/space-availability.tsx
 msgid "All spaces"
+msgstr "所有空間"
+
+#: apps/web/src/pages/settings/UsageSettingsPanel.tsx
+msgid "All Spaces"
 msgstr "所有空間"
 
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -1579,7 +1529,7 @@ msgstr "允許一次"
 
 #: apps/web/src/lib/calls/dictation.ts
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "請在系統設定中允許 BotONE 使用語音辨識和麥克風。"
+msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -1839,19 +1789,15 @@ msgstr "外觀"
 msgid "Appearance: {label}"
 msgstr "外觀：{label}"
 
-#: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
-msgid "Applies on its next start."
+msgid "Applies on next start."
 msgstr "下次啟動時生效。"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Apply"
 msgstr "套用"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
-msgid "Apply JSON"
-msgstr "套用 JSON"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -1875,6 +1821,10 @@ msgstr "核准"
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Approve"
 msgstr "核准"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Approve claim"
+msgstr "核准認領"
 
 #: packages/i18n/src/routine-approval.ts
 msgid "Approve once"
@@ -1902,8 +1852,6 @@ msgstr "正在核准…"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Apps"
 msgstr "應用程式"
@@ -2102,8 +2050,8 @@ msgstr "頭像工作室"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
-#: apps/web/src/pages/AdminBotsPage.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
+#: apps/web/src/pages/auth/AdminDefaultsPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -2126,10 +2074,6 @@ msgstr "返回"
 msgid "Back or forward"
 msgstr "上一頁或下一頁"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Back to Bot market"
-msgstr "返回機器人市集"
-
 #: apps/web/src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "返回聊天"
@@ -2138,10 +2082,6 @@ msgstr "返回聊天"
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Back to comments"
 msgstr "返回留言"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Back to edit"
-msgstr "返回編輯"
 
 #: apps/mobile/app/shared-pages.tsx
 msgid "Back to first page"
@@ -2161,10 +2101,6 @@ msgstr "返回會議"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Back to sign in"
 msgstr "返回登入"
-
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Back to the market"
-msgstr "返回市集"
 
 #: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
@@ -2298,6 +2234,10 @@ msgstr "機器人"
 msgid "Bot actions"
 msgstr "機器人操作"
 
+#: apps/web/src/pages/auth/AdminDefaultsPage.tsx
+msgid "Bot computers"
+msgstr "機器人電腦"
+
 #: packages/i18n/src/page-review.ts
 msgid "Bot couldn't draft a revision"
 msgstr "機器人無法草擬修訂"
@@ -2314,14 +2254,6 @@ msgstr "機器人的電子郵件地址"
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Bot is watching, not acting"
 msgstr "機器人只觀察，不操作"
-
-#: apps/mobile/app/(settings)/_layout.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-#: apps/web/src/pages/AdminBotsPage.tsx
-#: apps/web/src/pages/plugins/PluginsOverlay.tsx
-msgid "Bot market"
-msgstr "機器人市集"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Bot models"
@@ -2381,6 +2313,10 @@ msgstr "機器人和它們自己的聊天會保留。"
 msgid "Bots can use each imported login until you change its Bots setting."
 msgstr "在你變更每筆匯入登入資訊的機器人設定之前，機器人都可以使用它。"
 
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "Bots in every Space without their own provider stop using it."
+msgstr "所有未設定自己供應商的空間中的機器人將停止使用它。"
+
 #: apps/web/src/components/spaces/SharedSpaceRules.tsx
 msgid "Bots use the accounts of whoever messages them"
 msgstr "機器人會使用傳訊者的帳號"
@@ -2409,10 +2345,6 @@ msgstr "領結"
 msgid "Brain label"
 msgstr "大腦標籤"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Breadcrumb"
-msgstr "麵包屑導覽"
-
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Browse"
@@ -2423,17 +2355,12 @@ msgstr "瀏覽"
 msgid "Browse MCP servers"
 msgstr "瀏覽 MCP 伺服器"
 
-#: apps/mobile/app/(settings)/integrations.tsx
-msgid "Browse the market and add a bot"
-msgstr "瀏覽市集並新增機器人"
-
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Bug report sent"
 msgstr "錯誤回報已送出"
 
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Built-in"
@@ -2562,7 +2489,7 @@ msgstr "無法讀取影像"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/computers/computer-home-versions.tsx
 #: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/mobile/components/execution-settings.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
@@ -2682,18 +2609,9 @@ msgstr "卡片檢視"
 msgid "Cards"
 msgstr "卡片"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Categories"
-msgstr "分類"
-
 #: apps/mobile/app/(settings)/integrations.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Category"
 msgstr "類別"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Change"
-msgstr "更換"
 
 #. placeholder {0}: titles[role]
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
@@ -2732,10 +2650,6 @@ msgstr "變更方案"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "更換伺服器"
-
-#: apps/web/src/components/HostExecutionTarget.tsx
-msgid "Change workspace"
-msgstr "更換工作空間"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Changing…"
@@ -2871,11 +2785,6 @@ msgstr "正在檢查…"
 msgid "Choose"
 msgstr "選擇"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "Choose a bot"
-msgstr "選擇機器人"
-
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "選擇機器人形狀和顏色，或上傳圖片"
@@ -2947,11 +2856,7 @@ msgstr "選擇資料夾"
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
-msgstr "選擇 BotONE 的使用方式"
-
-#: apps/web/src/components/HostExecutionTarget.tsx
-msgid "Choose workspace"
-msgstr "選擇工作空間"
+msgstr "選擇 Rakazo 的使用方式"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -3022,7 +2927,6 @@ msgstr "要清除對話嗎？"
 msgid "Clear filter {label}"
 msgstr "清除篩選條件 {label}"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Clear filters"
 msgstr "清除篩選"
@@ -3039,7 +2943,6 @@ msgstr "正在清空…"
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/WindowChrome.tsx
@@ -3087,7 +2990,6 @@ msgstr "關閉整合"
 msgid "Close MCP servers"
 msgstr "關閉 MCP 伺服器"
 
-#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Close memory settings"
 msgstr "關閉記憶設定"
@@ -3123,10 +3025,6 @@ msgstr "關閉技能"
 msgid "Close table"
 msgstr "關閉表格"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Close the market"
-msgstr "關閉市集"
-
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Close user settings"
 msgstr "關閉使用者設定"
@@ -3144,9 +3042,8 @@ msgstr "雲端"
 msgid "Cloud agent"
 msgstr "雲端代理程式"
 
-#: apps/mobile/app/(settings)/computers.tsx
-#: apps/web/src/components/computers/CloudComputerSizes.tsx
-msgid "Cloud computers"
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+msgid "Cloud computer"
 msgstr "雲端電腦"
 
 #: apps/mobile/app/sign-in.tsx
@@ -3253,7 +3150,6 @@ msgstr "已完成"
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
-#: apps/web/src/components/HostExecutionTarget.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Computer"
 msgstr "電腦"
@@ -3298,10 +3194,12 @@ msgstr "電腦已停止"
 msgid "Computer keyboard"
 msgstr "電腦鍵盤"
 
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Computer stopped"
-msgstr "電腦已停止"
+#: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
+#: apps/web/src/components/computers/CloudComputerSizes.tsx
+#: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+msgid "Computer size"
+msgstr "電腦規格"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
@@ -3325,10 +3223,6 @@ msgstr "電腦已可使用。請重新載入或開啟機器人以繼續。"
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 msgid "Computers are off on this server."
 msgstr "此伺服器未開啟電腦。"
-
-#: apps/mobile/app/(settings)/market/detail.tsx
-msgid "Configuration"
-msgstr "設定"
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Confirm delete"
@@ -3471,7 +3365,7 @@ msgstr "連接你的 AI"
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "請在「模型」中連接你自己的 API 金鑰，或在「帳務」中選擇 BotONE 點數。"
+msgstr "請在「模型」中連接你自己的 API 金鑰，或在「帳務」中選擇 Rakazo 點數。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -3480,12 +3374,10 @@ msgstr "已連線"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/computers.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/lib/cards/app-connect.ts
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
-#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
@@ -3638,7 +3530,6 @@ msgstr "為了儲存與回想脈絡，會傳送對話、名稱、記憶、搜尋
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/mobile/components/messages/code-copy-button.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/components/messages/markdown-copy.tsx
@@ -3655,10 +3546,6 @@ msgstr "為了儲存與回想脈絡，會傳送對話、名稱、記憶、搜尋
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Copied"
 msgstr "已複製"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Copied with the template"
-msgstr "隨範本一併複製"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Copied, open again"
@@ -3718,10 +3605,6 @@ msgstr "複製邀請連結"
 msgid "Copy it now. It won't be shown again."
 msgstr "請立即複製。它不會再次顯示。"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
-msgid "Copy JSON"
-msgstr "複製 JSON"
-
 #: apps/mobile/components/thread/routine-event-row.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 msgid "Copy key"
@@ -3778,11 +3661,6 @@ msgstr "無法新增技能"
 msgid "Could not add source"
 msgstr "無法新增來源"
 
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Could not add the bot"
-msgstr "無法新增機器人"
-
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Could not approve plugin"
 msgstr "無法核准外掛"
@@ -3819,7 +3697,7 @@ msgstr "無法取消邀請"
 msgid "Could not change"
 msgstr "無法變更"
 
-#: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 msgid "Could not change computer size"
 msgstr "無法變更電腦規格"
@@ -3853,6 +3731,7 @@ msgstr "無法變更可用範圍"
 msgid "Could not change who can view this page. Try again."
 msgstr "無法變更誰可以檢視此頁面。請再試一次。"
 
+#: apps/web/src/pages/auth/AdminDefaultsPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 msgid "Could not check admin access"
 msgstr "無法檢查管理員權限"
@@ -3956,10 +3835,6 @@ msgstr "無法連線。請從你的 MCP 用戶端重新開始。"
 #: packages/i18n/src/user-error.ts
 msgid "Could not continue"
 msgstr "無法繼續"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "Could not copy from that bot"
-msgstr "無法從該機器人複製"
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not copy the code. Try again."
@@ -4172,10 +4047,6 @@ msgstr "無法安裝連接器"
 msgid "Could not install plugin"
 msgstr "無法安裝外掛"
 
-#: apps/mobile/lib/platform/android-client-update.android.ts
-msgid "Could not install the update"
-msgstr "無法安裝更新"
-
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
@@ -4189,6 +4060,7 @@ msgid "Could not leave space"
 msgstr "無法退出空間"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/app/(settings)/space.tsx
 #: apps/mobile/components/ui/app-error-boundary.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -4224,7 +4096,6 @@ msgstr "無法載入帳務資訊"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 msgid "Could not load bot"
 msgstr "無法載入機器人"
@@ -4389,11 +4260,6 @@ msgstr "無法載入技能"
 msgid "Could not load templates"
 msgstr "無法載入範本"
 
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Could not load the bot"
-msgstr "無法載入機器人"
-
 #: apps/mobile/app/computer.tsx
 msgid "Could not load the desktop. This device cannot reach the screen URL."
 msgstr "無法載入桌面。此裝置無法存取螢幕地址。"
@@ -4401,11 +4267,6 @@ msgstr "無法載入桌面。此裝置無法存取螢幕地址。"
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not load the log."
 msgstr "無法載入紀錄。"
-
-#: apps/mobile/app/(settings)/market/index.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Could not load the market"
-msgstr "無法載入市集"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -4490,7 +4351,6 @@ msgstr "無法開啟訊息"
 msgid "Could not open security settings. Try again."
 msgstr "無法開啟安全性設定。請再試一次。"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "無法開啟機器人"
@@ -4707,10 +4567,6 @@ msgstr "無法儲存"
 msgid "Could not save {0}"
 msgstr "無法儲存 {0}"
 
-#: apps/mobile/components/execution-settings.tsx
-msgid "Could not save agent settings"
-msgstr "無法儲存代理程式設定"
-
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
 msgstr "無法儲存自動審查"
@@ -4805,10 +4661,6 @@ msgstr "無法儲存憑證"
 #: apps/mobile/lib/inbox/use-inbox.ts
 msgid "Could not save the default space"
 msgstr "無法儲存預設空間"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Could not save the listing"
-msgstr "無法儲存上架條目"
 
 #: apps/mobile/lib/api/api-server.ts
 msgid "Could not save the previous server session"
@@ -4929,10 +4781,6 @@ msgstr "無法開始教學"
 msgid "Could not start the call"
 msgstr "無法開始通話"
 
-#: apps/web/src/lib/auth/sign-out.ts
-msgid "Could not stop the local task. Stop it and try again."
-msgstr "無法停止本機任務。請先停止該任務，然後重試。"
-
 #: apps/mobile/components/cards/AskActions.tsx
 msgid "Could not submit answer"
 msgstr "無法提交回答"
@@ -5046,10 +4894,6 @@ msgstr "無法更新反應"
 msgid "Could not update routine"
 msgstr "無法更新例行任務"
 
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Could not update the bot"
-msgstr "無法更新機器人"
-
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Could not update the default memory scope"
 msgstr "無法更新預設記憶範圍"
@@ -5091,17 +4935,9 @@ msgstr "無法載入頁面。"
 msgid "Couldn't load submissions"
 msgstr "無法載入提交記錄"
 
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Couldn't load the catalog"
-msgstr "無法載入目錄"
-
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Couldn't load this page. Try again."
 msgstr "無法載入此頁面。請再試一次。"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "Couldn't load your bots"
-msgstr "無法載入你的機器人"
 
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 msgid "Couldn't load your wallet"
@@ -5406,11 +5242,9 @@ msgstr "已拒絕"
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/bots/bot-look-picker.tsx
-#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/tool-permissions.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
@@ -5425,10 +5259,6 @@ msgstr "預設"
 msgid "Default ({0})"
 msgstr "預設（{0}）"
 
-#: apps/web/src/pages/model-settings/deployment-model-settings.tsx
-msgid "Default for everyone"
-msgstr "所有人的預設值"
-
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Default from Hermes"
 msgstr "Hermes 預設內容"
@@ -5436,6 +5266,10 @@ msgstr "Hermes 預設內容"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Default from OpenClaw"
 msgstr "OpenClaw 預設內容"
+
+#: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+msgid "Default model"
+msgstr "預設模型"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Default scope"
@@ -5651,15 +5485,6 @@ msgstr "正在刪除…"
 msgid "Deletion code"
 msgstr "刪除驗證碼"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-msgid "Demo data"
-msgstr "示範資料"
-
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "Demo data, not your real content."
-msgstr "示範資料，不是你的真實內容。"
-
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Denied"
@@ -5797,6 +5622,7 @@ msgstr "已捨棄"
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
+#: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "中斷"
@@ -5834,6 +5660,14 @@ msgstr "要中斷日曆連線嗎？"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Disconnect Self-hosted"
 msgstr "中斷自架服務的連線"
+
+#: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+msgid "Disconnect this Space's memory provider?"
+msgstr "要中斷此空間的記憶供應商嗎？"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "Disconnect your memory provider?"
+msgstr "要中斷你的記憶供應商嗎？"
 
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Disconnected {disconnectName}."
@@ -5895,7 +5729,6 @@ msgid "Dismissed. Reconnect anytime from MCP settings."
 msgstr "已關閉，可隨時在 MCP 設定中重新連線。"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Display name"
 msgstr "顯示名稱"
 
@@ -5924,7 +5757,6 @@ msgstr "還沒有帳號？"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-#: apps/web/src/components/settings/AccountDataSettings.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -5968,17 +5800,9 @@ msgstr "下載 CSV"
 msgid "Download PDF"
 msgstr "下載 PDF"
 
-#: apps/mobile/lib/platform/android-client-update.android.ts
-msgid "Downloading update…"
-msgstr "正在下載更新…"
-
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Downloading…"
 msgstr "下載中…"
-
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Draft"
-msgstr "草稿"
 
 #: packages/i18n/src/page-review.ts
 msgid "Draft ready"
@@ -5987,10 +5811,6 @@ msgstr "草稿已就緒"
 #: apps/mobile/app/page-review.tsx
 msgid "Draft revision"
 msgstr "修訂草稿"
-
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Drafts"
-msgstr "草稿"
 
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Drag, drop, or paste an image"
@@ -6017,7 +5837,6 @@ msgstr "較早版本"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
-#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -6028,10 +5847,6 @@ msgstr "編輯"
 #: apps/mobile/app/bot-settings.tsx
 msgid "Edit avatar"
 msgstr "編輯頭像"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Edit listing"
-msgstr "編輯上架條目"
 
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -6065,6 +5880,7 @@ msgstr "編輯例行任務"
 msgid "Email"
 msgstr "電子信箱"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgctxt "routine trigger"
@@ -6126,15 +5942,9 @@ msgstr "結束於"
 msgid "Ends {day}"
 msgstr "於 {day} 結束"
 
-#: apps/mobile/lib/bots/bot-market-copy.ts
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Engineering"
-msgstr "工程"
-
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
-msgstr "喜歡 BotONE 嗎？"
+msgstr "喜歡 Rakazo 嗎？"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -6252,8 +6062,8 @@ msgid "Every {n} hours at :{minute}"
 msgstr "每 {n} 小時 {minute} 分"
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
-msgid "Every bot in this space reads these notes and keeps them up to date."
-msgstr "此空間中的每個機器人都會讀取並更新這些筆記。"
+msgid "Every bot in a space reads its notes and keeps them up to date."
+msgstr "空間中的每個機器人都會讀取其筆記並保持更新。"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -6291,6 +6101,10 @@ msgstr "這裡的每個人都能看到這個空間的聊天、機器人和記憶
 msgid "Everyone in this bot's space can read the chats it gets from {app}."
 msgstr "此機器人空間中的每個人都能閱讀它從 {app} 收到的聊天。"
 
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
+msgid "Everyone's computers run on"
+msgstr "所有人的電腦執行於"
+
 #: apps/mobile/app/new-group.tsx
 msgid "Ex: Project Falcon"
 msgstr "例如：獵鷹計畫"
@@ -6298,16 +6112,6 @@ msgstr "例如：獵鷹計畫"
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "exact-model-id"
 msgstr "exact-model-id"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Example and opening line"
-msgstr "範例與開場白"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "Example output"
-msgstr "輸出範例"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Expand"
@@ -6424,11 +6228,6 @@ msgstr "停止失敗"
 msgid "Failed."
 msgstr "失敗。"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Featured"
-msgstr "精選"
-
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Feedback sent"
@@ -6541,15 +6340,6 @@ msgstr "已完成。"
 msgid "Finishing MCP connection…"
 msgstr "正在完成 MCP 連線…"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-msgid "First message after install"
-msgstr "安裝後的第一則訊息"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "First question"
-msgstr "第一個問題"
-
 #: packages/i18n/src/app-icon.ts
 msgid "Flower"
 msgstr "花朵"
@@ -6562,10 +6352,6 @@ msgstr "移至訊息欄"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Forgot password?"
 msgstr "忘記密碼？"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Form"
-msgstr "表單"
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/billing/CreditChoice.tsx
@@ -6653,10 +6439,6 @@ msgstr "閘道網址"
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "General"
 msgstr "一般"
-
-#: apps/mobile/app/(settings)/integrations.tsx
-msgid "Get a bot"
-msgstr "取得機器人"
 
 #: apps/mobile/app/(settings)/billing.tsx
 msgid "Get a free month for each friend who starts a trial."
@@ -6976,7 +6758,7 @@ msgstr "如何確認成功"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "How will you use Rakazo?"
-msgstr "你會如何使用 BotONE？"
+msgstr "你會如何使用 Rakazo？"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -7074,6 +6856,7 @@ msgstr "匯入 CSV"
 msgid "Import data"
 msgstr "匯入資料"
 
+#: apps/web/src/components/settings/AccountDataSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 msgid "Imported"
 msgstr "已匯入"
@@ -7187,10 +6970,8 @@ msgid "Instruction history"
 msgstr "指令歷史"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/cards/AskActions.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -7308,10 +7089,6 @@ msgstr "它可以："
 msgid "It could not be opened. Try again from the sidebar."
 msgstr "無法開啟。請從側邊欄重試。"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-msgid "It helps you"
-msgstr "它能幫你"
-
 #: apps/web/src/components/pages/PageViewHost.tsx
 #: apps/web/src/pages/PageAppPage.tsx
 msgid "It may have been deleted, or it belongs to someone else."
@@ -7378,10 +7155,6 @@ msgstr "加入此系列"
 #: packages/i18n/src/meeting.ts
 msgid "Joining…"
 msgstr "正在加入…"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "JSON"
-msgstr "JSON"
 
 #: apps/mobile/components/thread/thread-list-controls.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
@@ -7501,7 +7274,6 @@ msgstr "上次檢查 {checkedAt}：無變更"
 msgid "Last used"
 msgstr "上次使用"
 
-#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "稍後"
@@ -7594,22 +7366,6 @@ msgstr "聆聽中"
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Listening…"
 msgstr "聆聽中…"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Listing"
-msgstr "上架條目"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
-msgid "Listing JSON"
-msgstr "上架條目 JSON"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Listing views"
-msgstr "上架條目檢視"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Listings"
-msgstr "上架條目"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Live update settings"
@@ -7720,8 +7476,6 @@ msgstr "正在載入語音供應商…"
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/bot-templates.tsx
 #: apps/mobile/app/(settings)/computers.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -7733,15 +7487,12 @@ msgstr "正在載入語音供應商…"
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/PageLoading.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
-#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -7761,17 +7512,9 @@ msgstr "載入中…"
 msgid "Local access lets bots run commands without asking. Avoid it on shared or public servers."
 msgstr "本機存取權限允許機器人無需詢問就執行命令。請勿在共享或公開伺服器上啟用。"
 
-#: apps/web/src/lib/host-harness.ts
-msgid "Local agents accept text messages. Send attachments, replies and routines with a server agent."
-msgstr "本機代理程式只接受文字訊息。附件、回覆和例行任務請透過伺服器代理程式傳送。"
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local computer access requires the latest desktop app."
 msgstr "存取本機電腦需要最新版桌面應用程式。"
-
-#: apps/web/src/components/HostExecutionTarget.tsx
-msgid "Local workspace"
-msgstr "本機工作空間"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
@@ -8030,7 +7773,6 @@ msgstr "成員 ({count})"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/components/bots/bot-context-cards.tsx
-#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
@@ -8046,6 +7788,7 @@ msgid "Memory for {title}"
 msgstr "{title} 的記憶"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Memory provider"
 msgstr "記憶供應商"
 
@@ -8148,7 +7891,7 @@ msgstr "為了執行你的機器人，會傳送訊息、檔案、機器人指令
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Messages, files, bot instructions, memories and connected-app content are sent when a helper or backup model uses it. Not now: bots in this Space won't use it."
-msgstr "當輔助或備援模型使用它時，會傳送訊息、檔案、機器人指令、記憶，以及已連接應用程式的內容。選「暫不」：此空間中的機器人將不會使用它。"
+msgstr "輔助模型或備援模型使用它時，會傳送訊息、檔案、機器人指令、記憶，以及已連接應用程式的內容。選擇「暫不」：此空間中的機器人將不會使用它。"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
@@ -8200,7 +7943,6 @@ msgstr "模式"
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/model-picker.tsx
 #: apps/mobile/app/bot-settings.tsx
-#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -8242,11 +7984,6 @@ msgstr "在聊天中顯示模型選擇器"
 #: apps/mobile/components/cards/run-error-sheet.tsx
 msgid "Model provider"
 msgstr "模型供應商"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Model unavailable"
-msgstr "模型無法使用"
 
 #: apps/mobile/components/composer/composer-model-chip.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
@@ -8379,10 +8116,6 @@ msgstr "靜音"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "已靜音"
-
-#: apps/web/src/components/computers/ComputerProviderSettings.tsx
-msgid "My computers"
-msgstr "我的電腦"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -8537,7 +8270,6 @@ msgstr "新的 Bearer 權杖"
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/mobile/lib/inbox/create-chooser.ts
-#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
@@ -8548,10 +8280,6 @@ msgstr "新增機器人"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New card"
 msgstr "新增卡片"
-
-#: apps/web/src/components/computers/ComputerProviderSettings.tsx
-msgid "New computers run on"
-msgstr "新電腦執行於"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New contact"
@@ -8581,10 +8309,6 @@ msgstr "新指令"
 #: apps/mobile/app/(settings)/vault.tsx
 msgid "New item"
 msgstr "新項目"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "New listing"
-msgstr "新增上架條目"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New login"
@@ -8732,10 +8456,6 @@ msgstr "無驗證"
 msgid "No authentication"
 msgstr "無驗證"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "No bot chosen"
-msgstr "未選擇機器人"
-
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "No bots"
@@ -8745,22 +8465,10 @@ msgstr "沒有機器人"
 msgid "No bots"
 msgstr "沒有機器人"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "No bots found."
-msgstr "找不到機器人。"
-
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "No bots here yet."
-msgstr "這裡還沒有機器人。"
-
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "No bots match"
 msgstr "沒有符合的機器人"
-
-#: apps/mobile/app/(settings)/market/index.tsx
-msgid "No bots on the market yet."
-msgstr "市集上還沒有機器人。"
 
 #: apps/mobile/lib/pages/page-review-comments.tsx
 msgid "No comments yet."
@@ -8770,12 +8478,7 @@ msgstr "尚無留言。"
 msgid "No computer hours used yet"
 msgstr "尚未使用電腦時數"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "No connections needed"
-msgstr "無需連接"
-
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
-#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -8955,7 +8658,6 @@ msgstr "找不到網站欄和密碼欄。"
 #: apps/mobile/components/settings/spending-limit-row.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -9002,17 +8704,12 @@ msgstr "不在 {organizationName} 中，只能看到此空間。"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not in Rakazo's catalog"
-msgstr "不在 BotONE 目錄中"
+msgstr "不在 Rakazo 目錄中"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Not in the plugin catalog"
 msgstr "不在外掛程式目錄中"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Not installed"
-msgstr "未安裝"
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 #: apps/mobile/lib/auth/passkey.ts
@@ -9062,11 +8759,11 @@ msgstr "未傳送。點一下重試"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not supported in Rakazo"
-msgstr "BotONE 不支援"
+msgstr "Rakazo 不支援"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not used by Rakazo"
-msgstr "BotONE 不使用"
+msgstr "Rakazo 不使用"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -9142,9 +8839,7 @@ msgid "Off"
 msgstr "關閉"
 
 #: apps/mobile/app/(settings)/computers.tsx
-#: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Offline"
 msgstr "離線"
 
@@ -9161,6 +8856,7 @@ msgstr "較早留言"
 msgid "On a call with {name}"
 msgstr "正在與 {name} 通話"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "On a schedule"
@@ -9178,10 +8874,6 @@ msgstr "1 日 {time}"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "按鈕上的金額"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "One-line intro"
-msgstr "一句話簡介"
 
 #: packages/i18n/src/cron.ts
 msgid "One-time"
@@ -9219,6 +8911,7 @@ msgstr "僅限我"
 msgid "Only the bot's creator can see its webhook key."
 msgstr "只有機器人的建立者才能查看它的 Webhook 金鑰。"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Only the bot's creator can set its webhook key."
 msgstr "只有機器人的建立者才能設定它的 Webhook 金鑰。"
@@ -9238,7 +8931,6 @@ msgstr "僅限自己"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/wallet.tsx
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/components/cards/ImportSetupCard.tsx
@@ -9321,10 +9013,6 @@ msgstr "在完整視窗中開啟"
 msgid "Open link"
 msgstr "開啟連結"
 
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "Open my bot"
-msgstr "開啟我的機器人"
-
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
 msgstr "開啟導覽"
@@ -9341,7 +9029,7 @@ msgstr "開啟第 {0} 張照片，共 {1} 張"
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Open Rakazo"
-msgstr "開啟 BotONE"
+msgstr "開啟 Rakazo"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -9378,12 +9066,6 @@ msgstr "OpenAPI JSON"
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "開啟瀏覽器的列印對話框。目的地請選擇「另存為 PDF」。"
-
-#: apps/mobile/lib/bots/bot-market-copy.ts
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Operations"
-msgstr "營運"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/signup-survey.tsx
@@ -9548,6 +9230,22 @@ msgstr "第 {page} 頁，共 {count} 頁"
 #: apps/web/src/components/pages/PublicPageShell.tsx
 msgid "Page actions"
 msgstr "頁面動作"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Page claim approved"
+msgstr "頁面認領已核准"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Page claim awaiting email confirmation"
+msgstr "頁面認領等待電子郵件確認"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Page claim awaiting review"
+msgstr "頁面認領等待審核"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Page claim rejected"
+msgstr "頁面認領已拒絕"
 
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Page link"
@@ -9721,10 +9419,7 @@ msgstr "人設"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/index.tsx
-#: apps/mobile/lib/bots/bot-market-copy.ts
 #: apps/web/src/components/account/SignupSurvey.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Personal"
 msgstr "個人"
 
@@ -9897,10 +9592,6 @@ msgstr "預覽草稿"
 msgid "Preview isn't available for this file type. Download it to view it."
 msgstr "此檔案類型無法預覽。請下載後檢視。"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Preview listing"
-msgstr "預覽上架條目"
-
 #: apps/web/src/components/pages/PageCard.tsx
 msgid "Preview of {title}"
 msgstr "{title} 的預覽"
@@ -10004,6 +9695,7 @@ msgstr "通訊協定"
 
 #: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/voice.tsx
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
@@ -10033,22 +9725,10 @@ msgstr "公開 MCP 目錄"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "公開伺服器需要使用 https://。HTTP 僅適用於區域網路。"
 
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Publish"
-msgstr "發布"
-
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
 msgstr "發布修訂版"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Publish to market"
-msgstr "發布到市集"
-
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Published"
-msgstr "已發布"
 
 #: packages/i18n/src/page-review.ts
 msgid "Published in revision {version}"
@@ -10087,14 +9767,14 @@ msgstr "引用所選內容"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Rakazo"
-msgstr "BotONE"
+msgstr "Rakazo"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 msgid "Rakazo credits"
-msgstr "BotONE 額度"
+msgstr "Rakazo 額度"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
@@ -10102,7 +9782,7 @@ msgstr "Rakazo 可免費自行託管。如果你想支持 Rakazo，訂閱者可�
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared 與以 bot- 開頭的 ID 保留給 BotONE 使用。"
+msgstr "rakazo-shared 與以 bot- 開頭的 ID 保留給 Rakazo 使用。"
 
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Rate Rakazo"
@@ -10170,7 +9850,7 @@ msgstr "從記憶庫回想"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "從此 peer 讀取；儲存至 BotONE 自己的 peer。"
+msgstr "從此 peer 讀取；儲存至 Rakazo 自己的 peer。"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -10366,6 +10046,10 @@ msgstr "拒絕"
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Reject {0}"
 msgstr "拒絕 {0}"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Reject claim"
+msgstr "拒絕認領"
 
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Rejected"
@@ -10702,10 +10386,6 @@ msgstr "請求超時"
 msgid "Requests"
 msgstr "請求"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Required"
-msgstr "必填"
-
 #. placeholder {0}: requiredInJson.join(", ")
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "Required fields: {0}"
@@ -10859,8 +10539,6 @@ msgstr "恢復通知"
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/integrations.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -10868,27 +10546,23 @@ msgstr "恢復通知"
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/skills.tsx
+#: apps/mobile/app/(settings)/space.tsx
 #: apps/mobile/app/sign-in.tsx
-#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/mobile/components/ui/load-failure.tsx
-#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/vault/VaultItemActivity.tsx
-#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
+#: apps/web/src/pages/auth/AdminDefaultsPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 #: apps/web/src/pages/auth/Invite.tsx
@@ -10926,7 +10600,7 @@ msgstr "返回收件匣"
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 msgid "Return to Rakazo"
-msgstr "返回 BotONE"
+msgstr "返回 Rakazo"
 
 #. placeholder {0}: bot.name
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
@@ -10937,6 +10611,10 @@ msgstr "審閱 {0}"
 #: apps/web/src/components/pages/PageViewHost.tsx
 msgid "Review page"
 msgstr "審閱頁面"
+
+#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+msgid "Reviewer notes"
+msgstr "審核備註"
 
 #: apps/mobile/lib/bots/bot-template-copy.ts
 #: apps/web/src/components/bot-templates/bot-template-copy.ts
@@ -11001,8 +10679,6 @@ msgstr "例行任務連結不完整"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/bot-profile.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Routines"
@@ -11080,15 +10756,14 @@ msgstr "正在執行…"
 msgid "Runs"
 msgstr "執行"
 
+#. placeholder {0}: descriptor.displayName
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
+msgid "Runs on your {0} account."
+msgstr "在你的 {0} 帳戶上執行。"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "當此機器人收到來自這個供應商且通過驗證的訊息時執行。"
-
-#: apps/mobile/lib/bots/bot-market-copy.ts
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "Sales"
-msgstr "銷售"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -11112,6 +10787,11 @@ msgstr "與主模型相同"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Same as your account"
 msgstr "與帳號相同"
+
+#: apps/mobile/components/computers/computer-size-row.tsx
+#: apps/web/src/components/computers/CloudComputerSizes.tsx
+msgid "Same as yours"
+msgstr "與你的相同"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Sandbox"
@@ -11145,7 +10825,6 @@ msgstr "週六"
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
@@ -11173,10 +10852,6 @@ msgstr "儲存存取權"
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
 msgstr "儲存並登入"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Save draft"
-msgstr "儲存草稿"
 
 #: apps/mobile/app/(settings)/memory-note.tsx
 msgid "Save mine"
@@ -11364,7 +11039,6 @@ msgid "Search artifacts…"
 msgstr "搜尋成品…"
 
 #: apps/mobile/components/composer/bot-chip-picker.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Search bots"
 msgstr "搜尋機器人"
@@ -11553,9 +11227,7 @@ msgid "Send with Enter"
 msgstr "按 Enter 傳送"
 
 #: apps/mobile/components/cards/AskActions.tsx
-#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
-#: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -11579,6 +11251,11 @@ msgstr "獨立於此聊天"
 #: apps/mobile/app/server.tsx
 msgid "Server"
 msgstr "伺服器"
+
+#: apps/web/src/pages/auth/AdminDefaultsPage.tsx
+#: apps/web/src/pages/auth/AdminPage.tsx
+msgid "Server defaults"
+msgstr "伺服器預設設定"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 msgid "Server integrations"
@@ -11749,8 +11426,8 @@ msgid "Shared logins"
 msgstr "共用登入資訊"
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
-msgid "Shared memory"
-msgstr "共用記憶"
+msgid "Shared notes"
+msgstr "共享筆記"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -11893,11 +11570,6 @@ msgstr "在 {host} 登入"
 msgid "Sign in at {host}, then paste the code it shows you here."
 msgstr "在 {host} 登入，然後將頁面顯示的驗證碼貼到這裡。"
 
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Sign in required"
-msgstr "需要登入"
-
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0}"
@@ -11911,7 +11583,11 @@ msgstr "重新登入 {0}"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
-msgstr "登入 BotONE"
+msgstr "登入 Rakazo"
+
+#: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+msgid "Sign in to the desktop app on a computer to let your bots use it."
+msgstr "在電腦上登入桌面應用程式，讓你的機器人使用它。"
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in with demo account"
@@ -11938,7 +11614,7 @@ msgstr "註冊"
 
 #: apps/mobile/app/sign-in.tsx
 msgid "Sign up for Rakazo"
-msgstr "註冊 BotONE"
+msgstr "註冊 Rakazo"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -11992,8 +11668,8 @@ msgid "Sites you sign in to stay signed in for everyone in this space"
 msgstr "你登入的網站會為此空間的每個人保持登入"
 
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
-msgid "Size of {name}"
-msgstr "{name} 的規格"
+msgid "Size"
+msgstr "規格"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 msgid "sk-…"
@@ -12020,7 +11696,6 @@ msgstr "技能 {position}"
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -12177,12 +11852,9 @@ msgstr "需要處理的提醒提示音"
 msgid "Source"
 msgstr "來源"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Source bot"
-msgstr "來源機器人"
-
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
+#: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Space"
 msgstr "空間"
@@ -12308,7 +11980,7 @@ msgstr "請從你的 MCP 用戶端發起連線。"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Start using Rakazo"
-msgstr "開始使用 BotONE"
+msgstr "開始使用 Rakazo"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12364,16 +12036,6 @@ msgstr "步驟"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Stop"
 msgstr "停止"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Stop and switch"
-msgstr "停止並切換"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Stop current tasks?"
-msgstr "停止目前的任務？"
 
 #: apps/mobile/components/composer/dictation-bar.tsx
 msgid "Stop dictating"
@@ -12610,10 +12272,6 @@ msgstr "技術詳細資訊"
 msgid "Template"
 msgstr "範本"
 
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
-msgid "Template setup"
-msgstr "範本設定"
-
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -12629,10 +12287,6 @@ msgstr "條款"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "測試連線"
-
-#: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
-msgid "Testing"
-msgstr "測試"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
@@ -12653,19 +12307,15 @@ msgstr "這看起來不像 URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a bot export from Rakazo."
-msgstr "這不是 BotONE 的機器人匯出檔。"
+msgstr "這不是 Rakazo 的機器人匯出檔。"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "這不是 Grok Bot 的匯出內容。請貼上該 Bot 的完整回覆。"
 
-#: apps/web/src/pages/AdminBotListingPage.tsx
-msgid "That listing no longer exists."
-msgstr "該上架條目已不存在。"
-
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
-msgstr "該地址看起來不是 BotONE 伺服器"
+msgstr "該地址看起來不是 Rakazo 伺服器"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -12724,10 +12374,6 @@ msgstr "群組 {names} 也會被刪除，包括其中的訊息、檔案和頁面
 #: packages/i18n/src/bot-removal.ts
 msgid "The groups {names} will be deleted too, including their messages, files, and pages."
 msgstr "群組 {names} 也會被刪除，包括其中的訊息、檔案和頁面。"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
-msgid "The listing was not changed."
-msgstr "上架條目未發生變更。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -12824,7 +12470,7 @@ msgstr "登入權杖已過期或遭到撤銷。請重新連線該模型供應商
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "The transcript will be removed from Rakazo."
-msgstr "文字紀錄將從 BotONE 中移除。"
+msgstr "文字紀錄將從 Rakazo 中移除。"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12907,18 +12553,9 @@ msgstr "此機器人無法使用此項目。請在保管庫中變更，或忽略
 msgid "This bot has no name. Review it to give it one."
 msgstr "此機器人沒有名稱。請檢查並為它命名。"
 
-#: apps/mobile/app/(settings)/market/detail.tsx
-msgid "This bot is no longer on the market."
-msgstr "此機器人已不再上架。"
-
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "此機器人執行在這臺電腦上，而不是 Linux 桌面。Shell 和檔案使用你的主目錄。"
-
-#: apps/mobile/app/(settings)/market/detail.tsx
-#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
-msgid "This bot was just updated. Check it again."
-msgstr "此機器人剛剛更新過，請重新確認。"
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "This bot's reply stopped at its key's daily limit. Your own key has its own limits."
@@ -13006,11 +12643,11 @@ msgstr "無法使用此草稿"
 
 #: packages/i18n/src/user-error.ts
 msgid "This email already has an account. Sign in the way you did before, then link this sign-in method in settings."
-msgstr "此電子郵件已有帳戶。請用之前的方式登入，然後在設定中連結這種登入方式。"
+msgstr "此電子郵件已有帳號。請以先前的方式登入，然後在設定中連結此登入方式。"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "此匯出內容的版本比 BotONE 能讀取的更新。請更新 BotONE 後再試一次。"
+msgstr "此匯出內容的版本比 Rakazo 能讀取的更新。請更新 Rakazo 後再試一次。"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -13171,7 +12808,7 @@ msgstr "此伺服器未請求瀏覽器授權。"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "This server has no events Rakazo can watch"
-msgstr "此伺服器沒有 BotONE 可監看的事件"
+msgstr "此伺服器沒有 Rakazo 可監看的事件"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -13199,7 +12836,7 @@ msgstr "此空間有自己的保管庫。其中的機器人會在那裡儲存和
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "此訂閱登入在 BotONE 中尚不可用。請使用部署憑證或選擇其他供應商。"
+msgstr "此訂閱登入在 Rakazo 中尚不可用。請使用部署憑證或選擇其他供應商。"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13472,7 +13109,6 @@ msgstr "重試"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/artifact.tsx
@@ -13554,11 +13190,6 @@ msgstr "輸入你的回答"
 msgid "Unassigned"
 msgstr "未分配"
 
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Unavailable"
-msgstr "無法使用"
-
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Unavailable organization model"
@@ -13568,11 +13199,6 @@ msgstr "無法使用的組織模型"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Undo"
 msgstr "復原"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Unfinished tasks will stop before the new agent settings are applied."
-msgstr "未完成的任務會在新代理程式設定生效前停止。"
 
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -13605,14 +13231,6 @@ msgstr "取消靜音"
 msgid "Unpin"
 msgstr "取消置頂"
 
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Unpublish"
-msgstr "取消發布"
-
-#: apps/web/src/pages/AdminBotsPanel.tsx
-msgid "Unpublished"
-msgstr "已取消發布"
-
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "unread"
 msgstr "未讀"
@@ -13621,10 +13239,6 @@ msgstr "未讀"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Unread"
 msgstr "未讀"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "Unsaved"
-msgstr "未儲存"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Unsent messages"
@@ -13646,11 +13260,6 @@ msgstr "取消延後 {0}"
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "Unsupported file type: {0}"
 msgstr "不支援的檔案類型：{0}"
-
-#: apps/mobile/components/execution-settings.tsx
-#: apps/web/src/components/ExecutionSettings.tsx
-msgid "Unsupported version"
-msgstr "版本不受支援"
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
@@ -13686,14 +13295,9 @@ msgstr "即將舉行的會議"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/api/client-update.ts
-#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "更新"
-
-#: apps/mobile/lib/platform/android-client-update.android.ts
-msgid "Update available"
-msgstr "有可用更新"
 
 #: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -13719,7 +13323,7 @@ msgstr "更新進度"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
 msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "請更新 BotONE，以便從桌面應用程式連線日曆。"
+msgstr "請更新 Rakazo，以便從桌面應用程式連線日曆。"
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -13763,8 +13367,8 @@ msgstr "正在更新 {name} 的電腦"
 msgid "Updating Team Computer"
 msgstr "正在更新團隊電腦"
 
-#: apps/mobile/app/(settings)/computers.tsx
 #: apps/mobile/app/computer.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/mobile/lib/cards/run-error-presentation.ts
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
@@ -13900,7 +13504,7 @@ msgstr "輸入密碼時，請使用受保護的輸入。"
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Use Rakazo credits"
-msgstr "使用 BotONE 額度"
+msgstr "使用 Rakazo 額度"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
@@ -14011,10 +13615,6 @@ msgstr "保管庫"
 msgid "Vault full"
 msgstr "保管庫已滿"
 
-#: apps/mobile/components/execution-settings.tsx
-msgid "Verification required"
-msgstr "需要驗證"
-
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verify and add"
@@ -14046,10 +13646,6 @@ msgstr "影片模型"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "View all"
 msgstr "檢視全部"
-
-#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
-msgid "View configuration"
-msgstr "檢視設定"
 
 #: apps/mobile/app/page-review.tsx
 msgid "View page"
@@ -14143,6 +13739,7 @@ msgstr "網頁、桌面與手機"
 msgid "Web, desktop and mobile apps"
 msgstr "網頁、桌面與手機應用程式"
 
+#: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 msgid "Webhook"
@@ -14186,7 +13783,7 @@ msgstr "歡迎回來"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "Welcome to Rakazo"
-msgstr "歡迎使用 BotONE"
+msgstr "歡迎使用 Rakazo"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -14199,15 +13796,11 @@ msgstr "此空間可以使用什麼？"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "What do you most want Rakazo to help with?"
-msgstr "你最希望 BotONE 幫你做什麼？"
+msgstr "你最希望 Rakazo 幫你做什麼？"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"
 msgstr "你想讓我先做什麼？"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "What it does for users"
-msgstr "它能為使用者做什麼"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What it needs"
@@ -14237,14 +13830,6 @@ msgstr "回想內容"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "What to watch"
 msgstr "監視內容"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
-msgid "What users see"
-msgstr "使用者看到的內容"
-
-#: apps/mobile/app/(settings)/market/detail.tsx
-msgid "What you get"
-msgstr "你將取得"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What you get back"
@@ -14352,10 +13937,6 @@ msgstr "不處理"
 msgid "Work"
 msgstr "工作"
 
-#: apps/web/src/components/HostExecutionTarget.tsx
-msgid "Work on"
-msgstr "工作對象"
-
 #: apps/mobile/components/bots/bot-avatar.tsx
 #: apps/mobile/components/inbox/inbox-activity.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -14377,7 +13958,6 @@ msgid "Working…"
 msgstr "處理中…"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Works with"
 msgstr "搭配使用的應用程式"
@@ -14458,10 +14038,6 @@ msgstr "你已拒絕"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "You get a free month when they start their trial with a new card."
 msgstr "對方用新卡開始試用後，你將獲得一個月免費。"
-
-#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
-msgid "You have no bots in this Space yet."
-msgstr "此空間中還沒有你的機器人。"
 
 #: apps/mobile/app/paywall.tsx
 msgid "You're all set"
@@ -14587,7 +14163,7 @@ msgstr "試用結束後，你的方案將變為 {price}。"
 msgid "Your plan becomes {tierTargetLabel} when your trial ends."
 msgstr "試用結束後，你的方案將變為 {tierTargetLabel}。"
 
-#: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 msgid "Your plan does not include this size."
 msgstr "你的方案不包含此規格。"

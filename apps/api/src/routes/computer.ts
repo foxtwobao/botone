@@ -702,6 +702,7 @@ export function computerRoutes(ctx: RouterContext) {
             },
             undefined,
             session.headers,
+            session.tunnel,
           ),
         };
       }),
@@ -752,6 +753,7 @@ export function computerRoutes(ctx: RouterContext) {
             },
             undefined,
             session.headers,
+            session.tunnel,
           ),
           // The view is part of what a screen shows: taking or releasing control changes it.
           ...(session.singleUseSignIn

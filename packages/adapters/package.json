@@ -16,7 +16,7 @@
     "./host-computer": "./src/native-harness/host-computer.ts",
     "./host-harness": "./src/native-harness/host-desktop.ts",
     "./wuying-screen-policy": "./src/providers/computer/wuying/wuying-screen-policy.ts",
-    "./user-device-client": "./src/computers/host/user-device-client.ts"
+    "./user-device-client": "./src/devices/transport/user-device-client.ts"
   },
   "scripts": {
     "check": "tsrs --noEmit -p tsconfig.json",
