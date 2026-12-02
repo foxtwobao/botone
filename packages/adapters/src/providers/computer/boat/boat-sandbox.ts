@@ -1814,6 +1814,9 @@ export function archiveBoatWorkspaceCommand(
   const cleanup = 'rm -f -- "$archive.list" "$archive.sizes" "$archive.errors"';
   return [
     `archive=${shellQuote(archive)}`,
+    // The error greps below match English tar messages; pin the locale so a host running
+    // under, say, zh_CN.UTF-8 still reports "Permission denied" and the tolerated set.
+    "export LC_ALL=C",
     // Archives an interrupted export left behind.
     `find /tmp -maxdepth 1 -name '${path.basename(BOAT_ARCHIVE_PREFIX)}*' -mmin +60 -delete 2>/dev/null`,
     `cd ${shellQuote(workspace)} || exit 2`,
