@@ -18,7 +18,7 @@
 
 ## 保留的检查和工具
 
-保留 `ci.yml`、`playwright.yml`、`computer-replay.yml` 和 `publish-server-image.yml`。其中 `publish-server-image.yml` 在相关 PR 上验证镜像，不应因名称包含 publish 就关闭；它的 GHCR 正式发布继续受 `GHCR_PUBLISH_ENABLED` 限制。上游 release workflow（release-desktop、release-mobile 等）必须保持禁用；tag 指向上游 commit 时，fork 仓库里的 `CLIENTS_PUBLISH_ENABLED` 变量门不存在于上游运行环境，tag 流程会在上游仓库里因缺变量而失败，不会发布。
+保留 `ci.yml`、`playwright.yml`、`computer-replay.yml` 和 `publish-server-image.yml`。其中 `publish-server-image.yml` 在相关 PR 上验证镜像，不应因名称包含 publish 就关闭；它的 GHCR 正式发布继续受 `GHCR_PUBLISH_ENABLED` 限制。上游 release workflow（release-desktop、release-mobile 等）必须保持禁用：tag 指向上游 commit 时，GitHub 在收到 push 的本仓库运行 workflow，读的也是本仓库的变量，但那个 commit 上不存在 fork 新增的编排器和变量门，能挡住上游发布流程的只有这里的禁用状态。
 
 保留翻译目录同步及手动 macOS 截图、Android 截图、拓扑验证。`pr-screenshots.yml` 是被调用的流程，没有独立自动触发入口。
 
