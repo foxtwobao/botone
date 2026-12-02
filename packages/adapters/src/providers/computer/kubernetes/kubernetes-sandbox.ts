@@ -600,13 +600,15 @@ function loadKubernetes(): Promise<typeof KubernetesClient> {
 }
 
 function podNameForBot(botId: string): string {
-  const normalized = botId
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9-]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "")
-    .slice(0, 40);
+  // Linear dash stripping: an alternation like /^-+|-+$/ backtracks quadratically on long runs.
+  let normalized = botId.toLowerCase().replaceAll(/[^a-z0-9-]+/g, "-");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && normalized[start] === "-") start += 1;
+  while (end > start && normalized[end - 1] === "-") end -= 1;
+  normalized = normalized.slice(start, end);
   const hash = createHash("sha256").update(botId).digest("hex").slice(0, 12);
-  return `rakazo-${normalized || "bot"}-${hash}`;
+  return `rakazo-${normalized.slice(0, 40) || "bot"}-${hash}`;
 }
 
 /** The data directory holds `homes/<bot id>`; a bot id must name exactly one folder. */
