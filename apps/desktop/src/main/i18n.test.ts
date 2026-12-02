@@ -116,7 +116,7 @@ describe("desktop language", () => {
     expect(desktopMessages()).toBe(VI_MESSAGES);
     expect(t("Check for Updates…")).toBe("Kiểm tra cập nhật…");
     expect(t("Rakazo {version} is ready to install.", { version: "1.2.0" })).toBe(
-      "Rakazo 1.2.0 đã sẵn sàng để cài.",
+      "BotONE 1.2.0 đã sẵn sàng để cài.",
     );
   });
 

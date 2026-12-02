@@ -18,7 +18,7 @@ export const USER_DEVICE_OFFLINE_MESSAGE =
 export const DISCONNECTED_MESSAGE = "Your computer disconnected. Check the result before retrying.";
 export const MAX_MESSAGE_BYTES = HOST_COMPUTER_MAX_BYTES + 64 * 1024;
 const FORWARD_FAILED_MESSAGE =
-  "Rakazo could not reach your computer. Check the result before retrying.";
+  "BotONE could not reach your computer. Check the result before retrying.";
 
 export class UserDeviceOfflineError extends Error {
   constructor(message = USER_DEVICE_OFFLINE_MESSAGE, options?: ErrorOptions) {
