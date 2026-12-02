@@ -7309,7 +7309,7 @@ msgstr "Não foi possível abri-lo. Tente de novo pela barra lateral."
 
 #: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 msgid "It helps you"
-msgstr "Ele ajuda você a"
+msgstr "Como ele ajuda você"
 
 #: apps/web/src/components/pages/PageViewHost.tsx
 #: apps/web/src/pages/PageAppPage.tsx

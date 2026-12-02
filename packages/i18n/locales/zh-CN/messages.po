@@ -182,7 +182,7 @@ msgstr "剩余 {0}（共 {1}）"
 #. placeholder {0}: entry.label
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "{0} options"
-msgstr "{0} 个选项"
+msgstr "{0} 选项"
 
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
@@ -14353,7 +14353,7 @@ msgstr "工作"
 
 #: apps/web/src/components/HostExecutionTarget.tsx
 msgid "Work on"
-msgstr "工作对象"
+msgstr "运行位置"
 
 #: apps/mobile/components/bots/bot-avatar.tsx
 #: apps/mobile/components/inbox/inbox-activity.tsx

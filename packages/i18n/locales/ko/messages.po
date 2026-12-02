@@ -182,7 +182,7 @@ msgstr "{1} 중 {0} 남음"
 #. placeholder {0}: entry.label
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "{0} options"
-msgstr "옵션 {0}개"
+msgstr "{0} 옵션"
 
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx

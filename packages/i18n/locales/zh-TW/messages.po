@@ -183,7 +183,7 @@ msgstr "剩餘 {0}（共 {1}）"
 #. placeholder {0}: entry.label
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "{0} options"
-msgstr "{0} 個選項"
+msgstr "{0} 選項"
 
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
