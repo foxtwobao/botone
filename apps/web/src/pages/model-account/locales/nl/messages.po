@@ -97,9 +97,13 @@ msgstr "Een model koppelen"
 msgid "Connected"
 msgstr "Gekoppeld"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr "Contextlimiet"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "Doorgaan met {name}"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
@@ -109,6 +113,11 @@ msgstr "Autorisatie kon niet worden bevestigd. Probeer opnieuw."
 msgid "Could not continue"
 msgstr "Doorgaan mislukt"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr "Modelinstellingen konden niet worden opgeslagen"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "Standaard"
@@ -116,6 +125,10 @@ msgstr "Standaard"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
 msgstr "Verbinding verbreken wacht op bevestiging."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr "Voer positieve gehele getallen in. De uitvoer moet onder de contextlimiet blijven."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -129,6 +142,10 @@ msgstr "Modelcatalogus laden…"
 msgid "Main model"
 msgstr "Hoofdmodel"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr "Maximale uitvoertokens"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
@@ -137,6 +154,10 @@ msgstr "Modelaccount"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
 msgstr "Modelaccount niet beschikbaar"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr "Modelopties"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -170,6 +191,10 @@ msgstr "Modellen vernieuwen"
 msgid "Remove"
 msgstr "Verwijderen"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr "Standaardwaarden herstellen"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 #: apps/web/src/pages/model-account/use-model-account-onboarding.tsx
@@ -180,10 +205,15 @@ msgstr "Opnieuw proberen"
 msgid "Retry disconnect"
 msgstr "Verbinding opnieuw verbreken"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr "Opslaan"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
 msgstr "Meld je aan met SSO om het modelaccount te gebruiken."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "Denkt"

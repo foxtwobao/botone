@@ -67,3 +67,6 @@ local.properties
 *.p7b
 apps/harmony/**/token.dek
 apps/harmony/**/token.enc
+
+# Lingui build output for the model-account page catalogs (the shared catalogs are ignored wholesale).
+apps/web/src/pages/model-account/locales/**/messages.mjs

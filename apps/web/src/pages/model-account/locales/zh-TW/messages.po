@@ -98,9 +98,13 @@ msgstr "連線模型"
 msgid "Connected"
 msgstr "已連線"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr "內容上限"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "使用 {name} 繼續"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
@@ -110,6 +114,11 @@ msgstr "無法確認授權結果，請重試。"
 msgid "Could not continue"
 msgstr "無法繼續"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr "無法儲存模型設定"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "預設"
@@ -117,6 +126,10 @@ msgstr "預設"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
 msgstr "正在等待確認中斷連線的結果。"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr "請輸入正整數。輸出必須低於內容上限。"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -130,6 +143,10 @@ msgstr "正在載入模型目錄…"
 msgid "Main model"
 msgstr "主模型"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr "最大輸出權杖數"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
@@ -138,6 +155,10 @@ msgstr "模型帳戶"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
 msgstr "模型帳戶暫時無法使用"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr "模型選項"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -171,6 +192,10 @@ msgstr "重新整理模型"
 msgid "Remove"
 msgstr "移除"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr "還原預設"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 #: apps/web/src/pages/model-account/use-model-account-onboarding.tsx
@@ -181,10 +206,15 @@ msgstr "重試"
 msgid "Retry disconnect"
 msgstr "重試中斷連線"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr "儲存"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
 msgstr "請使用 SSO 登入後使用模型帳戶。"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "思考"
