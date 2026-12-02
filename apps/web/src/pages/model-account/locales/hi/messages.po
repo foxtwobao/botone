@@ -31,7 +31,7 @@ msgstr "सहमत होकर अनुमति दें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "API protocol"
-msgstr ""
+msgstr "API प्रोटोकॉल"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Approval model"
@@ -39,7 +39,7 @@ msgstr "अनुमोदन मॉडल"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorization incomplete."
-msgstr ""
+msgstr "प्राधिकरण अधूरा है।"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize access to {serviceName} models"
@@ -47,7 +47,7 @@ msgstr "{serviceName} मॉडल की अनुमति दें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize again"
-msgstr ""
+msgstr "फिर से प्राधिकृत करें"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize model service"
@@ -55,7 +55,7 @@ msgstr "मॉडल सेवा की अनुमति दें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize the model account to continue."
-msgstr ""
+msgstr "जारी रखने के लिए मॉडल खाता प्राधिकृत करें।"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorizing…"
@@ -63,7 +63,7 @@ msgstr "अधिकृत किया जा रहा है…"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Balance unavailable"
-msgstr ""
+msgstr "बैलेंस उपलब्ध नहीं"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Cancel"
@@ -87,7 +87,7 @@ msgstr "मॉडल सेटिंग्स बंद करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Complete authorization in the opened window."
-msgstr ""
+msgstr "खुली विंडो में प्राधिकरण पूरा करें।"
 
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Connect a model"
@@ -97,29 +97,42 @@ msgstr "एक मॉडल कनेक्ट करें"
 msgid "Connected"
 msgstr "कनेक्टेड"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr "कॉन्टेक्स्ट सीमा"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "{name} के साथ जारी रखें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
-msgstr ""
+msgstr "प्राधिकरण की पुष्टि नहीं हो सकी। फिर कोशिश करें।"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not continue"
 msgstr "जारी नहीं रखा जा सका"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr "मॉडल सेटिंग्स सेव नहीं हो सकीं"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "डिफ़ॉल्ट"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
-msgstr ""
+msgstr "डिसकनेक्शन पुष्टि की प्रतीक्षा में है।"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr "धनात्मक पूर्ण संख्याएं दर्ज करें। आउटपुट कॉन्टेक्स्ट सीमा से नीचे होना चाहिए।"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
-msgstr ""
+msgstr "होम"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Loading model catalog…"
@@ -129,14 +142,22 @@ msgstr "मॉडल कैटलॉग लोड हो रहा है…"
 msgid "Main model"
 msgstr "मुख्य मॉडल"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr "अधिकतम आउटपुट टोकन"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
-msgstr ""
+msgstr "मॉडल खाता"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
-msgstr ""
+msgstr "मॉडल खाता उपलब्ध नहीं"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr "मॉडल विकल्प"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -156,19 +177,23 @@ msgstr "ऊपर ले जाएँ"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Recharge"
-msgstr ""
+msgstr "रिचार्ज करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh balance"
-msgstr ""
+msgstr "बैलेंस रिफ़्रेश करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh models"
-msgstr ""
+msgstr "मॉडल रिफ़्रेश करें"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Remove"
 msgstr "हटाएं"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr "डिफ़ॉल्ट पुनर्स्थापित करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -178,12 +203,17 @@ msgstr "फिर कोशिश करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Retry disconnect"
-msgstr ""
+msgstr "डिसकनेक्ट फिर कोशिश करें"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr "सेव करें"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
-msgstr ""
+msgstr "मॉडल खाता उपयोग करने के लिए SSO से साइन इन करें।"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "सोच रहा है"

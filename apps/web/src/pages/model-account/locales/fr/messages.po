@@ -31,7 +31,7 @@ msgstr "Accepter et autoriser"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "API protocol"
-msgstr ""
+msgstr "Protocole d'API"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Approval model"
@@ -39,7 +39,7 @@ msgstr "Modèle d’approbation"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorization incomplete."
-msgstr ""
+msgstr "Autorisation incomplète."
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize access to {serviceName} models"
@@ -47,7 +47,7 @@ msgstr "Autoriser les modèles {serviceName}"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize again"
-msgstr ""
+msgstr "Autoriser à nouveau"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize model service"
@@ -55,7 +55,7 @@ msgstr "Autoriser le service de modèles"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize the model account to continue."
-msgstr ""
+msgstr "Autorisez le compte de modèles pour continuer."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorizing…"
@@ -63,7 +63,7 @@ msgstr "Autorisation en cours…"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Balance unavailable"
-msgstr ""
+msgstr "Solde indisponible"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Cancel"
@@ -87,7 +87,7 @@ msgstr "Fermer les paramètres de modèle"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Complete authorization in the opened window."
-msgstr ""
+msgstr "Terminez l'autorisation dans la fenêtre ouverte."
 
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Connect a model"
@@ -97,29 +97,42 @@ msgstr "Connecter un modèle"
 msgid "Connected"
 msgstr "Connecté"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr "Limite de contexte"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "Continuer avec {name}"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
-msgstr ""
+msgstr "Impossible de confirmer l'autorisation. Réessayez."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not continue"
 msgstr "Impossible de continuer"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr "Impossible d'enregistrer les paramètres du modèle"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "Par défaut"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
-msgstr ""
+msgstr "Déconnexion en attente de confirmation."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr "Saisissez des nombres entiers positifs. La sortie doit rester sous la limite de contexte."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Loading model catalog…"
@@ -129,14 +142,22 @@ msgstr "Chargement du catalogue de modèles…"
 msgid "Main model"
 msgstr "Modèle principal"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr "Jetons de sortie maximum"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
-msgstr ""
+msgstr "Compte de modèles"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
-msgstr ""
+msgstr "Compte de modèles indisponible"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr "Options du modèle"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -156,19 +177,23 @@ msgstr "Monter"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Recharge"
-msgstr ""
+msgstr "Recharger"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh balance"
-msgstr ""
+msgstr "Actualiser le solde"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh models"
-msgstr ""
+msgstr "Actualiser les modèles"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Remove"
 msgstr "Retirer"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr "Restaurer les valeurs par défaut"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -178,12 +203,17 @@ msgstr "Réessayer"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Retry disconnect"
-msgstr ""
+msgstr "Réessayer la déconnexion"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr "Enregistrer"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
-msgstr ""
+msgstr "Connectez-vous via SSO pour utiliser le compte de modèles."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "Réflexion"

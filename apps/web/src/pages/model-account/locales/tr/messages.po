@@ -31,7 +31,7 @@ msgstr "Kabul et ve yetkilendir"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "API protocol"
-msgstr ""
+msgstr "API protokolü"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Approval model"
@@ -39,7 +39,7 @@ msgstr "Onay modeli"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorization incomplete."
-msgstr ""
+msgstr "Yetkilendirme tamamlanmadı."
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize access to {serviceName} models"
@@ -47,7 +47,7 @@ msgstr "{serviceName} modellerini yetkilendir"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize again"
-msgstr ""
+msgstr "Yeniden yetkilendir"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize model service"
@@ -55,7 +55,7 @@ msgstr "Model hizmetini yetkilendir"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize the model account to continue."
-msgstr ""
+msgstr "Devam etmek için model hesabını yetkilendirin."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorizing…"
@@ -63,7 +63,7 @@ msgstr "Yetkilendiriliyor…"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Balance unavailable"
-msgstr ""
+msgstr "Bakiye kullanılamıyor"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Cancel"
@@ -87,7 +87,7 @@ msgstr "Model ayarlarını kapat"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Complete authorization in the opened window."
-msgstr ""
+msgstr "Açılan pencerede yetkilendirmeyi tamamlayın."
 
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Connect a model"
@@ -97,25 +97,38 @@ msgstr "Model bağla"
 msgid "Connected"
 msgstr "Bağlandı"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr "Bağlam sınırı"
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "{name} ile devam et"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
-msgstr ""
+msgstr "Yetkilendirme onaylanamadı. Yeniden dene."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not continue"
 msgstr "Devam edilemedi"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr "Model ayarları kaydedilemedi"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "Varsayılan"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
-msgstr ""
+msgstr "Bağlantı kesme onay bekliyor."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr "Pozitif tam sayılar girin. Çıktı, bağlam sınırının altında olmalıdır."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -129,14 +142,22 @@ msgstr "Model kataloğu yükleniyor…"
 msgid "Main model"
 msgstr "Ana model"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr "En fazla çıktı belirteci"
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
-msgstr ""
+msgstr "Model hesabı"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
-msgstr ""
+msgstr "Model hesabı kullanılamıyor"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr "Model seçenekleri"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -156,19 +177,23 @@ msgstr "Yukarı taşı"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Recharge"
-msgstr ""
+msgstr "Bakiye yükle"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh balance"
-msgstr ""
+msgstr "Bakiyeyi yenile"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh models"
-msgstr ""
+msgstr "Modelleri yenile"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Remove"
 msgstr "Kaldır"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr "Varsayılanları geri yükle"
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -178,12 +203,17 @@ msgstr "Yeniden dene"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Retry disconnect"
-msgstr ""
+msgstr "Bağlantı kesmeyi yeniden dene"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr "Kaydet"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
-msgstr ""
+msgstr "Model hesabını kullanmak için SSO ile oturum açın."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "Düşünüyor"
