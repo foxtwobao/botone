@@ -36,7 +36,7 @@ runs:
           gh release upload "$tag" "${files[@]}" --clobber
         else
           gh release create "$tag" "${files[@]}" --target "$SOURCE_SHA" \
-            --title "BotONE $CLIENT_PLATFORM $GITHUB_RUN_NUMBER" --notes-file "$notes" --latest=false
+            --title "BotONE $CLIENT_PLATFORM $(node -p 'require("./botone-release.json").version')" --notes-file "$notes" --latest=false
         fi
         url=$(gh release view "$tag" --json url --jq .url)
         printf '[Download installer](%s)\n' "$url" >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,12 @@
 name: BotONE macOS release
 
 on:
+  workflow_call:
+    inputs:
+      arch:
+        description: macOS architecture target
+        type: string
+        default: universal
   workflow_dispatch:
     inputs:
       runner:

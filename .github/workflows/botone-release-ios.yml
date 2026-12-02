@@ -1,6 +1,12 @@
 name: BotONE iOS release
 
 on:
+  workflow_call:
+    inputs:
+      build_number:
+        description: Build number (empty uses the workflow run number)
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       build_number:

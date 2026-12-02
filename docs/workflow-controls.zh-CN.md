@@ -18,7 +18,7 @@
 
 ## 保留的检查和工具
 
-保留 `ci.yml`、`playwright.yml`、`computer-replay.yml` 和 `publish-server-image.yml`。其中 `publish-server-image.yml` 在相关 PR 上验证镜像，不应因名称包含 publish 就关闭；它的 GHCR 正式发布继续受 `GHCR_PUBLISH_ENABLED` 限制。
+保留 `ci.yml`、`playwright.yml`、`computer-replay.yml` 和 `publish-server-image.yml`。其中 `publish-server-image.yml` 在相关 PR 上验证镜像，不应因名称包含 publish 就关闭；它的 GHCR 正式发布继续受 `GHCR_PUBLISH_ENABLED` 限制。上游 release workflow（release-desktop、release-mobile 等）必须保持禁用：tag 指向上游 commit 时，GitHub 在收到 push 的本仓库运行 workflow，读的也是本仓库的变量，但那个 commit 上不存在 fork 新增的编排器和变量门，能挡住上游发布流程的只有这里的禁用状态。
 
 保留翻译目录同步及手动 macOS 截图、Android 截图、拓扑验证。`pr-screenshots.yml` 是被调用的流程，没有独立自动触发入口。
 
@@ -38,7 +38,7 @@
 | `publish-dockerhub.yml` | `linux/amd64` 应用镜像，包含 `sha-<commit>` 标签和当前主分支的 `latest` |
 | `publish-execution.yml` | 配套的预制电脑环境镜像，仓库名带 `_computer` 后缀，包含 `sha-<commit>` 和 `latest` |
 
-需要应用与电脑环境配套更新时，在同一个 `main` 提交上分别运行两个 workflow，记录各自的提交标签；不要在两个运行之间合并新提交。四端安装包是另一条手动构建流程，不由这里的镜像发布触发。
+需要应用与电脑环境配套更新时，在同一个 `main` 提交上分别运行两个 workflow，记录各自的提交标签；不要在两个运行之间合并新提交。四端客户端的发布入口见 `docs/github-client-releases.zh-CN.md`：手动构建照旧，另外 `publish-server-image.yml` 仍监听 `v*` tag，稳定 `vX.Y.Z` tag 也会触发「BotONE release on tag」一次发布四端客户端。
 
 命令行示例，先替换 `OWNER/REPO`：
 
