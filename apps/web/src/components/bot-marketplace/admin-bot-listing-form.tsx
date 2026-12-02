@@ -177,7 +177,13 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
   const [kept, setKept] = useState<MarketplaceBot | null>(row?.listing ?? null);
   const [form, setForm] = useState<ListingForm>(initial.form);
   const [base, setBase] = useState<ListingBase>(initial.base);
-  const [fallbackId] = useState(() => `bot-${crypto.randomUUID().slice(0, 8)}`);
+  // crypto.randomUUID needs a secure context, missing on plain-HTTP LAN servers.
+  const [fallbackId] = useState(
+    () =>
+      `bot-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(36)).join(
+        "",
+      )}`,
+  );
   const [source, setSource] = useState<MarketplaceBotSource | null>(null);
   const [nameEdited, setNameEdited] = useState(Boolean(row));
   const [step, setStep] = useState<"edit" | "preview">("edit");
