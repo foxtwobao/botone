@@ -657,8 +657,8 @@ export function generateDatesFixture(): DatesFixture {
     const dateLocale = locale === "en" ? "en-US" : locale;
     const catalog = readCatalog(locale);
     const labels = {
-      today: catalog["Today"] ?? "Today",
-      yesterday: catalog["Yesterday"] ?? "Yesterday",
+      today: catalog.Today ?? "Today",
+      yesterday: catalog.Yesterday ?? "Yesterday",
     };
     for (const sample of samples) {
       cases.push({
