@@ -69,11 +69,13 @@ def main():
         command(["security", "create-keychain", "-p", password, str(keychain)])
         command(["security", "set-keychain-settings", "-lut", "21600", str(keychain)])
         command(["security", "unlock-keychain", "-p", password, str(keychain)])
+        # The keychain must be in the search list before import and partition-list, or hosted
+        # runners' find-identity reports zero valid identities (self-hosted happens to work).
+        command(["security", "list-keychains", "-d", "user", "-s", str(keychain), *original_keychains])
         certificate = temporary / "distribution.p12"
         certificate.write_bytes(base64.b64decode(os.environ["IOS_DISTRIBUTION_P12_BASE64"], validate=True))
         command(["security", "import", str(certificate), "-k", str(keychain), "-P", os.environ["IOS_DISTRIBUTION_P12_PASSWORD"], "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"])
         command(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-k", password, str(keychain)])
-        command(["security", "list-keychains", "-d", "user", "-s", str(keychain), *original_keychains])
         identities = command(["security", "find-identity", "-v", "-p", "codesigning", str(keychain)])
         matches = re.findall(r'\b([A-F0-9]{40}) "((?:Apple Distribution|iPhone Distribution):[^"\n]+)"', identities)
         if len(matches) != 1:
