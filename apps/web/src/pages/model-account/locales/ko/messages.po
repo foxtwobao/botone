@@ -31,7 +31,7 @@ msgstr "동의하고 승인하기"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "API protocol"
-msgstr ""
+msgstr "API 프로토콜"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Approval model"
@@ -39,7 +39,7 @@ msgstr "승인 모델"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorization incomplete."
-msgstr ""
+msgstr "인증이 완료되지 않았습니다."
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize access to {serviceName} models"
@@ -47,7 +47,7 @@ msgstr "{serviceName} 모델 사용 승인"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize again"
-msgstr ""
+msgstr "다시 인증"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize model service"
@@ -55,7 +55,7 @@ msgstr "모델 서비스 사용 승인"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize the model account to continue."
-msgstr ""
+msgstr "계속하려면 모델 계정을 인증하세요."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorizing…"
@@ -63,7 +63,7 @@ msgstr "승인 중…"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Balance unavailable"
-msgstr ""
+msgstr "잔액을 사용할 수 없음"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Cancel"
@@ -87,7 +87,7 @@ msgstr "AI 모델 설정 닫기"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Complete authorization in the opened window."
-msgstr ""
+msgstr "열린 창에서 인증을 완료하세요."
 
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Connect a model"
@@ -97,29 +97,42 @@ msgstr "AI 모델 연결"
 msgid "Connected"
 msgstr "연결됨"
 
-#: apps/web/src/components/ModelAccount.tsx
-msgid "Continue with {name}"
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
+msgid "Continue with {name}"
+msgstr "{name}으(로) 계속"
+
+#: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
-msgstr ""
+msgstr "인증을 확인하지 못했습니다. 다시 시도하세요."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not continue"
 msgstr "계속 진행하지 못했습니다."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr ""
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "기본값"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
+msgstr "연결 해제가 확인을 기다리는 중입니다."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
-msgstr ""
+msgstr "홈"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Loading model catalog…"
@@ -129,13 +142,21 @@ msgstr "모델 목록을 불러오는 중…"
 msgid "Main model"
 msgstr "기본 모델"
 
-#: apps/web/src/components/ModelAccount.tsx
-#: apps/web/src/components/ModelAccountOnboarding.tsx
-msgid "Model account"
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
+#: apps/web/src/components/ModelAccountOnboarding.tsx
+msgid "Model account"
+msgstr "모델 계정"
+
+#: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
+msgstr "모델 계정을 사용할 수 없음"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
@@ -156,19 +177,23 @@ msgstr "위로 이동"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Recharge"
-msgstr ""
+msgstr "충전"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh balance"
-msgstr ""
+msgstr "잔액 새로고침"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh models"
-msgstr ""
+msgstr "모델 새로고침"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Remove"
 msgstr "삭제"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -178,12 +203,17 @@ msgstr "다시 시도"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Retry disconnect"
+msgstr "연결 해제 다시 시도"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
-msgstr ""
+msgstr "모델 계정을 사용하려면 SSO로 로그인하세요."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "생각 깊이"

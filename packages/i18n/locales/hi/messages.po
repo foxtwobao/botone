@@ -52,7 +52,14 @@ msgstr "{0, plural, one {# इमेज} other {# इमेज}}"
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# और} other {# और}}"
 
+#. placeholder {0}: listing.routines.length
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "{0, plural, one {# routine, paused after install} other {# routines, paused after install}}"
+msgstr ""
+
+#. placeholder {0}: listing.skills.length
 #. placeholder {0}: skillCount(install)
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
 msgstr "{0, plural, one {# स्किल} other {# स्किल}}"
@@ -172,6 +179,11 @@ msgstr "{0} बार"
 msgid "{0} of {1} left"
 msgstr "{1} में से {0} शेष"
 
+#. placeholder {0}: entry.label
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
+msgid "{0} options"
+msgstr ""
+
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 msgid "{0} rollup hours"
@@ -181,6 +193,12 @@ msgstr "{0} के समूहन घंटे"
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{0} TB"
 msgstr "{0} TB"
+
+#. placeholder {0}: listing.author.name
+#. placeholder {1}: listing.license
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "{0}, {1}"
+msgstr ""
 
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
@@ -199,6 +217,12 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens, {2}"
 msgstr "{0}: {1} टोकन, {2}"
+
+#. placeholder {0}: routine.name
+#. placeholder {1}: schedule(routine.crons)
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "{0}: {1}, paused until you turn it on"
+msgstr ""
 
 #. placeholder {0}: Math.round(used)
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -715,11 +739,16 @@ msgstr "{provider} ने जवाब देने में बहुत स�
 msgid "{remaining} left"
 msgstr "{remaining} शेष"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "{routines, plural, one {# routine} other {# routines}}"
+msgstr ""
+
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{runs} runs, {tokens} tokens"
 msgstr "{runs} रन, {tokens} टोकन"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 msgid "{schedule}, paused until you turn it on"
 msgstr "{schedule}, आपके चालू करने तक रुका रहेगा"
 
@@ -766,6 +795,10 @@ msgstr "आज {shown} खर्च हुए"
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{size} B"
 msgstr "{size} B"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "{skills, plural, one {# skill} other {# skills}}"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -983,10 +1016,21 @@ msgstr "कमांड का आउटपुट"
 msgid "A kanban board of tickets your bots can work on"
 msgstr "टिकटों का एक कानबान बोर्ड, जिन पर आपके बॉट काम कर सकते हैं"
 
+#. placeholder {0}: refusal.keptId
+#. placeholder {1}: refusal.pastedId
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "A listing keeps its id \"{0}\"; create a new bot for \"{1}\"."
+msgstr ""
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "एक मॉडल सामान्य कार्यों को अनुमोदित करता है और बाकी के बारे में आपसे पूछता है।"
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "A newer version of this bot is available."
+msgstr ""
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools."
@@ -1108,9 +1152,11 @@ msgstr "गतिविधि"
 msgid "Activity log"
 msgstr "गतिविधि लॉग"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/pages/PagePeople.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -1204,6 +1250,11 @@ msgstr "एक और जोड़ें"
 msgid "Add another {name}"
 msgstr "एक और {name} जोड़ें"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Add bot"
+msgstr ""
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "कैलेंडर इवेंट जोड़ें?"
@@ -1249,9 +1300,11 @@ msgstr "लॉगिन जोड़ें"
 msgid "Add MCP server"
 msgstr "MCP सर्वर जोड़ें"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/lib/cards/run-error-presentation.ts
 #: apps/mobile/lib/models/model-settings.ts
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Add model"
 msgstr "मॉडल जोड़ें"
 
@@ -1259,11 +1312,6 @@ msgstr "मॉडल जोड़ें"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Add open work"
 msgstr "खुला कार्य जोड़ें"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Add organization model"
-msgstr "संगठन मॉडल जोड़ें"
 
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -1334,10 +1382,12 @@ msgid "Added"
 msgstr "जोड़ा गया"
 
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-catalog-search.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 msgid "Added"
@@ -1348,6 +1398,7 @@ msgid "Added: {name}"
 msgstr "जोड़ा गया: {name}"
 
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -1372,7 +1423,7 @@ msgstr "पता पंक्ति 2"
 msgid "Adds"
 msgstr "क्या जोड़ा जाएगा"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 msgid "Admin"
@@ -1396,7 +1447,9 @@ msgstr "उन्नत"
 msgid "Advanced..."
 msgstr "उन्नत..."
 
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Agent"
 msgstr "एजेंट"
 
@@ -1420,7 +1473,9 @@ msgstr "AI मॉडल"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 msgid "All"
 msgstr "सभी"
@@ -1722,9 +1777,9 @@ msgid "Anything using this key stops working."
 msgstr "इस कुंजी का उपयोग करने वाली हर चीज़ काम करना बंद कर देगी।"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/lib/vault/vault.ts
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -1735,8 +1790,8 @@ msgstr "इस कुंजी का उपयोग करने वाली 
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "API key"
 msgstr "API कुंजी"
@@ -1793,6 +1848,10 @@ msgstr "अगली बार शुरू होने पर लागू ह
 msgid "Apply"
 msgstr "लागू करें"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Apply JSON"
+msgstr ""
+
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Apply now"
@@ -1842,6 +1901,8 @@ msgstr "अनुमोदित किया जा रहा है…"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Apps"
 msgstr "ऐप्स"
@@ -2040,6 +2101,7 @@ msgstr "अवतार स्टूडियो"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
+#: apps/web/src/pages/AdminBotsPage.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -2049,6 +2111,7 @@ msgstr "अवतार स्टूडियो"
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
@@ -2062,6 +2125,10 @@ msgstr "वापस"
 msgid "Back or forward"
 msgstr "पीछे या आगे"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Back to Bot market"
+msgstr ""
+
 #: apps/web/src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "चैट पर वापस जाएँ"
@@ -2070,6 +2137,10 @@ msgstr "चैट पर वापस जाएँ"
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Back to comments"
 msgstr "टिप्पणियों पर वापस जाएँ"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Back to edit"
+msgstr ""
 
 #: apps/mobile/app/shared-pages.tsx
 msgid "Back to first page"
@@ -2090,9 +2161,13 @@ msgstr "मीटिंग पर वापस जाएं"
 msgid "Back to sign in"
 msgstr "साइन इन पर वापस जाएँ"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Back to the market"
+msgstr ""
+
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Base URL"
 msgstr "बेस URL"
 
@@ -2239,6 +2314,14 @@ msgstr "बॉट के ईमेल पते"
 msgid "Bot is watching, not acting"
 msgstr "बॉट देख रहा है, कार्रवाई नहीं कर रहा"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+#: apps/web/src/pages/AdminBotsPage.tsx
+#: apps/web/src/pages/plugins/PluginsOverlay.tsx
+msgid "Bot market"
+msgstr ""
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Bot models"
 msgstr "बॉट मॉडल"
@@ -2325,6 +2408,10 @@ msgstr "बो टाई"
 msgid "Brain label"
 msgstr "ब्रेन लेबल"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Breadcrumb"
+msgstr ""
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Browse"
@@ -2335,11 +2422,17 @@ msgstr "ब्राउज़ करें"
 msgid "Browse MCP servers"
 msgstr "MCP सर्वर ब्राउज़ करें"
 
+#: apps/mobile/app/(settings)/integrations.tsx
+msgid "Browse the market and add a bot"
+msgstr ""
+
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Bug report sent"
 msgstr "बग रिपोर्ट भेजी गई"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Built-in"
@@ -2440,7 +2533,8 @@ msgstr "तस्वीरें नहीं पढ़ सकता"
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/skill.tsx
@@ -2467,11 +2561,11 @@ msgstr "तस्वीरें नहीं पढ़ सकता"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/computers/computer-home-versions.tsx
 #: apps/mobile/components/computers/computer-maintenance-actions.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
 #: apps/mobile/components/models/model-providers.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/settings/space-bots-model.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
@@ -2502,10 +2596,10 @@ msgstr "तस्वीरें नहीं पढ़ सकता"
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
@@ -2519,7 +2613,7 @@ msgstr "रद्द करें"
 msgid "Cancel dictation"
 msgstr "डिक्टेशन रद्द करें"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Cancel invitation"
 msgstr "आमंत्रण रद्द करें"
@@ -2587,9 +2681,18 @@ msgstr "कार्ड व्यू"
 msgid "Cards"
 msgstr "कार्ड"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Categories"
+msgstr ""
+
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Category"
 msgstr "श्रेणी"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Change"
+msgstr ""
 
 #. placeholder {0}: titles[role]
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
@@ -2628,6 +2731,10 @@ msgstr "प्लान बदलें"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "सर्वर बदलें"
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Change workspace"
+msgstr ""
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Changing…"
@@ -2763,13 +2870,14 @@ msgstr "जांच हो रही है…"
 msgid "Choose"
 msgstr "चुनें"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Choose a bot"
+msgstr ""
+
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "बॉट का आकार और रंग चुनें, या छवि अपलोड करें"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-msgid "Choose a connection"
-msgstr "एक कनेक्शन चुनें"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/media-model-settings.tsx
@@ -2792,7 +2900,7 @@ msgstr "नया पासवर्ड चुनें"
 msgid "Choose a plan"
 msgstr "प्लान चुनें"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Choose a provider"
 msgstr "एक प्रोवाइडर चुनें"
@@ -2839,6 +2947,10 @@ msgstr "फ़ोल्डर चुनें"
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
 msgstr "चुनें कि BotONE का उपयोग कैसे करें"
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Choose workspace"
+msgstr ""
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -2909,6 +3021,7 @@ msgstr "बातचीत साफ़ करें?"
 msgid "Clear filter {label}"
 msgstr "फ़िल्टर {label} हटाएँ"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Clear filters"
 msgstr "फ़िल्टर हटाएँ"
@@ -2925,6 +3038,7 @@ msgstr "साफ़ किया जा रहा है…"
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/WindowChrome.tsx
@@ -3007,6 +3121,10 @@ msgstr "स्किल बंद करें"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Close table"
 msgstr "तालिका बंद करें"
+
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Close the market"
+msgstr ""
 
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Close user settings"
@@ -3134,6 +3252,7 @@ msgstr "पूर्ण"
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
+#: apps/web/src/components/HostExecutionTarget.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Computer"
 msgstr "कंप्यूटर"
@@ -3178,6 +3297,11 @@ msgstr "कंप्यूटर रुका हुआ है"
 msgid "Computer keyboard"
 msgstr "कंप्यूटर कीबोर्ड"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Computer stopped"
+msgstr ""
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Computer-use model"
@@ -3200,6 +3324,10 @@ msgstr "कंप्यूटर उपलब्ध हैं। जारी �
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 msgid "Computers are off on this server."
 msgstr "इस सर्वर पर कंप्यूटर बंद हैं।"
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "Configuration"
+msgstr ""
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Confirm delete"
@@ -3351,10 +3479,12 @@ msgstr "कनेक्टेड"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/lib/cards/app-connect.ts
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
@@ -3400,11 +3530,6 @@ msgstr "कनेक्ट हो रहा है…"
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Connection"
 msgstr "कनेक्शन"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Connection name"
-msgstr "कनेक्शन का नाम"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 msgid "Connection not found"
@@ -3512,6 +3637,7 @@ msgstr "संदर्भ सहेजने और याद करने क�
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/mobile/components/messages/code-copy-button.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/components/messages/markdown-copy.tsx
@@ -3528,6 +3654,10 @@ msgstr "संदर्भ सहेजने और याद करने क�
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Copied"
 msgstr "कॉपी किया गया"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Copied with the template"
+msgstr ""
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Copied, open again"
@@ -3587,6 +3717,10 @@ msgstr "आमंत्रण लिंक कॉपी करें"
 msgid "Copy it now. It won't be shown again."
 msgstr "इसे अभी कॉपी करें। यह दोबारा नहीं दिखाई जाएगी।"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Copy JSON"
+msgstr ""
+
 #: apps/mobile/components/thread/routine-event-row.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 msgid "Copy key"
@@ -3643,6 +3777,11 @@ msgstr "स्किल नहीं जोड़े जा सके"
 msgid "Could not add source"
 msgstr "स्रोत नहीं जोड़ा जा सका"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not add the bot"
+msgstr ""
+
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Could not approve plugin"
 msgstr "प्लगइन अनुमोदित नहीं हो सका"
@@ -3666,7 +3805,7 @@ msgstr "फ़ाइलें अटैच नहीं हो सकीं"
 msgid "Could not authorize this app"
 msgstr "इस ऐप को ऑथराइज़ नहीं किया जा सका"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not cancel invitation"
 msgstr "आमंत्रण रद्द नहीं हो सका"
 
@@ -3694,7 +3833,7 @@ msgstr "भाषा नहीं बदली जा सकी"
 msgid "Could not change password"
 msgstr "पासवर्ड बदला नहीं जा सका"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not change role"
 msgstr "भूमिका नहीं बदली जा सकी"
 
@@ -3817,6 +3956,10 @@ msgstr "कनेक्ट नहीं हो सका। अपने MCP क
 msgid "Could not continue"
 msgstr "जारी नहीं रखा जा सका"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Could not copy from that bot"
+msgstr ""
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not copy the code. Try again."
 msgstr "कोड कॉपी नहीं किया जा सका। फिर से कोशिश करें।"
@@ -3932,6 +4075,7 @@ msgstr "यह आर्टिफ़ैक्ट डिलीट नहीं �
 msgid "Could not delete this artifact."
 msgstr "यह आर्टिफ़ैक्ट डिलीट नहीं किया जा सका।"
 
+#: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "Could not delete transcript"
 msgstr "ट्रांसक्रिप्ट डिलीट नहीं हो सका"
@@ -4027,7 +4171,11 @@ msgstr "कनेक्टर इंस्टॉल नहीं हो सक�
 msgid "Could not install plugin"
 msgstr "प्लगइन इंस्टॉल नहीं हो सका"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Could not install the update"
+msgstr ""
+
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4075,6 +4223,7 @@ msgstr "बिलिंग लोड नहीं हो सकी"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 msgid "Could not load bot"
 msgstr "बॉट लोड नहीं हो सका"
@@ -4159,7 +4308,7 @@ msgstr "MCP सर्वर लोड नहीं हो सके"
 msgid "Could not load MCP servers."
 msgstr "MCP सर्वर लोड नहीं हो सके।"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4182,6 +4331,11 @@ msgstr "मेमोरी लोड नहीं हो सकी"
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Could not load model settings"
 msgstr "मॉडल सेटिंग्स लोड नहीं हो सकीं"
+
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+msgid "Could not load organization models"
+msgstr ""
 
 #: apps/mobile/app/pages.tsx
 msgid "Could not load pages."
@@ -4234,6 +4388,11 @@ msgstr "स्किल लोड नहीं हो सकी"
 msgid "Could not load templates"
 msgstr "टेम्पलेट लोड नहीं हो सके"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not load the bot"
+msgstr ""
+
 #: apps/mobile/app/computer.tsx
 msgid "Could not load the desktop. This device cannot reach the screen URL."
 msgstr "डेस्कटॉप लोड नहीं हो सका। यह डिवाइस स्क्रीन URL तक नहीं पहुँच सकता।"
@@ -4241,6 +4400,11 @@ msgstr "डेस्कटॉप लोड नहीं हो सका। य�
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not load the log."
 msgstr "लॉग लोड नहीं हो सका।"
+
+#: apps/mobile/app/(settings)/market/index.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not load the market"
+msgstr ""
 
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -4283,6 +4447,10 @@ msgstr "आवाज़ें लोड नहीं हो सकीं"
 msgid "Could not load wallet"
 msgstr "वॉलेट लोड नहीं हो सका"
 
+#: apps/mobile/app/(settings)/skills.tsx
+msgid "Could not load your skills"
+msgstr ""
+
 #: apps/web/src/lib/auth/sign-out.ts
 msgid "Could not log out. Try again."
 msgstr "लॉग आउट नहीं हो सका। फिर से कोशिश करें।"
@@ -4321,6 +4489,7 @@ msgstr "संदेश नहीं खोला जा सका"
 msgid "Could not open security settings. Try again."
 msgstr "सुरक्षा सेटिंग्स नहीं खोली जा सकीं। फिर से कोशिश करें।"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "बॉट खोला नहीं जा सका"
@@ -4418,7 +4587,7 @@ msgstr "हटाया नहीं जा सका"
 msgid "Could not remove connector"
 msgstr "कनेक्टर हटाया नहीं जा सका"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4537,6 +4706,10 @@ msgstr "सहेजा नहीं जा सका"
 msgid "Could not save {0}"
 msgstr "{0} सहेजा नहीं जा सका"
 
+#: apps/mobile/components/execution-settings.tsx
+msgid "Could not save agent settings"
+msgstr ""
+
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
 msgstr "ऑटो रिव्यू सहेजा नहीं जा सका"
@@ -4565,8 +4738,10 @@ msgstr "मॉडल सहेजा नहीं जा सका"
 msgid "Could not save model settings"
 msgstr "मॉडल सेटिंग्स सहेजी नहीं जा सकीं"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Could not save organization model"
 msgstr "संगठन मॉडल सहेजा नहीं जा सका"
 
@@ -4630,6 +4805,10 @@ msgstr "क्रेडेंशियल सहेजा नहीं जा �
 msgid "Could not save the default space"
 msgstr "डिफ़ॉल्ट स्पेस सहेजा नहीं जा सका"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Could not save the listing"
+msgstr ""
+
 #: apps/mobile/lib/api/api-server.ts
 msgid "Could not save the previous server session"
 msgstr "पिछला सर्वर सत्र सहेजा नहीं जा सका"
@@ -4678,7 +4857,7 @@ msgstr "फ़ाइल शेयर नहीं की जा सकी"
 msgid "Could not share image"
 msgstr "इमेज शेयर नहीं की जा सकी"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not share invite link"
 msgstr "आमंत्रण लिंक शेयर नहीं हो सका"
 
@@ -4748,6 +4927,10 @@ msgstr "सिखाना शुरू नहीं हो सका"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Could not start the call"
 msgstr "कॉल शुरू नहीं हो सकी"
+
+#: apps/web/src/lib/auth/sign-out.ts
+msgid "Could not stop the local task. Stop it and try again."
+msgstr ""
 
 #: apps/mobile/components/cards/AskActions.tsx
 msgid "Could not submit answer"
@@ -4862,6 +5045,10 @@ msgstr "प्रतिक्रिया अपडेट नहीं हो �
 msgid "Could not update routine"
 msgstr "रूटीन अपडेट नहीं हो सका"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Could not update the bot"
+msgstr ""
+
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Could not update the default memory scope"
 msgstr "डिफ़ॉल्ट मेमोरी स्कोप अपडेट नहीं हो सका"
@@ -4903,9 +5090,17 @@ msgstr "पेज लोड नहीं हो सके।"
 msgid "Couldn't load submissions"
 msgstr "सबमिशन लोड नहीं हो सके"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Couldn't load the catalog"
+msgstr ""
+
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Couldn't load this page. Try again."
 msgstr "यह पेज लोड नहीं हो सका। फिर से कोशिश करें।"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Couldn't load your bots"
+msgstr ""
 
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 msgid "Couldn't load your wallet"
@@ -5210,9 +5405,11 @@ msgstr "अस्वीकार किया गया"
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/bots/bot-look-picker.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/tool-permissions.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
@@ -5245,7 +5442,7 @@ msgstr "डिफ़ॉल्ट स्कोप"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/space.tsx
@@ -5356,7 +5553,7 @@ msgstr "लॉगिन डिलीट करें"
 msgid "Delete memories too"
 msgstr "मेमोरी भी डिलीट करें"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
@@ -5452,6 +5649,15 @@ msgstr "डिलीट किया जा रहा है…"
 #: apps/web/src/components/account/AccountAccess.tsx
 msgid "Deletion code"
 msgstr "हटाने का कोड"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "Demo data"
+msgstr ""
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Demo data, not your real content."
+msgstr ""
 
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
@@ -5583,6 +5789,7 @@ msgstr "छोड़ दिया गया"
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/lib/models/model-disconnect.ts
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
@@ -5687,6 +5894,7 @@ msgid "Dismissed. Reconnect anytime from MCP settings."
 msgstr "खारिज किया गया। MCP सेटिंग्स से कभी भी पुनः कनेक्ट करें।"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Display name"
 msgstr "प्रदर्शित नाम"
 
@@ -5759,9 +5967,17 @@ msgstr "CSV डाउनलोड करें"
 msgid "Download PDF"
 msgstr "PDF डाउनलोड करें"
 
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Downloading update…"
+msgstr ""
+
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Downloading…"
 msgstr "डाउनलोड हो रहा है…"
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Draft"
+msgstr ""
 
 #: packages/i18n/src/page-review.ts
 msgid "Draft ready"
@@ -5770,6 +5986,10 @@ msgstr "ड्राफ़्ट तैयार है"
 #: apps/mobile/app/page-review.tsx
 msgid "Draft revision"
 msgstr "संशोधन ड्राफ़्ट"
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Drafts"
+msgstr ""
 
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Drag, drop, or paste an image"
@@ -5796,6 +6016,7 @@ msgstr "पिछला संशोधन"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -5806,6 +6027,10 @@ msgstr "संपादित करें"
 #: apps/mobile/app/bot-settings.tsx
 msgid "Edit avatar"
 msgstr "अवतार संपादित करें"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Edit listing"
+msgstr ""
 
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -5824,7 +6049,7 @@ msgstr "प्रोफ़ाइल संपादित करें"
 msgid "Edit routine"
 msgstr "रूटीन संपादित करें"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/bot-profile.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/app/space-members.tsx
@@ -5899,6 +6124,12 @@ msgstr "समाप्त"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day} को समाप्त"
+
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Engineering"
+msgstr ""
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
@@ -6067,6 +6298,16 @@ msgstr "उदा.: Project Falcon"
 msgid "exact-model-id"
 msgstr "exact-model-id"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Example and opening line"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Example output"
+msgstr ""
+
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Expand"
 msgstr "विस्तृत करें"
@@ -6182,6 +6423,11 @@ msgstr "रोकने में विफल"
 msgid "Failed."
 msgstr "विफल।"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Featured"
+msgstr ""
+
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Feedback sent"
@@ -6294,6 +6540,15 @@ msgstr "पूरा हुआ।"
 msgid "Finishing MCP connection…"
 msgstr "MCP कनेक्शन पूरा हो रहा है…"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "First message after install"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "First question"
+msgstr ""
+
 #: packages/i18n/src/app-icon.ts
 msgid "Flower"
 msgstr "फूल"
@@ -6306,6 +6561,10 @@ msgstr "संदेश पर जाएं"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Forgot password?"
 msgstr "पासवर्ड भूल गए?"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Form"
+msgstr ""
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/billing/CreditChoice.tsx
@@ -6393,6 +6652,10 @@ msgstr "गेटवे URL"
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "General"
 msgstr "सामान्य"
+
+#: apps/mobile/app/(settings)/integrations.tsx
+msgid "Get a bot"
+msgstr ""
 
 #: apps/mobile/app/(settings)/billing.tsx
 msgid "Get a free month for each friend who starts a trial."
@@ -6923,8 +7186,10 @@ msgid "Instruction history"
 msgstr "निर्देशों का इतिहास"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/cards/AskActions.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -6984,7 +7249,7 @@ msgstr "अमान्य कोड"
 msgid "Invitation sent"
 msgstr "आमंत्रण भेजा गया"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -7016,12 +7281,12 @@ msgstr "आमंत्रण लिंक"
 msgid "Invite link copied"
 msgstr "आमंत्रण लिंक कॉपी किया गया"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Invite people"
 msgstr "लोगों को आमंत्रित करें"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Invited"
 msgstr "आमंत्रित"
@@ -7041,6 +7306,10 @@ msgstr "यह कर सकता है:"
 #: apps/mobile/app/new-space.tsx
 msgid "It could not be opened. Try again from the sidebar."
 msgstr "इसे खोला नहीं जा सका। साइडबार से फिर कोशिश करें।"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "It helps you"
+msgstr ""
 
 #: apps/web/src/components/pages/PageViewHost.tsx
 #: apps/web/src/pages/PageAppPage.tsx
@@ -7108,6 +7377,10 @@ msgstr "इस सीरीज़ में जुड़ें"
 #: packages/i18n/src/meeting.ts
 msgid "Joining…"
 msgstr "जुड़ रहा है…"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "JSON"
+msgstr ""
 
 #: apps/mobile/components/thread/thread-list-controls.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
@@ -7227,6 +7500,7 @@ msgstr "पिछली जाँच {checkedAt}: कोई बदलाव न�
 msgid "Last used"
 msgstr "पिछली बार इस्तेमाल किया"
 
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "बाद में"
@@ -7319,6 +7593,22 @@ msgstr "सुन रहा है"
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Listening…"
 msgstr "सुन रहा है…"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listing"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Listing JSON"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listing views"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listings"
+msgstr ""
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Live update settings"
@@ -7429,6 +7719,8 @@ msgstr "आवाज़ प्रोवाइडर्स लोड हो र�
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/bot-templates.tsx
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -7440,12 +7732,15 @@ msgstr "आवाज़ प्रोवाइडर्स लोड हो र�
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/PageLoading.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -7465,9 +7760,17 @@ msgstr "लोड हो रहा है…"
 msgid "Local access lets bots run commands without asking. Avoid it on shared or public servers."
 msgstr "स्थानीय पहुँच मिलने पर बॉट्स बिना पूछे कमांड चला सकते हैं। साझा या सार्वजनिक सर्वर पर इससे बचें।"
 
+#: apps/web/src/lib/host-harness.ts
+msgid "Local agents accept text messages. Send attachments, replies and routines with a server agent."
+msgstr ""
+
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local computer access requires the latest desktop app."
 msgstr "स्थानीय कंप्यूटर पहुँच के लिए नवीनतम डेस्कटॉप ऐप आवश्यक है।"
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Local workspace"
+msgstr ""
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
@@ -7526,12 +7829,12 @@ msgstr "मुख्य मॉडल"
 msgid "Make a copy"
 msgstr "कॉपी बनाएँ"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make admin"
 msgstr "एडमिन बनाएँ"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make member"
 msgstr "सदस्य बनाएँ"
@@ -7565,10 +7868,6 @@ msgstr "MCP सर्वर प्रबंधित करें"
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Manage model"
 msgstr "मॉडल प्रबंधित करें"
-
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Manage organization models"
-msgstr "संगठन मॉडल प्रबंधित करें"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -7706,8 +8005,8 @@ msgstr "सदस्य"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/_layout.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/spaces.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/inbox/inbox-render-item.tsx
@@ -7846,6 +8145,10 @@ msgstr "आपके बॉट चलाने के लिए, रूटीन
 msgid "Messages, files, bot instructions, memories and connected-app content are sent to run your bots."
 msgstr "आपके बॉट चलाने के लिए संदेश, फ़ाइलें, बॉट निर्देश, मेमोरी और कनेक्टेड ऐप की सामग्री भेजी जाती है।"
 
+#: apps/mobile/lib/settings/ai-consent.ts
+msgid "Messages, files, bot instructions, memories and connected-app content are sent when a helper or backup model uses it. Not now: bots in this Space won't use it."
+msgstr ""
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -7896,6 +8199,7 @@ msgstr "मोड"
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/model-picker.tsx
 #: apps/mobile/app/bot-settings.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -7915,8 +8219,8 @@ msgstr "मॉडल"
 msgid "Model id"
 msgstr "मॉडल आईडी"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Model ID"
 msgstr "मॉडल ID"
 
@@ -7938,6 +8242,11 @@ msgstr "चैट में मॉडल चुनने का विकल्�
 msgid "Model provider"
 msgstr "मॉडल प्रोवाइडर"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Model unavailable"
+msgstr ""
+
 #: apps/mobile/components/composer/composer-model-chip.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 msgid "Model: {model}"
@@ -7949,10 +8258,14 @@ msgstr "मॉडल: {model}, {detail}"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/space.tsx
 #: apps/mobile/components/models/connection-model-list.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/model-settings/provider-page.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
+#: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Models"
@@ -8071,7 +8384,8 @@ msgid "My computers"
 msgstr "मेरे कंप्यूटर"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/app/group-settings.tsx
 #: apps/mobile/app/new-bot.tsx
@@ -8091,6 +8405,7 @@ msgstr "मेरे कंप्यूटर"
 #: apps/web/src/pages/plugins/source-form.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
@@ -8221,6 +8536,7 @@ msgstr "नया बियरर टोकन"
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/mobile/lib/inbox/create-chooser.ts
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
@@ -8264,6 +8580,10 @@ msgstr "नए निर्देश"
 #: apps/mobile/app/(settings)/vault.tsx
 msgid "New item"
 msgstr "नया आइटम"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "New listing"
+msgstr ""
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New login"
@@ -8411,6 +8731,10 @@ msgstr "कोई ऑथ नहीं"
 msgid "No authentication"
 msgstr "कोई प्रमाणीकरण नहीं"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "No bot chosen"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "No bots"
@@ -8420,10 +8744,22 @@ msgstr "कोई बॉट नहीं"
 msgid "No bots"
 msgstr "कोई बॉट नहीं"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "No bots found."
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "No bots here yet."
+msgstr ""
+
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "No bots match"
 msgstr "कोई बॉट मेल नहीं खाता"
+
+#: apps/mobile/app/(settings)/market/index.tsx
+msgid "No bots on the market yet."
+msgstr ""
 
 #: apps/mobile/lib/pages/page-review-comments.tsx
 msgid "No comments yet."
@@ -8433,7 +8769,12 @@ msgstr "अभी तक कोई टिप्पणी नहीं।"
 msgid "No computer hours used yet"
 msgstr "अभी तक कोई कंप्यूटर घंटा इस्तेमाल नहीं हुआ"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "No connections needed"
+msgstr ""
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -8613,6 +8954,7 @@ msgstr "वेबसाइट और पासवर्ड कॉलम नह�
 #: apps/mobile/components/settings/spending-limit-row.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -8665,6 +9007,11 @@ msgstr "BotONE के कैटलॉग में नहीं"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Not in the plugin catalog"
 msgstr "प्लगइन कैटलॉग में नहीं"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Not installed"
+msgstr ""
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 #: apps/mobile/lib/auth/passkey.ts
@@ -8794,7 +9141,9 @@ msgid "Off"
 msgstr "बंद"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Offline"
 msgstr "ऑफ़लाइन"
 
@@ -8828,6 +9177,10 @@ msgstr "हर महीने की 1 तारीख को {time} बजे"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "बटन पर"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "One-line intro"
+msgstr ""
 
 #: packages/i18n/src/cron.ts
 msgid "One-time"
@@ -8884,6 +9237,7 @@ msgstr "सिर्फ़ आप"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/wallet.tsx
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/components/cards/ImportSetupCard.tsx
@@ -8966,6 +9320,10 @@ msgstr "पूरी विंडो में खोलें"
 msgid "Open link"
 msgstr "लिंक खोलें"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Open my bot"
+msgstr ""
+
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
 msgstr "नेविगेशन खोलें"
@@ -9020,6 +9378,12 @@ msgstr "OpenAPI JSON"
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "आपके ब्राउज़र का प्रिंट डायलॉग खोलता है। गंतव्य के रूप में Save as PDF चुनें।"
 
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Operations"
+msgstr ""
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/(settings)/voice.tsx
@@ -9059,10 +9423,12 @@ msgstr "या एक API कुंजी पेस्ट करें"
 #: apps/mobile/components/cards/AppConnectCard.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
+#: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/plugins/parts.tsx
@@ -9076,14 +9442,13 @@ msgstr "संगठन"
 msgid "Organization API key"
 msgstr "संगठन API कुंजी"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
+msgid "Organization not found"
+msgstr ""
+
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Organization options"
 msgstr "संगठन विकल्प"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Organization override for this Space"
-msgstr "इस कार्यस्थान के लिए संगठन ओवरराइड"
 
 #: apps/mobile/components/inbox/organization-menu.tsx
 msgid "Organization settings"
@@ -9139,7 +9504,7 @@ msgstr "आउटपुट"
 msgid "Own computer"
 msgstr "अपना कंप्यूटर"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/space-members.tsx
@@ -9303,11 +9668,6 @@ msgstr "कोड पेस्ट करें"
 msgid "Paste the code it shows you"
 msgstr "वहाँ दिखाया गया कोड पेस्ट करें"
 
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-msgid "Paste the OpenAI-compatible address from your server. Rakazo adds /v1 if needed."
-msgstr "अपने सर्वर से OpenAI-संगत पता पेस्ट करें। ज़रूरत होने पर BotONE /v1 जोड़ देता है।"
-
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
 msgstr "जवाब पेस्ट करें"
@@ -9360,7 +9720,10 @@ msgstr "व्यक्तित्व"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/index.tsx
+#: apps/mobile/lib/bots/bot-market-copy.ts
 #: apps/web/src/components/account/SignupSurvey.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Personal"
 msgstr "व्यक्तिगत"
 
@@ -9533,6 +9896,10 @@ msgstr "ड्राफ़्ट का प्रीव्यू"
 msgid "Preview isn't available for this file type. Download it to view it."
 msgstr "इस फ़ाइल प्रकार के लिए प्रीव्यू उपलब्ध नहीं है। देखने के लिए इसे डाउनलोड करें।"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Preview listing"
+msgstr ""
+
 #: apps/web/src/components/pages/PageCard.tsx
 msgid "Preview of {title}"
 msgstr "{title} का प्रीव्यू"
@@ -9634,12 +10001,12 @@ msgstr "सुरक्षित साइन-इन उपलब्ध नह�
 msgid "Protocol"
 msgstr "प्रोटोकॉल"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Provider"
 msgstr "प्रोवाइडर"
@@ -9665,10 +10032,22 @@ msgstr "सार्वजनिक MCP डायरेक्टरी"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "सार्वजनिक सर्वर के लिए https:// ज़रूरी है। HTTP केवल आपके स्थानीय नेटवर्क पर काम करता है।"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Publish"
+msgstr ""
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
 msgstr "संशोधन प्रकाशित करें"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Publish to market"
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Published"
+msgstr ""
 
 #: packages/i18n/src/page-review.ts
 msgid "Published in revision {version}"
@@ -10006,7 +10385,8 @@ msgstr "रिमोट MCP सर्वर"
 
 #: apps/mobile/app/(settings)/approvals.tsx
 #: apps/mobile/app/(settings)/computers.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
@@ -10016,7 +10396,6 @@ msgstr "रिमोट MCP सर्वर"
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/vault/login-fields-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
@@ -10028,26 +10407,22 @@ msgstr "रिमोट MCP सर्वर"
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/manage-view.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Remove"
 msgstr "हटाएं"
 
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
-#. placeholder {0}: entry.label
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Remove {0}"
 msgstr "{0} हटाएं"
 
-#. placeholder {0}: connection.label
 #. placeholder {0}: removing.label
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Remove {0} for everyone in the organization?"
 msgstr "संगठन में सभी के लिए {0} हटाएं?"
 
@@ -10070,6 +10445,10 @@ msgstr "{0} हटाएँ?"
 msgid "Remove {label}"
 msgstr "{label} हटाएँ"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
+msgid "Remove {label} for everyone in the organization?"
+msgstr ""
+
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Remove {memberName}?"
 msgstr "{memberName} को हटाएँ?"
@@ -10081,7 +10460,7 @@ msgstr "{memberName} को हटाएँ?"
 msgid "Remove {name}"
 msgstr "{name} हटाएँ"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/tool-source.tsx
 #: apps/mobile/app/(settings)/vault.tsx
@@ -10148,10 +10527,6 @@ msgstr "हेडर हटाएँ"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Remove message trigger"
 msgstr "संदेश ट्रिगर हटाएँ"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-msgid "Remove organization model"
-msgstr "संगठन मॉडल हटाएं"
 
 #: apps/mobile/app/bot-settings.tsx
 msgid "Remove photo"
@@ -10326,6 +10701,10 @@ msgstr "अनुरोध का समय समाप्त हो गया"
 msgid "Requests"
 msgstr "अनुरोध"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Required"
+msgstr ""
+
 #. placeholder {0}: requiredInJson.join(", ")
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "Required fields: {0}"
@@ -10479,6 +10858,8 @@ msgstr "सूचनाएँ फिर शुरू करें"
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -10487,19 +10868,25 @@ msgstr "सूचनाएँ फिर शुरू करें"
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/sign-in.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/mobile/components/ui/load-failure.tsx
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/vault/VaultItemActivity.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -10511,6 +10898,7 @@ msgstr "सूचनाएँ फिर शुरू करें"
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Retry"
 msgstr "फिर कोशिश करें"
@@ -10612,6 +11000,8 @@ msgstr "रूटीन लिंक अधूरा है"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/bot-profile.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Routines"
@@ -10693,6 +11083,12 @@ msgstr "रन"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "जब इस बॉट को इस प्रोवाइडर से सत्यापित संदेश मिलता है, तब चलता है।"
 
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Sales"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
 msgid "Sales & CRM"
@@ -10748,6 +11144,7 @@ msgstr "शनिवार"
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
@@ -10775,6 +11172,10 @@ msgstr "पहुँच सहेजें"
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
 msgstr "सहेजें और साइन इन करें"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Save draft"
+msgstr ""
 
 #: apps/mobile/app/(settings)/memory-note.tsx
 msgid "Save mine"
@@ -10962,6 +11363,7 @@ msgid "Search artifacts…"
 msgstr "आर्टिफ़ैक्ट खोजें…"
 
 #: apps/mobile/components/composer/bot-chip-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Search bots"
 msgstr "बॉट खोजें"
@@ -11150,7 +11552,9 @@ msgid "Send with Enter"
 msgstr "Enter से भेजें"
 
 #: apps/mobile/components/cards/AskActions.tsx
+#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -11302,7 +11706,7 @@ msgstr "{name} शेयर करें"
 msgid "Share data with {name}?"
 msgstr "{name} के साथ डेटा शेयर करें?"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 msgid "Share invite link"
 msgstr "आमंत्रण लिंक शेयर करें"
@@ -11488,6 +11892,11 @@ msgstr "{host} पर साइन इन करें"
 msgid "Sign in at {host}, then paste the code it shows you here."
 msgstr "{host} पर साइन इन करें, फिर वहाँ दिखाया गया कोड यहाँ पेस्ट करें।"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Sign in required"
+msgstr ""
+
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0}"
@@ -11502,10 +11911,6 @@ msgstr "{0} में फिर से साइन इन करें"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
 msgstr "BotONE में साइन इन करें"
-
-#: packages/i18n/src/user-error.ts
-msgid "Sign in to your account, then link this provider in settings"
-msgstr "अपने खाते में साइन इन करें, फिर सेटिंग्स में इस प्रोवाइडर को लिंक करें"
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in with demo account"
@@ -11614,6 +12019,7 @@ msgstr "स्किल {position}"
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -11770,6 +12176,10 @@ msgstr "ध्यान देने वाली सूचनाओं के �
 msgid "Source"
 msgstr "स्रोत"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Source bot"
+msgstr ""
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 #: packages/i18n/src/identity-display.ts
@@ -11800,7 +12210,7 @@ msgstr "कार्यस्थान"
 msgid "Spaces keep work apart. Bots, chats, memory and computers never cross between them."
 msgstr "कार्यस्थान काम को अलग रखते हैं। बॉट्स, चैट, मेमोरी और कंप्यूटर कभी एक से दूसरे में नहीं जाते।"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Spaces only they use pass to you."
 msgstr "जिन कार्यस्थानों का इस्तेमाल सिर्फ़ वे करते हैं, वे आपको मिल जाएँगे।"
@@ -11953,6 +12363,16 @@ msgstr "चरण"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Stop"
 msgstr "रोकें"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Stop and switch"
+msgstr ""
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Stop current tasks?"
+msgstr ""
 
 #: apps/mobile/components/composer/dictation-bar.tsx
 msgid "Stop dictating"
@@ -12189,6 +12609,10 @@ msgstr "तकनीकी विवरण"
 msgid "Template"
 msgstr "टेम्पलेट"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "Template setup"
+msgstr ""
+
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -12233,6 +12657,10 @@ msgstr "यह BotONE का बॉट एक्सपोर्ट नहीं 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "यह Grok बॉट एक्सपोर्ट नहीं है। बॉट का पूरा जवाब पेस्ट करें।"
+
+#: apps/web/src/pages/AdminBotListingPage.tsx
+msgid "That listing no longer exists."
+msgstr ""
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
@@ -12295,6 +12723,10 @@ msgstr "समूह {names} भी अपने संदेशों, फ़�
 #: packages/i18n/src/bot-removal.ts
 msgid "The groups {names} will be deleted too, including their messages, files, and pages."
 msgstr "समूह {names} भी अपने संदेशों, फ़ाइलों और पेजों समेत डिलीट हो जाएँगे।"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "The listing was not changed."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -12474,9 +12906,18 @@ msgstr "यह बॉट इस आइटम का इस्तेमाल न
 msgid "This bot has no name. Review it to give it one."
 msgstr "इस बॉट का कोई नाम नहीं है। नाम देने के लिए इसकी समीक्षा करें।"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "This bot is no longer on the market."
+msgstr ""
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "यह बॉट इसी कंप्यूटर पर चलता है, किसी Linux डेस्कटॉप पर नहीं। शेल और फ़ाइलें आपके होम फ़ोल्डर का उपयोग करती हैं।"
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "This bot was just updated. Check it again."
+msgstr ""
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "This bot's reply stopped at its key's daily limit. Your own key has its own limits."
@@ -12561,6 +13002,10 @@ msgstr "यह डिवाइस"
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "This draft isn't available"
 msgstr "यह ड्राफ़्ट उपलब्ध नहीं है"
+
+#: packages/i18n/src/user-error.ts
+msgid "This email already has an account. Sign in the way you did before, then link this sign-in method in settings."
+msgstr ""
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
@@ -13015,6 +13460,7 @@ msgstr "विश्वसनीय साइटें"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/first-bot.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/SharedPage.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
@@ -13025,7 +13471,8 @@ msgstr "फिर से कोशिश करें"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -13085,7 +13532,7 @@ msgstr "चालू करें"
 msgid "Type"
 msgstr "प्रकार"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
 msgstr "पुष्टि के लिए {name} लिखें"
@@ -13106,8 +13553,13 @@ msgstr "अपना उत्तर लिखें"
 msgid "Unassigned"
 msgstr "असाइन नहीं किया गया"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unavailable"
+msgstr ""
+
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Unavailable organization model"
 msgstr "अनुपलब्ध संगठन मॉडल"
 
@@ -13115,6 +13567,11 @@ msgstr "अनुपलब्ध संगठन मॉडल"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Undo"
 msgstr "पूर्ववत करें"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unfinished tasks will stop before the new agent settings are applied."
+msgstr ""
 
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -13147,6 +13604,14 @@ msgstr "अनम्यूट करें"
 msgid "Unpin"
 msgstr "पिन हटाएं"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Unpublish"
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Unpublished"
+msgstr ""
+
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "unread"
 msgstr "अपठित"
@@ -13155,6 +13620,10 @@ msgstr "अपठित"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Unread"
 msgstr "अपठित"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Unsaved"
+msgstr ""
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Unsent messages"
@@ -13176,6 +13645,11 @@ msgstr "{0} का स्नूज़ हटाएँ"
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "Unsupported file type: {0}"
 msgstr "असमर्थित फ़ाइल प्रकार: {0}"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unsupported version"
+msgstr ""
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
@@ -13211,9 +13685,14 @@ msgstr "आगामी मीटिंग"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/api/client-update.ts
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "अपडेट करें"
+
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Update available"
+msgstr ""
 
 #: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -13422,11 +13901,6 @@ msgstr "पासवर्ड के लिए सुरक्षित इन�
 msgid "Use Rakazo credits"
 msgstr "BotONE क्रेडिट उपयोग करें"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Use saved main model"
-msgstr "सहेजा गया मुख्य मॉडल उपयोग करें"
-
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "स्पेस डिफ़ॉल्ट उपयोग करें"
@@ -13536,6 +14010,10 @@ msgstr "वॉल्ट"
 msgid "Vault full"
 msgstr "वॉल्ट भरा हुआ है"
 
+#: apps/mobile/components/execution-settings.tsx
+msgid "Verification required"
+msgstr ""
+
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verify and add"
@@ -13567,6 +14045,10 @@ msgstr "वीडियो मॉडल"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "View all"
 msgstr "सभी देखें"
+
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "View configuration"
+msgstr ""
 
 #: apps/mobile/app/page-review.tsx
 msgid "View page"
@@ -13722,6 +14204,10 @@ msgstr "आप BotONE से सबसे ज़्यादा किसमे�
 msgid "What do you want me on first?"
 msgstr "आप मुझसे सबसे पहले किस पर काम करवाना चाहते हैं?"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "What it does for users"
+msgstr ""
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What it needs"
 msgstr "इसे क्या चाहिए"
@@ -13750,6 +14236,14 @@ msgstr "क्या याद करें"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "What to watch"
 msgstr "किसकी निगरानी करें"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "What users see"
+msgstr ""
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "What you get"
+msgstr ""
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What you get back"
@@ -13857,6 +14351,10 @@ msgstr "नहीं करेंगे"
 msgid "Work"
 msgstr "काम"
 
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Work on"
+msgstr ""
+
 #: apps/mobile/components/bots/bot-avatar.tsx
 #: apps/mobile/components/inbox/inbox-activity.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -13878,6 +14376,7 @@ msgid "Working…"
 msgstr "काम चल रहा है…"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Works with"
 msgstr "इनके साथ काम करता है"
@@ -13958,6 +14457,10 @@ msgstr "आपने कॉल अस्वीकार की"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "You get a free month when they start their trial with a new card."
 msgstr "जब वे नए कार्ड से अपना ट्रायल शुरू करते हैं, तो आपको एक महीना मुफ़्त मिलता है।"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "You have no bots in this Space yet."
+msgstr ""
 
 #: apps/mobile/app/paywall.tsx
 msgid "You're all set"
@@ -14149,67 +14652,3 @@ msgstr "ज़ीरो डेटा रिटेंशन"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "ZIP या पिन कोड"
-
-#: apps/web/src/components/AskCard.tsx
-msgid "Edit first"
-msgstr "पहले संपादित करें"
-
-#: apps/mobile/components/routine-schedule-editor.tsx
-msgid "Every month"
-msgstr "हर महीने"
-
-#: apps/mobile/components/routine-schedule-editor.tsx
-msgid "Every week"
-msgstr "हर सप्ताह"
-
-#: apps/mobile/app/(settings)/profile.tsx
-#: apps/web/src/components/AccountAccess.tsx
-msgid "Link SSO"
-msgstr "SSO लिंक करें"
-
-#: apps/mobile/app/bot-settings.tsx
-#: apps/web/src/pages/shell/bot-settings-sections.tsx
-msgid "Messages"
-msgstr "संदेश"
-
-#: apps/web/src/pages/routine-editor/trigger-cards.tsx
-msgid "Post \"No changes\" in chat"
-msgstr "चैट में “कोई बदलाव नहीं” पोस्ट करें"
-
-#: apps/mobile/components/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
-msgid "Reasoning effort"
-msgstr "रीज़निंग प्रयास"
-
-#: apps/mobile/app/computer.tsx
-msgid "Release"
-msgstr "छोड़ें"
-
-#: apps/mobile/app/bot-settings.tsx
-#: apps/web/src/pages/shell/bot-settings-sections.tsx
-msgid "Replies"
-msgstr "जवाब"
-
-#: apps/mobile/components/computer-maintenance-actions.tsx
-#: apps/web/src/components/ComputerMaintenanceActions.tsx
-msgid "Restore the last saved workspace."
-msgstr "अंतिम सहेजे गए कार्यक्षेत्र को पुनर्स्थापित करें।"
-
-#: apps/web/src/components/AskCard.tsx
-msgid "Send it"
-msgstr "इसे भेजें"
-
-#: apps/web/src/pages/memory-providers/SerenitySettingsForm.tsx
-msgid "Serenity endpoint is required."
-msgstr "Serenity एंडपॉइंट आवश्यक है।"
-
-#: apps/web/src/components/ComputerMaintenanceActions.tsx
-msgid "Updating…"
-msgstr "अपडेट हो रहा है…"
-
-#: apps/mobile/app/computer.tsx
-#: apps/mobile/lib/computer.ts
-#: apps/web/src/pages/shell/computer-overlay.tsx
-msgid "You have control"
-msgstr "नियंत्रण आपके पास है"

@@ -31,7 +31,7 @@ msgstr "הסכמה ומעבר לאישור"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "API protocol"
-msgstr ""
+msgstr "פרוטוקול API"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Approval model"
@@ -39,7 +39,7 @@ msgstr "מודל אישור"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorization incomplete."
-msgstr ""
+msgstr "האישור לא הושלם."
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize access to {serviceName} models"
@@ -47,7 +47,7 @@ msgstr "אישור שימוש במודלים של {serviceName}"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize again"
-msgstr ""
+msgstr "אישור מחדש"
 
 #: apps/web/src/pages/model-account/ModelAccountSettings.tsx
 msgid "Authorize model service"
@@ -55,7 +55,7 @@ msgstr "אישור שימוש בשירות המודלים"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorize the model account to continue."
-msgstr ""
+msgstr "אשרו את חשבון המודלים כדי להמשיך."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Authorizing…"
@@ -63,7 +63,7 @@ msgstr "מאשר…"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Balance unavailable"
-msgstr ""
+msgstr "היתרה אינה זמינה"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Cancel"
@@ -87,7 +87,7 @@ msgstr "סגירת הגדרות המודל"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Complete authorization in the opened window."
-msgstr ""
+msgstr "השלימו את האישור בחלון שנפתח."
 
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Connect a model"
@@ -97,29 +97,42 @@ msgstr "חיבור מודל"
 msgid "Connected"
 msgstr "מחובר"
 
-#: apps/web/src/components/ModelAccount.tsx
-msgid "Continue with {name}"
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
+msgid "Continue with {name}"
+msgstr "המשך עם {name}"
+
+#: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
-msgstr ""
+msgstr "לא ניתן לאשר את האישור. נסו שוב."
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not continue"
 msgstr "לא ניתן להמשיך"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr ""
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "ברירת מחדל"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
+msgstr "הניתוק ממתין לאישור."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
-msgstr ""
+msgstr "בית"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Loading model catalog…"
@@ -129,13 +142,21 @@ msgstr "טוען קטלוג מודלים…"
 msgid "Main model"
 msgstr "מודל ראשי"
 
-#: apps/web/src/components/ModelAccount.tsx
-#: apps/web/src/components/ModelAccountOnboarding.tsx
-msgid "Model account"
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
+#: apps/web/src/components/ModelAccountOnboarding.tsx
+msgid "Model account"
+msgstr "חשבון מודלים"
+
+#: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
+msgstr "חשבון המודלים אינו זמין"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
@@ -156,19 +177,23 @@ msgstr "הזזה למעלה"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Recharge"
-msgstr ""
+msgstr "טעינה"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh balance"
-msgstr ""
+msgstr "רענון היתרה"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Refresh models"
-msgstr ""
+msgstr "רענון המודלים"
 
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Remove"
 msgstr "הסרה"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
@@ -178,12 +203,17 @@ msgstr "לנסות שוב"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Retry disconnect"
+msgstr "ניסיון ניתוק חוזר"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
 msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
-msgstr ""
+msgstr "התחברו באמצעות SSO כדי להשתמש בחשבון המודלים."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "חשיבה"

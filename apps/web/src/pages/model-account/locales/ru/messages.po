@@ -97,9 +97,13 @@ msgstr "Подключить модель"
 msgid "Connected"
 msgstr "Подключено"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
-msgstr ""
+msgstr "Продолжить с {name}"
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Could not confirm authorization. Try again."
@@ -109,6 +113,11 @@ msgstr "Не удалось подтвердить авторизацию. По�
 msgid "Could not continue"
 msgstr "Не удалось продолжить"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr ""
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "По умолчанию"
@@ -116,6 +125,10 @@ msgstr "По умолчанию"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
 msgstr "Отключение ожидает подтверждения."
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -129,6 +142,10 @@ msgstr "Загрузка каталога моделей…"
 msgid "Main model"
 msgstr "Основная модель"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
@@ -137,6 +154,10 @@ msgstr "Аккаунт моделей"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
 msgstr "Аккаунт моделей недоступен"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -170,6 +191,10 @@ msgstr "Обновить модели"
 msgid "Remove"
 msgstr "Удалить"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 #: apps/web/src/pages/model-account/use-model-account-onboarding.tsx
@@ -180,10 +205,15 @@ msgstr "Повторить"
 msgid "Retry disconnect"
 msgstr "Повторить отключение"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
 msgstr "Войдите через SSO, чтобы использовать аккаунт моделей."
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "рассуждение"

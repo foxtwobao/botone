@@ -97,6 +97,10 @@ msgstr "เชื่อมต่อโมเดล"
 msgid "Connected"
 msgstr "เชื่อมต่อแล้ว"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Context limit"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Continue with {name}"
 msgstr "ดำเนินการต่อด้วย {name}"
@@ -109,6 +113,11 @@ msgstr "ไม่สามารถยืนยันการอนุญาต
 msgid "Could not continue"
 msgstr "ไม่สามารถดำเนินการต่อได้"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Could not save model settings"
+msgstr ""
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Default"
 msgstr "ค่าเริ่มต้น"
@@ -116,6 +125,10 @@ msgstr "ค่าเริ่มต้น"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Disconnection pending confirmation."
 msgstr "การยกเลิกการเชื่อมต่อกำลังรอการยืนยัน"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Enter positive whole numbers. Output must be below the context limit."
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Home"
@@ -129,6 +142,10 @@ msgstr "กำลังโหลดรายการโมเดล…"
 msgid "Main model"
 msgstr "โมเดลหลัก"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Maximum output tokens"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/components/ModelAccountOnboarding.tsx
 msgid "Model account"
@@ -137,6 +154,10 @@ msgstr "บัญชีโมเดล"
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Model account unavailable"
 msgstr "บัญชีโมเดลไม่พร้อมใช้งาน"
+
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Model options"
+msgstr ""
 
 #: apps/web/src/components/ModelAccount.tsx
 msgid "model service"
@@ -170,6 +191,10 @@ msgstr "รีเฟรชโมเดล"
 msgid "Remove"
 msgstr "ลบ"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Restore defaults"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 #: apps/web/src/pages/model-account/use-model-account-onboarding.tsx
@@ -180,10 +205,15 @@ msgstr "ลองอีกครั้ง"
 msgid "Retry disconnect"
 msgstr "ลองยกเลิกการเชื่อมต่ออีกครั้ง"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
+msgid "Save"
+msgstr ""
+
 #: apps/web/src/components/ModelAccount.tsx
 msgid "Sign in with SSO to use the model account."
 msgstr "ลงชื่อเข้าใช้ด้วย SSO เพื่อใช้บัญชีโมเดล"
 
+#: apps/web/src/pages/model-account/AccountModelLimits.tsx
 #: apps/web/src/pages/model-account/AccountModelRoleSettings.tsx
 msgid "Thinking"
 msgstr "การคิด"

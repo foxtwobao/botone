@@ -52,7 +52,14 @@ msgstr "{0, plural, one {# תמונה} two {# תמונות} other {# תמונו�
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {עוד אחד} two {עוד #} other {עוד #}}"
 
+#. placeholder {0}: listing.routines.length
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "{0, plural, one {# routine, paused after install} other {# routines, paused after install}}"
+msgstr ""
+
+#. placeholder {0}: listing.skills.length
 #. placeholder {0}: skillCount(install)
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
 msgstr "{0, plural, one {מיומנות אחת} two {# מיומנויות} other {# מיומנויות}}"
@@ -172,6 +179,11 @@ msgstr "{0} מופעים"
 msgid "{0} of {1} left"
 msgstr "נותרו {0} מתוך {1}"
 
+#. placeholder {0}: entry.label
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
+msgid "{0} options"
+msgstr ""
+
 #. placeholder {0}: sender.name
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 msgid "{0} rollup hours"
@@ -181,6 +193,12 @@ msgstr "שעות סיכום של {0}"
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{0} TB"
 msgstr "{0} TB"
+
+#. placeholder {0}: listing.author.name
+#. placeholder {1}: listing.license
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "{0}, {1}"
+msgstr ""
 
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
@@ -199,6 +217,12 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens, {2}"
 msgstr "{0}: {1} טוקנים, {2}"
+
+#. placeholder {0}: routine.name
+#. placeholder {1}: schedule(routine.crons)
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "{0}: {1}, paused until you turn it on"
+msgstr ""
 
 #. placeholder {0}: Math.round(used)
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -715,11 +739,16 @@ msgstr "{provider} לא הגיב בזמן. אפשר לנסות שוב."
 msgid "{remaining} left"
 msgstr "נותרו {remaining}"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "{routines, plural, one {# routine} other {# routines}}"
+msgstr ""
+
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{runs} runs, {tokens} tokens"
 msgstr "{runs} הרצות, {tokens} טוקנים"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 msgid "{schedule}, paused until you turn it on"
 msgstr "{schedule}, מושהית עד שתפעילו אותה"
 
@@ -766,6 +795,10 @@ msgstr "{shown} הוצאו היום"
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{size} B"
 msgstr "{size} B"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "{skills, plural, one {# skill} other {# skills}}"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -983,10 +1016,21 @@ msgstr "פלט של פקודה"
 msgid "A kanban board of tickets your bots can work on"
 msgstr "לוח קנבן של כרטיסים שהבוטים שלך יכולים לעבוד עליהם"
 
+#. placeholder {0}: refusal.keptId
+#. placeholder {1}: refusal.pastedId
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "A listing keeps its id \"{0}\"; create a new bot for \"{1}\"."
+msgstr ""
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "מודל מאשר פעולות שגרתיות ושואל אותך לגבי השאר."
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "A newer version of this bot is available."
+msgstr ""
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools."
@@ -1108,9 +1152,11 @@ msgstr "פעילות"
 msgid "Activity log"
 msgstr "יומן פעילות"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/pages/PagePeople.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -1204,6 +1250,11 @@ msgstr "הוספת עוד"
 msgid "Add another {name}"
 msgstr "הוספת {name} נוסף"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Add bot"
+msgstr ""
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "להוסיף אירוע ליומן?"
@@ -1249,9 +1300,11 @@ msgstr "הוספת פרטי התחברות"
 msgid "Add MCP server"
 msgstr "הוספת שרת MCP"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/lib/cards/run-error-presentation.ts
 #: apps/mobile/lib/models/model-settings.ts
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Add model"
 msgstr "הוספת מודל"
 
@@ -1259,11 +1312,6 @@ msgstr "הוספת מודל"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Add open work"
 msgstr "הוספת עבודה פתוחה"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Add organization model"
-msgstr "הוספת מודל ארגוני"
 
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -1334,10 +1382,12 @@ msgid "Added"
 msgstr "נוסף"
 
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-catalog-search.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 msgid "Added"
@@ -1348,6 +1398,7 @@ msgid "Added: {name}"
 msgstr "נוסף: {name}"
 
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -1372,7 +1423,7 @@ msgstr "שורת כתובת 2"
 msgid "Adds"
 msgstr "מה יתווסף"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 msgid "Admin"
@@ -1396,7 +1447,9 @@ msgstr "מתקדם"
 msgid "Advanced..."
 msgstr "מתקדם..."
 
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Agent"
 msgstr "סוכן"
 
@@ -1420,7 +1473,9 @@ msgstr "מודלי AI"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 msgid "All"
 msgstr "הכול"
@@ -1722,9 +1777,9 @@ msgid "Anything using this key stops working."
 msgstr "כל מה שמשתמש במפתח הזה יפסיק לפעול."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/lib/vault/vault.ts
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -1735,8 +1790,8 @@ msgstr "כל מה שמשתמש במפתח הזה יפסיק לפעול."
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "API key"
 msgstr "מפתח API"
@@ -1793,6 +1848,10 @@ msgstr "ייכנס לתוקף בהפעלה הבאה."
 msgid "Apply"
 msgstr "החלה"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Apply JSON"
+msgstr ""
+
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Apply now"
@@ -1842,6 +1901,8 @@ msgstr "מאשר…"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Apps"
 msgstr "אפליקציות"
@@ -2040,6 +2101,7 @@ msgstr "Avatar Studio"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
+#: apps/web/src/pages/AdminBotsPage.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -2049,6 +2111,7 @@ msgstr "Avatar Studio"
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
@@ -2062,6 +2125,10 @@ msgstr "חזרה"
 msgid "Back or forward"
 msgstr "אחורה או קדימה"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Back to Bot market"
+msgstr ""
+
 #: apps/web/src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "חזרה לצ'אט"
@@ -2070,6 +2137,10 @@ msgstr "חזרה לצ'אט"
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Back to comments"
 msgstr "חזרה לתגובות"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Back to edit"
+msgstr ""
 
 #: apps/mobile/app/shared-pages.tsx
 msgid "Back to first page"
@@ -2090,9 +2161,13 @@ msgstr "חזרה לפגישות"
 msgid "Back to sign in"
 msgstr "חזרה להתחברות"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Back to the market"
+msgstr ""
+
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Base URL"
 msgstr "Base URL"
 
@@ -2239,6 +2314,14 @@ msgstr "כתובות האימייל של הבוטים"
 msgid "Bot is watching, not acting"
 msgstr "הבוט צופה ולא פועל"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+#: apps/web/src/pages/AdminBotsPage.tsx
+#: apps/web/src/pages/plugins/PluginsOverlay.tsx
+msgid "Bot market"
+msgstr ""
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Bot models"
 msgstr "מודלים של בוטים"
@@ -2325,6 +2408,10 @@ msgstr "פפיון"
 msgid "Brain label"
 msgstr "תווית Brain"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Breadcrumb"
+msgstr ""
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Browse"
@@ -2335,11 +2422,17 @@ msgstr "עיון"
 msgid "Browse MCP servers"
 msgstr "עיון בשרתי MCP"
 
+#: apps/mobile/app/(settings)/integrations.tsx
+msgid "Browse the market and add a bot"
+msgstr ""
+
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Bug report sent"
 msgstr "דיווח הבאג נשלח"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Built-in"
@@ -2440,7 +2533,8 @@ msgstr "לא ניתן לקרוא תמונות"
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/skill.tsx
@@ -2467,11 +2561,11 @@ msgstr "לא ניתן לקרוא תמונות"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/computers/computer-home-versions.tsx
 #: apps/mobile/components/computers/computer-maintenance-actions.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
 #: apps/mobile/components/models/model-providers.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/settings/space-bots-model.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
@@ -2502,10 +2596,10 @@ msgstr "לא ניתן לקרוא תמונות"
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
@@ -2519,7 +2613,7 @@ msgstr "ביטול"
 msgid "Cancel dictation"
 msgstr "ביטול הכתבה"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Cancel invitation"
 msgstr "ביטול ההזמנה"
@@ -2587,9 +2681,18 @@ msgstr "תצוגת כרטיסים"
 msgid "Cards"
 msgstr "כרטיסים"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Categories"
+msgstr ""
+
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Category"
 msgstr "קטגוריה"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Change"
+msgstr ""
 
 #. placeholder {0}: titles[role]
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
@@ -2628,6 +2731,10 @@ msgstr "שינוי תוכנית"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "החלפת שרת"
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Change workspace"
+msgstr ""
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Changing…"
@@ -2763,13 +2870,14 @@ msgstr "בודק…"
 msgid "Choose"
 msgstr "בחירה"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Choose a bot"
+msgstr ""
+
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "בחירת צורה או צבע לבוט, או העלאת תמונה"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-msgid "Choose a connection"
-msgstr "בחירת חיבור"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/media-model-settings.tsx
@@ -2792,7 +2900,7 @@ msgstr "בחירת סיסמה חדשה"
 msgid "Choose a plan"
 msgstr "בחירת תוכנית"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Choose a provider"
 msgstr "בחירת ספק"
@@ -2839,6 +2947,10 @@ msgstr "בחירת תיקייה"
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
 msgstr "בחירת אופן השימוש ב-BotONE"
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Choose workspace"
+msgstr ""
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -2909,6 +3021,7 @@ msgstr "לנקות את השיחה?"
 msgid "Clear filter {label}"
 msgstr "ניקוי המסנן {label}"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Clear filters"
 msgstr "ניקוי מסננים"
@@ -2925,6 +3038,7 @@ msgstr "מנקה…"
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/WindowChrome.tsx
@@ -3007,6 +3121,10 @@ msgstr "סגירת המיומנויות"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Close table"
 msgstr "סגירת טבלה"
+
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Close the market"
+msgstr ""
 
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Close user settings"
@@ -3134,6 +3252,7 @@ msgstr "הושלם"
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
+#: apps/web/src/components/HostExecutionTarget.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Computer"
 msgstr "מחשב"
@@ -3178,6 +3297,11 @@ msgstr "המחשב כבוי"
 msgid "Computer keyboard"
 msgstr "מקלדת המחשב"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Computer stopped"
+msgstr ""
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Computer-use model"
@@ -3200,6 +3324,10 @@ msgstr "המחשבים זמינים. אפשר לטעון מחדש או לפתו�
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 msgid "Computers are off on this server."
 msgstr "המחשבים כבויים בשרת הזה."
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "Configuration"
+msgstr ""
 
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Confirm delete"
@@ -3351,10 +3479,12 @@ msgstr "מחובר"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/lib/cards/app-connect.ts
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
@@ -3400,11 +3530,6 @@ msgstr "מתחבר…"
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Connection"
 msgstr "חיבור"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Connection name"
-msgstr "שם החיבור"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 msgid "Connection not found"
@@ -3512,6 +3637,7 @@ msgstr "שיחות, שמות, זיכרונות, חיפושים ומזהי בוט
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/mobile/components/messages/code-copy-button.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/components/messages/markdown-copy.tsx
@@ -3528,6 +3654,10 @@ msgstr "שיחות, שמות, זיכרונות, חיפושים ומזהי בוט
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Copied"
 msgstr "הועתק"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Copied with the template"
+msgstr ""
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Copied, open again"
@@ -3587,6 +3717,10 @@ msgstr "העתקת קישור ההזמנה"
 msgid "Copy it now. It won't be shown again."
 msgstr "יש להעתיק אותו עכשיו. הוא לא יוצג שוב."
 
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Copy JSON"
+msgstr ""
+
 #: apps/mobile/components/thread/routine-event-row.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 msgid "Copy key"
@@ -3643,6 +3777,11 @@ msgstr "לא ניתן להוסיף מיומנויות"
 msgid "Could not add source"
 msgstr "לא ניתן להוסיף את המקור"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not add the bot"
+msgstr ""
+
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 msgid "Could not approve plugin"
 msgstr "לא ניתן לאשר את התוסף"
@@ -3666,7 +3805,7 @@ msgstr "לא ניתן לצרף את הקבצים"
 msgid "Could not authorize this app"
 msgstr "לא ניתן להעניק הרשאה לאפליקציה הזו"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not cancel invitation"
 msgstr "לא ניתן לבטל את ההזמנה"
 
@@ -3694,7 +3833,7 @@ msgstr "לא ניתן לשנות את השפה"
 msgid "Could not change password"
 msgstr "לא ניתן לשנות את הסיסמה"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not change role"
 msgstr "לא ניתן לשנות את התפקיד"
 
@@ -3817,6 +3956,10 @@ msgstr "לא ניתן להתחבר. יש להתחיל מחדש מלקוח ה-MCP
 msgid "Could not continue"
 msgstr "לא ניתן להמשיך"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Could not copy from that bot"
+msgstr ""
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not copy the code. Try again."
 msgstr "לא ניתן היה להעתיק את הקוד. אפשר לנסות שוב."
@@ -3932,6 +4075,7 @@ msgstr "לא ניתן למחוק את התוצר הזה"
 msgid "Could not delete this artifact."
 msgstr "לא ניתן למחוק את התוצר הזה."
 
+#: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "Could not delete transcript"
 msgstr "לא ניתן למחוק את התמליל"
@@ -4027,7 +4171,11 @@ msgstr "לא ניתן להתקין את החיבור"
 msgid "Could not install plugin"
 msgstr "לא ניתן להתקין את התוסף"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Could not install the update"
+msgstr ""
+
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4075,6 +4223,7 @@ msgstr "לא ניתן לטעון את החיוב"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 msgid "Could not load bot"
 msgstr "לא ניתן לטעון את הבוט"
@@ -4159,7 +4308,7 @@ msgstr "לא ניתן לטעון את שרתי ה-MCP"
 msgid "Could not load MCP servers."
 msgstr "לא ניתן לטעון את שרתי ה-MCP."
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4182,6 +4331,11 @@ msgstr "לא ניתן לטעון את הזיכרון"
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Could not load model settings"
 msgstr "לא ניתן לטעון את הגדרות המודל"
+
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+msgid "Could not load organization models"
+msgstr ""
 
 #: apps/mobile/app/pages.tsx
 msgid "Could not load pages."
@@ -4234,6 +4388,11 @@ msgstr "לא ניתן לטעון את המיומנות"
 msgid "Could not load templates"
 msgstr "לא ניתן לטעון את התבניות"
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not load the bot"
+msgstr ""
+
 #: apps/mobile/app/computer.tsx
 msgid "Could not load the desktop. This device cannot reach the screen URL."
 msgstr "לא ניתן לטעון את שולחן העבודה. המכשיר הזה לא מצליח להגיע לכתובת המסך."
@@ -4241,6 +4400,11 @@ msgstr "לא ניתן לטעון את שולחן העבודה. המכשיר הז
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not load the log."
 msgstr "לא ניתן לטעון את יומן הפעילות."
+
+#: apps/mobile/app/(settings)/market/index.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Could not load the market"
+msgstr ""
 
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -4283,6 +4447,10 @@ msgstr "לא ניתן לטעון את הקולות"
 msgid "Could not load wallet"
 msgstr "לא ניתן לטעון את הארנק"
 
+#: apps/mobile/app/(settings)/skills.tsx
+msgid "Could not load your skills"
+msgstr ""
+
 #: apps/web/src/lib/auth/sign-out.ts
 msgid "Could not log out. Try again."
 msgstr "לא ניתן להתנתק. יש לנסות שוב."
@@ -4321,6 +4489,7 @@ msgstr "לא ניתן לפתוח את ההודעה"
 msgid "Could not open security settings. Try again."
 msgstr "לא ניתן היה לפתוח את הגדרות האבטחה. אפשר לנסות שוב."
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "לא ניתן לפתוח את הבוט"
@@ -4418,7 +4587,7 @@ msgstr "לא ניתן להסיר"
 msgid "Could not remove connector"
 msgstr "לא ניתן להסיר את החיבור"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -4537,6 +4706,10 @@ msgstr "השמירה נכשלה"
 msgid "Could not save {0}"
 msgstr "לא ניתן לשמור את {0}"
 
+#: apps/mobile/components/execution-settings.tsx
+msgid "Could not save agent settings"
+msgstr ""
+
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
 msgstr "לא ניתן לשמור את Auto Review"
@@ -4565,8 +4738,10 @@ msgstr "לא ניתן לשמור את המודל"
 msgid "Could not save model settings"
 msgstr "לא ניתן לשמור את הגדרות המודל"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Could not save organization model"
 msgstr "לא ניתן לשמור את המודל הארגוני"
 
@@ -4630,6 +4805,10 @@ msgstr "לא ניתן לשמור את פרטי הגישה"
 msgid "Could not save the default space"
 msgstr "לא ניתן לשמור את מרחב ברירת המחדל"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Could not save the listing"
+msgstr ""
+
 #: apps/mobile/lib/api/api-server.ts
 msgid "Could not save the previous server session"
 msgstr "לא ניתן לשמור את הסשן של השרת הקודם"
@@ -4678,7 +4857,7 @@ msgstr "לא ניתן לשתף את הקובץ"
 msgid "Could not share image"
 msgstr "לא ניתן לשתף את התמונה"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 msgid "Could not share invite link"
 msgstr "לא ניתן לשתף את קישור ההזמנה"
 
@@ -4748,6 +4927,10 @@ msgstr "לא ניתן להתחיל לימוד"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Could not start the call"
 msgstr "לא ניתן להתחיל את השיחה"
+
+#: apps/web/src/lib/auth/sign-out.ts
+msgid "Could not stop the local task. Stop it and try again."
+msgstr ""
 
 #: apps/mobile/components/cards/AskActions.tsx
 msgid "Could not submit answer"
@@ -4862,6 +5045,10 @@ msgstr "לא ניתן לעדכן את האמוג׳י"
 msgid "Could not update routine"
 msgstr "לא ניתן לעדכן את הרוטינה"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Could not update the bot"
+msgstr ""
+
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Could not update the default memory scope"
 msgstr "לא ניתן לעדכן את היקף הזיכרון המוגדר כברירת מחדל"
@@ -4903,9 +5090,17 @@ msgstr "לא ניתן לטעון את הדפים."
 msgid "Couldn't load submissions"
 msgstr "לא ניתן לטעון את ההגשות"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Couldn't load the catalog"
+msgstr ""
+
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Couldn't load this page. Try again."
 msgstr "לא ניתן היה לטעון את הדף. נסו שוב."
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "Couldn't load your bots"
+msgstr ""
 
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 msgid "Couldn't load your wallet"
@@ -5210,9 +5405,11 @@ msgstr "נדחה"
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/bots/bot-look-picker.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/tool-permissions.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
@@ -5245,7 +5442,7 @@ msgstr "היקף ברירת מחדל"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/space.tsx
@@ -5356,7 +5553,7 @@ msgstr "מחיקת פרטי התחברות"
 msgid "Delete memories too"
 msgstr "מחיקת הזיכרונות גם כן"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
@@ -5452,6 +5649,15 @@ msgstr "מוחק…"
 #: apps/web/src/components/account/AccountAccess.tsx
 msgid "Deletion code"
 msgstr "קוד מחיקה"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "Demo data"
+msgstr ""
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Demo data, not your real content."
+msgstr ""
 
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
@@ -5583,6 +5789,7 @@ msgstr "בוטל"
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/lib/models/model-disconnect.ts
+#: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
@@ -5687,6 +5894,7 @@ msgid "Dismissed. Reconnect anytime from MCP settings."
 msgstr "נסגר. אפשר להתחבר מחדש בכל עת מהגדרות MCP."
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 msgid "Display name"
 msgstr "שם תצוגה"
 
@@ -5759,9 +5967,17 @@ msgstr "הורדת CSV"
 msgid "Download PDF"
 msgstr "הורדת PDF"
 
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Downloading update…"
+msgstr ""
+
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Downloading…"
 msgstr "מוריד…"
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Draft"
+msgstr ""
 
 #: packages/i18n/src/page-review.ts
 msgid "Draft ready"
@@ -5770,6 +5986,10 @@ msgstr "הטיוטה מוכנה"
 #: apps/mobile/app/page-review.tsx
 msgid "Draft revision"
 msgstr "טיוטת גרסה"
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Drafts"
+msgstr ""
 
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Drag, drop, or paste an image"
@@ -5796,6 +6016,7 @@ msgstr "גרסה קודמת"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -5806,6 +6027,10 @@ msgstr "עריכה"
 #: apps/mobile/app/bot-settings.tsx
 msgid "Edit avatar"
 msgstr "עריכת תמונת פרופיל"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Edit listing"
+msgstr ""
 
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -5824,7 +6049,7 @@ msgstr "עריכת פרופיל"
 msgid "Edit routine"
 msgstr "עריכת רוטינה"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/bot-profile.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/app/space-members.tsx
@@ -5899,6 +6124,12 @@ msgstr "מסתיים"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "מסתיים ב-{day}"
+
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Engineering"
+msgstr ""
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
@@ -6067,6 +6298,16 @@ msgstr "לדוגמה: פרויקט פלקון"
 msgid "exact-model-id"
 msgstr "exact-model-id"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Example and opening line"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Example output"
+msgstr ""
+
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Expand"
 msgstr "הרחבה"
@@ -6182,6 +6423,11 @@ msgstr "העצירה נכשלה"
 msgid "Failed."
 msgstr "נכשל."
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Featured"
+msgstr ""
+
 #: apps/mobile/components/cards/feedback-receipt-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "Feedback sent"
@@ -6294,6 +6540,15 @@ msgstr "הסתיים."
 msgid "Finishing MCP connection…"
 msgstr "משלים את חיבור ה-MCP…"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "First message after install"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "First question"
+msgstr ""
+
 #: packages/i18n/src/app-icon.ts
 msgid "Flower"
 msgstr "פרח"
@@ -6306,6 +6561,10 @@ msgstr "מעבר להודעה"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Forgot password?"
 msgstr "שכחת סיסמה?"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Form"
+msgstr ""
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/billing/CreditChoice.tsx
@@ -6393,6 +6652,10 @@ msgstr "Gateway URL"
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "General"
 msgstr "כללי"
+
+#: apps/mobile/app/(settings)/integrations.tsx
+msgid "Get a bot"
+msgstr ""
 
 #: apps/mobile/app/(settings)/billing.tsx
 msgid "Get a free month for each friend who starts a trial."
@@ -6923,8 +7186,10 @@ msgid "Instruction history"
 msgstr "היסטוריית הנחיות"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/cards/AskActions.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -6984,7 +7249,7 @@ msgstr "קוד לא תקין"
 msgid "Invitation sent"
 msgstr "ההזמנה נשלחה"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -7016,12 +7281,12 @@ msgstr "קישור הזמנה"
 msgid "Invite link copied"
 msgstr "קישור ההזמנה הועתק"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Invite people"
 msgstr "הזמנת אנשים"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Invited"
 msgstr "הוזמן"
@@ -7041,6 +7306,10 @@ msgstr "היא תוכל:"
 #: apps/mobile/app/new-space.tsx
 msgid "It could not be opened. Try again from the sidebar."
 msgstr "לא ניתן לפתוח אותו. כדאי לנסות שוב מהסרגל הצדדי."
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "It helps you"
+msgstr ""
 
 #: apps/web/src/components/pages/PageViewHost.tsx
 #: apps/web/src/pages/PageAppPage.tsx
@@ -7108,6 +7377,10 @@ msgstr "הצטרפות לסדרה הזו"
 #: packages/i18n/src/meeting.ts
 msgid "Joining…"
 msgstr "מצטרף…"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "JSON"
+msgstr ""
 
 #: apps/mobile/components/thread/thread-list-controls.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
@@ -7227,6 +7500,7 @@ msgstr "בדיקה אחרונה {checkedAt}: אין שינויים"
 msgid "Last used"
 msgstr "שימוש אחרון"
 
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "מאוחר יותר"
@@ -7319,6 +7593,22 @@ msgstr "מאזין"
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Listening…"
 msgstr "מקשיב…"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listing"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "Listing JSON"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listing views"
+msgstr ""
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Listings"
+msgstr ""
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Live update settings"
@@ -7429,6 +7719,8 @@ msgstr "טוען ספקי קול…"
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/(settings)/bot-templates.tsx
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -7440,12 +7732,15 @@ msgstr "טוען ספקי קול…"
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/PageLoading.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -7465,9 +7760,17 @@ msgstr "טוען…"
 msgid "Local access lets bots run commands without asking. Avoid it on shared or public servers."
 msgstr "גישה מקומית מאפשרת לבוטים להריץ פקודות בלי לבקש אישור. לא מומלץ להפעיל אותה בשרתים משותפים או ציבוריים."
 
+#: apps/web/src/lib/host-harness.ts
+msgid "Local agents accept text messages. Send attachments, replies and routines with a server agent."
+msgstr ""
+
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Local computer access requires the latest desktop app."
 msgstr "גישה למחשב המקומי דורשת את הגרסה העדכנית של אפליקציית הדסקטופ."
+
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Local workspace"
+msgstr ""
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
@@ -7526,12 +7829,12 @@ msgstr "מודל ראשי"
 msgid "Make a copy"
 msgstr "יצירת עותק"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make admin"
 msgstr "הפיכה למנהל"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make member"
 msgstr "הפיכה לחבר"
@@ -7565,10 +7868,6 @@ msgstr "ניהול שרתי MCP"
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Manage model"
 msgstr "ניהול מודל"
-
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Manage organization models"
-msgstr "ניהול מודלים ארגוניים"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -7706,8 +8005,8 @@ msgstr "חבר"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/_layout.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/spaces.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/inbox/inbox-render-item.tsx
@@ -7846,6 +8145,10 @@ msgstr "הודעות, היסטוריית צ׳אט, הוראות בוטים, זי
 msgid "Messages, files, bot instructions, memories and connected-app content are sent to run your bots."
 msgstr "הודעות, קבצים, הוראות לבוטים, זיכרונות ותוכן מאפליקציות מחוברות נשלחים כדי להפעיל את הבוטים שלך."
 
+#: apps/mobile/lib/settings/ai-consent.ts
+msgid "Messages, files, bot instructions, memories and connected-app content are sent when a helper or backup model uses it. Not now: bots in this Space won't use it."
+msgstr ""
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -7896,6 +8199,7 @@ msgstr "מצב"
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/model-picker.tsx
 #: apps/mobile/app/bot-settings.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -7915,8 +8219,8 @@ msgstr "מודל"
 msgid "Model id"
 msgstr "מזהה מודל"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Model ID"
 msgstr "מזהה מודל"
 
@@ -7938,6 +8242,11 @@ msgstr "בחירת מודל בצ׳אט"
 msgid "Model provider"
 msgstr "ספק המודל"
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Model unavailable"
+msgstr ""
+
 #: apps/mobile/components/composer/composer-model-chip.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 msgid "Model: {model}"
@@ -7949,10 +8258,14 @@ msgstr "מודל: {model}, {detail}"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/space.tsx
 #: apps/mobile/components/models/connection-model-list.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/model-settings/provider-page.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
+#: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Models"
@@ -8071,7 +8384,8 @@ msgid "My computers"
 msgstr "המחשבים שלי"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/app/group-settings.tsx
 #: apps/mobile/app/new-bot.tsx
@@ -8091,6 +8405,7 @@ msgstr "המחשבים שלי"
 #: apps/web/src/pages/plugins/source-form.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
@@ -8221,6 +8536,7 @@ msgstr "Bearer token חדש"
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/mobile/lib/inbox/create-chooser.ts
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
@@ -8264,6 +8580,10 @@ msgstr "הנחיות חדשות"
 #: apps/mobile/app/(settings)/vault.tsx
 msgid "New item"
 msgstr "פריט חדש"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "New listing"
+msgstr ""
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New login"
@@ -8411,6 +8731,10 @@ msgstr "ללא אימות"
 msgid "No authentication"
 msgstr "ללא אימות"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "No bot chosen"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "No bots"
@@ -8420,10 +8744,22 @@ msgstr "אין בוטים"
 msgid "No bots"
 msgstr "אין בוטים"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "No bots found."
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "No bots here yet."
+msgstr ""
+
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "No bots match"
 msgstr "אין בוטים תואמים"
+
+#: apps/mobile/app/(settings)/market/index.tsx
+msgid "No bots on the market yet."
+msgstr ""
 
 #: apps/mobile/lib/pages/page-review-comments.tsx
 msgid "No comments yet."
@@ -8433,7 +8769,12 @@ msgstr "עדיין אין תגובות."
 msgid "No computer hours used yet"
 msgstr "עדיין לא נוצלו שעות מחשב"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "No connections needed"
+msgstr ""
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -8613,6 +8954,7 @@ msgstr "לא נמצאו עמודות של אתר וסיסמה."
 #: apps/mobile/components/settings/spending-limit-row.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -8665,6 +9007,11 @@ msgstr "לא בקטלוג של BotONE"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Not in the plugin catalog"
 msgstr "לא נמצא בקטלוג התוספים"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Not installed"
+msgstr ""
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 #: apps/mobile/lib/auth/passkey.ts
@@ -8794,7 +9141,9 @@ msgid "Off"
 msgstr "כבוי"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 msgid "Offline"
 msgstr "לא מחובר"
 
@@ -8828,6 +9177,10 @@ msgstr "ב-1 לחודש בשעה {time}"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "On the button"
 msgstr "על הכפתור"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "One-line intro"
+msgstr ""
 
 #: packages/i18n/src/cron.ts
 msgid "One-time"
@@ -8884,6 +9237,7 @@ msgstr "רק את/ה"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/mobile/app/(settings)/wallet.tsx
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/components/cards/ImportSetupCard.tsx
@@ -8966,6 +9320,10 @@ msgstr "פתיחה בחלון מלא"
 msgid "Open link"
 msgstr "פתיחת הקישור"
 
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "Open my bot"
+msgstr ""
+
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
 msgstr "פתיחת הניווט"
@@ -9020,6 +9378,12 @@ msgstr "OpenAPI JSON"
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "פותח את חלון ההדפסה של הדפדפן. בחר/י „שמירה כ-PDF” כיעד."
 
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Operations"
+msgstr ""
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/(settings)/voice.tsx
@@ -9059,10 +9423,12 @@ msgstr "או הדבקת מפתח API"
 #: apps/mobile/components/cards/AppConnectCard.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
+#: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/plugins/parts.tsx
@@ -9076,14 +9442,13 @@ msgstr "ארגון"
 msgid "Organization API key"
 msgstr "מפתח API של הארגון"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
+msgid "Organization not found"
+msgstr ""
+
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Organization options"
 msgstr "אפשרויות הארגון"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Organization override for this Space"
-msgstr "עקיפה ארגונית למרחב הזה"
 
 #: apps/mobile/components/inbox/organization-menu.tsx
 msgid "Organization settings"
@@ -9139,7 +9504,7 @@ msgstr "פלט"
 msgid "Own computer"
 msgstr "מחשב משלו"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/space-members.tsx
@@ -9303,11 +9668,6 @@ msgstr "הדבקת קוד"
 msgid "Paste the code it shows you"
 msgstr "יש להדביק את הקוד שמוצג שם"
 
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-msgid "Paste the OpenAI-compatible address from your server. Rakazo adds /v1 if needed."
-msgstr "יש להדביק את הכתובת התואמת ל-OpenAI מהשרת. BotONE מוסיף /v1 במידת הצורך."
-
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
 msgstr "הדביקו את התשובה"
@@ -9360,7 +9720,10 @@ msgstr "פרסונה"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/mobile/app/index.tsx
+#: apps/mobile/lib/bots/bot-market-copy.ts
 #: apps/web/src/components/account/SignupSurvey.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 msgid "Personal"
 msgstr "אישי"
 
@@ -9533,6 +9896,10 @@ msgstr "תצוגה מקדימה של הטיוטה"
 msgid "Preview isn't available for this file type. Download it to view it."
 msgstr "אין תצוגה מקדימה לסוג הקובץ הזה. יש להוריד אותו כדי לצפות בו."
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Preview listing"
+msgstr ""
+
 #: apps/web/src/components/pages/PageCard.tsx
 msgid "Preview of {title}"
 msgstr "תצוגה מקדימה של {title}"
@@ -9634,12 +10001,12 @@ msgstr "התחברות מוגנת אינה זמינה."
 msgid "Protocol"
 msgstr "פרוטוקול"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Provider"
 msgstr "ספק"
@@ -9665,10 +10032,22 @@ msgstr "מדריך MCP ציבורי"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "שרתים ציבוריים דורשים https://. HTTP עובד רק ברשת המקומית שלך."
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Publish"
+msgstr ""
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
 msgstr "פרסום הגרסה"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Publish to market"
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Published"
+msgstr ""
 
 #: packages/i18n/src/page-review.ts
 msgid "Published in revision {version}"
@@ -10006,7 +10385,8 @@ msgstr "שרת MCP מרוחק"
 
 #: apps/mobile/app/(settings)/approvals.tsx
 #: apps/mobile/app/(settings)/computers.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
@@ -10016,7 +10396,6 @@ msgstr "שרת MCP מרוחק"
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
-#: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/mobile/components/vault/login-fields-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
@@ -10028,26 +10407,22 @@ msgstr "שרת MCP מרוחק"
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/manage-view.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Remove"
 msgstr "הסרה"
 
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
-#. placeholder {0}: entry.label
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Remove {0}"
 msgstr "הסרת {0}"
 
-#. placeholder {0}: connection.label
 #. placeholder {0}: removing.label
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Remove {0} for everyone in the organization?"
 msgstr "להסיר את {0} עבור כל מי שבארגון?"
 
@@ -10070,6 +10445,10 @@ msgstr "להסיר את {0}?"
 msgid "Remove {label}"
 msgstr "הסרת {label}"
 
+#: apps/mobile/app/(settings)/organization/models.tsx
+msgid "Remove {label} for everyone in the organization?"
+msgstr ""
+
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Remove {memberName}?"
 msgstr "להסיר את {memberName}?"
@@ -10081,7 +10460,7 @@ msgstr "להסיר את {memberName}?"
 msgid "Remove {name}"
 msgstr "הסרת {name}"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/tool-source.tsx
 #: apps/mobile/app/(settings)/vault.tsx
@@ -10148,10 +10527,6 @@ msgstr "הסרת header"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Remove message trigger"
 msgstr "הסרת טריגר ההודעה"
-
-#: apps/mobile/components/models/organization-model-settings.tsx
-msgid "Remove organization model"
-msgstr "הסרת מודל ארגוני"
 
 #: apps/mobile/app/bot-settings.tsx
 msgid "Remove photo"
@@ -10326,6 +10701,10 @@ msgstr "הבקשה חרגה מזמן ההמתנה"
 msgid "Requests"
 msgstr "בקשות"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Required"
+msgstr ""
+
 #. placeholder {0}: requiredInJson.join(", ")
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "Required fields: {0}"
@@ -10479,6 +10858,8 @@ msgstr "חידוש ההתראות"
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/integrations.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/market/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/memory.tsx
@@ -10487,19 +10868,25 @@ msgstr "חידוש ההתראות"
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/sign-in.tsx
+#: apps/mobile/components/execution-settings.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/mobile/components/ui/load-failure.tsx
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/computers/CloudComputerSizes.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/vault/VaultItemActivity.tsx
+#: apps/web/src/pages/AdminBotsPanel.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -10511,6 +10898,7 @@ msgstr "חידוש ההתראות"
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Retry"
 msgstr "לנסות שוב"
@@ -10612,6 +11000,8 @@ msgstr "הקישור לרוטינה לא שלם"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/bot-profile.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Routines"
@@ -10693,6 +11083,12 @@ msgstr "הרצות"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "רץ כשהבוט הזה מקבל הודעה מאומתת מהספק הזה."
 
+#: apps/mobile/lib/bots/bot-market-copy.ts
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "Sales"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
 msgid "Sales & CRM"
@@ -10748,6 +11144,7 @@ msgstr "שבת"
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
@@ -10775,6 +11172,10 @@ msgstr "שמירת גישה"
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
 msgstr "שמירה והתחברות"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Save draft"
+msgstr ""
 
 #: apps/mobile/app/(settings)/memory-note.tsx
 msgid "Save mine"
@@ -10962,6 +11363,7 @@ msgid "Search artifacts…"
 msgstr "חיפוש תוצרים…"
 
 #: apps/mobile/components/composer/bot-chip-picker.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Search bots"
 msgstr "חיפוש בוטים"
@@ -11150,7 +11552,9 @@ msgid "Send with Enter"
 msgstr "שליחה ב-Enter"
 
 #: apps/mobile/components/cards/AskActions.tsx
+#: apps/mobile/components/thread/ask-block.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -11302,7 +11706,7 @@ msgstr "שיתוף {name}"
 msgid "Share data with {name}?"
 msgstr "לשתף נתונים עם {name}?"
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/space-members.tsx
 msgid "Share invite link"
 msgstr "שיתוף קישור ההזמנה"
@@ -11488,6 +11892,11 @@ msgstr "התחברות ב-{host}"
 msgid "Sign in at {host}, then paste the code it shows you here."
 msgstr "יש להתחבר ב-{host} ואז להדביק כאן את הקוד שמוצג שם."
 
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Sign in required"
+msgstr ""
+
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0}"
@@ -11502,10 +11911,6 @@ msgstr "התחברות מחדש אל {0}"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
 msgstr "התחברות ל-BotONE"
-
-#: packages/i18n/src/user-error.ts
-msgid "Sign in to your account, then link this provider in settings"
-msgstr "יש להתחבר לחשבון שלך ואז לקשר את הספק הזה בהגדרות"
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in with demo account"
@@ -11614,6 +12019,7 @@ msgstr "מיומנות {position}"
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -11770,6 +12176,10 @@ msgstr "צליל להתראות שדורשות תשומת לב"
 msgid "Source"
 msgstr "מקור"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Source bot"
+msgstr ""
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 #: packages/i18n/src/identity-display.ts
@@ -11800,7 +12210,7 @@ msgstr "מרחבים"
 msgid "Spaces keep work apart. Bots, chats, memory and computers never cross between them."
 msgstr "מרחבים מפרידים בין עבודות. בוטים, צ׳אטים, זיכרון ומחשבים אף פעם לא עוברים ביניהם."
 
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Spaces only they use pass to you."
 msgstr "מרחבים שרק הם משתמשים בהם יעברו אליך."
@@ -11953,6 +12363,16 @@ msgstr "שלבים"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Stop"
 msgstr "עצירה"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Stop and switch"
+msgstr ""
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Stop current tasks?"
+msgstr ""
 
 #: apps/mobile/components/composer/dictation-bar.tsx
 msgid "Stop dictating"
@@ -12189,6 +12609,10 @@ msgstr "פרטים טכניים"
 msgid "Template"
 msgstr "תבנית"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-preview.tsx
+msgid "Template setup"
+msgstr ""
+
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -12233,6 +12657,10 @@ msgstr "זה לא ייצוא בוט מ-BotONE."
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "זה לא ייצוא של בוט Grok. יש להדביק את כל התשובה של הבוט."
+
+#: apps/web/src/pages/AdminBotListingPage.tsx
+msgid "That listing no longer exists."
+msgstr ""
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
@@ -12295,6 +12723,10 @@ msgstr "גם הקבוצה {names} תימחק, כולל ההודעות, הקבצ�
 #: packages/i18n/src/bot-removal.ts
 msgid "The groups {names} will be deleted too, including their messages, files, and pages."
 msgstr "גם הקבוצות {names} יימחקו, כולל ההודעות, הקבצים והדפים שלהן."
+
+#: apps/web/src/components/bot-marketplace/admin-bot-json-view.tsx
+msgid "The listing was not changed."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -12474,9 +12906,18 @@ msgstr "הבוט הזה לא יכול להשתמש בפריט הזה. אפשר �
 msgid "This bot has no name. Review it to give it one."
 msgstr "לבוט הזה אין שם. יש לבדוק אותו כדי לתת לו שם."
 
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "This bot is no longer on the market."
+msgstr ""
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "הבוט הזה פועל על המחשב הזה, לא על שולחן עבודה של Linux. המעטפת והקבצים משתמשים בתיקיית הבית."
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/web/src/components/bot-marketplace/bot-marketplace-dialog.tsx
+msgid "This bot was just updated. Check it again."
+msgstr ""
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "This bot's reply stopped at its key's daily limit. Your own key has its own limits."
@@ -12561,6 +13002,10 @@ msgstr "המכשיר הזה"
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "This draft isn't available"
 msgstr "הטיוטה הזו אינה זמינה"
+
+#: packages/i18n/src/user-error.ts
+msgid "This email already has an account. Sign in the way you did before, then link this sign-in method in settings."
+msgstr ""
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
@@ -13015,6 +13460,7 @@ msgstr "אתרים מהימנים"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/first-bot.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/SharedPage.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
@@ -13025,7 +13471,8 @@ msgstr "לנסות שוב"
 
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
-#: apps/mobile/app/(settings)/organization-members.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
+#: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -13085,7 +13532,7 @@ msgstr "הפעלה"
 msgid "Type"
 msgstr "סוג"
 
-#: apps/mobile/app/(settings)/organization.tsx
+#: apps/mobile/app/(settings)/organization/index.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
 msgstr "יש להקליד {name} לאישור"
@@ -13106,8 +13553,13 @@ msgstr "יש להקליד תשובה"
 msgid "Unassigned"
 msgstr "ללא שיוך"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unavailable"
+msgstr ""
+
+#: apps/mobile/components/models/model-role-settings.tsx
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Unavailable organization model"
 msgstr "מודל ארגוני לא זמין"
 
@@ -13115,6 +13567,11 @@ msgstr "מודל ארגוני לא זמין"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Undo"
 msgstr "ביטול"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unfinished tasks will stop before the new agent settings are applied."
+msgstr ""
 
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -13147,6 +13604,14 @@ msgstr "ביטול השתקה"
 msgid "Unpin"
 msgstr "ביטול הצמדה"
 
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Unpublish"
+msgstr ""
+
+#: apps/web/src/pages/AdminBotsPanel.tsx
+msgid "Unpublished"
+msgstr ""
+
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "unread"
 msgstr "לא נקראה"
@@ -13155,6 +13620,10 @@ msgstr "לא נקראה"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Unread"
 msgstr "לא נקראו"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "Unsaved"
+msgstr ""
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Unsent messages"
@@ -13176,6 +13645,11 @@ msgstr "ביטול נודניק עבור {0}"
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "Unsupported file type: {0}"
 msgstr "סוג קובץ לא נתמך: {0}"
+
+#: apps/mobile/components/execution-settings.tsx
+#: apps/web/src/components/ExecutionSettings.tsx
+msgid "Unsupported version"
+msgstr ""
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
@@ -13211,9 +13685,14 @@ msgstr "פגישות קרובות"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/api/client-update.ts
+#: apps/mobile/lib/platform/android-client-update.android.ts
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "עדכון"
+
+#: apps/mobile/lib/platform/android-client-update.android.ts
+msgid "Update available"
+msgstr ""
 
 #: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -13422,11 +13901,6 @@ msgstr "לסיסמאות יש להשתמש בקלט מוגן."
 msgid "Use Rakazo credits"
 msgstr "שימוש בקרדיטים של BotONE"
 
-#: apps/mobile/components/models/organization-model-settings.tsx
-#: apps/web/src/pages/model-settings/organization-model-settings.tsx
-msgid "Use saved main model"
-msgstr "שימוש במודל הראשי השמור"
-
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "שימוש בברירת המחדל של המרחב"
@@ -13536,6 +14010,10 @@ msgstr "כספת"
 msgid "Vault full"
 msgstr "הכספת מלאה"
 
+#: apps/mobile/components/execution-settings.tsx
+msgid "Verification required"
+msgstr ""
+
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verify and add"
@@ -13567,6 +14045,10 @@ msgstr "מודל וידאו"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "View all"
 msgstr "הצגת הכול"
+
+#: apps/web/src/components/bot-marketplace/bot-marketplace-detail.tsx
+msgid "View configuration"
+msgstr ""
 
 #: apps/mobile/app/page-review.tsx
 msgid "View page"
@@ -13722,6 +14204,10 @@ msgstr "במה הכי חשוב לך ש-BotONE יעזור?"
 msgid "What do you want me on first?"
 msgstr "במה להתחיל קודם?"
 
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "What it does for users"
+msgstr ""
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What it needs"
 msgstr "מה זה צריך"
@@ -13750,6 +14236,14 @@ msgstr "מה לשלוף"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "What to watch"
 msgstr "על מה לעקוב"
+
+#: apps/web/src/components/bot-marketplace/admin-bot-listing-form.tsx
+msgid "What users see"
+msgstr ""
+
+#: apps/mobile/app/(settings)/market/detail.tsx
+msgid "What you get"
+msgstr ""
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "What you get back"
@@ -13857,6 +14351,10 @@ msgstr "לא יבוצע"
 msgid "Work"
 msgstr "עבודה"
 
+#: apps/web/src/components/HostExecutionTarget.tsx
+msgid "Work on"
+msgstr ""
+
 #: apps/mobile/components/bots/bot-avatar.tsx
 #: apps/mobile/components/inbox/inbox-activity.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -13878,6 +14376,7 @@ msgid "Working…"
 msgstr "עובד…"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
+#: apps/mobile/app/(settings)/market/detail.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Works with"
 msgstr "עובד עם"
@@ -13958,6 +14457,10 @@ msgstr "דחית"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "You get a free month when they start their trial with a new card."
 msgstr "אתם מקבלים חודש חינם כשהם מתחילים את תקופת הניסיון עם כרטיס חדש."
+
+#: apps/web/src/components/bot-marketplace/admin-bot-source-picker.tsx
+msgid "You have no bots in this Space yet."
+msgstr ""
 
 #: apps/mobile/app/paywall.tsx
 msgid "You're all set"
@@ -14149,67 +14652,3 @@ msgstr "ללא שמירת נתונים"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "מיקוד"
-
-#: apps/web/src/components/AskCard.tsx
-msgid "Edit first"
-msgstr "עריכה קודם"
-
-#: apps/mobile/components/routine-schedule-editor.tsx
-msgid "Every month"
-msgstr "כל חודש"
-
-#: apps/mobile/components/routine-schedule-editor.tsx
-msgid "Every week"
-msgstr "כל שבוע"
-
-#: apps/mobile/app/(settings)/profile.tsx
-#: apps/web/src/components/AccountAccess.tsx
-msgid "Link SSO"
-msgstr "קישור SSO"
-
-#: apps/mobile/app/bot-settings.tsx
-#: apps/web/src/pages/shell/bot-settings-sections.tsx
-msgid "Messages"
-msgstr "הודעות"
-
-#: apps/web/src/pages/routine-editor/trigger-cards.tsx
-msgid "Post \"No changes\" in chat"
-msgstr "פרסום „אין שינויים” בצ׳אט"
-
-#: apps/mobile/components/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
-msgid "Reasoning effort"
-msgstr "רמת חשיבה"
-
-#: apps/mobile/app/computer.tsx
-msgid "Release"
-msgstr "שחרור"
-
-#: apps/mobile/app/bot-settings.tsx
-#: apps/web/src/pages/shell/bot-settings-sections.tsx
-msgid "Replies"
-msgstr "תשובות"
-
-#: apps/mobile/components/computer-maintenance-actions.tsx
-#: apps/web/src/components/ComputerMaintenanceActions.tsx
-msgid "Restore the last saved workspace."
-msgstr "שחזור סביבת העבודה האחרונה שנשמרה."
-
-#: apps/web/src/components/AskCard.tsx
-msgid "Send it"
-msgstr "שליחה"
-
-#: apps/web/src/pages/memory-providers/SerenitySettingsForm.tsx
-msgid "Serenity endpoint is required."
-msgstr "נדרשת נקודת קצה של Serenity."
-
-#: apps/web/src/components/ComputerMaintenanceActions.tsx
-msgid "Updating…"
-msgstr "מעדכן…"
-
-#: apps/mobile/app/computer.tsx
-#: apps/mobile/lib/computer.ts
-#: apps/web/src/pages/shell/computer-overlay.tsx
-msgid "You have control"
-msgstr "השליטה אצלך"
