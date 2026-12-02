@@ -85,6 +85,11 @@ overrides:
   diff@>=7 <8.0.3: 8.0.3
   uuid@>=7 <11.1.1: 11.1.1
   katex@>=0.16 <0.18.2: 0.18.2
+  # @lingui/core resolves @babel/core as a transitive auto-installed peer. Without one version
+  # everywhere, apps/web's pin (7.29.13) and the latest resolved elsewhere
+  # (7.29.16) install two @lingui/core instances, so tests that activate a
+  # locale through one leave the other's i18n inactive.
+  "@babel/core@>=7.29.13 <8": 7.29.13
 
 auditConfig:
   ignoreGhsas:
