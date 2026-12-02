@@ -1355,6 +1355,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{0} options",
+      "message": "{0} options",
+      "values": {
+        "0": 3
+      },
+      "expected": "3 options"
+    },
+    {
+      "locale": "en",
       "msgid": "{0} rollup hours",
       "message": "{0} rollup hours",
       "values": {
@@ -4676,6 +4685,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Remove {label} for everyone in the organization?",
+      "message": "Remove {label} for everyone in the organization?",
+      "values": {
+        "label": "value"
+      },
+      "expected": "Remove value for everyone in the organization?"
+    },
+    {
+      "locale": "en",
       "msgid": "Remove {memberName}?",
       "message": "Remove {memberName}?",
       "values": {
@@ -4946,6 +4964,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Runs on your {0} account.",
+      "message": "Runs on your {0} account.",
+      "values": {
+        "0": 3
+      },
+      "expected": "Runs on your 3 account."
+    },
+    {
+      "locale": "en",
       "msgid": "Same as {bot}",
       "message": "Same as {bot}",
       "values": {
@@ -5211,15 +5238,6 @@
         "0": 3
       },
       "expected": "Sign in to 3 again"
-    },
-    {
-      "locale": "en",
-      "msgid": "Size of {name}",
-      "message": "Size of {name}",
-      "values": {
-        "name": "Ada"
-      },
-      "expected": "Size of Ada"
     },
     {
       "locale": "en",
@@ -7388,6 +7406,15 @@
         "1": 3
       },
       "expected": "剩余 3（共 3）"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{0} options",
+      "message": "{0} 选项",
+      "values": {
+        "0": 3
+      },
+      "expected": "3 选项"
     },
     {
       "locale": "zh-CN",
@@ -10712,6 +10739,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Remove {label} for everyone in the organization?",
+      "message": "为组织中的所有人移除 {label}？",
+      "values": {
+        "label": "value"
+      },
+      "expected": "为组织中的所有人移除 value？"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Remove {memberName}?",
       "message": "要移除 {memberName} 吗？",
       "values": {
@@ -10982,6 +11018,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Runs on your {0} account.",
+      "message": "在你的 {0} 账户上运行。",
+      "values": {
+        "0": 3
+      },
+      "expected": "在你的 3 账户上运行。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Same as {bot}",
       "message": "与 {bot} 相同",
       "values": {
@@ -11247,15 +11292,6 @@
         "0": 3
       },
       "expected": "重新登录 3"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "Size of {name}",
-      "message": "{name} 的规格",
-      "values": {
-        "name": "Ada"
-      },
-      "expected": "Ada 的规格"
     },
     {
       "locale": "zh-CN",
@@ -13424,6 +13460,15 @@
         "1": 3
       },
       "expected": "剩餘 3（共 3）"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{0} options",
+      "message": "{0} 選項",
+      "values": {
+        "0": 3
+      },
+      "expected": "3 選項"
     },
     {
       "locale": "zh-TW",
@@ -16748,6 +16793,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Remove {label} for everyone in the organization?",
+      "message": "要為組織中的所有人移除 {label} 嗎？",
+      "values": {
+        "label": "value"
+      },
+      "expected": "要為組織中的所有人移除 value 嗎？"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Remove {memberName}?",
       "message": "要移除 {memberName} 嗎？",
       "values": {
@@ -17018,6 +17072,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Runs on your {0} account.",
+      "message": "在你的 {0} 帳戶上執行。",
+      "values": {
+        "0": 3
+      },
+      "expected": "在你的 3 帳戶上執行。"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Same as {bot}",
       "message": "與 {bot} 相同",
       "values": {
@@ -17283,15 +17346,6 @@
         "0": 3
       },
       "expected": "重新登入 3"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "Size of {name}",
-      "message": "{name} 的規格",
-      "values": {
-        "name": "Ada"
-      },
-      "expected": "Ada 的規格"
     },
     {
       "locale": "zh-TW",
