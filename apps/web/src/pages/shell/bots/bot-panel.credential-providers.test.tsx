@@ -89,6 +89,8 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => ({
 vi.mock("../../space/ScratchpadSection", () => ({ ScratchpadSection: () => null }));
 vi.mock("../../space/KnowledgeSection", () => ({ KnowledgeSection: () => null }));
 vi.mock("./avatar-studio-popover", () => ({ AvatarStudioPopover: () => null }));
+// Fork: the panel renders the native execution section, which this test's rpc mock cannot serve.
+vi.mock("./execution-model-section", () => ({ ExecutionModelSection: () => null }));
 
 import { BotSettings } from "./bot-panel";
 

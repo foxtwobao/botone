@@ -20,7 +20,8 @@ function fixture(tools: ConnectorTool[], connected = true) {
     connected ? [{ id: "connection-a", displayName: "Example", providerRef: "binding-a" }] : [],
   );
   const deps = {
-    prisma: { connection: { findMany } },
+    // The signed-in middleware reads the Space's paused state; mocked clients have none.
+    prisma: { connection: { findMany }, space: { findUnique: async () => null } },
     connectors: { managed: () => ({ discoverTools }) },
     env: { webOrigin: "https://example.test" },
   } as unknown as RouterDeps;
@@ -35,6 +36,8 @@ it("lists routed app tools by their identity names and preserves every run's ide
   const client = createRouterClient(
     createRouter({
       ...f.deps,
+      // The signed-in middleware reads the Space's paused state; the fixture prisma has none.
+      prisma: { ...f.deps.prisma, space: { findUnique: async () => null } },
       connectors: new ConnectorRegistry([f.connector]),
       env: { webOrigin: "https://example.test" },
     } as unknown as RouterDeps),

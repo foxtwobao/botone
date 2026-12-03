@@ -74,6 +74,9 @@ const INSTALL = "install-level setting";
 const TRANSIENT = "short-lived state of a flow in progress";
 const SIGN_IN = "sign-in state bound to the source's domain and secrets; members sign in again";
 const DEVICE = "a device registers again with the destination";
+// Fork: native execution setups bind this install's secret store and its local agent
+// (secretRef, bindingKey, host dispatch), so they cannot move to another install.
+const EXECUTION = "an execution setup binds this install's secrets and local agent";
 const QUEUED = "queued delivery; the destination does not carry over work in flight";
 
 export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
@@ -328,6 +331,19 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   deployment_settings: { skip: INSTALL },
   integration_provider_configs: { skip: INSTALL },
   plugin_submissions: { skip: INSTALL },
+  // Fork: the native execution feature's rows stay with the install that runs them.
+  execution_connections: { skip: EXECUTION, ...leftWith(IN_SPACES) },
+  bot_executions: { skip: EXECUTION, ...leftWith(`"botId" IN (${SPACE_BOTS})`) },
+  native_executions: {
+    skip: EXECUTION,
+    ...leftWith(`"runId" IN (SELECT r.id FROM runs r WHERE r."spaceId" = ANY($1))`),
+  },
+  native_interactions: { skip: EXECUTION, ...leftWith(IN_SPACES) },
+  host_executions: {
+    skip: EXECUTION,
+    ...leftWith(`"runId" IN (SELECT r.id FROM runs r WHERE r."spaceId" = ANY($1))`),
+  },
+  marketplace_bots: { skip: "a listing belongs to the install that serves it" },
   _prisma_migrations: { skip: INSTALL },
   // Made by the migration runner only once it holds back a deferred migration.
   _deferred_migrations: { skip: INSTALL, optional: true },
