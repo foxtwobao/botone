@@ -24,9 +24,9 @@ Google Vertex 的用法相同，设置 `PI_DEFAULT_PROVIDER=google-vertex`，使
 
 Compose 文件还会把智能体运行时自己读取的标准提供商密钥变量（`OPENAI_API_KEY`、`GEMINI_API_KEY`、`MISTRAL_API_KEY`、`GROQ_API_KEY`、`XAI_API_KEY` 等）传给 API 和 worker，供没有已存储凭据的模型使用。
 
-### 所有人的默认模型
+### Server defaults（默认模型）
 
-管理员（`RAKAZO_ADMIN_EMAILS`）也可以在 **Settings → Models → Default for everyone** 中设置部署模型：选择通过 API 密钥连接的提供商，粘贴密钥并选择模型。对于没有自己模型的所有人，它会取代 `PI_DEFAULT_PROVIDER` 和 `PI_DEFAULT_MODEL`，从下一次运行起生效，无需重启；选择 **Default** 则恢复环境中的设置。密钥加密保存，不会再次显示，并像环境中的密钥一样从运行输出中隐藏。每次更改都会记入安全审计日志。
+管理员（`RAKAZO_ADMIN_EMAILS`）也可以在 **Server defaults** 管理页（`/admin/defaults`）中设置部署模型：选择通过 API 密钥连接的提供商，粘贴密钥并选择模型。对于没有自己模型的所有人，它会取代 `PI_DEFAULT_PROVIDER` 和 `PI_DEFAULT_MODEL`，从下一次运行起生效，无需重启；选择 **Default** 则恢复环境中的设置。密钥加密保存，不会再次显示，并像环境中的密钥一样从运行输出中隐藏。每次更改都会记入安全审计日志。
 
 `RAKAZO_MODEL_PROVIDER_ALLOWLIST` 对它的作用与对任何账号连接相同：列表未包含的提供商不会提供，已保存的选择会停止服务，并重新使用环境中的模型。启用模型额度的部署始终使用运营方自己的连接，因此不提供此选项，已保存的选择也会被忽略。由运营方付费的调用（例如部署的审批检查器）继续使用环境中的密钥。开放注册的消息应用只在环境配置了模型时才会在启动时开启。
 

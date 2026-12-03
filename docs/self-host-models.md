@@ -35,10 +35,10 @@ The Compose files also pass the standard provider key variables the agent runtim
 (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY` and others) to
 the API and worker, for models that have no stored credential.
 
-### Default for everyone
+### Server defaults (default model)
 
-Admins (`RAKAZO_ADMIN_EMAILS`) can set the deployment model in **Settings → Models → Default for
-everyone** instead: choose a provider that connects with an API key, paste the key and pick the
+Admins (`RAKAZO_ADMIN_EMAILS`) can set the deployment model on the **Server defaults** admin page
+(`/admin/defaults`) instead: choose a provider that connects with an API key, paste the key and pick the
 model. It replaces `PI_DEFAULT_PROVIDER` and `PI_DEFAULT_MODEL` for everyone without a model of
 their own, from their next run and without a restart; **Default** goes back to the environment's.
 The key is stored encrypted, is never shown again, and is redacted from run output like the
