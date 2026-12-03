@@ -85,13 +85,16 @@ jobs:
     # fork CI：macos-15 托管池经常排队，这个槽位交给本机自建 Mac（标签 self-hosted/macOS/ARM64），
     # 其余两个矩阵项保持托管。runs_on 用 JSON 字符串 + fromJSON，与 botone-release-macos.yml 同一套路。
     runs-on: ${{ fromJSON(matrix.runs_on) }}
-    timeout-minutes: 15
+    # fork CI：自建 Mac 首次跑没有 node_modules/store 缓存，冷装依赖超过托管档的 15 分钟；
+    # 托管槽位维持 15，只有 macos-15 自建槽位放宽到 60。
+    timeout-minutes: ${{ matrix.timeout || 15 }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-15
             runs_on: '["self-hosted", "macOS", "ARM64"]'
+            timeout: 60
           - os: macos-15-intel
             runs_on: '["macos-15-intel"]'
           - os: windows-latest
