@@ -1,0 +1,24 @@
+# Fork-only PR test gate. Upstream's ci.yml runs the full test suites on pushes to main only:
+# pull requests get the lightweight jobs, and upstream runs the full suites on PRs through Depot
+# (.depot/workflows/ci.yml), which this fork does not configure. Without this workflow, PR
+# problems only surface after they merge into main. Do not copy upstream changes from ci.yml
+# here blindly: this file duplicates only the tests-job call, so an upstream edit to
+# test-suites.yml flows through automatically.
+name: Tests (fork PR gate)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/test-suites.yml
+    with:
+      runner: ubuntu-latest
