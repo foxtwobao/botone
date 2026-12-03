@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-03
+
+### Changed
+
+- Admins set deployment models on the admin defaults page. The duplicate block on the account model settings page is gone.
+
 ## [0.17.0] - 2026-12-01
 
 ### Security
