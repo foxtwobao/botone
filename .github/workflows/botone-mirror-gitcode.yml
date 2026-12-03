@@ -31,6 +31,14 @@ on:
 permissions:
   contents: read
 
+# The self-hosted runner reaches GitHub release assets only through its local proxy;
+# gitcode.com stays direct so uploads do not take the proxy's overseas route. Hosted
+# runners get empty values, which every HTTP client treats as unset.
+env:
+  HTTPS_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
+  HTTP_PROXY: ${{ inputs.runner != 'hosted' && (vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897') || '' }}
+  NO_PROXY: localhost,127.0.0.1,gitcode.com
+
 jobs:
   mirror:
     if: github.repository == 'foxtwobao/botone'
