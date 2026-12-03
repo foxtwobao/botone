@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import tempfile
 from pathlib import Path
 from publish_update import build_feed, publish_feed
@@ -123,24 +124,32 @@ def upload(tag, token, asset, file):
     name = asset["name"]
     with file.open("rb") as stream:
         verify(stream, asset)
-    target = gitcode_json(f"/{tag}/upload_url", token, query={"file_name": name})
-    url = urlsplit(target["url"])
-    if url.scheme != "https" or url.username or url.password:
-        raise RuntimeError("GitCode did not return a secure upload URL.")
-    # Send the signed URL and headers over stdin so they stay out of the command line.
-    config = [f"url = {json.dumps(target['url'])}"]
-    for key, value in target["headers"].items():
-        config.append(f"header = {json.dumps(f'{key}: {value}')}")
-    result = subprocess.run(
-        [
-            "curl", "--disable", "--config", "-", "--proto", "=https", "--fail", "--silent",
-            "--output", os.devnull, "--write-out", "HTTP %{http_code}, %{size_upload} bytes sent",
-            "--connect-timeout", "30", "--max-time", "360", "--upload-file", str(file),
-        ],
-        input="\n".join(config) + "\n", text=True, capture_output=True,
-    )
-    if result.returncode:
-        raise RuntimeError(f"Upload of {name} failed (curl {result.returncode}, {result.stdout}).")
+    last_error = None
+    for attempt in range(3):
+        # Fetch a fresh signed URL each attempt: the old one may be single-use or expired.
+        target = gitcode_json(f"/{tag}/upload_url", token, query={"file_name": name})
+        url = urlsplit(target["url"])
+        if url.scheme != "https" or url.username or url.password:
+            raise RuntimeError("GitCode did not return a secure upload URL.")
+        # Send the signed URL and headers over stdin so they stay out of the command line.
+        config = [f"url = {json.dumps(target['url'])}"]
+        for key, value in target["headers"].items():
+            config.append(f"header = {json.dumps(f'{key}: {value}')}")
+        result = subprocess.run(
+            [
+                "curl", "--disable", "--config", "-", "--proto", "=https", "--fail", "--silent",
+                "--output", os.devnull, "--write-out", "HTTP %{http_code}, %{size_upload} bytes sent",
+                "--connect-timeout", "30", "--max-time", "360", "--upload-file", str(file),
+            ],
+            input="\n".join(config) + "\n", text=True, capture_output=True,
+        )
+        if not result.returncode:
+            break
+        last_error = RuntimeError(f"Upload of {name} failed (curl {result.returncode}, {result.stdout}).")
+        if attempt < 2:
+            time.sleep((5, 15)[attempt])
+    else:
+        raise RuntimeError(f"Tried 3 times. {last_error}") from last_error
 
 
 def download_asset(tag, asset, directory):
