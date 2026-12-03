@@ -1,0 +1,50 @@
+---
+name: upstream-sync
+description: Checklist for syncing the botone fork from the rakazo upstream - re-verify the pnpm-workspace pins, per-page catalogs, ratchet baselines and harmony fixtures after a sync, and gate the merge on the fork-tests workflow. Use after merging upstream, when CI turned red following a sync, or when asked to sync from upstream.
+---
+
+# Upstream sync checklist
+
+A sync that passes the merge can still turn CI red: upstream does not know about the fork's
+pins, per-page catalogs, ratchet history or fixtures. Work through every section before pushing,
+not only the one that bit you last time. The fork's PR `ci` runs only the lightweight jobs (the
+full suites run on main pushes, and upstream's Depot PR runner is not configured here), so the
+PR suite (excludes the Postgres journeys) is what the `Tests (fork PR gate)` workflow
+(`.github/workflows/fork-tests.yml`) runs on pull requests. Merge only after that workflow is green.
+
+## 1. Workspace pins still converge
+
+After `pnpm install`, check `pnpm-workspace.yaml` `overrides` still pins both:
+
+- `"@babel/core@>=7.29.13 <8": 7.29.13` — collapses the babel peer variants so `@lingui/core`
+  has one instance instead of two. Keys starting with `@` must stay quoted in YAML.
+- `yaml@>=2 <2.9.1: 2.9.1` — unifies the vite peer so `vitest` stays a single instance.
+
+If upstream bumped a pinned package, move the pin and keep the comment above it accurate.
+`scripts/checks/lockfile-single-instance.test.mjs` fails when either package gains instances.
+
+## 2. Per-page catalogs still complete
+
+If upstream touched the locale list (`AppLocaleSchema` in `packages/contracts/src/account/preferences.ts`,
+re-exported as `UI_LOCALES` from `apps/web/src/lib/locale/ui-locale.ts`; `lingui.config.ts` at the repo
+root), every language needs a `messages.po` in each fork catalog split by page (for example
+`apps/web/src/pages/model-account/locales/`). Verify with
+`pnpm exec vitest run apps/web/src/pages/model-account/catalogs.test.ts`.
+
+## 3. New upstream ratchets
+
+Run `pnpm checks` locally. A violation a sync just introduced usually points at fork-only code
+upstream never saw: `admin-ui-only-in-admin-pages` once tripped on the fork's
+`ModelAccountSettings.tsx`. Fix the fork code, not the baseline.
+
+## 4. Harmony fixture drift
+
+If catalog msgids drifted (an upstream string change shifts the ids), regenerate with
+`HARMONY_UPDATE_FIXTURES=1 pnpm exec vitest run apps/harmony/contract` and commit the refreshed
+`apps/harmony/contract/fixtures/icu.json`.
+
+## 5. Close out
+
+Run the PR test suite (excludes the Postgres journeys) and `pnpm checks` locally, push the branch,
+open a PR on the fork, and wait for the `Tests (fork PR gate)` workflow to go green before merging.
+Never merge on the strength of the lightweight PR `ci` alone.
