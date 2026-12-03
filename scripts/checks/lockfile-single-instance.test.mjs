@@ -45,7 +45,11 @@ test("pinned packages keep their single-instance baselines", () => {
   const lockfile = readFileSync(new URL("../../pnpm-lock.yaml", import.meta.url), "utf8");
   const counts = countSnapshotInstances(lockfile);
   for (const [name, limit] of Object.entries(BASELINES)) {
-    const actual = counts.get(name) ?? 0;
+    assert(
+      counts.has(name),
+      `${name} not found in lockfile snapshots; the parser likely missed its entries`,
+    );
+    const actual = counts.get(name);
     assert(
       actual <= limit,
       `${name} has ${actual} lockfile snapshot instances, baseline allows ${limit}. ` +

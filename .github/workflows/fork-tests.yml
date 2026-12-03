@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  tests:
-    name: Tests
+  fork-tests:
+    name: Fork tests
     uses: ./.github/workflows/test-suites.yml
     with:
       runner: ubuntu-latest
