@@ -6,7 +6,7 @@ on:
       runner:
         description: Runner for this mirror
         type: string
-        default: hosted
+        default: self-hosted
       tag:
         description: Published GitHub client release tag
         required: true
@@ -21,7 +21,7 @@ on:
       runner:
         description: Runner for a manual mirror
         type: choice
-        default: hosted
+        default: self-hosted
         options: [hosted, hosted-macos, self-hosted]
       tag:
         description: Published GitHub client release tag
