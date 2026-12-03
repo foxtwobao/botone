@@ -37,7 +37,10 @@ jobs:
     name: iOS Simulator build (unsigned)
     # EAS builds with Xcode 27 (eas.json), and the app needs the iOS 27 SDK. GitHub's macos-26 image
     # tops out at Xcode 26; the xcode-27 image is GitHub's hosted macOS image with Xcode 27.
-    runs-on: xcode-27
+    # fork CI: bare `xcode-27` is a hosted image name, and hosted pools win the label race whenever
+    # both match — pin it to the fork's self-hosted Mac (botone-ios-1, Xcode 27.2 at
+    # /Applications/Xcode_27.2.app) so builds stop queueing on the hosted pool.
+    runs-on: [self-hosted, macOS, xcode-27]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
