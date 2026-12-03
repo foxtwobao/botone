@@ -11,7 +11,8 @@
     "pages",
     "nativeCalendar",
     "preferences",
-    "integrations"
+    "integrations",
+    "vault"
   ],
   "type": "string"
 }

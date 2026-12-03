@@ -795,6 +795,10 @@
               "botId": "bot-1"
             },
             "base": "https://consent-a.example"
+          },
+          {
+            "path": "/rpc/notifications/unregisterPush",
+            "base": "https://consent-a.example"
           }
         ],
         "promptCalls": [
@@ -1618,6 +1622,10 @@
               "uses": ["model", "memory"],
               "botId": "bot-1"
             },
+            "base": "https://consent-a.example"
+          },
+          {
+            "path": "/rpc/notifications/unregisterPush",
             "base": "https://consent-a.example"
           }
         ],

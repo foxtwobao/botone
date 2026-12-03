@@ -866,6 +866,42 @@
     },
     {
       "locale": "en",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "values": {
+        "daysBehind": 0
+      },
+      "expected": "This server is 0 days behind ."
+    },
+    {
+      "locale": "en",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "values": {
+        "daysBehind": 1
+      },
+      "expected": "This server is 1 day behind ."
+    },
+    {
+      "locale": "en",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "values": {
+        "daysBehind": 2
+      },
+      "expected": "This server is 2 days behind ."
+    },
+    {
+      "locale": "en",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "values": {
+        "daysBehind": 5
+      },
+      "expected": "This server is 5 days behind ."
+    },
+    {
+      "locale": "en",
       "msgid": "{hidden, plural, one {+# earlier step} other {+# earlier steps}}",
       "message": "{hidden, plural, one {+# earlier step} other {+# earlier steps}}",
       "values": {
@@ -1569,6 +1605,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{busyBotName} is using it",
+      "message": "{busyBotName} is using it",
+      "values": {
+        "busyBotName": "value"
+      },
+      "expected": "value is using it"
+    },
+    {
+      "locale": "en",
       "msgid": "{calls} calls, {tokens} tokens",
       "message": "{calls} calls, {tokens} tokens",
       "values": {
@@ -1845,6 +1890,16 @@
         "price": "value"
       },
       "expected": "value days free, then value / year. Cancel anytime."
+    },
+    {
+      "locale": "en",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "values": {
+        "daysBehind": 3,
+        "latestRelease": "value"
+      },
+      "expected": "This server is 3 days behind value."
     },
     {
       "locale": "en",
@@ -2201,6 +2256,15 @@
         "name": "Ada"
       },
       "expected": "Ada, On"
+    },
+    {
+      "locale": "en",
+      "msgid": "{name}, unread chats in another organization",
+      "message": "{name}, unread chats in another organization",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada, unread chats in another organization"
     },
     {
       "locale": "en",
@@ -3742,6 +3806,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Enter the code sent to {email}",
+      "message": "Enter the code sent to {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "Enter the code sent to ada@example.com"
+    },
+    {
+      "locale": "en",
       "msgid": "Enter this code at {host}",
       "message": "Enter this code at {host}",
       "values": {
@@ -4063,6 +4136,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Last synced {synced}",
+      "message": "Last synced {synced}",
+      "values": {
+        "synced": "value"
+      },
+      "expected": "Last synced value"
+    },
+    {
+      "locale": "en",
       "msgid": "Leave {0}?",
       "message": "Leave {0}?",
       "values": {
@@ -4096,6 +4178,15 @@
         "providerName": "value"
       },
       "expected": "Link value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Login from {label}",
+      "message": "Login from {label}",
+      "values": {
+        "label": "value"
+      },
+      "expected": "Login from value"
     },
     {
       "locale": "en",
@@ -4333,6 +4424,15 @@
         "time": "value"
       },
       "expected": "on day value at value"
+    },
+    {
+      "locale": "en",
+      "msgid": "On since {since}",
+      "message": "On since {since}",
+      "values": {
+        "since": "value"
+      },
+      "expected": "On since value"
     },
     {
       "locale": "en",
@@ -5093,6 +5193,15 @@
         "title": "value"
       },
       "expected": "Server: value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Server: {title}, unread chats in another organization",
+      "message": "Server: {title}, unread chats in another organization",
+      "values": {
+        "title": "value"
+      },
+      "expected": "Server: value, unread chats in another organization"
     },
     {
       "locale": "en",
@@ -6920,6 +7029,42 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此服务器落后 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 0
+      },
+      "expected": "此服务器落后  0 天。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此服务器落后 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 1
+      },
+      "expected": "此服务器落后  1 天。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此服务器落后 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 2
+      },
+      "expected": "此服务器落后  2 天。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此服务器落后 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 5
+      },
+      "expected": "此服务器落后  5 天。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{hidden, plural, one {+# earlier step} other {+# earlier steps}}",
       "message": "{hidden, plural, one {+# 个更早的步骤} other {+# 个更早的步骤}}",
       "values": {
@@ -7623,6 +7768,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{busyBotName} is using it",
+      "message": "{busyBotName} 正在使用",
+      "values": {
+        "busyBotName": "value"
+      },
+      "expected": "value 正在使用"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{calls} calls, {tokens} tokens",
       "message": "{calls} 次调用，{tokens} 个 token",
       "values": {
@@ -7899,6 +8053,16 @@
         "price": "value"
       },
       "expected": "免费 value 天，之后每年 value。可随时取消。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此服务器落后 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 3,
+        "latestRelease": "value"
+      },
+      "expected": "此服务器落后 value 3 天。"
     },
     {
       "locale": "zh-CN",
@@ -8255,6 +8419,15 @@
         "name": "Ada"
       },
       "expected": "Ada，开启"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{name}, unread chats in another organization",
+      "message": "{name}，其他组织中有未读聊天",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada，其他组织中有未读聊天"
     },
     {
       "locale": "zh-CN",
@@ -9796,6 +9969,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Enter the code sent to {email}",
+      "message": "输入发送到 {email} 的验证码",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "输入发送到 ada@example.com 的验证码"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Enter this code at {host}",
       "message": "在 {host} 输入此验证码",
       "values": {
@@ -10117,6 +10299,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Last synced {synced}",
+      "message": "上次同步：{synced}",
+      "values": {
+        "synced": "value"
+      },
+      "expected": "上次同步：value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Leave {0}?",
       "message": "要退出 {0} 吗？",
       "values": {
@@ -10150,6 +10341,15 @@
         "providerName": "value"
       },
       "expected": "关联 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Login from {label}",
+      "message": "来自 {label} 的登录信息",
+      "values": {
+        "label": "value"
+      },
+      "expected": "来自 value 的登录信息"
     },
     {
       "locale": "zh-CN",
@@ -10387,6 +10587,15 @@
         "time": "value"
       },
       "expected": "value日 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "On since {since}",
+      "message": "自 {since} 起开启",
+      "values": {
+        "since": "value"
+      },
+      "expected": "自 value 起开启"
     },
     {
       "locale": "zh-CN",
@@ -11147,6 +11356,15 @@
         "title": "value"
       },
       "expected": "服务器：value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Server: {title}, unread chats in another organization",
+      "message": "服务器：{title}，其他组织中有未读聊天",
+      "values": {
+        "title": "value"
+      },
+      "expected": "服务器：value，其他组织中有未读聊天"
     },
     {
       "locale": "zh-CN",
@@ -12974,6 +13192,42 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 0
+      },
+      "expected": "此伺服器落後  0 天。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 1
+      },
+      "expected": "此伺服器落後  1 天。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 2
+      },
+      "expected": "此伺服器落後  2 天。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 5
+      },
+      "expected": "此伺服器落後  5 天。"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{hidden, plural, one {+# earlier step} other {+# earlier steps}}",
       "message": "{hidden, plural, one {還有 # 個先前步驟} other {還有 # 個先前步驟}}",
       "values": {
@@ -13677,6 +13931,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{busyBotName} is using it",
+      "message": "{busyBotName} 正在使用",
+      "values": {
+        "busyBotName": "value"
+      },
+      "expected": "value 正在使用"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{calls} calls, {tokens} tokens",
       "message": "{calls} 次呼叫，{tokens} 個 token",
       "values": {
@@ -13953,6 +14216,16 @@
         "price": "value"
       },
       "expected": "免費 value 天，之後每年 value。可隨時取消。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}",
+      "message": "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}",
+      "values": {
+        "daysBehind": 3,
+        "latestRelease": "value"
+      },
+      "expected": "此伺服器落後 value 3 天。"
     },
     {
       "locale": "zh-TW",
@@ -14309,6 +14582,15 @@
         "name": "Ada"
       },
       "expected": "Ada，開啟"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{name}, unread chats in another organization",
+      "message": "{name}，其他組織中有未讀聊天",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada，其他組織中有未讀聊天"
     },
     {
       "locale": "zh-TW",
@@ -15850,6 +16132,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Enter the code sent to {email}",
+      "message": "輸入傳送到 {email} 的驗證碼",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "輸入傳送到 ada@example.com 的驗證碼"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Enter this code at {host}",
       "message": "在 {host} 輸入此驗證碼",
       "values": {
@@ -16171,6 +16462,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Last synced {synced}",
+      "message": "上次同步：{synced}",
+      "values": {
+        "synced": "value"
+      },
+      "expected": "上次同步：value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Leave {0}?",
       "message": "要退出 {0} 嗎？",
       "values": {
@@ -16204,6 +16504,15 @@
         "providerName": "value"
       },
       "expected": "連結 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Login from {label}",
+      "message": "來自 {label} 的登入資訊",
+      "values": {
+        "label": "value"
+      },
+      "expected": "來自 value 的登入資訊"
     },
     {
       "locale": "zh-TW",
@@ -16441,6 +16750,15 @@
         "time": "value"
       },
       "expected": "value 日 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "On since {since}",
+      "message": "自 {since} 起開啟",
+      "values": {
+        "since": "value"
+      },
+      "expected": "自 value 起開啟"
     },
     {
       "locale": "zh-TW",
@@ -17201,6 +17519,15 @@
         "title": "value"
       },
       "expected": "伺服器：value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Server: {title}, unread chats in another organization",
+      "message": "伺服器：{title}，其他組織中有未讀聊天",
+      "values": {
+        "title": "value"
+      },
+      "expected": "伺服器：value，其他組織中有未讀聊天"
     },
     {
       "locale": "zh-TW",
