@@ -48,6 +48,10 @@ runs:
       if: runner.os != 'Linux'
       shell: bash
       run: |
+        # A stale default home (left by pre-isolation runs killed mid-install) makes
+        # pnpm/action-setup fail on rmdir; it is action-setup's own managed dir, so
+        # removing it only forces a fresh pnpm download.
+        rm -rf "$HOME/setup-pnpm"
         echo "PNPM_HOME=$HOME/setup-pnpm-$RUNNER_NAME/node_modules/.bin" >> "$GITHUB_ENV"
         echo "NPM_CONFIG_STORE_DIR=$HOME/.pnpm-stores/$RUNNER_NAME" >> "$GITHUB_ENV"
 
