@@ -43,7 +43,16 @@ If catalog msgids drifted (an upstream string change shifts the ids), regenerate
 `HARMONY_UPDATE_FIXTURES=1 pnpm exec vitest run apps/harmony/contract` and commit the refreshed
 `apps/harmony/contract/fixtures/icu.json`.
 
-## 5. Close out
+## 5. Two dependency-security gates, not one
+
+A sync that changes a dependency version must clear both gates before pushing:
+
+- `pnpm audit --audit-level high` — governed by `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`.
+- `dependency-review-action` in `.github/workflows/security.yml` — diffs the PR against fork `main` and has no knowledge of pnpm's ignore list. A package that moves to a version with open high advisories fails here even when `pnpm audit` passes, because the base had a clean version (v0.18.0 sync: tar 8.0.2 → upstream's 7.5.22 re-introduced seventeen highs).
+
+When both cannot pass with upstream's version, keep the fork pin that clears the advisories (see the tar pin's rationale) and expect that pin line to conflict again on the next sync. A local `gh api` replay of the diff cannot fully reproduce the action; treat a version change on a package with open advisories as a CI risk and say so in the PR.
+
+## 6. Close out
 
 Run the PR test suite (excludes the Postgres journeys) and `pnpm checks` locally, push the branch,
 open a PR on the fork, and wait for the `Tests (fork PR gate)` workflow to go green before merging.
