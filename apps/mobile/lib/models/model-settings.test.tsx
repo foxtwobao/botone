@@ -295,7 +295,6 @@ vi.mock("../api/roster-signals", () => ({
     }, [kind, onChange, enabled]);
   },
 }));
-}));
 vi.mock("expo-router", () => ({
   useIsFocused: () => focus.on,
   useRouter: () => settingsRouter,
