@@ -89,16 +89,14 @@ export function mcpRoutes(ctx: RouterContext) {
           }),
         ]);
         if (!bot || !server) throw new IsolationError();
-        const owner = { botId: bot.id, serverId: server.id, userId: actor.userId };
-        // compat-shim(after v0.16.0): use a member-scoped upsert once the old bot-wide
-        // unique index is gone. Until then a conflicting assignment must leave the card open.
-        await tx.botMcpServer.createMany({
-          data: { ...owner, spaceId: actor.spaceId },
-          skipDuplicates: true,
+        const owner = {
+          botId_serverId_userId: { botId: bot.id, serverId: server.id, userId: actor.userId },
+        };
+        const assignment = await tx.botMcpServer.upsert({
+          where: owner,
+          create: { ...owner.botId_serverId_userId, spaceId: actor.spaceId },
+          update: {},
         });
-        const assignment = await tx.botMcpServer.findFirst({ where: owner });
-        if (!assignment)
-          throw new ClientError("CONFLICT", "This assignment could not be saved. Try again later.");
         const runId =
           input.threadId && decision.resolved
             ? await queueMcpConnectedRun(tx, actor, {
