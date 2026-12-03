@@ -1,3 +1,4 @@
+import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { searchHitPreview, searchHitRowPreview } from "./search.js";
 
@@ -23,6 +24,15 @@ describe("searchHitPreview", () => {
     expect(searchHitPreview("note data:,hello next")).toBe("note next");
     expect(searchHitPreview("see data:image/png next")).toBe("see data:image/png next");
     expect(searchHitPreview("keep metadata: label")).toBe("keep metadata: label");
+    expect(searchHitPreview("![shot](before-data: no uri here")).toBe(
+      "![shot](before-data: no uri here",
+    );
+  });
+
+  it("strips crafted image opens without a closing bracket in linear time", () => {
+    const crafted = "![a![a".repeat(200);
+    expect(searchHitPreview(crafted)).toBe(crafted);
+    expectLinearTime(() => searchHitPreview("![a![a".repeat(200_000)));
   });
 
   it("joins the conversation name with the plain preview", () => {
