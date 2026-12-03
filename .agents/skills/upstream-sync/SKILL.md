@@ -52,7 +52,29 @@ A sync that changes a dependency version must clear both gates before pushing:
 
 When both cannot pass with upstream's version, keep the fork pin that clears the advisories (see the tar pin's rationale) and expect that pin line to conflict again on the next sync. A local `gh api` replay of the diff cannot fully reproduce the action; treat a version change on a package with open advisories as a CI risk and say so in the PR.
 
-## 6. Close out
+## 6. File-triggered native workflows and runner placement
+
+A sync that touches `apps/mobile` or `apps/desktop` lights up workflows that rarely run on
+the fork (iOS Simulator build, the Native computer matrix). When one fails or behaves oddly
+right after a sync, verify before attributing it to the sync:
+
+- Check the workflow file was not changed by the sync: `git log <merge-base>..upstream/main --
+  .github/workflows/<file>`. The `xcode-27` requirement and job definition in
+  `mobile-ios-simulator.yml` predate the v0.18.0 sync and are byte-identical to upstream.
+- Job placement between a GitHub-hosted image and a self-hosted runner registered with the
+  same label (e.g. `xcode-27`) is a race the hosted pool usually wins. A self-hosted runner
+  that grabbed one job and then sees no dispatches is not broken; it just lost later races.
+  If the Mac should reliably take these jobs, that needs a dedicated label plus a workflow
+  edit (`runs-on: [<image>, <dedicated-label>]`) as a deliberate fork change, not a sync fix.
+- Self-hosted Mac runners need an `/Applications/Xcode_<major>.app` path to satisfy the
+  workflow's `ls -d /Applications/Xcode_*.app` check; the App Store's `Xcode.app` does not
+  match the glob (a symlink named for the version works).
+- The iOS build step pipes xcodebuild through `| tail -n 200`, so the log stays silent for
+  the whole compile (30-60 minutes cold) and then prints. A silent log is not a stuck job:
+  do not cancel it manually; wait for completion or the 90-minute job timeout. Cancelled
+  builds restart from scratch.
+
+## 7. Close out
 
 Run the PR test suite (excludes the Postgres journeys) and `pnpm checks` locally, push the branch,
 open a PR on the fork, and wait for the `Tests (fork PR gate)` workflow to go green before merging.
