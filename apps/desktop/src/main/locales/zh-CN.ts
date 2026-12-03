@@ -14,7 +14,7 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Hide Others": "隐藏其他",
   "Show All": "全部显示",
   "Quick Ask": "快速提问",
-  "Open Rakazo": "打开 Rakazo",
+  "Open Rakazo": "打开 BotONE",
   "1 unread chat": "1 个未读聊天",
   "{count} unread chats": "{count} 个未读聊天",
   "Quit {name}": "退出 {name}",

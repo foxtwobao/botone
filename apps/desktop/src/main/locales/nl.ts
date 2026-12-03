@@ -14,7 +14,7 @@ export const NL_MESSAGES: Record<string, string> = {
   "Hide Others": "Verberg andere",
   "Show All": "Toon alles",
   "Quick Ask": "Snel iets vragen",
-  "Open Rakazo": "Rakazo openen",
+  "Open Rakazo": "BotONE openen",
   "1 unread chat": "1 ongelezen chat",
   "{count} unread chats": "{count} ongelezen chats",
   "Quit {name}": "Stop {name}",

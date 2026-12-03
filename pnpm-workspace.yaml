@@ -125,6 +125,9 @@ auditConfig:
     - GHSA-qv2w-fc3h-pm27
     - GHSA-rgjp-p5j7-w36x
     - GHSA-wpwg-r92p-fjjh
+    # Fork-only: advisory published after upstream's list at merge time; same 7.x
+    # reasoning as above. Drop when upstream ignores it too.
+    - GHSA-xm6h-2993-3ch9
 
 patchedDependencies:
   "@better-auth/expo@1.7.28": patches/@better-auth__expo@1.7.28.patch

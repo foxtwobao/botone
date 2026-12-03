@@ -129,7 +129,7 @@ export function registerDesktopTrayQuickAsk(reopen: (focusComposer: boolean) => 
           tray?.destroy();
           tray = undefined;
         });
-        tray.setToolTip("Rakazo");
+        tray.setToolTip(app.name);
         if (isMac) updateUnreadTitle();
         refreshMenu();
       })(),

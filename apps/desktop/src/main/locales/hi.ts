@@ -14,7 +14,7 @@ export const HI_MESSAGES: Record<string, string> = {
   "Hide Others": "अन्य छिपाएँ",
   "Show All": "सभी दिखाएँ",
   "Quick Ask": "झटपट पूछें",
-  "Open Rakazo": "Rakazo खोलें",
+  "Open Rakazo": "BotONE खोलें",
   "1 unread chat": "1 अपठित चैट",
   "{count} unread chats": "{count} अपठित चैट",
   "Quit {name}": "{name} बंद करें",

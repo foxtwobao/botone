@@ -14,7 +14,7 @@ export const KO_MESSAGES: Record<string, string> = {
   "Hide Others": "기타 가리기",
   "Show All": "모두 보기",
   "Quick Ask": "빠른 질문",
-  "Open Rakazo": "Rakazo 열기",
+  "Open Rakazo": "BotONE 열기",
   "1 unread chat": "읽지 않은 채팅 1개",
   "{count} unread chats": "읽지 않은 채팅 {count}개",
   "Quit {name}": "{name} 종료",

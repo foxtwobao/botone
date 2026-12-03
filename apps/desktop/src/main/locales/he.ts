@@ -14,7 +14,7 @@ export const HE_MESSAGES: Record<string, string> = {
   "Hide Others": "הסתרת אחרים",
   "Show All": "הצגת הכל",
   "Quick Ask": "שאלה מהירה",
-  "Open Rakazo": "פתיחת Rakazo",
+  "Open Rakazo": "פתיחת BotONE",
   "1 unread chat": "צ׳אט אחד שלא נקרא",
   "{count} unread chats": "{count} צ׳אטים שלא נקראו",
   "Quit {name}": "יציאה מ-{name}",

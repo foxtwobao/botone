@@ -14,7 +14,7 @@ export const TH_MESSAGES: Record<string, string> = {
   "Hide Others": "ซ่อนอื่น ๆ",
   "Show All": "แสดงทั้งหมด",
   "Quick Ask": "ถามด่วน",
-  "Open Rakazo": "เปิด Rakazo",
+  "Open Rakazo": "เปิด BotONE",
   "1 unread chat": "แชทที่ยังไม่ได้อ่าน 1 รายการ",
   "{count} unread chats": "แชทที่ยังไม่ได้อ่าน {count} รายการ",
   "Quit {name}": "ออกจาก {name}",

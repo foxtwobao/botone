@@ -14,7 +14,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "Hide Others": "ほかを非表示",
   "Show All": "すべてを表示",
   "Quick Ask": "すぐに質問",
-  "Open Rakazo": "Rakazoを開く",
+  "Open Rakazo": "BotONEを開く",
   "1 unread chat": "未読のチャットが1件",
   "{count} unread chats": "未読のチャットが{count}件",
   "Quit {name}": "{name}を終了",

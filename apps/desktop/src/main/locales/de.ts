@@ -14,7 +14,7 @@ export const DE_MESSAGES: Record<string, string> = {
   "Hide Others": "Andere ausblenden",
   "Show All": "Alle einblenden",
   "Quick Ask": "Schnell fragen",
-  "Open Rakazo": "Rakazo öffnen",
+  "Open Rakazo": "BotONE öffnen",
   "1 unread chat": "1 ungelesener Chat",
   "{count} unread chats": "{count} ungelesene Chats",
   "Quit {name}": "{name} beenden",
