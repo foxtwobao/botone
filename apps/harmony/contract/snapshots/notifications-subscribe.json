@@ -17,6 +17,7 @@
         "nativeCalendar",
         "preferences",
         "integrations",
+        "vault",
         "organizations",
         "heartbeat"
       ],

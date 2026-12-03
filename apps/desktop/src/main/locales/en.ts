@@ -7,6 +7,7 @@ export const EN_MESSAGES = {
   "Downloading Rakazo…": "Downloading BotONE…",
   "Move Rakazo to Applications to install updates.":
     "Move BotONE to Applications to install updates.",
+  "Open Rakazo": "Open BotONE",
   "Quit Rakazo": "Quit BotONE",
   Rakazo: "BotONE",
   "Rakazo Cloud": "BotONE Cloud",

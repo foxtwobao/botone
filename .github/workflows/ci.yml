@@ -53,6 +53,27 @@ jobs:
     with:
       runner: ubuntu-latest
 
+  windows-renderer:
+    name: Desktop renderer (Windows)
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.web != 'false' }}
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          filter: "@rakazo/web..."
+      - run: pnpm db:generate
+        env:
+          DATABASE_URL: postgres://rakazo:rakazo@127.0.0.1:5433/rakazo
+      - run: pnpm --filter @rakazo/web build
+        env:
+          RAKAZO_ALLOW_DEV_SECRETS: "1"
+          RAKAZO_DESKTOP_RELEASE: "1"
+
   # Desktop + its workspace deps only. A full-workspace install on Windows also links supervisor
   # (dockerode → cpu-features) and spends about a minute on a node-gyp rebuild that fails without
   # Visual Studio and is unused by these tests. Electron's binary is cached separately from the
@@ -64,13 +85,16 @@ jobs:
     # fork CI：macos-15 托管池经常排队，这个槽位交给本机自建 Mac（标签 self-hosted/macOS/ARM64），
     # 其余两个矩阵项保持托管。runs_on 用 JSON 字符串 + fromJSON，与 botone-release-macos.yml 同一套路。
     runs-on: ${{ fromJSON(matrix.runs_on) }}
-    timeout-minutes: 15
+    # fork CI：自建 Mac 首次跑没有 node_modules/store 缓存，冷装依赖超过托管档的 15 分钟；
+    # 托管槽位维持 15，只有 macos-15 自建槽位放宽到 60。
+    timeout-minutes: ${{ matrix.timeout || 15 }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-15
             runs_on: '["self-hosted", "macOS", "ARM64"]'
+            timeout: 60
           - os: macos-15-intel
             runs_on: '["macos-15-intel"]'
           - os: windows-latest

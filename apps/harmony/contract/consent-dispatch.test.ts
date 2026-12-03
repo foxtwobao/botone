@@ -341,7 +341,8 @@ describe("harmony consent dispatch fixture", () => {
         expect(dispatched, scenario.name).toHaveLength(0);
       }
       for (const call of scenario.expected.transport) {
-        if (call.path !== gated) {
+        // A call without a body (an unregister push) dispatches nothing, so nothing to check.
+        if (call.path !== gated && call.body !== undefined) {
           expect(JSON.stringify(call.body), scenario.name).not.toContain("private content");
         }
       }

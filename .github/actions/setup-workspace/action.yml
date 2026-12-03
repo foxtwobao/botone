@@ -40,6 +40,21 @@ runs:
         path: ~/setup-pnpm
         key: pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.pnpm }}
 
+    # Fork CI: several self-hosted runners can share one macOS user, so PNPM_HOME and pnpm's
+    # content-addressable store need per-runner paths or two concurrent jobs corrupt the shared
+    # store (ENOTEMPTY rmdir, "Failed to write cafs"). Linux keeps the upstream paths because the
+    # cacheable flow below hardcodes ~/setup-pnpm.
+    - name: Per-runner pnpm paths
+      if: runner.os != 'Linux'
+      shell: bash
+      run: |
+        # A stale default home (left by pre-isolation runs killed mid-install) makes
+        # pnpm/action-setup fail on rmdir; it is action-setup's own managed dir, so
+        # removing it only forces a fresh pnpm download.
+        rm -rf "$HOME/setup-pnpm"
+        echo "PNPM_HOME=$HOME/setup-pnpm-$RUNNER_NAME/node_modules/.bin" >> "$GITHUB_ENV"
+        echo "NPM_CONFIG_STORE_DIR=$HOME/.pnpm-stores/$RUNNER_NAME" >> "$GITHUB_ENV"
+
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       if: steps.pnpm-cache.outputs.cache-hit != 'true'
 

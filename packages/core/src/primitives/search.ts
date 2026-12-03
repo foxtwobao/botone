@@ -1,5 +1,16 @@
 import type { SearchHit } from "@rakazo/contracts";
-import { textBoundary, truncatePlainText } from "../messages/markdown-plain.js";
+import { SEARCH_QUERY_MAX_LENGTH } from "@rakazo/contracts";
+import {
+  plainTextFromMarkdown,
+  textBoundary,
+  truncatePlainText,
+} from "../messages/markdown-plain.js";
+import { sliceWellFormed } from "./slice-well-formed.js";
+
+/** The exact query the server receives after trimming and safely cutting the raw input. */
+export function normalizeSpaceSearchQuery(query: string): string {
+  return sliceWellFormed(query.trim(), SEARCH_QUERY_MAX_LENGTH);
+}
 
 // A bare link never contains CJK or typographic punctuation, or the quotes and guillemets that wrap
 // one. Ideographs, kana and hangul stay in the link: Wikipedia paths use them. A right single quote
@@ -163,4 +174,50 @@ export function dedupeSearchHits(hits: readonly SearchHit[]): SearchHit[] {
     unique.push(hit);
   }
   return unique;
+}
+
+// data:[<mediatype>][;base64],<data>. The comma is required, so `data:image/png`
+// stays text; an omitted mediatype (`data:,hello`, `data:;base64,...`) still matches.
+const DATA_URI = /(?<![\w])data:[^)\s,]*,[^\s)]*/gi;
+
+// A truncated markdown image with a data: URI (a snippet cut off mid-URI). Kept as a
+// string scan, not one regex: combining `!\[[^\]]*]\(` with `\s*data:[^)]*$` went
+// quadratic on crafted snippets like `![a![a...` (CodeQL: polynomial regex).
+const DATA_IMAGE_TAIL = /^\s*data:[^)]*$/;
+
+/** One plain line for a search row: no markdown syntax, no data: URI text. */
+export function searchHitPreview(snippet: string): string {
+  let cleaned = snippet;
+  let from = 0;
+  for (;;) {
+    const bang = cleaned.indexOf("![", from);
+    if (bang < 0) break;
+    const bracket = cleaned.indexOf("]", bang + 2);
+    if (bracket < 0) break;
+    // The regex this replaces paired `![` only with the first `]`, so every open
+    // before that bracket pairs with it too and fails the same way: skip past it.
+    if (cleaned[bracket + 1] !== "(") {
+      from = bracket + 1;
+      continue;
+    }
+    const rest = cleaned.slice(bracket + 2);
+    if (!DATA_IMAGE_TAIL.test(rest)) {
+      from = bracket + 1;
+      continue;
+    }
+    cleaned = cleaned.slice(0, bang) + " ";
+    break;
+  }
+  return plainTextFromMarkdown(cleaned.replace(DATA_URI, " "));
+}
+
+/** The snippet, after the chat it came from unless the row title already names that chat. */
+export function searchHitRowPreview(
+  hit: Pick<SearchHit, "title" | "groupName" | "botName" | "snippet">,
+): string {
+  const context = hit.groupName ?? hit.botName ?? "";
+  const preview = searchHitPreview(hit.snippet);
+  if (!context || context === hit.title) return preview;
+  if (!preview) return context;
+  return `${context}: ${preview}`;
 }
