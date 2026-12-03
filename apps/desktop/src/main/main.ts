@@ -47,7 +47,7 @@ import {
 import {
   clearSetup,
   hasSavedSetup,
-  readSetup,
+  readSavedSetup,
   readUiLocale,
   writeSetup,
   writeUiLocale,
@@ -60,7 +60,6 @@ import {
   showSetupWindow,
 } from "./setup/setup-window.js";
 import { createFixedServerStartup, probeServer } from "./setup/startup-connection.js";
-import { createBadgeHandler } from "./system/badge.js";
 import { createClipboardHandler } from "./system/clipboard.js";
 import {
   desktopReportsErrors,
@@ -69,6 +68,7 @@ import {
 } from "./system/monitoring.js";
 import { activateDesktopMonitoring } from "./system/monitoring-session.js";
 import { createSystemSpeech } from "./system/system-speech.js";
+import { focusDesktopComposer, registerDesktopTrayQuickAsk } from "./system/tray-quick-ask.js";
 import {
   confirmRemoteComputerAccess,
   createComputerAccessHandler,
@@ -433,7 +433,7 @@ function abandonPendingAppSwitch(
 /** Best-effort restore of setup.json after a failed save that already wrote disk. */
 async function rollbackSetupFile(userDataDir: string, previousSetup: DesktopSetup | null) {
   try {
-    if (previousSetup !== null) await writeSetup(userDataDir, previousSetup);
+    if (previousSetup !== null) await writeSetup(userDataDir, previousSetup, desktop.savedServers);
     else await clearSetup(userDataDir);
   } catch {
     // Disk rollback is best-effort; callers already restored in-memory state when possible.
@@ -476,7 +476,8 @@ async function openInitialServer(url: string) {
   commitPendingAppSwitch();
   destroySetupWindow();
 }
-function reopenAppWindow() {
+function reopenAppWindow(focusComposer = false) {
+  if (isSetupSaveInProgress()) return;
   if (fixedServerUrl !== null && (desktop.currentTargetUrl ?? fixedServerUrl) === fixedServerUrl) {
     void fixedStartup.open(fixedServerUrl).then(() => deepLinks?.applyPending());
     return;
@@ -485,10 +486,12 @@ function reopenAppWindow() {
     showSetupWindow(desktop.setupError);
     return;
   }
+  const joining = appOpener.busy();
   void appOpener.open(desktop.currentTargetUrl).then((opened) => {
-    if (!opened) return;
-    commitPendingAppSwitch();
+    if (!opened || desktop.quitting) return;
+    if (!joining) commitPendingAppSwitch();
     deepLinks?.applyPending();
+    if (focusComposer) focusDesktopComposer(desktop.mainWindow);
   });
 }
 // A second launch on Linux/Windows would rerun host-computer setup, overwrite
@@ -638,7 +641,8 @@ app.whenReady().then(async () => {
         ...events,
       }),
   });
-  desktop.currentSetup = await readSetup(userDataDir);
+  ({ setup: desktop.currentSetup, servers: desktop.savedServers } =
+    await readSavedSetup(userDataDir));
   const target = resolvePackagedStartupTarget(app.getAppPath(), {
     envUrl: process.env.RAKAZO_WEB_URL,
     saved: desktop.currentSetup,
@@ -825,10 +829,7 @@ app.whenReady().then(async () => {
     "desktop.locale.set",
     createLocaleHandler((locale) => writeUiLocale(userDataDir, locale), installApplicationMenu),
   );
-  handleIpc(
-    "desktop.badge.set",
-    createBadgeHandler((count) => app.setBadgeCount(count)),
-  );
+  const startTray = registerDesktopTrayQuickAsk(reopenAppWindow);
   if (process.platform === "darwin") {
     // Installed builds ship the helper as an extra resource; `pnpm build` compiles it for development.
     const helper = app.isPackaged
@@ -918,6 +919,7 @@ app.whenReady().then(async () => {
     await openInitialServer(target.url);
   }
   deepLinks?.finishStartup();
+  startTray();
 });
 app.on("window-all-closed", () => {
   // A hidden session probe (defaultSessionHasOriginData) can be the only window

@@ -1,6 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import {
   changeUserTimezone,
+  createReleaseFreshness,
+  credentialProviderOriginsFor,
   effectiveModelRole,
   hasHostedModelCredits,
   isAutoReviewCheckerConfigured,
@@ -52,6 +54,7 @@ import {
   saveApprovalRule,
   saveAutoReviewPreference,
   selectVoicePreference,
+  vaultChangesScope,
   voicePreferenceTarget,
   withTransactionRetry,
 } from "@rakazo/db";
@@ -93,10 +96,15 @@ const defaultAutoReviewPreference = { enabled: true, skipApprovals: false };
 
 export function accountRoutes(ctx: RouterContext) {
   const { deps, os, authed } = ctx;
+  const releaseFreshness = createReleaseFreshness({ revision: deps.env?.gitSha });
   const preferencesChanged = (userId: string) =>
     deps.events.publishSpaceChange?.(accountPreferencesChangesScope(userId), "preferences");
 
   return {
+    releaseFreshness: authed.releaseFreshness.handler(async ({ context }) => {
+      await requireAdmin(deps, context.actor.userId);
+      return releaseFreshness();
+    }),
     aiConsent: {
       status: authed.aiConsent.status.handler(({ context, input }) =>
         aiConsentStatus(deps, context.actor, input),
@@ -469,7 +477,8 @@ export function accountRoutes(ctx: RouterContext) {
             | "nativeCalendar"
             | "pages"
             | "deploymentModel"
-            | "preferences",
+            | "preferences"
+            | "vault",
         ): AsyncGenerator<{ spaceChange: SpaceChangeKind }> {
           if (!followSpaceChanges) return;
           let scope = spaceId;
@@ -485,6 +494,8 @@ export function accountRoutes(ctx: RouterContext) {
             scope = deploymentModelChangesScope;
           } else if (special === "preferences") {
             scope = accountPreferencesChangesScope(userId);
+          } else if (special === "vault") {
+            scope = vaultChangesScope(userId);
           }
           // The app re-reads what these cover only on signals, so a failure ends the stream and
           // the app reconnects and re-reads. Alerts keep flowing for a while first, so a lasting
@@ -498,7 +509,8 @@ export function accountRoutes(ctx: RouterContext) {
                     spaceChange !== "nativeCalendar" &&
                     spaceChange !== "pages" &&
                     spaceChange !== "deploymentModel" &&
-                    spaceChange !== "preferences"
+                    spaceChange !== "preferences" &&
+                    spaceChange !== "vault"
               )
                 yield { spaceChange };
             }
@@ -529,6 +541,8 @@ export function accountRoutes(ctx: RouterContext) {
             spaceChanges(signal, "pages"),
             spaceChanges(signal, "deploymentModel"),
             spaceChanges(signal, "preferences"),
+            // Only provider logins change the vault behind the person's back.
+            ...(credentialProviderOriginsFor(userId).length ? [spaceChanges(signal, "vault")] : []),
             organizationChanges(signal),
           ),
         );
@@ -620,7 +634,10 @@ export function accountRoutes(ctx: RouterContext) {
         if (context.sessionId) {
           // Only the calling session's registration: another device of this account,
           // which registered from its own session, keeps its notifications.
-          await deps.pushTokens.endSession(context.actor.userId, context.sessionId);
+          await Promise.all([
+            deps.pushTokens.endSession(context.actor.userId, context.sessionId),
+            deps.workActivities?.endSession(context.actor.userId, context.sessionId),
+          ]);
           return { ok: true as const };
         }
         await deps.pushTokens.remove(context.actor.userId);

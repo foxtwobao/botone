@@ -285,6 +285,17 @@ vi.mock("../notifications/live-notifications", () => ({
   hasLiveUpdateSettings: vi.fn(() => false),
   openPromotedNotificationSettings: vi.fn(async () => undefined),
 }));
+const preferenceListeners = vi.hoisted(() => new Set<() => unknown>());
+vi.mock("../api/roster-signals", () => ({
+  useSpaceChanges: (kind: string, onChange: () => unknown, enabled: boolean) => {
+    useEffect(() => {
+      if (kind !== "preferences" || !enabled) return;
+      preferenceListeners.add(onChange);
+      return () => void preferenceListeners.delete(onChange);
+    }, [kind, onChange, enabled]);
+  },
+}));
+}));
 vi.mock("expo-router", () => ({
   useIsFocused: () => focus.on,
   useRouter: () => settingsRouter,
@@ -1120,6 +1131,22 @@ it("paints a revisit from cache without a spinner and refreshes behind it", asyn
     expect(container.textContent).toContain("Renamed fixture");
   } finally {
     saved.held = null;
+    saved.label = "Fixture";
+  }
+});
+
+it("reads the connections again when the server says one landed while the list is open", async () => {
+  await remount(async () => {
+    await act(async () => root.render(createElement(Models)));
+  });
+  expect(container.textContent).toContain("Fixture");
+  saved.label = "Signed in elsewhere";
+  try {
+    await act(async () => {
+      for (const listener of preferenceListeners) await listener();
+    });
+    expect(container.textContent).toContain("Signed in elsewhere");
+  } finally {
     saved.label = "Fixture";
   }
 });

@@ -16,6 +16,13 @@ export {
   withModelRoles,
 } from "../../../packages/adapters/src/models/model-roles.test-support.js";
 
+/** Mocked clients without a Space table read every Space as not paused. */
+function withUnpausedSpaces(prisma: RouterDeps["prisma"]) {
+  const client = prisma as unknown as { space?: { findUnique?: unknown } } | null;
+  if (!client || typeof client !== "object" || client.space?.findUnique) return;
+  client.space = { ...client.space, findUnique: async () => null };
+}
+
 const withRoleDeps = (deps: RouterDeps) => {
   withModelRoles(deps.prisma);
   // The execution answer path queries native interactions; the initialized sandbox prepares runs.
@@ -23,6 +30,7 @@ const withRoleDeps = (deps: RouterDeps) => {
     nativeInteraction: { findFirst: vi.fn(async () => null) },
   });
   if (deps.sandbox) deps.sandbox.prepare ??= vi.fn(async () => undefined);
+  withUnpausedSpaces(deps.prisma);
   return deps;
 };
 export const createRouter = (deps: RouterDeps) => createRouterWith(withRoleDeps(deps));

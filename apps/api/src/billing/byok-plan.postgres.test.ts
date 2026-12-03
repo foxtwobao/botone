@@ -342,7 +342,22 @@ dbTests("own-key plan", () => {
       },
     });
     expect(await planComputerSize(prisma, computer.id)).toBe("standard");
-    await prisma.computer.update({ where: { id: computer.id }, data: { size: "large" } });
+    const sized = createBillingService({
+      prisma,
+      provider,
+      sandbox: { describe: () => ({ id: "boat" }) } as SandboxProvider,
+      webOrigin: "https://example.test",
+    });
+    await expect(sized.computerSizeSetting(actor, "space")).resolves.toEqual({
+      savedSize: null,
+      size: null,
+      available: ["standard", "large"],
+      canManage: true,
+    });
+    await expect(sized.saveComputerSizeSetting(actor, "space", "xlarge")).rejects.toMatchObject({
+      message: "Your plan does not include this computer size",
+    });
+    await sized.saveComputerSizeSetting(actor, "space", "large");
     expect(await planComputerSize(prisma, computer.id)).toBe("large");
 
     await expect(service.changeTier(actor, "pro")).rejects.toMatchObject({ code: "CONFLICT" });
@@ -353,7 +368,7 @@ dbTests("own-key plan", () => {
       byokInterval: "year",
     });
     expect(await planComputerSize(prisma, computer.id)).toBe("large");
-    await prisma.computer.update({ where: { id: computer.id }, data: { size: "xlarge" } });
+    await sized.saveComputerSizeSetting(actor, "space", "xlarge");
     expect(await planComputerSize(prisma, computer.id)).toBe("xlarge");
     await service.changeTier(actor, "ultra");
     await expect(service.status(actor)).resolves.toMatchObject({
@@ -368,15 +383,20 @@ dbTests("own-key plan", () => {
     });
     // Above the new plan's limit, the computer runs at the largest size the plan allows.
     expect(await planComputerSize(prisma, computer.id)).toBe("large");
+    await expect(sized.computerSizeSetting(actor, "space")).resolves.toMatchObject({
+      size: "large",
+      savedSize: "xlarge",
+    });
 
     await service.changeTier(actor, "max");
     expect(await planComputerSize(prisma, computer.id)).toBe("xlarge");
 
     // Choosing the size a smaller plan held it at keeps it there once the plan grows again.
     await service.changeTier(actor, "pro");
-    await prisma.computer.update({ where: { id: computer.id }, data: { size: "large" } });
+    await sized.saveComputerSizeSetting(actor, "space", "large");
     await service.changeTier(actor, "max");
     expect(await planComputerSize(prisma, computer.id)).toBe("large");
+    await sized.saveComputerSizeSetting(actor, "space", null);
 
     provider.subscriptions.at(-1)!.cancelAtPeriodEnd = true;
     await expect(service.changeTier(actor, "pro")).rejects.toMatchObject({ code: "CONFLICT" });
