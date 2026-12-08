@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const filePath = z.string().min(1).max(4096);
-export const hostComputerInputs = {
+const hostComputerInputs = {
   computer_execute: z
     .object({ argv: z.array(z.string().max(16384)).min(1).max(128), cwd: filePath.optional() })
     .strict(),

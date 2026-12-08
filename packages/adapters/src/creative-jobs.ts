@@ -70,7 +70,7 @@ export interface CreativeJobsDeps {
   events: ThreadEvents;
   maxUploadSizeBytes?: number;
 }
-export interface CreativeAccess {
+interface CreativeAccess {
   provider: CreativeProvider;
   authorizationBlock(): MessageBlock;
   /** Recheck the original initiator, membership, exact connection and binding for every remote read. */

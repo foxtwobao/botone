@@ -55,6 +55,7 @@ const adapters = {
 /** Shared API/worker entry point; app-specific lifecycle and credentials stay in adapters. */
 export async function loadConfiguredApps(
   services: ApplicationServices | Pick<ApplicationServices, "env">,
+  loadAdapters: typeof adapters = adapters,
 ) {
   const host = "credentials" in services && services.credentials ? services : undefined;
   let config: Record<string, unknown>;
@@ -84,7 +85,7 @@ export async function loadConfiguredApps(
       });
       continue;
     }
-    const adapter = await adapters[id as keyof typeof adapters]();
+    const adapter = await loadAdapters[id as keyof typeof adapters]();
     try {
       apps.push(adapter.createApplication(options, host));
     } catch {

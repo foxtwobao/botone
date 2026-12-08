@@ -3,6 +3,7 @@ import { Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useParams } from "react-router-dom";
 import { AdminBotListingForm } from "../components/bot-marketplace/admin-bot-listing-form";
+import { Notice } from "../components/Notice";
 import { PageLoading } from "../components/PageLoading";
 import { WindowChrome } from "../components/WindowChrome";
 import { useSpaceQueries } from "../lib/query/query";
@@ -31,9 +32,9 @@ export function AdminBotListingPage() {
               <Spinner className="size-5 text-muted-foreground" />
             </div>
           ) : (
-            <p role="alert" className="text-body text-destructive">
+            <Notice tone="error">
               <Trans>That listing no longer exists.</Trans>
-            </p>
+            </Notice>
           )}
         </div>
       </main>

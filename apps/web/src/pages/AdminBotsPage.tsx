@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { buttonVariants } from "@rakazo/ui-web";
+import { buttonVariants, SectionHeading } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
@@ -24,9 +24,9 @@ export function AdminBotsPage() {
         >
           <ChevronLeft />
         </Link>
-        <h1 className="flex-1 font-medium">
+        <SectionHeading as="h1" variant="heading" className="flex-1">
           <Trans>Bot market</Trans>
-        </h1>
+        </SectionHeading>
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-4 py-6">

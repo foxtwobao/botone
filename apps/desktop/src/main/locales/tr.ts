@@ -15,6 +15,8 @@ export const TR_MESSAGES: Record<string, string> = {
   "Show All": "Tümünü Göster",
   "Quick Ask": "Hızlı soru",
   "Open Rakazo": "BotONE’yu aç",
+  "Recent Bots": "Son Botlar",
+  "{name}, unread": "{name}, okunmadı",
   "1 unread chat": "Okunmamış 1 sohbet",
   "{count} unread chats": "Okunmamış {count} sohbet",
   "Quit {name}": "{name} Uygulamasından Çık",

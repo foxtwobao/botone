@@ -27,7 +27,7 @@ import { attachWorkspaceFileToThread } from "./../storage/thread-artifacts.js";
 import type { HostExecutionDeps } from "./host-execution.js";
 import { authorizedHostExecution, HostExecutionError } from "./host-execution.js";
 
-export interface HostComputerDeps extends HostExecutionDeps {
+interface HostComputerDeps extends HostExecutionDeps {
   sandbox: SandboxProvider;
   home: AgentHomeStore;
   jobs: JobPublisher;
@@ -127,7 +127,7 @@ export async function executeHostComputerTool(
     )
       throw new HostExecutionError("CONFLICT");
     await deps.prisma.externalEffect.update({
-      where: { id: effect.id },
+      where: { id: effect.id, status: "intended" },
       data: { status: "dispatched" },
     });
     const mode = parseComputerMode(computer.scope);
@@ -235,7 +235,7 @@ export async function executeHostComputerTool(
       };
     const text = JSON.stringify(result);
     await deps.prisma.externalEffect.update({
-      where: { id: effect.id },
+      where: { id: effect.id, status: "dispatched" },
       data: { status: "completed", result: { text } },
     });
     return { result: text };
@@ -244,7 +244,7 @@ export async function executeHostComputerTool(
       error: "The operation did not finish reliably. Inspect the computer before retrying.",
     });
     await deps.prisma.externalEffect.update({
-      where: { id: effect.id },
+      where: { id: effect.id, status: "dispatched" },
       data: { status: "uncertain", result: { text } },
     });
     return { result: text };

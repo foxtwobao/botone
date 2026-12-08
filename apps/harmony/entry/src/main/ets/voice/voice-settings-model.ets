@@ -40,6 +40,10 @@ export interface VoiceConnectionForm {
   linked: boolean;
   /** The key form can be sent. */
   canConnect: boolean;
+  /** The connection names the user's own server, so the form asks for its address. */
+  serverEndpoint: boolean;
+  /** The key length the form requires, 0 when no key is needed. */
+  minKeyLength: number;
   /**
    * The account's model connections to the connection, less the one already serving voice.
    * shortcut: the page renders neither them nor the sign-in yet, until the Models work (M11)
@@ -61,9 +65,11 @@ export function voiceConnectionForm(input: VoiceConnectionInput): VoiceConnectio
   const entry = input.entry;
   const credential = input.credential;
   const typedKey = input.apiKey.trim();
+  const serverEndpoint = entry?.serverEndpoint === true || (credential?.endpoint ?? '') !== '';
+  const minKeyLength = entry?.keyless === true || serverEndpoint ? 0 : 8;
   let canConnect = entry !== undefined && entry.keyless === true;
   if (!canConnect) {
-    canConnect = entry?.id === SELF_HOSTED_PROTOCOL ? input.baseUrl.trim().length > 0 : typedKey.length >= 8;
+    canConnect = serverEndpoint ? input.baseUrl.trim().length > 0 : typedKey.length >= minKeyLength;
   }
   const choices = entry?.modelConnections ?? [];
   const bound = credential?.modelCredentialId;
@@ -80,7 +86,8 @@ export function voiceConnectionForm(input: VoiceConnectionInput): VoiceConnectio
     modelConnections = [];
   }
   const form: VoiceConnectionForm = {
-    linked: linked, canConnect: canConnect, modelConnections: modelConnections,
+    linked: linked, canConnect: canConnect, serverEndpoint: serverEndpoint,
+    minKeyLength: minKeyLength, modelConnections: modelConnections,
   };
   const modelSignIn = entry?.modelSignIn;
   if (choices.length === 0 && modelSignIn !== undefined) {

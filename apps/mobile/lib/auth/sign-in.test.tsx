@@ -170,6 +170,13 @@ vi.mock("./api-auth", () => ({
   signInWithCode: vi.fn(),
   signUp: vi.fn(),
 }));
+vi.mock("../api/api-server", () => ({ switchAccount: vi.fn() }));
+vi.mock("../api/server-headers", () => ({ serverHeaders: () => ({}) }));
+const noParkedAccounts: never[] = [];
+vi.mock("../api/server-sessions", () => ({
+  parkedAccounts: () => noParkedAccounts,
+  subscribeParkedAccounts: () => () => undefined,
+}));
 vi.mock("../composer/incoming-share", () => ({ hasIncomingShare: () => route.waiting }));
 const accountConfig = vi.hoisted(() => vi.fn());
 vi.mock("../model-account-client", () => ({

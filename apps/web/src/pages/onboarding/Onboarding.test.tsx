@@ -2,7 +2,6 @@
 
 import { deferred } from "@rakazo/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -14,11 +13,18 @@ const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: Infinity } },
 });
 let account = deferred<unknown>();
+const billing = vi.hoisted(() => ({ showPlans: vi.fn() }));
+
+vi.mock("../../components/billing/SubscriptionGate", () => ({ useBilling: () => billing }));
 
 vi.mock("../../lib/query/rpc", () => ({
   selectedSpaceId: () => null,
   rpc: {
     onboarding: { firstBot: vi.fn() },
+    billing: {
+      selectFunding: vi.fn(async () => ({ ok: true })),
+      status: vi.fn(async () => ({ funding: null })),
+    },
     me: vi.fn(() => {
       account = deferred();
       return account.promise;
@@ -39,15 +45,6 @@ vi.mock("../../lib/query/rpc", () => ({
     },
   },
 }));
-vi.mock("@lingui/react/macro", () => {
-  const t = (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values);
-  return {
-    useLingui: () => ({ t }),
-    Trans: ({ children }: { children?: ReactNode }) => children,
-    Plural: ({ one, other, value }: { one: string; other: string; value: number }) =>
-      value === 1 ? one : other,
-  };
-});
 
 import { rpc } from "../../lib/query/rpc";
 import { OnboardingPage } from "./Onboarding";
@@ -183,6 +180,40 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
   ]);
   await act(async () => document.querySelector<HTMLElement>("[cmdk-item]")!.click());
   expect(document.querySelector('[aria-label="Models from server"]')?.textContent).toBe("found-10");
+});
+
+it("offers the plans when Rakazo credits are chosen with no credits on the account", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  const root = mountRoot();
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/onboarding"]}>
+          <Routes>
+            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  );
+  await act(async () =>
+    account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: true }),
+  );
+  await act(async () => document.querySelector<HTMLElement>('[aria-label="Provider"]')!.click());
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((option) => option.textContent === "Rakazo credits")!
+      .click(),
+  );
+  await act(async () =>
+    [...document.querySelectorAll("button")]
+      .find((button) => button.textContent === "Continue")!
+      .click(),
+  );
+  expect(rpc.billing.selectFunding).toHaveBeenCalledWith({ funding: "credits", surface: "web" });
+  expect(billing.showPlans).toHaveBeenCalledOnce();
+  expect(assign).not.toHaveBeenCalled();
 });
 
 it.each([

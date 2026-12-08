@@ -79,12 +79,15 @@ status.write('clean\n'); status.flush(); status.close()
 sys.exit(code if code is not None and code >= 0 else 0)
 `;
 
-export async function hostProcessOwnershipAvailable(platform: NodeJS.Platform = process.platform) {
+export async function hostProcessOwnershipAvailable(
+  platform: NodeJS.Platform = process.platform,
+  probe: typeof execFile = execFile,
+) {
   if (platform === "win32") return true;
   if (platform === "darwin") return macosHostOwnershipAvailable();
   if (platform !== "linux") return false;
   return new Promise<boolean>((resolve) => {
-    execFile(
+    probe(
       "/usr/bin/python3",
       ["-I", "-u", "-c", program, "probe"],
       { env: {}, timeout: 3000, maxBuffer: 1024 },

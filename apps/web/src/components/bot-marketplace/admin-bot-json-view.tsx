@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import type { MarketplaceBot } from "@rakazo/contracts";
-import { Button, FieldError, FieldGroup, Textarea, writeClipboard } from "@rakazo/ui-web";
+import { Button, FieldGroup, Textarea, writeClipboard } from "@rakazo/ui-web";
 import { useState } from "react";
+import { Notice } from "../Notice";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
 import type { JsonImportIssue } from "./admin-bot-json";
 import { listingJson } from "./admin-bot-json";
@@ -54,16 +55,16 @@ export function AdminBotJsonView({
           onChange={(event) => onDraftChange(event.target.value)}
         />
         {issues?.length ? (
-          <div role="alert" className="space-y-1 text-body-sm text-destructive">
+          <Notice tone="error" className="space-y-1">
             {issues.map((issue, index) => (
               // Issues can repeat a path (author.url and author.name both fail), so they are
               // listed in order rather than keyed by path.
-              <p key={index}>
+              <span key={index} className="block">
                 <span className="font-mono">{issue.field}</span>: {issue.message}
-              </p>
+              </span>
             ))}
-            <FieldError>{t`The listing was not changed.`}</FieldError>
-          </div>
+            <span className="block">{t`The listing was not changed.`}</span>
+          </Notice>
         ) : null}
       </FieldGroup>
       <div className="flex flex-wrap items-center justify-end gap-3">

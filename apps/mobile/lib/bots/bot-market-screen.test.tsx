@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { deferred, flush } from "@rakazo/core/test-async";
+import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
-import { act, useEffect } from "react";
+import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -9,9 +10,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   alert: vi.fn(),
-  focused: true,
-  router: { push: vi.fn() },
-  params: {} as Record<string, string | undefined>,
   addToSearchInbox: vi.fn(),
   openFromSettingsSheet: vi.fn(),
   searchInboxSession: vi.fn(() => "this session"),
@@ -103,13 +101,6 @@ vi.mock("../../components/settings/settings-group", () => ({
     </button>
   ),
 }));
-vi.mock("expo-router", () => ({
-  useFocusEffect: (effect: () => undefined | (() => void)) =>
-    useEffect(() => (mocks.focused ? effect() : undefined), [effect, mocks.focused]),
-  useLocalSearchParams: () => mocks.params,
-  useNavigation: () => ({ isFocused: () => mocks.focused }),
-  useRouter: () => mocks.router,
-}));
 
 import { queryClient } from "../query/query";
 import "../i18n/i18n";
@@ -142,8 +133,7 @@ let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   queryClient.clear();
-  mocks.focused = true;
-  mocks.params = {};
+  vi.mocked(useLocalSearchParams).mockReturnValue({});
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -218,7 +208,7 @@ it("lists the market by category and opens a listing's detail", async () => {
   await act(async () => {
     (container.querySelector("button") as HTMLElement)?.click();
   });
-  expect(mocks.router.push.mock.calls).toEqual([
+  expect(vi.mocked(router.push).mock.calls).toEqual([
     [{ pathname: "/market/detail", params: { slug: "standup-scribe" } }],
   ]);
 });
@@ -245,7 +235,7 @@ it("shows an empty market, and offers Retry for a catalogue read failure", async
 });
 
 it("installs the listing as shown, busy meanwhile, then opens its chat", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const install = hold("botMarketplace/install");
   await render(<BotMarketDetailScreen />);
   expect(action().textContent).toBe("Add bot");
@@ -259,14 +249,14 @@ it("installs the listing as shown, busy meanwhile, then opens its chat", async (
   await install.finish({ bot, created: true });
   expect(mocks.addToSearchInbox.mock.calls).toEqual([[{ kind: "bot", bot }, "this session"]]);
   expect(mocks.openFromSettingsSheet.mock.calls).toEqual([
-    [mocks.router, { pathname: "/thread", params: { botId: "bot-9", name: "Standup Scribe" } }],
+    [router, { pathname: "/thread", params: { botId: "bot-9", name: "Standup Scribe" } }],
   ]);
   expect(action().getAttribute("aria-busy")).toBe("false");
   expect(mocks.alert).not.toHaveBeenCalled();
 });
 
 it("opens the bot an earlier install made", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const get = hold("bots/get", () => ({ ...listingAnswer(), botId: "bot-9" }));
   await render(<BotMarketDetailScreen />);
   expect(action().textContent).toBe("Open");
@@ -277,12 +267,12 @@ it("opens the bot an earlier install made", async () => {
 
   await get.finish(bot);
   expect(mocks.openFromSettingsSheet.mock.calls).toEqual([
-    [mocks.router, { pathname: "/thread", params: { botId: "bot-9", name: "Standup Scribe" } }],
+    [router, { pathname: "/thread", params: { botId: "bot-9", name: "Standup Scribe" } }],
   ]);
 });
 
 it("asks to check a listing that changed since it was shown, and reads it again", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const install = hold("botMarketplace/install");
   await render(<BotMarketDetailScreen />);
   expect(mocks.rpc.mock.calls.filter(([proc]) => proc === "botMarketplace/get")).toHaveLength(1);
@@ -293,7 +283,7 @@ it("asks to check a listing that changed since it was shown, and reads it again"
 });
 
 it("says in an alert why a bot was not installed", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const install = hold("botMarketplace/install");
   await render(<BotMarketDetailScreen />);
   await act(async () => action().click());
@@ -305,7 +295,7 @@ it("says in an alert why a bot was not installed", async () => {
 });
 
 it("previews the instructions and skill body folded away before install", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   mocks.rpc.mockResolvedValue({
     listing: {
       ...listing,
@@ -339,7 +329,7 @@ it("previews the instructions and skill body folded away before install", async 
 });
 
 it("shows a listing app the catalog does not know as its slug", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const catalogItem = {
     connectorId: "test",
     slug: "example",
@@ -366,7 +356,7 @@ it("shows a listing app the catalog does not know as its slug", async () => {
 });
 
 it("keeps showing listing apps as slugs when the catalog read fails", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   mocks.rpc.mockImplementation((proc: string) =>
     proc === "connections/catalog"
       ? Promise.reject(new Error("Catalogue could not be reached"))
@@ -383,7 +373,7 @@ it("keeps showing listing apps as slugs when the catalog read fails", async () =
 });
 
 it("prefers the connected entry when the catalog lists one app twice", async () => {
-  mocks.params = { slug: "standup-scribe" };
+  vi.mocked(useLocalSearchParams).mockReturnValue({ slug: "standup-scribe" });
   const entry = (name: string, connected: boolean) => ({
     connectorId: "test",
     slug: "example",

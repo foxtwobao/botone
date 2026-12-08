@@ -9,6 +9,7 @@ import { useSave, useSpaceQueries } from "../lib/query/query";
 import { errorCode, errorText } from "../lib/query/user-error";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { HostExecutionTarget } from "./HostExecutionTarget";
+import { Notice } from "./Notice";
 import { useHostExecutionSettings } from "./use-host-execution-settings";
 
 type AgentChange =
@@ -200,9 +201,7 @@ export function ExecutionSettings({
             />
           ) : null}
           {(error || local.error) && !pending ? (
-            <p role="alert" className="text-body-sm text-destructive">
-              {error ?? errorText(local.error)}
-            </p>
+            <Notice tone="error">{error ?? errorText(local.error)}</Notice>
           ) : null}
         </div>
       ) : null}

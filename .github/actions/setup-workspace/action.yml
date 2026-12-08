@@ -45,18 +45,22 @@ runs:
     # store (ENOTEMPTY rmdir, "Failed to write cafs"). Linux keeps the upstream paths because the
     # cacheable flow below hardcodes ~/setup-pnpm.
     - name: Per-runner pnpm paths
-      if: runner.os != 'Linux'
+      if: runner.os == 'macOS'
       shell: bash
       run: |
-        # A stale default home (left by pre-isolation runs killed mid-install) makes
-        # pnpm/action-setup fail on rmdir; it is action-setup's own managed dir, so
-        # removing it only forces a fresh pnpm download.
-        rm -rf "$HOME/setup-pnpm"
+        # A stale home (left by a run killed mid-install) makes pnpm/action-setup
+        # fail on rmdir; removing it only forces a fresh pnpm download. Jobs on
+        # different runners of one macOS user must never touch each other's dir.
+        rm -rf "$HOME/setup-pnpm-$RUNNER_NAME" || true
         echo "PNPM_HOME=$HOME/setup-pnpm-$RUNNER_NAME/node_modules/.bin" >> "$GITHUB_ENV"
         echo "NPM_CONFIG_STORE_DIR=$HOME/.pnpm-stores/$RUNNER_NAME" >> "$GITHUB_ENV"
 
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      with:
+        # macOS: per-runner dir (RUNNER_NAME has no spaces on the fork's self-hosted Macs;
+        # hosted Windows runner names do). Linux/Windows keep the default for the cache flow.
+        dest: ${{ runner.os == 'macOS' && format('~/setup-pnpm-{0}', runner.name) || '~/setup-pnpm' }}
 
     - name: Save pnpm
       if: steps.keys.outputs.cacheable == 'true' && steps.pnpm-cache.outputs.cache-hit != 'true'

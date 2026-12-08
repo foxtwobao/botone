@@ -1,5 +1,7 @@
 /** Product display copy; source message IDs stay compatible with upstream. */
 export const EN_MESSAGES = {
+  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
+    "Allow {bot} to run commands, access your files and use the network as you on this computer?",
   "Choose where Rakazo runs.": "Choose where BotONE runs.",
   "Change Rakazo Server…": "Change BotONE Server…",
   "Downloading Rakazo images failed. Check the output below, then retry.":

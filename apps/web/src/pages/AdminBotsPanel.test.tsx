@@ -51,13 +51,6 @@ vi.mock("../lib/query/user-error", () => ({
     error instanceof Error ? error.message : fallback,
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => api.navigate }));
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({
-    t: (strings: TemplateStringsArray, ...values: unknown[]) =>
-      strings.reduce((text, part, index) => `${text}${values[index - 1] ?? ""}${part}`),
-  }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@rakazo/ui-web", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {

@@ -36,6 +36,7 @@ const RAKAZO_DOCS: ReadonlyArray<readonly [topics: string, url: string]> = [
   ["Building a plugin", "https://rakazo.com/docs/build-a-plugin.md"],
   ["Self-hosting", "https://rakazo.com/docs/self-host.md"],
   ["Self-hosted server configuration", "https://rakazo.com/docs/self-host-configuration.md"],
+  ["Release notes, what changed in each version", "https://rakazo.com/changelog.md"],
 ];
 
 /** Fixed URLs, so fetching one can't carry anything out of a run. */

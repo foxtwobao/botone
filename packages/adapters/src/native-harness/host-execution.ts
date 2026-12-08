@@ -39,7 +39,7 @@ interface HostActor {
   sessionId?: string;
 }
 
-export function hostTokenMatches(saved: string, token: string) {
+function hostTokenMatches(saved: string, token: string) {
   const candidate = digest(token);
   return (
     saved.length === candidate.length && timingSafeEqual(Buffer.from(saved), Buffer.from(candidate))
@@ -47,11 +47,7 @@ export function hostTokenMatches(saved: string, token: string) {
 }
 
 /** The delayed job can only expire a desktop run; it can never dispatch its prompt. */
-export async function scheduleHostBackup(
-  tx: Prisma.TransactionClient,
-  runId: string,
-  expires: Date,
-) {
+async function scheduleHostBackup(tx: Prisma.TransactionClient, runId: string, expires: Date) {
   const payload = JSON.stringify(wrapJobPayload({ runId }));
   const key = runJobKey(runId);
   const at = new Date(expires.getTime() + 5_000);
@@ -322,7 +318,7 @@ export async function startHostExecution(
   };
 }
 
-export function checkHostFrames(after: number, frames: HostFrame[]) {
+function checkHostFrames(after: number, frames: HostFrame[]) {
   let sequence = after;
   for (const frame of frames) {
     if (frame.sequence <= after) continue;

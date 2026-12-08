@@ -205,7 +205,7 @@ export function searchHitPreview(snippet: string): string {
       from = bracket + 1;
       continue;
     }
-    cleaned = cleaned.slice(0, bang) + " ";
+    cleaned = `${cleaned.slice(0, bang)} `;
     break;
   }
   return plainTextFromMarkdown(cleaned.replace(DATA_URI, " "));

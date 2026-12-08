@@ -154,7 +154,11 @@ function table(rows: Row[]) {
     update: vi.fn(async ({ where, data }: Query) => {
       const row = rows.find((row) => match(row, where));
       if (!row) throw new Error("Missing test row");
-      Object.assign(row, clone(data));
+      for (const [key, value] of Object.entries(clone(data) ?? {})) {
+        if (value && typeof value === "object" && "increment" in value)
+          row[key] = ((row[key] as number | undefined) ?? 0) + (value.increment as number);
+        else row[key] = value;
+      }
       return clone(row);
     }),
     upsert: vi.fn(async ({ where, create }: Query) => {
@@ -196,7 +200,16 @@ export function creativeFixture() {
       sourceMessage: { role: "user" },
     },
   ];
-  const threads: Row[] = [{ id: "thread-a", userId: "user-a", spaceId: "space-a", groupId: null }];
+  const threads: Row[] = [
+    {
+      id: "thread-a",
+      userId: "user-a",
+      spaceId: "space-a",
+      groupId: null,
+      nextMessageSeq: 1,
+      nextEventSeq: 1,
+    },
+  ];
   const identities = new Map([
     ["user-a", { ...identityA }],
     [
@@ -213,6 +226,8 @@ export function creativeFixture() {
   const members = new Set(["space-a:user-a", "space-a:user-b"]);
   const tables = {
     $executeRaw: vi.fn(async () => 1),
+    // Advisory locks, version reads and RLS settings; none returns rows in the in-memory store.
+    $queryRaw: vi.fn(async () => []),
     externalEffect: table(effects),
     connection: table(connections),
     run: table(runs),
@@ -220,6 +235,13 @@ export function creativeFixture() {
     message: table(messages),
     artifact: table(artifacts),
     user: table(users),
+    event: {
+      create: vi.fn(async ({ data }: Query) => ({
+        ...clone(data),
+        id: `event-${data?.seq ?? 0}`,
+        createdAt: new Date(),
+      })),
+    },
     spaceMember: {
       findUnique: vi.fn(
         async ({ where }: { where: { spaceId_userId: { spaceId: string; userId: string } } }) =>

@@ -33,52 +33,39 @@ vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
 }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
-// A native menu becomes its title and one button per action, pressed for the chosen one.
-vi.mock("@expo/ui/community/menu", () => ({
-  MenuView: ({
-    actions,
-    onPressAction,
-    title,
-    children,
+// A native picker becomes its label and one button per choice, pressed for the chosen one.
+vi.mock("../../components/ui/menu-picker", () => ({
+  MenuPicker: ({
+    label,
+    choices,
+    value,
+    disabled,
+    onChange,
   }: {
-    actions: { id: string; title: string; state?: string }[];
-    onPressAction: (event: { nativeEvent: { event: string } }) => void;
-    title: string;
-    children?: ReactNode;
+    label: string;
+    choices: readonly { key: string; label: string }[];
+    value: string;
+    disabled?: boolean;
+    onChange: (key: string) => void;
   }) =>
     createElement(
       "div",
-      { "aria-label": title },
-      children,
-      actions.map((action) =>
+      { "aria-label": label },
+      choices.map((choice) =>
         createElement(
           "button",
           {
-            key: action.id,
+            key: choice.key,
             type: "button",
-            "aria-pressed": action.state === "on",
-            onClick: () => onPressAction({ nativeEvent: { event: action.id } }),
+            disabled,
+            "aria-pressed": choice.key === value,
+            onClick: () => onChange(choice.key),
           },
-          action.title,
+          choice.label,
         ),
       ),
     ),
 }));
-vi.mock("../native/native", () => ({
-  native: new Proxy({}, { get: (_target, name) => String(name) }),
-  useResolvedAppearance: () => "light",
-  useMobileTokens: () => ({}),
-  useThemedStyles: (createStyles: () => unknown) => createStyles(),
-}));
-vi.mock("react-native", () => {
-  const view = ({ children }: { children?: ReactNode }) => createElement("div", {}, children);
-  return {
-    StyleSheet: { create: (styles: unknown) => styles },
-    Pressable: view,
-    View: view,
-    Text: view,
-  };
-});
 
 import { AccountModelLimits } from "../../components/account-model-limits";
 

@@ -7,13 +7,6 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createQueryRoot } from "../../lib/query/query-root.test-support";
 
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({
-    t: (parts: TemplateStringsArray, ...values: string[]) =>
-      parts.reduce((text, part, i) => text + part + (values[i] ?? ""), ""),
-  }),
-  Trans: ({ children }: { children?: ReactNode }) => children,
-}));
 const client = vi.hoisted(() => ({ saveLimits: vi.fn(async () => undefined) }));
 vi.mock("@rakazo/core", async (original) => ({
   ...(await original<object>()),

@@ -6,9 +6,6 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("@lingui/react/macro", () => ({
-  Trans: ({ children }: { children?: ReactNode }) => children,
-}));
 vi.mock("../pages/model-account/AccountI18n", () => ({
   AccountI18n: ({ children }: { children: ReactNode }) => children,
 }));

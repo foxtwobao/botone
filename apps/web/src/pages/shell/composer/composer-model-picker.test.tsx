@@ -3,7 +3,6 @@
 import { i18n } from "@lingui/core";
 import type { Bot } from "@rakazo/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -30,11 +29,6 @@ vi.mock("../../../lib/query/rpc", () => {
     createSpaceRpc: () => rpc,
     selectedSpaceId: () => null,
   };
-});
-vi.mock("@lingui/react/macro", () => {
-  const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
-    parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 
 const { rpc } = await import("../../../lib/query/rpc");
@@ -144,9 +138,72 @@ describe("ComposerModelPicker", () => {
       botId: "bot-1",
       modelProvider: "acme",
       modelId: "smart",
+      modelCredentialId: null,
       thinkingLevel: null,
     });
   });
+
+  it.each([
+    ["a", "a", undefined],
+    ["a", "b", "b"],
+    ["b", "a", null],
+  ])(
+    "selects connection %s to %s without losing an unchanged pin",
+    async (initial, picked, expected) => {
+      const update = vi.mocked(rpc.bots.update);
+      update.mockClear();
+      const pinned = {
+        ...bot,
+        modelProvider: "acme",
+        modelId: "fast",
+        modelCredentialId: initial,
+        thinkingLevel: "low",
+      } as Bot;
+      update.mockResolvedValue({ ...pinned, modelCredentialId: expected ?? null } as never);
+      vi.mocked(rpc.me).mockResolvedValueOnce({
+        defaultProvider: "acme",
+        defaultModel: "fast",
+        defaultCredentialId: "a",
+      } as never);
+      vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
+        { id: "a", provider: "acme", label: "Connection A", hasKey: true, preferenceRank: 0 },
+        { id: "b", provider: "acme", label: "Connection B", hasKey: true, preferenceRank: 1 },
+      ] as never);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const onSaved = vi.fn();
+      act(() =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <ComposerModelPicker bot={pinned} onSaved={onSaved} onConnect={vi.fn()} open />
+          </QueryClientProvider>,
+        ),
+      );
+      const row = await vi.waitFor(() => {
+        const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+          (item) =>
+            item.getAttribute("aria-label") === `Fast (acme, Connection ${picked.toUpperCase()})`,
+        );
+        if (!option) throw new Error("Expected exact named connection row");
+        return option;
+      });
+      expect(row.getAttribute("data-checked")).toBe(String(initial === picked));
+      await act(async () => row.click());
+      if (expected === undefined) {
+        expect(update).not.toHaveBeenCalled();
+        expect(onSaved).not.toHaveBeenCalled();
+        return;
+      }
+      await vi.waitFor(() =>
+        expect(update).toHaveBeenCalledExactlyOnceWith({
+          botId: bot.id,
+          modelProvider: expected ? "acme" : null,
+          modelId: expected ? "fast" : null,
+          modelCredentialId: expected,
+          thinkingLevel: null,
+        }),
+      );
+    },
+  );
 
   it("opens when its owner asks, as the keyboard shortcut does, and reports closing", async () => {
     const onOpenChange = vi.fn();

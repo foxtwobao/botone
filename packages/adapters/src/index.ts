@@ -1,5 +1,6 @@
 export { botMemoryMaxBytes } from "@rakazo/core/node/bot-memory-limit";
 export { executionOwnerSchema } from "@rakazo/native-runtime/managed-configuration";
+export * from "./analytics/experiments.js";
 export * from "./analytics/product-analytics.js";
 export * from "./approvals/auto-review.js";
 export {
@@ -85,7 +86,12 @@ export * from "./credential-providers/external-credentials.js";
 export * from "./credential-providers/external-login-use.js";
 export * from "./credential-providers/external-login-value.js";
 export * from "./credential-providers/provider-logins-sync.js";
-export * from "./credential-providers/strict-login-bot.js";
+export {
+  claimDeviceWork,
+  deviceWorkScope,
+  submitDeviceResult,
+} from "./devices/execution/device-invocations.js";
+export * from "./devices/registry/paired-phones.js";
 export * from "./email/email-emulator.js";
 export * from "./email/email-provider.js";
 export * from "./email/inbound-email.js";
@@ -104,12 +110,16 @@ export * from "./integrations/installed-connectors.js";
 export * from "./integrations/integration-provider-settings.js";
 export * from "./integrations/plugin-connectors.js";
 export * from "./integrations/plugin-marketplace.js";
+export * from "./integrations/remote-mcp-details.js";
 export * from "./integrations/third-party-connector-emulator.js";
 export * from "./locks/advisory-lock.js";
 export * from "./mcp/events/event-client.js";
 export * from "./mcp/mcp-connector.js";
 export * from "./mcp/mcp-emulator.js";
 export * from "./mcp/mcp-oauth.js";
+export * from "./mcp/mcp-oauth-default-clients.js";
+export * from "./mcp/mcp-oauth-errors.js";
+export * from "./mcp/mcp-oauth-secrets.js";
 export * from "./mcp/mcp-server-health.js";
 export * from "./mcp/mcp-server-removal.js";
 export * from "./mcp/mcp-server-tool.js";
@@ -133,12 +143,16 @@ export { latestEndedDate } from "./memory/memory-expiry.js";
 export * from "./memory/memory-provider-factory.js";
 export * from "./messaging/bot-messages.js";
 export * from "./messaging/chat-sdk-surface.js";
+export * from "./messaging/deployment-messaging-settings.js";
+export * from "./messaging/deployment-messaging-surface.js";
 export * from "./messaging/installed-messaging-surface.js";
 export * from "./messaging/intake/settle-inbound.js";
 export * from "./messaging/messaging-composition.js";
 export * from "./messaging/messaging-context.js";
 export * from "./messaging/messaging-delivery.js";
+export * from "./messaging/messaging-delivery-status.js";
 export * from "./messaging/messaging-installations.js";
+export * from "./messaging/messaging-outbound-queue.js";
 export * from "./messaging/messaging-platforms.js";
 export * from "./messaging/team-chat/messaging-team-chat-emulator.js";
 export * from "./messaging/team-chat/team-chat.js";
@@ -192,6 +206,13 @@ export * from "./payments/payment-wallets.js";
 export * from "./payments/purchase-poll.js";
 export * from "./payments/purchase-service.js";
 export * from "./personal-calendar/native-calendar.js";
+export * from "./phone-calls/phone-call-bridge.js";
+export {
+  PHONE_CALL_ROUTES,
+  PHONE_LINE_INBOUND_MESSAGE,
+  PhoneCallService,
+} from "./phone-calls/phone-call-service.js";
+export { configuredPhoneCalls } from "./phone-calls/telephony-provider.js";
 export * from "./providers/billing/stripe/stripe-billing.js";
 export * from "./providers/cloud-agent/cursor/cursor-cloud-agent.js";
 export { T3CodeConnections } from "./providers/cloud-agent/t3code/t3code-connections.js";
@@ -289,7 +310,7 @@ export * from "./runtime/pi/models/pi-openai-compatible-provider.js";
 export * from "./runtime/pi/pi-runtime.js";
 export { TOOL_RESULT_TEXT_LIMIT } from "./runtime/pi/pi-runtime-limits.js";
 export * from "./runtime/pi/pi-session.js";
-export { serializeToolResult } from "./runtime/pi/tools/pi-runtime-tools.js";
+export { serializeToolResult } from "./runtime/pi/tools/pi-runtime-tool-result.js";
 export { shutdownPiTelemetry } from "./runtime/pi/usage/pi-telemetry.js";
 export * from "./runtime/scripted-runtime.js";
 export {

@@ -1,4 +1,5 @@
-import type { AdapterContext, ComputerRef } from "./types.js";
+import type { ComputerRef } from "./computers.js";
+import type { AdapterContext } from "./types.js";
 
 /** Optional capability using the computer provider's existing trusted connection. */
 export interface ComputerExecutionCapability {
@@ -40,7 +41,7 @@ export interface NativeEngineCapabilities {
   tools: boolean;
 }
 
-export interface NativeSessionRef {
+interface NativeSessionRef {
   id: string;
   engineVersion: string;
 }

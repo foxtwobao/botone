@@ -4,8 +4,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { ApplicationServices } from "./configured-apps.js";
 import { loadConfiguredApps } from "./configured-apps.js";
 
-const { factory } = vi.hoisted(() => ({ factory: vi.fn() }));
-vi.mock("./creative-application.js", () => ({ createApplication: factory }));
+const factory = vi.fn();
+const loadAdapters = { creative: async () => ({ createApplication: factory }) };
+const loadApps = (services: Parameters<typeof loadConfiguredApps>[0]) =>
+  loadConfiguredApps(services, loadAdapters);
 const actor: Actor = {
   userId: "user-a",
   spaceId: "space-a",
@@ -20,20 +22,20 @@ const services = (value?: string) =>
 beforeEach(() => vi.clearAllMocks());
 
 it("does not load adapters, credentials or background work without configuration", async () => {
-  const apps = await loadConfiguredApps(services());
+  const apps = await loadApps(services());
   apps.start();
   apps.initialize(actor);
   await apps.stop();
   expect(apps.connectors).toEqual([]);
   expect(factory).not.toHaveBeenCalled();
-  const worker = await loadConfiguredApps({ ...services(), credentials: undefined });
+  const worker = await loadApps({ ...services(), credentials: undefined });
   expect(worker.connectors).toEqual([]);
   await worker.stop();
 });
 
 it("rejects malformed settings and executable module names before loading anything", async () => {
   for (const value of ["[", "[]", "null", '{"../arbitrary-module":{}}', '{"__proto__":{}}'])
-    await expect(loadConfiguredApps(services(value))).rejects.toThrow("Invalid APP_CONNECTIONS");
+    await expect(loadApps(services(value))).rejects.toThrow("Invalid APP_CONNECTIONS");
   expect(factory).not.toHaveBeenCalled();
 });
 
@@ -41,12 +43,12 @@ it("loads adapters on the application host and only a generic proxy on workers",
   const connector = { describe: () => ({ id: "creative" }) };
   factory.mockReturnValue({ connector, start: vi.fn(), stop: vi.fn() });
   const host = services('{"creative":{"name":"Example"}}');
-  const apps = await loadConfiguredApps(host);
+  const apps = await loadApps(host);
   expect(apps.connectors).toEqual([connector]);
   expect(factory).toHaveBeenCalledExactlyOnceWith({ name: "Example" }, host);
   await apps.stop();
   factory.mockClear();
-  const worker = await loadConfiguredApps({
+  const worker = await loadApps({
     env: { ...host.env, ENCRYPTION_KEY: "fake-existing-encryption-key" },
   });
   expect(worker.connectors[0]!.describe().id).toBe("creative");
@@ -72,7 +74,7 @@ it("initializes in the actor's scope without blocking and drains before stopping
   });
   const stop = vi.fn(async () => {});
   factory.mockReturnValue({ connector: {}, start: vi.fn(), initialize, stop });
-  const apps = await loadConfiguredApps(services('{"creative":{}}'));
+  const apps = await loadApps(services('{"creative":{}}'));
   expect(apps.initialize(actor)).toBeUndefined();
   const draining = apps.stop();
   expect(stop).not.toHaveBeenCalled();
@@ -93,7 +95,7 @@ it("does not fail account access when application initialization is unavailable"
       throw new Error("Synthetic unavailable");
     }),
   });
-  const apps = await loadConfiguredApps(services('{"creative":{}}'));
+  const apps = await loadApps(services('{"creative":{}}'));
   apps.initialize(actor);
   await expect(apps.stop()).resolves.toBeUndefined();
 });

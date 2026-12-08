@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
+import { useLocalSearchParams, useSegments } from "expo-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  route: "models",
-  params: { spaceId: "space-fixture" } as { spaceId?: string; requestId?: string },
   me: {
     data: undefined as { modelAccountOnly?: boolean } | undefined,
     error: null as Error | null,
@@ -19,15 +18,9 @@ vi.mock("./i18n/i18n", () => ({
   useI18n: () => ({ t: (text: string) => text }),
   t: (text: string) => text,
 }));
-vi.mock("react-native", () => ({ ActivityIndicator: () => <p>Loading</p> }));
-vi.mock("../components/ui/load-failure", () => ({ LoadFailure: () => <p role="alert">Failed</p> }));
-vi.mock("expo-router", () => ({
-  useSegments: () => ["(settings)", state.route],
-  useLocalSearchParams: () => state.params,
-  Redirect: ({ href }: { href: unknown }) => <output>{JSON.stringify(href)}</output>,
-}));
 
-import { ModelAccountRoutes } from "../components/model-account-routes";
+import type { ModelAccountRouteGuard } from "./model-account-route-guard";
+import { useModelAccountRouteGuard } from "./model-account-route-guard";
 import { closeModelConnection, openModelConnection } from "./models/model-connection-request";
 
 afterEach(() => {
@@ -36,31 +29,34 @@ afterEach(() => {
 });
 it("blocks old model routes until policy is known and preserves space on redirect", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const segments = (route: string) =>
+    vi
+      .mocked(useSegments)
+      .mockReturnValue(["(settings)", route] as unknown as ReturnType<typeof useSegments>);
+  vi.mocked(useLocalSearchParams).mockReturnValue({ spaceId: "space-fixture" });
+  segments("models");
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  const render = () =>
-    act(() =>
-      root.render(
-        <ModelAccountRoutes>
-          <p>Ordinary</p>
-        </ModelAccountRoutes>,
-      ),
-    );
+  let guard!: ModelAccountRouteGuard;
+  function Page() {
+    guard = useModelAccountRouteGuard();
+    return <output>{guard.kind}</output>;
+  }
+  const render = () => act(() => root.render(<Page />));
   try {
     render();
-    expect(host.textContent).toBe("Loading");
+    expect(guard!.kind).toBe("loading");
     state.me.error = new Error("offline");
     render();
-    expect(host.textContent).toBe("Failed");
+    expect(guard!.kind).toBe("failed");
     state.me = { ...state.me, data: { modelAccountOnly: true }, error: null };
     for (const route of ["models", "model-connection"]) {
-      state.route = route;
+      segments(route);
       render();
-      expect(JSON.parse(host.querySelector("output")!.textContent!)).toEqual({
-        pathname: "/model-account",
-        params: { spaceId: "space-fixture" },
+      expect(guard).toEqual({
+        kind: "redirect",
+        href: { pathname: "/model-account", params: { spaceId: "space-fixture" } },
       });
-      expect(host.textContent).not.toContain("Ordinary");
     }
     const requestId = openModelConnection({
       provider: "fixture",
@@ -68,21 +64,21 @@ it("blocks old model routes until policy is known and preserves space on redirec
       makeDefault: false,
       target: { scope: "space", spaceId: "other-space" },
     });
-    state.route = "model-connection";
-    state.params = { requestId };
+    segments("model-connection");
+    vi.mocked(useLocalSearchParams).mockReturnValue({ requestId });
     render();
-    expect(JSON.parse(host.querySelector("output")!.textContent!)).toEqual({
-      pathname: "/model-account",
-      params: { spaceId: "other-space" },
+    expect(guard).toEqual({
+      kind: "redirect",
+      href: { pathname: "/model-account", params: { spaceId: "other-space" } },
     });
     closeModelConnection(requestId);
     state.me.data = { modelAccountOnly: false };
     render();
-    expect(host.textContent).toBe("Ordinary");
-    state.route = "language";
+    expect(guard!.kind).toBe("children");
+    segments("language");
     state.me.data = undefined;
     render();
-    expect(host.textContent).toBe("Ordinary");
+    expect(guard!.kind).toBe("children");
   } finally {
     act(() => root.unmount());
   }

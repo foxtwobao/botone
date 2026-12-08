@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
-import { act, useEffect } from "react";
+import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ModelAccount } from "../components/model-account";
+import { useModelAccount } from "./use-model-account";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(),
@@ -31,40 +30,14 @@ vi.mock("./api/server-headers", () => ({ fetchServer: vi.fn() }));
 vi.mock("./auth/sso", () => ({ continueWithSso: mocks.continueWithSso }));
 vi.mock("./api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("./i18n/i18n", () => ({ useI18n: () => ({ t: mocks.t }) }));
-vi.mock("expo-router", () => ({
-  useFocusEffect: (callback: () => () => void) => useEffect(callback, [callback]),
-}));
+vi.mock("./platform/app-foreground", () => ({ subscribeAppState: () => () => {} }));
 vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mocks.openAuthSessionAsync }));
-vi.mock("react-native", () => ({
-  ActivityIndicator: () => <span role="progressbar" />,
-  Alert: { alert: vi.fn() },
-  Linking: { openURL: vi.fn() },
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
-}));
-vi.mock("../components/ui/menu-picker", () => ({ MenuPickerMenu: () => null }));
-vi.mock("../components/settings/settings-group", () => ({
-  SettingsGroup: ({ children, footer }: { children?: ReactNode; footer?: string }) => (
-    <div>
-      {children}
-      {footer}
-    </div>
-  ),
-  SettingsRow: ({
-    title,
-    disabled,
-    onPress,
-  }: {
-    title: string;
-    disabled?: boolean;
-    onPress?: () => void;
-  }) =>
-    onPress ? (
-      <button type="button" disabled={disabled} onClick={onPress}>
-        {title}
-      </button>
-    ) : null,
-}));
+
+let account: ReturnType<typeof useModelAccount>;
+function Probe({ onChanged }: { onChanged: () => void }) {
+  account = useModelAccount(onChanged);
+  return null;
+}
 
 let root: Root;
 let container: HTMLDivElement;
@@ -97,13 +70,12 @@ it("refreshes account settings after an uncertain authorization is recovered wit
     recovery: "authorization_unknown",
   });
   const changed = vi.fn();
-  await act(async () => root.render(<ModelAccount onChanged={changed} />));
-  const button = container.querySelector("button")!;
-  expect(button.textContent).toBe("Retry");
+  await act(async () => root.render(<Probe onChanged={changed} />));
+  expect(account.status?.recovery).toBe("authorization_unknown");
   expect(mocks.connect).not.toHaveBeenCalled();
   expect(mocks.openAuthSessionAsync).not.toHaveBeenCalled();
   mocks.status.mockResolvedValue({ enabled: true, linked: true, connected: true });
-  await act(async () => button.click());
+  await act(async () => account.act("refresh"));
   expect(changed).toHaveBeenCalledOnce();
   expect(mocks.connect).not.toHaveBeenCalled();
   expect(mocks.openAuthSessionAsync).not.toHaveBeenCalled();
@@ -118,8 +90,10 @@ it("does not open authorization when its request returns after account settings 
       }),
   );
   const changed = vi.fn();
-  await act(async () => root.render(<ModelAccount onChanged={changed} />));
-  await act(async () => container.querySelector("button")!.click());
+  await act(async () => root.render(<Probe onChanged={changed} />));
+  await act(async () => {
+    void account.act("connect");
+  });
   const signal = mocks.connect.mock.calls[0]![1] as AbortSignal;
   await act(async () => root.render(null));
   expect(signal.aborted).toBe(true);
@@ -133,18 +107,15 @@ it("does not open authorization when its request returns after account settings 
 it("links the existing account directly and then offers model authorization", async () => {
   mocks.status.mockResolvedValue({ enabled: true, linked: false, connected: false });
   const changed = vi.fn();
-  await act(async () => root.render(<ModelAccount onChanged={changed} />));
-  const button = [...container.querySelectorAll("button")].find((item) =>
-    item.textContent?.startsWith("Continue with"),
-  )!;
-  expect(button).toBeDefined();
+  await act(async () => root.render(<Probe onChanged={changed} />));
+  expect(account.status?.linked).toBe(false);
   mocks.continueWithSso.mockResolvedValue(true);
   mocks.status.mockResolvedValue({ enabled: true, linked: true, connected: false });
-  await act(async () => button.click());
+  await act(async () => account.act("identity"));
   expect(mocks.continueWithSso).toHaveBeenCalledWith("link");
   expect(mocks.connect).not.toHaveBeenCalled();
   expect(changed).toHaveBeenCalledOnce();
-  expect(container.textContent).toContain("Agree and authorize");
+  expect(account.status?.connected).toBe(false);
 });
 
 it("keeps first authorization focused and shows pending feedback without fetching balance", async () => {
@@ -157,14 +128,13 @@ it("keeps first authorization focused and shows pending feedback without fetchin
       }),
   );
   const changed = vi.fn();
-  await act(async () => root.render(<ModelAccount onChanged={changed} />));
-  expect([...container.querySelectorAll("button")].map((item) => item.textContent)).toEqual([
-    "Agree and authorize",
-  ]);
+  await act(async () => root.render(<Probe onChanged={changed} />));
+  expect(account.status?.connected).toBe(false);
   expect(mocks.balance).not.toHaveBeenCalled();
-  await act(async () => container.querySelector("button")!.click());
-  expect(container.querySelector("button")!.disabled).toBe(true);
-  expect(container.textContent).toContain("Authorizing…");
+  await act(async () => {
+    void account.act("connect");
+  });
+  expect(account.busy).toBe(true);
   expect(mocks.connect).toHaveBeenCalledOnce();
   mocks.status.mockResolvedValue({ enabled: true, linked: true, connected: true });
   await act(async () => finish({ connected: true }));

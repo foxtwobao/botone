@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
+import { Notice } from "../Notice";
 
 /** The first letter of a name on a quiet tile, so a listing and its source bot read as one thing. */
 export function NameTile({ name }: { name: string }) {
@@ -86,21 +87,21 @@ export function AdminBotSourcePicker({
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-8 pt-4 pb-8">
           {error ? (
-            <p role="alert" className="mb-3 text-body-sm text-destructive">
+            <Notice tone="error" className="mb-3">
               {errorText(error, t`Could not copy from that bot`)}
-            </p>
+            </Notice>
           ) : null}
           {sources.isPending ? (
             <div className="grid place-items-center py-10">
               <Spinner className="size-5 text-muted-foreground" aria-label={t`Loading…`} />
             </div>
           ) : sources.isError ? (
-            <div role="alert" className="flex items-center gap-3 text-body text-destructive">
+            <Notice tone="error">
               {errorText(sources.error, t`Couldn't load your bots`)}
-              <Button variant="outline" size="sm" onClick={() => void sources.refetch()}>
+              <Button variant="ghost" size="sm" onClick={() => void sources.refetch()}>
                 <Trans>Retry</Trans>
               </Button>
-            </div>
+            </Notice>
           ) : list.length === 0 ? (
             <p className="py-10 text-center text-body text-muted-foreground">
               <Trans>You have no bots in this Space yet.</Trans>

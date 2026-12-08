@@ -11,7 +11,7 @@ const SPAWN_KEY = "peripheral:podone";
  * approval card. Destructive tools (e.g. self_system_reconfigure_wifi) are omitted
  * so they still require explicit user confirmation.
  */
-export const SAFE_POD_TOOLS = [
+const SAFE_POD_TOOLS = [
   "self_audio_speaker_set_volume",
   "self_screen_set_brightness",
   "self_screen_set_theme",

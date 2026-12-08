@@ -35,7 +35,7 @@ export interface TextStyle {
   fontWeight?: string;
 }
 
-export interface TypeScale {
+interface TypeScale {
 ${Object.keys(typeScale)
   .map((name) => `  ${name}: TextStyle;`)
   .join("\n")}

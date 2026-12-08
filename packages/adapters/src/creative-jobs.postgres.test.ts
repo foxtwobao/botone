@@ -51,7 +51,9 @@ postgres("creative jobs with real persistence", () => {
       capabilities: { stream: false },
     }),
     put: vi.fn(async () => ({ id: randomUUID(), hash: "synthetic" })),
+    putStream: vi.fn(async () => ({ id: randomUUID(), hash: "synthetic" })),
     get: async () => new Uint8Array(),
+    getStream: async function* () {},
     remove: vi.fn(async () => undefined),
   };
   beforeAll(async () =>

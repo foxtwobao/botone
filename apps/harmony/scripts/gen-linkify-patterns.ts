@@ -22,7 +22,7 @@ interface Linkifier {
  * The linkifier as chat-ui's plainTextLinkParts configures its own. It is chat-ui's dependency,
  * so it is resolved from there.
  */
-export function chatUiLinkifier(): Linkifier {
+function chatUiLinkifier(): Linkifier {
   const chatUiRequire = createRequire(path.resolve(here, "../../../packages/chat-ui/package.json"));
   const loaded = chatUiRequire("linkify-it") as Linkifier | { default: new () => Linkifier };
   const LinkifyIt = "default" in loaded ? loaded.default : (loaded as new () => Linkifier);
@@ -72,7 +72,7 @@ export function linkifyPatterns(): {
 }
 
 /** A pattern as two constants: its source in literals of bounded length, and its flags. */
-export function renderPattern(name: string, doc: string, pattern: Pattern): string {
+function renderPattern(name: string, doc: string, pattern: Pattern): string {
   const literals = fixtureLiterals(pattern.source).map((part) => `  ${JSON.stringify(part)}`);
   return (
     `/** ${doc} */\n` +

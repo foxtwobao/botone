@@ -16,6 +16,7 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
+  SectionHeading,
   Tabs,
   TabsContent,
   TabsList,
@@ -27,7 +28,6 @@ import type { ComponentProps, ReactNode } from "react";
 import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
-import { errorText } from "../../lib/query/user-error";
 import type { ListingBase, ListingForm } from "./admin-bot-form";
 import {
   BOT_CATEGORIES,
@@ -60,7 +60,11 @@ function Label({ children, required }: { children: ReactNode; required?: boolean
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="text-body-lg font-semibold text-foreground">{children}</h2>;
+  return (
+    <SectionHeading as="h2" variant="heading">
+      {children}
+    </SectionHeading>
+  );
 }
 
 /** A native disclosure, so the browser owns the arrow, keyboard and screen reader state. */
@@ -240,6 +244,7 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
       }
     },
     stale: [queries.botMarketplace.admin.list.key()],
+    failed: t`Could not save the listing`,
     closesScreen: true,
     onSaved: () => navigate("/admin/bots"),
   });
@@ -382,9 +387,9 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
               >
                 <ArrowLeft className="size-4 rtl:rotate-180" />
               </Button>
-              <h1 className="text-heading1 font-semibold text-foreground">
+              <SectionHeading as="h1" variant="heading" className="text-heading1">
                 {row ? <Trans>Edit listing</Trans> : <Trans>New listing</Trans>}
-              </h1>
+              </SectionHeading>
             </div>
             {dirty || !row ? (
               <span className="pt-2 text-body-sm text-muted-foreground">
@@ -622,11 +627,6 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {save.error ? (
-            <p role="alert" className="mr-auto text-body-sm text-destructive">
-              {errorText(save.error, t`Could not save the listing`)}
-            </p>
-          ) : null}
           <Button
             type="button"
             variant={step === "edit" ? "outline" : "ghost"}

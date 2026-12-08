@@ -61,16 +61,6 @@ vi.mock("./admin-bot-listing-preview", () => ({
     </div>
   ),
 }));
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({
-    i18n: { locale: "en" },
-    t: (strings: TemplateStringsArray, ...values: unknown[]) =>
-      strings.reduce((text, part, index) => `${text}${values[index - 1] ?? ""}${part}`),
-  }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-  Plural: ({ value, one, other }: { value: number; one: string; other: string }) =>
-    (value === 1 ? one : other).replace("#", String(value)),
-}));
 
 import { listingFields } from "./admin-bot-form";
 import { AdminBotListingForm } from "./admin-bot-listing-form";

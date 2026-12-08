@@ -49,7 +49,7 @@ const rejectionCodeSchema = z.enum([
   "APP_DATABASE_UNAVAILABLE",
 ]);
 
-export interface ResellerModelAccountConfig {
+interface ResellerModelAccountConfig {
   origin: string;
   credential: string;
   /** Exact trusted origins to which the browser may be sent for model authorization. */

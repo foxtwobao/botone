@@ -16,6 +16,7 @@ import type {
   WorkspaceExportLimits,
 } from "@rakazo/adapter-kit";
 import { supportsComputerExecution } from "@rakazo/adapter-kit";
+import { RELEASED_CONTROL } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { draftRecordingsOfLease, runAsSystem } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -123,11 +124,7 @@ async function createBaseRunSandbox(
               screenUrl: null,
               screenGeneration: { increment: 1 },
               controlFence: { increment: 1 },
-              controlHolder: "none",
-              controlLeaseId: null,
-              controlUserId: null,
-              controlLeaseExpiresAt: null,
-              controlBotId: null,
+              ...RELEASED_CONTROL,
             },
           });
           if (quarantined.count === 0)

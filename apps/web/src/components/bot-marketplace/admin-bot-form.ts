@@ -196,7 +196,7 @@ export function parseListing(
   return MarketplaceBotSchema.safeParse(buildListing(form, base, fallbackId, kept));
 }
 
-export type FormIssue = {
+type FormIssue = {
   code: string;
   format?: string;
   minimum?: unknown;

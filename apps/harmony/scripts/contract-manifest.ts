@@ -88,7 +88,7 @@ const meOutput = procedureOutput(appContract.me);
 const spacesListOutput = procedureOutput(appContract.spaces.list);
 
 /** health: consumed whole (server probe and version). */
-export const healthView = healthOutput;
+const healthView = healthOutput;
 
 /** me: the account fields the sign-in flow and the me page read. */
 export const meView = meOutput.pick({
@@ -163,27 +163,27 @@ export const botsListArchivedView = zod.array(botView);
 export const groupsListArchivedView = zod.array(groupView);
 
 /** archive/restore: a target id in, {ok:true} out. The write the SaveController pins. */
-export const botArchiveInputView = procedureInput(appContract.bots.archive);
-export const botArchiveOutputView = procedureOutput(appContract.bots.archive);
-export const botRestoreInputView = procedureInput(appContract.bots.restore);
-export const botRestoreOutputView = procedureOutput(appContract.bots.restore);
-export const groupArchiveInputView = procedureInput(appContract.groups.archive);
-export const groupArchiveOutputView = procedureOutput(appContract.groups.archive);
-export const groupRestoreInputView = procedureInput(appContract.groups.restore);
-export const groupRestoreOutputView = procedureOutput(appContract.groups.restore);
+const botArchiveInputView = procedureInput(appContract.bots.archive);
+const botArchiveOutputView = procedureOutput(appContract.bots.archive);
+const botRestoreInputView = procedureInput(appContract.bots.restore);
+const botRestoreOutputView = procedureOutput(appContract.bots.restore);
+const groupArchiveInputView = procedureInput(appContract.groups.archive);
+const groupArchiveOutputView = procedureOutput(appContract.groups.archive);
+const groupRestoreInputView = procedureInput(appContract.groups.restore);
+const groupRestoreOutputView = procedureOutput(appContract.groups.restore);
 
 // M8: the group creation and membership writes the group screens send. Both are plain objects
 // (the botIds refinement is nested), so the input views ARE the procedures' own schemas.
-export const groupCreateInputView = procedureInput(appContract.groups.create);
-export const groupCreateOutputView = procedureOutput(appContract.groups.create).pick({
+const groupCreateInputView = procedureInput(appContract.groups.create);
+const groupCreateOutputView = procedureOutput(appContract.groups.create).pick({
   id: true,
   name: true,
   members: true,
 });
-export const groupUpdateInputView = procedureInput(appContract.groups.update);
-export const groupUpdateOutputView = groupCreateOutputView;
-export const groupRemoveInputView = procedureInput(appContract.groups.remove);
-export const groupRemoveOutputView = procedureOutput(appContract.groups.remove);
+const groupUpdateInputView = procedureInput(appContract.groups.update);
+const groupUpdateOutputView = groupCreateOutputView;
+const groupRemoveInputView = procedureInput(appContract.groups.remove);
+const groupRemoveOutputView = procedureOutput(appContract.groups.remove);
 
 /** notifications/subscribe: the signal type enum the roster stream dispatches on (alert ignored). */
 export const notificationsSubscribeView = eventYields<z.ZodObject<{ type: z.ZodEnum }>>(
@@ -191,10 +191,10 @@ export const notificationsSubscribeView = eventYields<z.ZodObject<{ type: z.ZodE
 ).pick({ type: true });
 
 /** The Space change kinds the stream forwards to readers; each is one signal frame. */
-export const spaceChangeKindView = SpaceChangeKind;
+const spaceChangeKindView = SpaceChangeKind;
 
 /** GET /api/auth/capabilities: better-auth REST, not an RPC procedure; the schema is the source. */
-export const capabilitiesView = authCapabilitiesSchema.pick({
+const capabilitiesView = authCapabilitiesSchema.pick({
   sso: true,
   providers: true,
   passwordAuth: true,
@@ -271,7 +271,7 @@ export const threadSnapshotView = ThreadSnapshotSchema.pick({
 });
 
 /** threads/messages output (decodeThreadMessagePage): a backward history page. */
-export const threadMessagePageView = ThreadMessagePageSchema.pick({
+const threadMessagePageView = ThreadMessagePageSchema.pick({
   threadId: true,
   messages: true,
   olderCursor: true,
@@ -279,20 +279,20 @@ export const threadMessagePageView = ThreadMessagePageSchema.pick({
 
 /** The thread target every threads/* input names: exactly one of botId/groupId (the superRefine
  * is a hand-written sender rule + fixture, §4.3.2 — toJSONSchema cannot express it). */
-export const threadTargetView = procedureInput(appContract.threads.head);
+const threadTargetView = procedureInput(appContract.threads.head);
 
 /** threads/head output: the lightweight cursor for reconnect/resume. */
-export const threadHeadOutputView = procedureOutput(appContract.threads.head);
+const threadHeadOutputView = procedureOutput(appContract.threads.head);
 
 /** threads/messages input: the target plus the backward page cursor (around/peer flags unused). */
-export const threadMessagesInputView = pickRefined(procedureInput(appContract.threads.messages), [
+const threadMessagesInputView = pickRefined(procedureInput(appContract.threads.messages), [
   "botId",
   "groupId",
   "before",
 ]);
 
 /** threads/subscribe input: the target plus the resume cursor. */
-export const threadSubscribeInputView = pickRefined(procedureInput(appContract.threads.subscribe), [
+const threadSubscribeInputView = pickRefined(procedureInput(appContract.threads.subscribe), [
   "botId",
   "groupId",
   "cursor",
@@ -305,7 +305,7 @@ export const threadEventView = eventYields(appContract.threads.subscribe);
 
 /** threads/send input: the fields the composer sends (text, nonce, target, attachments
  * and replies). The text-or-attachment superRefine is a sender rule. */
-export const threadSendInputView = pickRefined(procedureInput(appContract.threads.send), [
+const threadSendInputView = pickRefined(procedureInput(appContract.threads.send), [
   "botId",
   "groupId",
   "text",
@@ -325,7 +325,7 @@ export const threadSendOutputView = procedureOutput(appContract.threads.send).pi
 
 /** threads/answer input: the ask answer (answer carries action.id; login/secret/dismiss fields
  * are Phase 2 vault). The answer-or-dismiss superRefine is a sender rule + fixture. */
-export const threadAnswerInputView = pickRefined(procedureInput(appContract.threads.answer), [
+const threadAnswerInputView = pickRefined(procedureInput(appContract.threads.answer), [
   "botId",
   "groupId",
   "runId",
@@ -335,15 +335,15 @@ export const threadAnswerInputView = pickRefined(procedureInput(appContract.thre
 
 /** threads/stop and threads/markRead inputs are the bare target; their outputs are consumed
  * whole (stop ignores ok; markRead's unreadAfterSeq is read by the roster, not the chat). */
-export const threadStopInputView = procedureInput(appContract.threads.stop);
-export const threadStopOutputView = procedureOutput(appContract.threads.stop);
-export const threadMarkReadInputView = procedureInput(appContract.threads.markRead);
-export const threadMarkReadOutputView = procedureOutput(appContract.threads.markRead);
+const threadStopInputView = procedureInput(appContract.threads.stop);
+const threadStopOutputView = procedureOutput(appContract.threads.stop);
+const threadMarkReadInputView = procedureInput(appContract.threads.markRead);
+const threadMarkReadOutputView = procedureOutput(appContract.threads.markRead);
 
 /** aiConsent/status input (the gate's query): target + uses; routineId unused.
  * The schema's .default({}) is unwrapped — the gate always sends an explicit query. M7's voice
  * consent names the account's copy of the settings. */
-export const aiConsentStatusInputView = pickRefined(AiConsentQuerySchema, [
+const aiConsentStatusInputView = pickRefined(AiConsentQuerySchema, [
   "botId",
   "groupId",
   "uses",
@@ -351,12 +351,12 @@ export const aiConsentStatusInputView = pickRefined(AiConsentQuerySchema, [
 ]);
 
 /** aiConsent/status + allow output (decodeAiConsentStatus): the disclosure the prompt renders. */
-export const aiConsentStatusOutputView = AiConsentStatusSchema;
+const aiConsentStatusOutputView = AiConsentStatusSchema;
 
 /** aiConsent/allow input: the gate saves one recipient key per Allow (keys 1–200 is the schema's
  * own bound; the gate always sends exactly one). settingsScope rides along with the voice
  * consent's query (M7). */
-export const aiConsentAllowInputView = procedureInput(appContract.aiConsent.allow).pick({
+const aiConsentAllowInputView = procedureInput(appContract.aiConsent.allow).pick({
   scope: true,
   version: true,
   keys: true,
@@ -364,10 +364,10 @@ export const aiConsentAllowInputView = procedureInput(appContract.aiConsent.allo
 });
 
 /** The full enums the reducer/render dispatch on (unknown values degrade safely). */
-export const productEventTypeView = ProductEventType;
-export const runStatusView = RunStatus;
-export const messageRoleView = MessageRole;
-export const aiDataUseView = AiDataUseSchema;
+const productEventTypeView = ProductEventType;
+const runStatusView = RunStatus;
+const messageRoleView = MessageRole;
+const aiDataUseView = AiDataUseSchema;
 
 /** The full MessageBlock kind list (design §4.3.1): a new kind goes red here even though the
  * render layer already degrades it to a placeholder. */
@@ -382,21 +382,21 @@ const blockVariant = (kind: string): z.ZodObject => {
   if (!variant) throw new Error(`MessageBlock has no variant ${kind}`);
   return variant;
 };
-export const blockTextView = blockVariant("text");
-export const blockMetaView = blockVariant("meta");
-export const blockProgressView = blockVariant("progress").pick({
+const blockTextView = blockVariant("text");
+const blockMetaView = blockVariant("meta");
+const blockProgressView = blockVariant("progress").pick({
   kind: true,
   text: true,
   activity: true,
 });
-export const blockCardView = blockVariant("card");
-export const blockStepsView = blockVariant("steps")
+const blockCardView = blockVariant("card");
+const blockStepsView = blockVariant("steps")
   .pick({ kind: true, steps: true })
   .extend({
     steps: zod.array(blockVariant("steps").shape.steps.element.pick({ label: true, count: true })),
   });
-export const blockRoutineEventView = blockVariant("routine_event");
-export const blockAskView = blockVariant("ask")
+const blockRoutineEventView = blockVariant("routine_event");
+const blockAskView = blockVariant("ask")
   .pick({
     kind: true,
     text: true,
@@ -420,50 +420,50 @@ export const blockAskView = blockVariant("ask")
       .array(blockVariant("ask").shape.actions.unwrap().element.pick({ id: true, label: true }))
       .optional(),
   });
-export const blockChoiceView = blockVariant("choice");
-export const blockHandoffView = blockVariant("handoff").pick({ kind: true, text: true });
-export const blockChannelMessageView = blockVariant("channel_message").pick({
+const blockChoiceView = blockVariant("choice");
+const blockHandoffView = blockVariant("handoff").pick({ kind: true, text: true });
+const blockChannelMessageView = blockVariant("channel_message").pick({
   kind: true,
   fromLabel: true,
   text: true,
 });
-export const blockBotMessageSentView = blockVariant("bot_message_sent").pick({
+const blockBotMessageSentView = blockVariant("bot_message_sent").pick({
   kind: true,
   toBotName: true,
   text: true,
 });
-export const blockBotMessageReceivedView = blockVariant("bot_message_received").pick({
+const blockBotMessageReceivedView = blockVariant("bot_message_received").pick({
   kind: true,
   fromBotName: true,
   text: true,
 });
-export const blockVoiceCallView = blockVariant("voice_call").pick({
+const blockVoiceCallView = blockVariant("voice_call").pick({
   kind: true,
   title: true,
   farewell: true,
 });
-export const blockComputerView = blockVariant("computer").pick({ kind: true, text: true });
-export const blockSubagentView = blockVariant("subagent").pick({
+const blockComputerView = blockVariant("computer").pick({ kind: true, text: true });
+const blockSubagentView = blockVariant("subagent").pick({
   kind: true,
   name: true,
   task: true,
   progress: true,
   result: true,
 });
-export const blockImageView = blockVariant("image").pick({
+const blockImageView = blockVariant("image").pick({
   kind: true,
   artifactId: true,
   name: true,
   mimeType: true,
 });
-export const blockFileView = blockVariant("file").pick({
+const blockFileView = blockVariant("file").pick({
   kind: true,
   artifactId: true,
   name: true,
   mimeType: true,
   size: true,
 });
-export const blockDeliveryView = blockVariant("delivery");
+const blockDeliveryView = blockVariant("delivery");
 
 // ── M4: the settings surface (design §4.3.1 models/list, §4.3.4/Q6 read-only model display) ──
 
@@ -515,12 +515,12 @@ export const modelProbeInputView = pickRefined(
   procedureInput(appContract.models.probeOpenAiCompatible),
   ["baseUrl", "credentialId", "apiKey", "apiProtocol"],
 );
-export const modelProbeOutputView = procedureOutput(appContract.models.probeOpenAiCompatible);
+const modelProbeOutputView = procedureOutput(appContract.models.probeOpenAiCompatible);
 
 // ── M7: the voice surface (settings, read-aloud, dictation) ──
 
 /** voice/catalog: what picks a connection and shapes its form. */
-export const voiceCatalogEntryView = procedureOutput(appContract.voice.catalog).element.pick({
+const voiceCatalogEntryView = procedureOutput(appContract.voice.catalog).element.pick({
   id: true,
   name: true,
   transcribe: true,
@@ -530,9 +530,9 @@ export const voiceCatalogEntryView = procedureOutput(appContract.voice.catalog).
   modelSignIn: true,
   freeformVoice: true,
 });
-export const voiceCatalogView = zod.array(voiceCatalogEntryView);
+const voiceCatalogView = zod.array(voiceCatalogEntryView);
 /** A saved connection (voice/credentials, voice/connect, voice/setSpeechModel): never the key. */
-export const voiceCredentialView = procedureOutput(appContract.voice.connect).pick({
+const voiceCredentialView = procedureOutput(appContract.voice.connect).pick({
   id: true,
   provider: true,
   hasKey: true,
@@ -544,13 +544,13 @@ export const voiceCredentialView = procedureOutput(appContract.voice.connect).pi
   ttsModel: true,
   sttModel: true,
 });
-export const voiceCredentialsView = zod.array(voiceCredentialView);
+const voiceCredentialsView = zod.array(voiceCredentialView);
 /** voice/status, voice/setVoice: which voice reads replies and whether it transcribes. */
-export const voiceStatusView = procedureOutput(appContract.voice.status);
+const voiceStatusView = procedureOutput(appContract.voice.status);
 /** voice/voices: the voices a connection offers. */
-export const voiceVoicesView = procedureOutput(appContract.voice.voices);
+const voiceVoicesView = procedureOutput(appContract.voice.voices);
 /** voice/connect input (carries a superRefine: the self-hosted address is required). */
-export const voiceConnectInputView = pickRefined(procedureInput(appContract.voice.connect), [
+const voiceConnectInputView = pickRefined(procedureInput(appContract.voice.connect), [
   "provider",
   "apiKey",
   "voiceId",
@@ -562,28 +562,28 @@ export const voiceConnectInputView = pickRefined(procedureInput(appContract.voic
   "sttModel",
   "scope",
 ]);
-export const voiceDisconnectInputView = procedureInput(appContract.voice.disconnect);
-export const voiceSetVoiceInputView = procedureInput(appContract.voice.setVoice).pick({
+const voiceDisconnectInputView = procedureInput(appContract.voice.disconnect);
+const voiceSetVoiceInputView = procedureInput(appContract.voice.setVoice).pick({
   scope: true,
   voiceId: true,
   provider: true,
 });
-export const voiceSetSpeechModelInputView = procedureInput(appContract.voice.setSpeechModel).pick({
+const voiceSetSpeechModelInputView = procedureInput(appContract.voice.setSpeechModel).pick({
   scope: true,
   provider: true,
   speechModel: true,
 });
 /** voice/prepare: the text in, the utterances to render out. */
-export const voicePrepareInputView = procedureInput(appContract.voice.prepare);
-export const voicePrepareOutputView = procedureOutput(appContract.voice.prepare);
+const voicePrepareInputView = procedureInput(appContract.voice.prepare);
+const voicePrepareOutputView = procedureOutput(appContract.voice.prepare);
 
 // ── M14: the bot market surface ──
 
 /** botMarketplace/catalog input: consumed whole (the client sends {} today). */
-export const marketplaceCatalogInputView = MarketplaceBotCatalogInput;
+const marketplaceCatalogInputView = MarketplaceBotCatalogInput;
 
 /** botMarketplace/get input: consumed whole ({slug}). */
-export const marketplaceGetInputView = MarketplaceBotGetInput;
+const marketplaceGetInputView = MarketplaceBotGetInput;
 
 /** A market list row: the fields the market screen renders (the Added mark is botId). */
 export const marketplaceCatalogEntryView = MarketplaceBotCatalogEntrySchema.pick({

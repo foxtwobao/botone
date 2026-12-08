@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Where the reference parser's sources live (an installed dependency of apps/mobile). */
-export const md4cSourceDir = path.resolve(
+const md4cSourceDir = path.resolve(
   here,
   "../../mobile/node_modules/react-native-enriched-markdown/cpp/enrmrkd",
 );
@@ -29,7 +29,7 @@ const MIN_FLAG = 0x40000000;
 const MAX_FLAG = 0x80000000;
 
 /** The items of a `static const unsigned NAME[] = { ... };` table, encoded as md4c encodes them. */
-export function readMap(source: string, name: string): number[] {
+function readMap(source: string, name: string): number[] {
   const match = new RegExp(
     `(?:static\\s+)?const\\s+unsigned\\s+${name}\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\};`,
   ).exec(source);
@@ -59,14 +59,14 @@ export function readMap(source: string, name: string): number[] {
   return items;
 }
 
-export interface EntityRow {
+interface EntityRow {
   /** The reference as written in Markdown, ampersand and semicolon included. */
   name: string;
   codepoints: number[];
 }
 
 /** Every named entity of md4c's table, in its order. */
-export function readEntities(source: string): EntityRow[] {
+function readEntities(source: string): EntityRow[] {
   const match = /ENRMRKD_ENTITY_MAP\[\]\s*=\s*\{([\s\S]*?)\n\};/.exec(source);
   if (!match) throw new Error("md4c source has no entity table");
   const rows: EntityRow[] = [];
