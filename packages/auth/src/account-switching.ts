@@ -103,6 +103,22 @@ function forget(ctx: GenericEndpointContext, name: string): void {
 }
 
 /**
+ * Whether the bearer plugin converted this request's `Authorization` header into the session
+ * cookie. It ignores other schemes and invalid signatures, so the header's presence alone
+ * would skip accounts a cookie-path sign-out means to end; the converted cookie is its
+ * verdict: the session cookie now holds the bearer's token, which the request's own cookies
+ * did not carry (or carried for another session).
+ */
+function adoptedBearerSession(ctx: GenericEndpointContext): boolean {
+  const jar = ctx.request?.headers.get("cookie") ?? "";
+  const converted = ctx.headers?.get("cookie") ?? "";
+  if (jar === converted) return false;
+  const sessionCookie = ctx.context.authCookies.sessionToken.name;
+  const bearerToken = parseCookies(converted).get(sessionCookie);
+  return Boolean(bearerToken) && bearerToken !== parseCookies(jar).get(sessionCookie);
+}
+
+/**
  * Lets one browser stay signed in to several accounts and move between them, as a mail app does.
  * Each sign-in is kept in its own cookie keyed by account; switching makes that session the
  * browser's session. Session tokens never reach the page, and every lookup goes through the
@@ -188,6 +204,13 @@ export function accountSwitching(): BetterAuthPlugin {
         {
           matcher: (ctx) => ctx.path === "/sign-out",
           handler: createAuthMiddleware(async (ctx) => {
+            // A native client signs out by bearer and keeps no account jar; ending the
+            // remembered accounts would revoke sessions the caller never presented. The
+            // bearer plugin adopts a token only when its scheme and signature check out,
+            // and it shows here as a session cookie the request itself never carried.
+            // Anything else (no header, another scheme, an invalid signature) signed out
+            // through the cookie path, whose accounts this browser holds.
+            if (adoptedBearerSession(ctx)) return;
             await endRemembered(ctx);
           }),
         },

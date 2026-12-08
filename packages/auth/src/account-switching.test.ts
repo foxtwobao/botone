@@ -1,30 +1,39 @@
+import { createHmac } from "node:crypto";
 import { MAX_SIGNED_IN_ACCOUNTS } from "@rakazo/contracts";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { parseSetCookieHeader } from "better-auth/cookies";
+import { bearer } from "better-auth/plugins";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { accountSwitching } from "./account-switching.js";
 
 const origin = "https://app.example.test";
+const secret = "offline-auth-secret-at-least-32-characters";
 
-function browser() {
+async function browser(bearerPlugin?: boolean) {
   const auth = betterAuth({
     baseURL: origin,
-    secret: "offline-auth-secret-at-least-32-characters",
+    secret,
     database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
     emailAndPassword: { enabled: true },
-    plugins: [accountSwitching()],
+    plugins: [...(bearerPlugin ? [bearer({ requireSignature: true })] : []), accountSwitching()],
   });
   const jar = new Map<string, string>();
+  const sessionCookieName = (await auth.$context).authCookies.sessionToken.name;
+  let bearerToken: string | undefined;
+  let bearerOverride: string | undefined;
   async function call(path: string, body?: unknown) {
+    const headers: Record<string, string> = {
+      origin,
+      "content-type": "application/json",
+      cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+    };
+    if (bearerOverride) headers.authorization = bearerOverride;
+    else if (bearerToken) headers.authorization = `Bearer ${bearerToken}`;
     const response = await auth.handler(
       new Request(`${origin}/api/auth${path}`, {
         method: body === undefined ? "GET" : "POST",
-        headers: {
-          origin,
-          "content-type": "application/json",
-          cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
-        },
+        headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     );
@@ -32,6 +41,7 @@ function browser() {
       if (cookie["max-age"] === 0) jar.delete(name);
       else jar.set(name, cookie.value);
     }
+    bearerToken = decodeURIComponent(response.headers.get("set-auth-token") ?? "") || bearerToken;
     return { status: response.status, body: await response.json().catch(() => null) };
   }
   const signUp = (email: string) =>
@@ -42,7 +52,45 @@ function browser() {
     ((await call("/account-switching/accounts")).body as { id: string; email: string }[]).map(
       (account) => account.email,
     );
-  return { call, signUp, signedInEmail, otherAccounts, jar };
+  /** Signs out through the cookie path: no bearer rides along, and kept cookies stay in the jar. */
+  const cookieSignOut = async () => {
+    const token = bearerToken;
+    bearerToken = undefined;
+    const result = await call("/sign-out", {});
+    bearerToken = token;
+    return result;
+  };
+  /** Sends this Authorization header on the next call, in place of the current bearer. */
+  const callWithBearer = async (authorization: string) => {
+    const token = bearerToken;
+    bearerToken = undefined;
+    bearerOverride = authorization;
+    const result = await call("/sign-out", {});
+    bearerOverride = undefined;
+    bearerToken = token;
+    return result;
+  };
+  const signedOut = (value: string, key = secret) =>
+    `${value}.${createHmac("sha256", key).update(value).digest("base64")}`;
+  /** The kept account's session token: the _account- cookie holds the signed session token. */
+  const keptSessionToken = (userId: string) => {
+    const value = jar.get(`${sessionCookieName}_account-${userId}`);
+    return value?.slice(0, value.lastIndexOf("."));
+  };
+  const sessionExists = async (token: string | undefined) =>
+    Boolean(token && (await (await auth.$context).internalAdapter.findSession(token)));
+  return {
+    call,
+    signUp,
+    signedInEmail,
+    otherAccounts,
+    jar,
+    cookieSignOut,
+    callWithBearer,
+    signedOut,
+    keptSessionToken,
+    sessionExists,
+  };
 }
 
 describe("account switching", () => {
@@ -52,7 +100,7 @@ describe("account switching", () => {
 
   it("signs out of the account used longest ago when the browser is full", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const { signUp, otherAccounts } = browser();
+    const { signUp, otherAccounts } = await browser();
     const emails = Array.from(
       { length: MAX_SIGNED_IN_ACCOUNTS + 1 },
       (_, index) => `user${index}@example.test`,
@@ -69,7 +117,7 @@ describe("account switching", () => {
 
   it("never signs out the account being left, even when it signed in longest ago", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const { call, signUp, signedInEmail, otherAccounts } = browser();
+    const { call, signUp, signedInEmail, otherAccounts } = await browser();
     const ids: string[] = [];
     for (let index = 0; index < MAX_SIGNED_IN_ACCOUNTS; index++) {
       vi.setSystemTime(Date.UTC(2026, 0, 1, 0, index));
@@ -90,7 +138,7 @@ describe("account switching", () => {
   });
 
   it("keeps every account signed in and switches between them", async () => {
-    const { call, signUp, signedInEmail, otherAccounts } = browser();
+    const { call, signUp, signedInEmail, otherAccounts } = await browser();
     const first = (await signUp("first@example.test")).body as { user: { id: string } };
     await signUp("second@example.test");
 
@@ -103,7 +151,7 @@ describe("account switching", () => {
   });
 
   it("never lists session tokens", async () => {
-    const { call, signUp } = browser();
+    const { call, signUp } = await browser();
     await signUp("first@example.test");
     await signUp("second@example.test");
     const [account] = (await call("/account-switching/accounts")).body as object[];
@@ -111,7 +159,7 @@ describe("account switching", () => {
   });
 
   it("refuses an account this browser is not signed in to", async () => {
-    const { call, signUp, signedInEmail } = browser();
+    const { call, signUp, signedInEmail } = await browser();
     await signUp("first@example.test");
     const result = await call("/account-switching/switch", { userId: "someone-else" });
     expect(result.status).toBe(401);
@@ -119,7 +167,7 @@ describe("account switching", () => {
   });
 
   it("signs out the accounts left behind when the session in use ended another way", async () => {
-    const { call, signUp, otherAccounts, jar } = browser();
+    const { call, signUp, otherAccounts, jar } = await browser();
     const first = (await signUp("first@example.test")).body as { user: { id: string } };
     await signUp("second@example.test");
     // The session in use expired or was revoked: the browser shows sign-in.
@@ -131,7 +179,7 @@ describe("account switching", () => {
   });
 
   it("keeps the other accounts when one changes its password", async () => {
-    const { call, signUp, otherAccounts } = browser();
+    const { call, signUp, otherAccounts } = await browser();
     await signUp("first@example.test");
     await signUp("second@example.test");
     const changed = await call("/change-password", {
@@ -144,12 +192,60 @@ describe("account switching", () => {
   });
 
   it("logs out of every account", async () => {
-    const { call, signUp, signedInEmail } = browser();
+    const { call, signUp, signedInEmail } = await browser();
     const first = (await signUp("first@example.test")).body as { user: { id: string } };
     await signUp("second@example.test");
     await call("/sign-out", {});
 
     expect(await signedInEmail()).toBeUndefined();
     expect((await call("/account-switching/switch", { userId: first.user.id })).status).toBe(401);
+  });
+
+  it("keeps the remembered accounts when a native client signs out by bearer", async () => {
+    const { call, signUp, signedInEmail, jar, keptSessionToken, sessionExists } =
+      await browser(true);
+    const first = (await signUp("first@example.test")).body as { user: { id: string } };
+    await signUp("second@example.test");
+    // A native client keeps no jar of its own; another account's kept cookie rode along.
+    for (const name of [...jar.keys()]) if (!name.includes("_account-")) jar.delete(name);
+    expect(await sessionExists(keptSessionToken(first.user.id))).toBe(true);
+
+    await call("/sign-out", {});
+    // The bearer caller's own session ended; the kept account is not the caller's to end.
+    expect(await signedInEmail()).toBeUndefined();
+    expect(await sessionExists(keptSessionToken(first.user.id))).toBe(true);
+  });
+
+  it("signs out of every remembered account when the sign-out goes through the cookie path", async () => {
+    const { signUp, signedInEmail, keptSessionToken, sessionExists, cookieSignOut } =
+      await browser(true);
+    const first = (await signUp("first@example.test")).body as { user: { id: string } };
+    await signUp("second@example.test");
+
+    await cookieSignOut();
+    expect(await signedInEmail()).toBeUndefined();
+    expect(await sessionExists(keptSessionToken(first.user.id))).toBe(false);
+  });
+
+  it("signs out the remembered accounts when a bearer sign-out carries an invalid signature", async () => {
+    const { signUp, jar, keptSessionToken, sessionExists, signedOut, callWithBearer } =
+      await browser(true);
+    const first = (await signUp("first@example.test")).body as { user: { id: string } };
+    const second = (await signUp("second@example.test")).body as { user: { id: string } };
+    // Capture both sessions before the sign-out, so the assertions read the database
+    // and not just the cookies the sign-out itself expired.
+    const remembered = [first.user.id, second.user.id].map(keptSessionToken);
+    // A native client keeps no jar of its own; another account's kept cookie rode along.
+    for (const name of [...jar.keys()]) if (!name.includes("_account-")) jar.delete(name);
+    // The signature does not check out (signed with another key): the bearer plugin ignores
+    // the header, so the request signs out through the cookie path like any browser, which
+    // ends every account the jar holds, the caller's own remembered session included.
+    await callWithBearer(
+      `Bearer ${signedOut("forged-token", "another-secret-of-at-least-32-char")}`,
+    );
+
+    for (const token of remembered) {
+      expect(await sessionExists(token)).toBe(false);
+    }
   });
 });
