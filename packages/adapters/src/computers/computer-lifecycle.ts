@@ -1187,13 +1187,41 @@ async function validateAcquiredComputerLease(
     if (computer.state === "booting" || !ownsRun) throw new ComputerBusyError();
     return lease;
   }
-  // Waiters acquire leases before provisioning. Serialize admission on a stale claim
-  // so two waiters cannot each commit a lease that blocks the other's recovery.
+  // Waiters acquire leases before provisioning. Serialize admission on a stale claim so two
+  // waiters cannot each commit a lease that blocks the other's recovery: the loser's lease
+  // write rolls back with this transaction, and its caller moves on — a claiming attempt
+  // requeues at once (on a timer, or without one until the holder releases), a tool waiter
+  // keeps polling its lazy wait. A stale-booting winner keeps its lease — provisionComputer's
+  // conditional claim answers a live foreign lease at once — because a refusal here would
+  // leave a lazy waiter polling. But the winner may not double-admit against a boot a live
+  // lease already holds: a heartbeating run's (it is provisioning this boot right now), or
+  // a manual boot's, which names no run and only the left join below sees. The split is
+  // deliberate: a determinately stale claim is fast-failed, a lease being heartbeated is
+  // waited out until the computer is free. A stale-suspending winner still requires that no
+  // other execution lease is live at all.
   const locked = await prisma.$queryRaw<Array<{ id: string }>>`
     SELECT id FROM computers WHERE id = ${lease.computerId}
       AND state = ${computer.state} AND "updatedAt" = ${computer.updatedAt}
     FOR NO KEY UPDATE SKIP LOCKED`;
   if (locked.length !== 1) throw new ComputerBusyError();
+  if (computer.state === "booting") {
+    const holder = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT lease.id FROM computer_execution_leases AS lease
+        LEFT JOIN runs AS run ON run.id = lease."runId"
+        WHERE lease."computerId" = ${lease.computerId}
+          AND lease."expiresAt" > now()
+          AND lease."runId" <> ${lease.runId}
+          AND (
+            run.id IS NULL
+            OR (
+              run.status = ANY(${[...ACTIVE_RUN_STATUSES]})
+              AND run."leaseExpiresAt" > now()
+            )
+          )
+      LIMIT 1`;
+    if (holder.length > 0) throw new ComputerBusyError();
+    return lease;
+  }
   const eligible = await prisma.computer.findFirst({
     where: {
       id: lease.computerId,

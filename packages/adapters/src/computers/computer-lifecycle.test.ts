@@ -3300,33 +3300,113 @@ describe("computer execution leases", () => {
     expect($transaction).toHaveBeenCalledTimes(3);
   });
 
-  it.each([false, true])("admits only a stale Team boot for recovery (stale=%s)", async (stale) => {
+  it.each([false, true])(
+    "admits only a stale Team boot for recovery, through one serialized admission (stale=%s)",
+    async (stale) => {
+      const prisma = leasePrisma({ scope: "team" });
+      prisma.findUniqueOrThrow.mockResolvedValue({
+        scope: "team",
+        state: "booting",
+        restorePending: true,
+        updatedAt: stale ? new Date(0) : new Date(),
+      });
+      const acquire = acquireComputerExecutionLease(prisma.client, {
+        computerId: "computer-1",
+        botId: "bot-1",
+        runId: "recovering-run",
+        workerId: "worker-1",
+        runFence: 1,
+      });
+
+      if (stale) {
+        await expect(acquire).resolves.toMatchObject({ runId: "recovering-run", fence: 1 });
+        expect(prisma.queryRaw).toHaveBeenCalledWith(
+          expect.arrayContaining([expect.stringContaining("FOR NO KEY UPDATE SKIP LOCKED")]),
+          "computer-1",
+          "booting",
+          new Date(0),
+        );
+        // The booting winner keeps its lease: provisionComputer's conditional claim refuses
+        // it at once while another execution lease is live, and a refusal here would leave a
+        // lazy waiter polling instead of failing the attempt.
+        expect(prisma.findFirst).not.toHaveBeenCalled();
+      } else {
+        await expect(acquire).rejects.toBeInstanceOf(ComputerBusyError);
+        // A fresh booting claim is refused before admission, so no recovery lock ran.
+        expect(
+          prisma.queryRaw.mock.calls.filter(([sql]) =>
+            String(sql).includes("FROM computers WHERE id"),
+          ),
+        ).toEqual([]);
+      }
+    },
+  );
+
+  it("refuses a second recovery whose admission lost the stale-boot race", async () => {
     const prisma = leasePrisma({ scope: "team" });
     prisma.findUniqueOrThrow.mockResolvedValue({
       scope: "team",
       state: "booting",
       restorePending: true,
-      updatedAt: stale ? new Date(0) : new Date(),
+      updatedAt: new Date(0),
     });
-    const acquire = acquireComputerExecutionLease(prisma.client, {
-      computerId: "computer-1",
-      botId: "bot-1",
-      runId: "recovering-run",
-      workerId: "worker-1",
-      runFence: 1,
+    // The run locks pass; the stale-boot admission lock is the one the first recovery holds.
+    prisma.queryRaw.mockImplementation((sql) => {
+      const query = String(sql);
+      if (query.includes("FROM computers WHERE id")) return Promise.resolve([]);
+      if (query.includes("SELECT lease.id FROM computer_execution_leases"))
+        return Promise.resolve([]);
+      return Promise.resolve([{ id: "run-1" }]);
     });
+    await expect(
+      acquireComputerExecutionLease(prisma.client, {
+        computerId: "computer-1",
+        botId: "bot-2",
+        runId: "recovering-run-2",
+        workerId: "worker-2",
+        runFence: 1,
+      }),
+    ).rejects.toBeInstanceOf(ComputerBusyError);
+    // The loser lost the admission lock itself, not an earlier run lock, and its lease
+    // write rolled back with the transaction.
+    expect(prisma.queryRaw).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.stringContaining("FOR NO KEY UPDATE SKIP LOCKED")]),
+      "computer-1",
+      "booting",
+      new Date(0),
+    );
+    expect(prisma.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(prisma.create).not.toHaveBeenCalled();
+  });
 
-    if (stale) {
-      await expect(acquire).resolves.toMatchObject({ runId: "recovering-run", fence: 1 });
-      expect(prisma.queryRaw).toHaveBeenLastCalledWith(
-        expect.arrayContaining([expect.stringContaining("FOR NO KEY UPDATE SKIP LOCKED")]),
-        "computer-1",
-        "booting",
-        new Date(0),
-      );
-    } else {
-      await expect(acquire).rejects.toBeInstanceOf(ComputerBusyError);
-    }
+  it("refuses a stale-booting winner while another execution lease holds the computer", async () => {
+    const prisma = leasePrisma({ scope: "team" });
+    prisma.findUniqueOrThrow.mockResolvedValue({
+      scope: "team",
+      state: "booting",
+      restorePending: true,
+      updatedAt: new Date(0),
+    });
+    // A live lease — a run whose heartbeat is current (provisioning this boot right now),
+    // or a manual boot, whose lease names no run row — holds the computer, so the winner
+    // must not double-admit; its write rolls back and it waits the holder out.
+    prisma.queryRaw.mockImplementation((sql) => {
+      const query = String(sql);
+      if (query.includes("FROM computers WHERE id")) return Promise.resolve([{ id: "computer-1" }]);
+      if (query.includes("SELECT lease.id FROM computer_execution_leases"))
+        return Promise.resolve([{ id: "lease-2" }]);
+      return Promise.resolve([{ id: "run-1" }]);
+    });
+    await expect(
+      acquireComputerExecutionLease(prisma.client, {
+        computerId: "computer-1",
+        botId: "bot-1",
+        runId: "recovering-run",
+        workerId: "worker-1",
+        runFence: 1,
+      }),
+    ).rejects.toBeInstanceOf(ComputerBusyError);
+    expect(prisma.findFirst).not.toHaveBeenCalled();
   });
 
   it("acquires a team lease on a stale suspending computer", async () => {
@@ -3428,17 +3508,36 @@ function leasePrisma(options: {
     scope: options.scope,
     state: "running",
   });
-  const queryRaw = vi.fn().mockResolvedValue([{ id: "run-1" }]);
+  const queryRaw = vi.fn<(sql: unknown, ...args: unknown[]) => Promise<unknown>>(
+    (...args: unknown[]) => {
+      const sql = String(args[0]);
+      // The stale-booting admission gate finds no live provisioner by default.
+      if (sql.includes("SELECT lease.id FROM computer_execution_leases"))
+        return Promise.resolve([]);
+      return Promise.resolve([{ id: "run-1" }]);
+    },
+  );
+  const findFirst = vi.fn().mockResolvedValue({ id: "computer-1" });
   const client = {
     $queryRaw: queryRaw,
     run: { update: vi.fn().mockResolvedValue({}) },
-    computer: { findUniqueOrThrow, findFirst: vi.fn().mockResolvedValue({ id: "computer-1" }) },
+    computer: { findUniqueOrThrow, findFirst },
     computerExecutionLease: { updateManyAndReturn, create, updateMany, deleteMany },
   };
   return {
     client: {
       ...client,
-      $transaction: vi.fn(async (callback: (tx: typeof client) => unknown) => callback(client)),
+      $transaction: vi.fn(async (callback: (tx: typeof client) => unknown) => {
+        try {
+          return await callback(client);
+        } catch (error) {
+          // The real transaction rolls back on a refusal: undo the lease writes the
+          // callback attempted, so assertions read what actually committed.
+          updateManyAndReturn.mockClear();
+          create.mockClear();
+          throw error;
+        }
+      }),
     } as unknown as PrismaClient,
     queryRaw,
     updateMany,
@@ -3446,6 +3545,7 @@ function leasePrisma(options: {
     create,
     deleteMany,
     findUniqueOrThrow,
+    findFirst,
   };
 }
 

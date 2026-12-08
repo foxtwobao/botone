@@ -1166,10 +1166,17 @@ describeIntegration("run executor lifecycle", () => {
       },
     });
 
+    // A lease whose runId names no run row is a manual boot: admission sees it as a live
+    // holder, so the recovery waits it out instead of reclaiming. The turn keeps waiting,
+    // so the round runs detached and the assertions read the rows it must leave alone.
+    const turn = runAsSystem("background job run.continue", () =>
+      handles.executor.continueRun(seeded.run.id, "worker-live-boot"),
+    ).catch(() => undefined);
     try {
-      await runAsSystem("background job run.continue", () =>
-        handles.executor.continueRun(seeded.run.id, "worker-live-boot"),
-      );
+      await vi.waitFor(async () => {
+        const row = await db.run.findUniqueOrThrow({ where: { id: seeded.run.id } });
+        expect(row.computerUseStartedAt).not.toBeNull();
+      });
 
       const computer = await db.computer.findUniqueOrThrow({
         where: { id: computerId },
@@ -1180,6 +1187,7 @@ describeIntegration("run executor lifecycle", () => {
     } finally {
       // Shared Postgres journeys reuse one database. Leave this run terminal and the computer
       // unblocked so later suites' reconcilers do not keep retrying a wedged boot forever.
+      // Ending the run breaks the detached attempt's lease, whose watch aborts its wait.
       await db.computerExecutionLease.deleteMany({ where: { computerId } });
       await db.computer.update({
         where: { id: computerId },
@@ -1195,6 +1203,7 @@ describeIntegration("run executor lifecycle", () => {
           completedAt: new Date(),
         },
       });
+      await turn;
     }
   });
 
@@ -1272,6 +1281,101 @@ describeIntegration("run executor lifecycle", () => {
       });
     } finally {
       await db.computerExecutionLease.deleteMany({ where: { computerId } });
+      await db.run.updateMany({
+        where: { id: { in: waiters.map(({ runId }) => runId) } },
+        data: {
+          status: "completed",
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          completedAt: new Date(),
+        },
+      });
+    }
+  });
+
+  it("admits one Team run alone to recover a stale boot the two races for", async () => {
+    const runState = {
+      status: "running",
+      leaseOwner: "worker-boot-a",
+      leaseFence: 1,
+      leaseExpiresAt: new Date(Date.now() + 60_000),
+    };
+    const seeded = await seedRun("stale-boot-race", "recover the team computer", runState);
+    const { computerId } = await db.bot.findUniqueOrThrow({ where: { id: seeded.bot.id } });
+    if (!computerId) throw new Error("Team bot has no computer");
+    const bot = await rpc<{ id: string }>(seeded.cookie, "bots/create", {
+      name: "Second recovering bot",
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: false,
+    });
+    const thread = await db.thread.findUniqueOrThrow({ where: { botId: bot.id } });
+    const other = await createRunForBot({ ...seeded, bot, thread }, "recover it too", {
+      ...runState,
+      leaseOwner: "worker-boot-b",
+    });
+    const waiters = [
+      { runId: seeded.run.id, botId: seeded.bot.id, workerId: runState.leaseOwner },
+      { runId: other.id, botId: bot.id, workerId: "worker-boot-b" },
+    ];
+    const acquire = (waiter: (typeof waiters)[number]) =>
+      acquireComputerExecutionLease(db, { computerId, runFence: 1, ...waiter });
+    const staleBoot = {
+      state: "booting",
+      providerRef: "",
+      restorePending: true,
+      updatedAt: new Date(Date.now() - (5 * 60_000 + 1_000)),
+    };
+
+    try {
+      await db.computerExecutionLease.deleteMany({ where: { computerId } });
+      await db.computer.update({ where: { id: computerId }, data: staleBoot });
+
+      const results = await Promise.allSettled(waiters.map(acquire));
+      const acquired = results.filter((result) => result.status === "fulfilled");
+      expect(acquired).toHaveLength(1);
+      const lease = acquired[0]?.value;
+      if (!lease) throw new Error("No waiting run recovered the stale boot");
+      for (const result of results) {
+        if (result.status === "rejected") expect(result.reason).toBeInstanceOf(ComputerBusyError);
+      }
+      // Exactly one execution lease survived the race, so only the winner can provision.
+      await expect(
+        db.computerExecutionLease.findMany({
+          where: { computerId, expiresAt: { gt: new Date() } },
+        }),
+      ).resolves.toHaveLength(1);
+
+      await provisionComputer(
+        {
+          prisma: db,
+          sandbox: handles.sandbox,
+          home: new LocalAgentHomeStore(dataDir),
+          jobs: handles.jobs,
+          events: createThreadEvents(handles.prisma),
+          dataDir,
+        },
+        computerId,
+        {
+          operationId: "recover-stale-boot-race",
+          traceId: "recover-stale-boot-race",
+          ...seeded.me,
+          botId: lease.botId,
+          runId: lease.runId,
+          screenLeaseId: screenLeaseIdForRun(lease, lease.runId),
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+      await expect(
+        db.computer.findUniqueOrThrow({ where: { id: computerId } }),
+      ).resolves.toMatchObject({ state: "running" });
+    } finally {
+      await db.computerExecutionLease.deleteMany({ where: { computerId } });
+      await db.computer.updateMany({
+        where: { id: computerId, state: { not: "error" } },
+        data: { state: "error", providerRef: "" },
+      });
       await db.run.updateMany({
         where: { id: { in: waiters.map(({ runId }) => runId) } },
         data: {

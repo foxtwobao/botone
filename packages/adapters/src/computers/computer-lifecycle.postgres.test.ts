@@ -1289,6 +1289,80 @@ describePostgres("Team Computer takeover recovery (PostgreSQL)", () => {
     });
   });
 
+  it("treats an unexpired manual boot lease as a live holder against a stale boot", async () => {
+    const { spaceId, botId, threadId, userId } = identity;
+    await prisma.run.updateMany({
+      where: { botId, status: "running" },
+      data: { status: "completed" },
+    });
+    await prisma.computerExecutionLease.deleteMany({ where: { computerId } });
+    const task = await prisma.task.create({
+      data: { spaceId, botId, threadId, userId, prompt: "fixture", status: "running" },
+    });
+    const thread = await prisma.thread.create({ data: { spaceId, userId, helperBotId: botId } });
+    // Another bot on this Team Computer started it by hand: its lease names no run row.
+    const peer = await prisma.bot.create({
+      data: { name: "Peer", color: "gray", spaceId, userId, computerId },
+    });
+    const task2 = await prisma.task.create({
+      data: { spaceId, botId: peer.id, threadId, userId, prompt: "fixture", status: "running" },
+    });
+    const recovering = await prisma.run.create({
+      data: {
+        spaceId,
+        botId,
+        threadId,
+        userId,
+        taskId: task.id,
+        status: "running",
+        trigger: "helper",
+        leaseOwner: "worker-recover",
+        leaseFence: 1,
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    try {
+      await prisma.computer.update({
+        where: { id: computerId },
+        data: { kind: "fake", state: "booting", providerRef: null, updatedAt: new Date(0) },
+      });
+      await prisma.computerExecutionLease.create({
+        data: {
+          computerId,
+          botId: peer.id,
+          runId: `boot:${randomUUID()}`,
+          expiresAt: new Date(Date.now() + 5 * 60_000),
+        },
+      });
+      await expect(
+        acquireComputerExecutionLease(prisma, {
+          computerId,
+          botId,
+          runId: recovering.id,
+          workerId: "worker-recover",
+          runFence: 1,
+        }),
+      ).rejects.toBeInstanceOf(ComputerBusyError);
+      // The recovery saw the manual boot and committed nothing of its own.
+      await expect(
+        prisma.computerExecutionLease.findFirst({ where: { computerId, botId } }),
+      ).resolves.toBeNull();
+      await expect(
+        prisma.computer.findUniqueOrThrow({ where: { id: computerId } }),
+      ).resolves.toMatchObject({ state: "booting", updatedAt: new Date(0) });
+    } finally {
+      await prisma.computerExecutionLease.deleteMany({ where: { computerId } });
+      await prisma.run.update({ where: { id: recovering.id }, data: { status: "cancelled" } });
+      await prisma.task.deleteMany({ where: { id: { in: [task.id, task2.id] } } });
+      await prisma.thread.delete({ where: { id: thread.id } });
+      await prisma.bot.delete({ where: { id: peer.id } });
+      await prisma.computer.update({
+        where: { id: computerId },
+        data: { state: "stopped", providerRef: null },
+      });
+    }
+  });
+
   it.each(["saving", "stopping"] as const)(
     "never leaves a computer suspending when another write lands while idle sleep is %s it",
     async (phase) => {
