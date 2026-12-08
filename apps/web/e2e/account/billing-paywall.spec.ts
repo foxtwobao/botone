@@ -107,17 +107,18 @@ test("survey-first signup keeps the trial behind the existing questions", async 
   });
 
   await signup(page, `survey-first-${Date.now()}@rakazo.test`, "password12", "Demo Customer");
-  await expect(page.getByRole("heading", { name: "Welcome to Rakazo" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toHaveCount(0);
+  // The fork's English catalog renders the Rakazo brand strings as BotONE.
+  await expect(page.getByRole("heading", { name: "Welcome to BotONE" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use BotONE" })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "signup-survey-before-payment");
 
   await page.getByRole("button", { name: "Personal", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use BotONE" })).toBeVisible();
   await expect.poll(() => surveyed).toBe(true);
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Choose how to use Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose how to use BotONE" })).toBeVisible();
 });
 
 test("choose your own key or monthly credits, then add a one-time top-up", async ({
@@ -368,7 +369,7 @@ test("only the owner can open billing from a canceled plan", async ({ page }, te
   );
   await page.reload();
 
-  const plans = page.getByRole("heading", { name: "Choose how to use Rakazo" });
+  const plans = page.getByRole("heading", { name: "Choose how to use BotONE" });
   const manage = page.getByRole("button", { name: "Manage billing", exact: true });
   await expect(plans).toBeVisible();
   await expect(manage).toBeVisible();

@@ -130,6 +130,7 @@ test("a setup form opened before another claim redirects to sign-in", async ({
   await page.getByLabel("Password", { exact: true }).fill("fake-owner-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole("heading", { name: "Sign in to Rakazo" })).toBeVisible();
+  // The fork's English catalog renders the Rakazo brand strings as BotONE.
+  await expect(page.getByRole("heading", { name: "Sign in to BotONE" })).toBeVisible();
   await captureScreenshot(page, testInfo, "first-account-completed-sign-in");
 });
