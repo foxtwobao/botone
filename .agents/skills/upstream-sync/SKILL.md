@@ -69,10 +69,13 @@ right after a sync, verify before attributing it to the sync:
 - Self-hosted Mac runners need an `/Applications/Xcode_<major>.app` path to satisfy the
   workflow's `ls -d /Applications/Xcode_*.app` check; the App Store's `Xcode.app` does not
   match the glob (a symlink named for the version works).
-- Runners that share one macOS user share `~/setup-pnpm` and pnpm's store: two concurrent
+- Runners that share one macOS user share pnpm's store: two concurrent
   jobs corrupt the store (`ENOTEMPTY` rmdir, `Failed to write cafs`, every optional
-  dependency dropped). `setup-workspace` now pins per-runner `PNPM_HOME` and
-  `NPM_CONFIG_STORE_DIR` on non-Linux; keep that divergence on syncs.
+  dependency dropped). `setup-workspace` pins per-runner `PNPM_HOME`,
+  `NPM_CONFIG_STORE_DIR` and the pnpm/action-setup `dest` (`~/setup-pnpm-$RUNNER_NAME`)
+  on non-Linux; keep that divergence on syncs. A shared default `~/setup-pnpm` is not
+  safe: one job's stale-home cleanup deletes it while another job is self-installing
+  pnpm into it (ENOENT `uv_cwd`).
 - The iOS build step pipes xcodebuild through `| tail -n 200`, so the log stays silent for
   the whole compile (30-60 minutes cold) and then prints. A silent log is not a stuck job:
   do not cancel it manually; wait for completion or the 90-minute job timeout. Cancelled
