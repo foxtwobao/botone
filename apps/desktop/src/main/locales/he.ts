@@ -1,8 +1,4 @@
 export const HE_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "לאפשר ל־{bot} להריץ פקודות, לגשת לקבצים שלך ולהשתמש ברשת במחשב הזה עם ההרשאות שלך?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "אודות {name}",
   "Check for Updates…": "בדיקת עדכונים…",
   "Computer Access…": "גישה למחשב…",
@@ -15,6 +11,8 @@ export const HE_MESSAGES: Record<string, string> = {
   "Show All": "הצגת הכל",
   "Quick Ask": "שאלה מהירה",
   "Open Rakazo": "פתיחת BotONE",
+  "Recent Bots": "בוטים אחרונים",
+  "{name}, unread": "{name}, לא נקרא",
   "1 unread chat": "צ׳אט אחד שלא נקרא",
   "{count} unread chats": "{count} צ׳אטים שלא נקראו",
   "Quit {name}": "יציאה מ-{name}",

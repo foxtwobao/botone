@@ -1,8 +1,4 @@
 export const TH_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "อนุญาตให้ {bot} เรียกใช้คำสั่ง เข้าถึงไฟล์ของคุณ และใช้เครือข่ายด้วยสิทธิ์ของคุณบนคอมพิวเตอร์เครื่องนี้หรือไม่",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "เกี่ยวกับ {name}",
   "Check for Updates…": "ตรวจสอบการอัปเดต…",
   "Computer Access…": "การเข้าถึงคอมพิวเตอร์…",
@@ -15,6 +11,8 @@ export const TH_MESSAGES: Record<string, string> = {
   "Show All": "แสดงทั้งหมด",
   "Quick Ask": "ถามด่วน",
   "Open Rakazo": "เปิด BotONE",
+  "Recent Bots": "บอทล่าสุด",
+  "{name}, unread": "{name} ยังไม่ได้อ่าน",
   "1 unread chat": "แชทที่ยังไม่ได้อ่าน 1 รายการ",
   "{count} unread chats": "แชทที่ยังไม่ได้อ่าน {count} รายการ",
   "Quit {name}": "ออกจาก {name}",

@@ -29,6 +29,7 @@ vi.mock("../../../lib/query/rpc", () => {
       // This server receives no email, so the panel offers no address.
       emailAddress: vi.fn(async () => null),
     },
+    botAvatars: { generation: vi.fn(async () => ({ available: false })) },
     voice: { voices: vi.fn().mockResolvedValue([]) },
     models: {
       credentials: vi.fn().mockResolvedValue([]),
@@ -42,11 +43,6 @@ vi.mock("../../../lib/query/rpc", () => {
     createSpaceRpc: () => rpc,
     selectedSpaceId: () => null,
   };
-});
-vi.mock("@lingui/react/macro", () => {
-  const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
-    parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 vi.mock("@rakazo/ui-web", async (importOriginal) => {
   const { OptionSelect } = await importOriginal<typeof UiWeb>();

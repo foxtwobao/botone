@@ -139,6 +139,7 @@ import {
 } from "./windows/app-window.js";
 import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
 import { registerDeepLinkHandlers } from "./windows/second-instance.js";
+import { registerServerIpc } from "./windows/server-switch.js";
 import { registerWindowControls } from "./windows/window-controls.js";
 import { isMcpOAuthServerId, mcpOAuthPartition } from "./windows/window-open.js";
 
@@ -476,7 +477,7 @@ async function openInitialServer(url: string) {
   commitPendingAppSwitch();
   destroySetupWindow();
 }
-function reopenAppWindow(focusComposer = false) {
+function reopenAppWindow(focusComposer = false, afterOpen?: (win: BrowserWindow) => void) {
   if (isSetupSaveInProgress()) return;
   if (fixedServerUrl !== null && (desktop.currentTargetUrl ?? fixedServerUrl) === fixedServerUrl) {
     void fixedStartup.open(fixedServerUrl).then(() => deepLinks?.applyPending());
@@ -492,10 +493,10 @@ function reopenAppWindow(focusComposer = false) {
     if (!joining) commitPendingAppSwitch();
     deepLinks?.applyPending();
     if (focusComposer) focusDesktopComposer(desktop.mainWindow);
+    if (desktop.mainWindow) afterOpen?.(desktop.mainWindow);
   });
 }
-// A second launch on Linux/Windows would rerun host-computer setup, overwrite
-// the saved token and restart the local stack under the running instance.
+// A duplicate launch could overwrite host-computer pairing and restart the running app's stack.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 const deepLinks = hasSingleInstanceLock
   ? registerDeepLinkHandlers(app, {
@@ -851,9 +852,7 @@ app.whenReady().then(async () => {
   handleIpc("desktop.passkeys.rpIds", () => passkeyRpIds);
   registerPageApps(userDataDir);
   handleIpc("desktop.monitoring.enabled", () => reportsErrors);
-  handleIpc("desktop.server.change", () => {
-    showSetupWindow();
-  });
+  registerServerIpc(() => installApplicationMenu());
   registerWindowControls();
   const updateState = () => desktop.desktopUpdater.state();
   handleIpc("desktop.update.state", updateState, updateState);

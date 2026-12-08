@@ -1,8 +1,4 @@
 export const JA_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "{bot} がこのコンピュータであなたの権限でコマンドを実行し、ファイルやネットワークにアクセスすることを許可しますか？",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "{name}について",
   "Check for Updates…": "アップデートを確認…",
   "Computer Access…": "コンピュータへのアクセス…",
@@ -15,6 +11,8 @@ export const JA_MESSAGES: Record<string, string> = {
   "Show All": "すべてを表示",
   "Quick Ask": "すぐに質問",
   "Open Rakazo": "BotONEを開く",
+  "Recent Bots": "最近のボット",
+  "{name}, unread": "{name}、未読",
   "1 unread chat": "未読のチャットが1件",
   "{count} unread chats": "未読のチャットが{count}件",
   "Quit {name}": "{name}を終了",

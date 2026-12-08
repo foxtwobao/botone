@@ -84,7 +84,7 @@ export default function SettingsLayout() {
         <Stack.Screen name="ai-data-sharing" options={glassHeaderOptions(t`AI data sharing`)} />
         <Stack.Screen name="archived-bots" options={{ title: t`Archived` }} />
         <Stack.Screen name="change-password" options={{ title: t`Change password` }} />
-        <Stack.Screen name="signup-survey" options={glassHeaderOptions(t`Welcome to Rakazo`)} />
+        <Stack.Screen name="signup-survey" options={glassHeaderOptions(t`Welcome to BotONE`)} />
         <Stack.Screen name="language" options={glassHeaderOptions(t`Language`)} />
         <Stack.Screen name="model-account" options={glassHeaderOptions(t`Models`)} />
         <Stack.Screen name="app-icon" options={glassHeaderOptions(t`App icon`)} />
@@ -99,6 +99,7 @@ export default function SettingsLayout() {
             contentStyle: { backgroundColor: native.groupedPage },
           }}
         />
+      <Stack.Screen name="this-phone" options={glassHeaderOptions(t`This phone`)} />
         <Stack.Screen name="models" options={glassHeaderOptions(t`Models`)} />
         <Stack.Screen name="voice" options={glassHeaderOptions(t`Voice`)} />
         <Stack.Screen name="wallet" options={glassHeaderOptions(t`Wallet`)} />

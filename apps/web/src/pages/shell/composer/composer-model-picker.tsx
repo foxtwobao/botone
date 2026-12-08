@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, ThinkingLevel } from "@rakazo/contracts";
-import { botModelPick, botModelState, modelOptionKey } from "@rakazo/core";
+import { botModelKey, botModelPick, botModelState } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { Command, CommandGroup, CommandItem, CommandList, Kbd, toast } from "@rakazo/ui-web";
@@ -81,19 +81,17 @@ export function ComposerModelPicker({
     thinkingStep.current = null;
     return null;
   }
-  const savedKey =
-    bot.modelProvider && bot.modelId ? modelOptionKey(bot.modelProvider, bot.modelId) : "";
+  const savedKey = botModelKey(bot);
   const pendingModel = saveModel.pending ? saveModel.input : undefined;
   const modelPending = pendingModel !== undefined;
   const {
-    selectedModelKey,
     shownKey,
     selectedName,
     selectedMark,
     choices,
     thinkingLevels,
     defaultThinkingLevel,
-    savedModelKey,
+    pickedModelKey,
     savedThinkingLevel,
     nothingConnected,
   } = botModelState({
@@ -158,8 +156,8 @@ export function ComposerModelPicker({
         </>
       }
       onChange={(key) => {
-        const saved = savedModelKey(key);
-        if (saved !== selectedModelKey) saveModel.run(saved);
+        const saved = pickedModelKey(key);
+        if (saved !== undefined) saveModel.run(saved);
       }}
       // A model with thinking levels keeps the panel open, so its level can be set next.
       // With no provider connected there is nothing to switch to, so the list offers a connection.

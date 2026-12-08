@@ -1,8 +1,4 @@
 export const VI_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "Cho phép {bot} chạy lệnh, truy cập tệp của bạn và dùng mạng thay bạn trên máy tính này?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "Giới thiệu {name}",
   "Check for Updates…": "Kiểm tra cập nhật…",
   "Computer Access…": "Quyền truy cập máy tính…",
@@ -15,6 +11,8 @@ export const VI_MESSAGES: Record<string, string> = {
   "Show All": "Hiện tất cả",
   "Quick Ask": "Hỏi nhanh",
   "Open Rakazo": "Mở BotONE",
+  "Recent Bots": "Trợ lý gần đây",
+  "{name}, unread": "{name}, chưa đọc",
   "1 unread chat": "1 cuộc trò chuyện chưa đọc",
   "{count} unread chats": "{count} cuộc trò chuyện chưa đọc",
   "Quit {name}": "Thoát {name}",

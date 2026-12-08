@@ -1,8 +1,4 @@
 export const KO_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "{bot}이 이 컴퓨터에서 내 계정의 권한으로 명령을 실행하고 내 파일과 네트워크에 접근하도록 허용할까요?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "{name}에 관하여",
   "Check for Updates…": "업데이트 확인…",
   "Computer Access…": "컴퓨터 접근…",
@@ -15,6 +11,8 @@ export const KO_MESSAGES: Record<string, string> = {
   "Show All": "모두 보기",
   "Quick Ask": "빠른 질문",
   "Open Rakazo": "BotONE 열기",
+  "Recent Bots": "최근 봇",
+  "{name}, unread": "{name}, 읽지 않음",
   "1 unread chat": "읽지 않은 채팅 1개",
   "{count} unread chats": "읽지 않은 채팅 {count}개",
   "Quit {name}": "{name} 종료",

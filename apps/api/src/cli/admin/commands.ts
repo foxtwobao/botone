@@ -5,6 +5,15 @@ import type { AdminCommand, AdminContext, AdminResult } from "./admin-command.js
 import { billingAnalyticsBackfillCommand } from "./billing-analytics-backfill.js";
 import { billingCancelCommand, billingRefundCommand } from "./billing-commands.js";
 import { botWebhookKeyCommand } from "./bot-webhook-key.js";
+import { computerDeleteCommand } from "./computer-delete.js";
+import {
+  messagingEnableCommand,
+  messagingPauseCommand,
+  messagingRemoveCommand,
+  messagingSetCommand,
+  messagingStatusCommand,
+} from "./messaging-commands.js";
+import { modelCreditRequeueCommand } from "./model-credit-requeue.js";
 import { spacePauseCommand, spaceResumeCommand, spaceStatusCommand } from "./space-pause.js";
 import { webhooksCheckCommand, webhooksUnpublishCommand } from "./webhooks-commands.js";
 
@@ -15,6 +24,13 @@ export const ADMIN_COMMANDS: readonly AdminCommand[] = [
   billingCancelCommand,
   billingRefundCommand,
   botWebhookKeyCommand,
+  computerDeleteCommand,
+  messagingEnableCommand,
+  messagingPauseCommand,
+  messagingRemoveCommand,
+  messagingSetCommand,
+  messagingStatusCommand,
+  modelCreditRequeueCommand,
   spacePauseCommand,
   spaceResumeCommand,
   spaceStatusCommand,

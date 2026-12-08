@@ -1,8 +1,4 @@
 export const ZH_TW_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "允許「{bot}」以你的身分在這台電腦上執行指令、存取檔案並使用網路嗎？",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "關於 {name}",
   "Check for Updates…": "檢查更新項目…",
   "Computer Access…": "電腦存取權…",
@@ -15,6 +11,8 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Show All": "顯示全部",
   "Quick Ask": "快速提問",
   "Open Rakazo": "開啟 BotONE",
+  "Recent Bots": "最近使用的機器人",
+  "{name}, unread": "{name}，未讀",
   "1 unread chat": "1 則未讀聊天",
   "{count} unread chats": "{count} 則未讀聊天",
   "Quit {name}": "結束 {name}",

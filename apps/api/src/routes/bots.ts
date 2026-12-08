@@ -26,7 +26,6 @@ import {
   VaultFullError,
   VaultItemRefusedError,
   VaultRetryError,
-  validateBotModelChange,
   wakeRun,
 } from "@rakazo/adapters";
 import type {
@@ -44,6 +43,7 @@ import {
   BotSecretAuth,
   botInboundPath,
   botInboundUrl,
+  disabledBuiltinToolSet,
   noneSkipped,
   resolveBotAvatarSet,
   VaultPolicy,
@@ -74,6 +74,7 @@ import {
   previewAgentImport,
 } from "../bots/agent-import.js";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/agent-secrets.js";
+import { validateBotModelUpdate } from "../bots/bot-model-update.js";
 import { loadBotForRemoval } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
@@ -427,11 +428,21 @@ export function botsRoutes(ctx: RouterContext) {
         return duplicate;
       }),
       reorder: authed.bots.reorder.handler(async ({ context, input }) => {
-        await repos.reorderBots(context.actor, input.botIds);
+        await repos.reorderBots(context.actor, input.botIds, input.expectedBotIds);
         return { ok: true as const };
       }),
       update: authed.bots.update.handler(async ({ context, input }) => {
         const existing = await repos.getBot(context.actor, input.botId);
+        const expectedTools = input.expectedDisabledBuiltinTools;
+        if (expectedTools) {
+          const current = disabledBuiltinToolSet(existing.disabledBuiltinTools);
+          if (
+            expectedTools.length !== current.size ||
+            expectedTools.some((tool) => !current.has(tool))
+          ) {
+            throw new ClientError("CONFLICT", "Tool settings changed. Try again.");
+          }
+        }
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({
             where: {
@@ -442,58 +453,71 @@ export function botsRoutes(ctx: RouterContext) {
           });
           if (!section) throw new IsolationError();
         }
-        const modelChange = await validateBotModelChange(botModelValidation(context.actor), {
-          userId: context.actor.userId,
-          spaceId: context.actor.spaceId,
-          provider:
-            input.modelProvider !== undefined ? input.modelProvider : existing.modelProvider,
-          model: input.modelId !== undefined ? input.modelId : existing.modelId,
-          thinkingLevel: input.thinkingLevel,
-          current: { provider: existing.modelProvider, model: existing.modelId },
-        });
-        if (!modelChange.ok) throw new ORPCError("BAD_REQUEST", { message: modelChange.error });
-        const thinkingLevel = input.thinkingLevel;
+        const { modelPatch, thinkingLevel } = await validateBotModelUpdate(
+          botModelValidation(context.actor),
+          context.actor,
+          existing,
+          input,
+        );
         if (!existing.thread) throw new IsolationError();
-        // Picking a set on one bot pins it unless it is the owner's default, which unpins it.
-        const avatarSetPinned =
-          input.avatarSet === undefined
-            ? undefined
-            : await deps.prisma.user
-                .findUniqueOrThrow({
-                  where: { id: context.actor.userId },
-                  select: { botAvatarSet: true },
-                })
-                .then((user) => input.avatarSet !== resolveBotAvatarSet(user.botAvatarSet));
-        await commitBotUpdate({
+        const owner =
+          input.avatarSet || input.followDefaultAvatarSet
+            ? await deps.prisma.user.findUniqueOrThrow({
+                where: { id: existing.userId },
+                select: { botAvatarSet: true },
+              })
+            : undefined;
+        const avatarSet = input.followDefaultAvatarSet
+          ? resolveBotAvatarSet(owner?.botAvatarSet)
+          : input.avatarSet;
+        const compareAvatar =
+          input.expectedColor !== undefined || input.expectedAvatarSet !== undefined;
+        const expectedModel =
+          modelPatch || thinkingLevel !== undefined
+            ? {
+                modelProvider: existing.modelProvider,
+                modelId: existing.modelId,
+                modelCredentialId: existing.modelCredentialId ?? null,
+                thinkingLevel: existing.thinkingLevel,
+              }
+            : undefined;
+        const updated = await commitBotUpdate({
           prisma: deps.prisma,
           notify: (threadId, seq) => deps.events.notify(threadId, seq),
           spaceId: context.actor.spaceId,
           threadId: existing.thread.id,
           botId: input.botId,
           emitBotUpdated:
-            botProfileLabelsChanged(input) ||
+            botProfileLabelsChanged({ ...input, avatarSet }) ||
             input.expectedSettings !== undefined ||
             input.dailyCheckIns !== undefined ||
             input.replyMode !== undefined,
           expectedInstructions: input.expectedInstructions,
-          expectedSettings: input.expectedSettings,
+          expectedModel,
+          expectedSettings: {
+            ...input.expectedSettings,
+            color: input.expectedColor,
+            avatarSet: input.expectedAvatarSet,
+          },
+          expectedUserAvatarSet: owner
+            ? { userId: existing.userId, botAvatarSet: owner.botAvatarSet }
+            : undefined,
+          expectedDisabledBuiltinTools: expectedTools ? existing.disabledBuiltinTools : undefined,
           data: {
             name: input.name,
             description: input.description,
             instructions: input.instructions,
             notifyOnFinish: input.notifyOnFinish,
             color: input.color,
-            avatarSet: input.avatarSet,
-            avatarSetPinned,
+            avatarSet,
+            avatarSetPinned: owner && avatarSet !== resolveBotAvatarSet(owner.botAvatarSet),
             pinned: input.pinned,
             memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
             autoSpeak: input.autoSpeak,
-            ...(input.modelProvider !== undefined
-              ? { modelProvider: input.modelProvider, modelId: input.modelId ?? null }
-              : {}),
-            ...(input.thinkingLevel !== undefined ? { thinkingLevel } : {}),
+            ...modelPatch,
+            thinkingLevel,
             ...(input.teamChatAmbientEnabled !== undefined
               ? { teamChatAmbientEnabled: input.teamChatAmbientEnabled }
               : {}),
@@ -511,13 +535,20 @@ export function botsRoutes(ctx: RouterContext) {
               : {}),
           },
         }).catch((error) => {
+          if (expectedTools && isRecordNotFound(error))
+            throw new ClientError("CONFLICT", "Tool settings changed. Try again.");
+          if (compareAvatar && isRecordNotFound(error))
+            throw new ClientError("CONFLICT", "Avatar changed. Open the editor again.");
           if (input.expectedSettings && isRecordNotFound(error))
             throw new ClientError(
               "CONFLICT",
               "Settings changed; review the current settings first.",
             );
+          if (expectedModel && isRecordNotFound(error))
+            throw new ClientError("CONFLICT", "Model settings changed. Try again.");
           throw error;
         });
+        if (!updated) throw new ClientError("CONFLICT", "Avatar changed. Open the editor again.");
         for (const setting of changedBotSettings(existing, input)) {
           deps.analytics?.capture(context.actor.userId, { name: "bot_setting_changed", setting });
         }

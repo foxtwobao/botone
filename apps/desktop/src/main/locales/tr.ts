@@ -1,8 +1,4 @@
 export const TR_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "{bot} bu bilgisayarda hesabınızın yetkileriyle komut çalıştırabilsin, dosyalarınıza erişebilsin ve ağı kullanabilsin mi?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "{name} Hakkında",
   "Check for Updates…": "Güncellemeleri Denetle…",
   "Computer Access…": "Bilgisayar Erişimi…",
@@ -15,6 +11,8 @@ export const TR_MESSAGES: Record<string, string> = {
   "Show All": "Tümünü Göster",
   "Quick Ask": "Hızlı soru",
   "Open Rakazo": "BotONE’yu aç",
+  "Recent Bots": "Son Botlar",
+  "{name}, unread": "{name}, okunmadı",
   "1 unread chat": "Okunmamış 1 sohbet",
   "{count} unread chats": "Okunmamış {count} sohbet",
   "Quit {name}": "{name} Uygulamasından Çık",

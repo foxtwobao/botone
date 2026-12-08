@@ -1,8 +1,4 @@
 export const DE_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "Darf {bot} auf diesem Computer in deinem Namen Befehle ausführen, auf deine Dateien zugreifen und das Netzwerk nutzen?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "Über {name}",
   "Check for Updates…": "Nach Updates suchen …",
   "Computer Access…": "Computerzugriff …",
@@ -15,6 +11,8 @@ export const DE_MESSAGES: Record<string, string> = {
   "Show All": "Alle einblenden",
   "Quick Ask": "Schnell fragen",
   "Open Rakazo": "BotONE öffnen",
+  "Recent Bots": "Letzte Bots",
+  "{name}, unread": "{name}, ungelesen",
   "1 unread chat": "1 ungelesener Chat",
   "{count} unread chats": "{count} ungelesene Chats",
   "Quit {name}": "{name} beenden",
