@@ -63,7 +63,6 @@ test("flags a signal join that passes a timeout made earlier in the file", () =>
   assert.deepEqual(
     countDeadlineJoins(text).map((hit) => hit.line),
     [2, 6, 8, 11],
-
   );
 });
 

@@ -339,7 +339,7 @@ it("offers no pairing note in a browser on plain HTTP", async () => {
 it("offers the switch on a build-time listed plain-HTTP tunnel host", async () => {
   vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
   pointDocumentAt("http://app.example-tunnel.net:5173/");
-  vi.mocked(listUserDevices).mockResolvedValue([]);
+  vi.mocked(listUserDevices).mockResolvedValue(listed([]));
   const state = { deviceId: null, name: "Laptop", allowed: false };
   const device = {
     state: vi.fn(async () => state),

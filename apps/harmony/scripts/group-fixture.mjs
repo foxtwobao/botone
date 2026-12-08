@@ -16,7 +16,7 @@ function memberOf(bot) {
   return { botId: bot.id, name: bot.name, color: bot.color };
 }
 
-export function makeGroup(id, name, members = [], over = {}) {
+function makeGroup(id, name, members = [], over = {}) {
   return {
     id,
     spaceId: SPACE,

@@ -12,6 +12,8 @@ export interface VoiceCatalogView {
   transcribe: boolean;
   /** No key is needed to connect. */
   keyless?: boolean;
+  /** The connection names the user's own server, so the form asks for its address. */
+  serverEndpoint?: boolean;
   /** The connection takes an optional speech model id. */
   speechModel?: boolean;
   /** The account's model connections to it, which voice can use instead of a key. */
@@ -148,6 +150,10 @@ export function decodeVoiceCatalog(json: Object | null): VoiceCatalogView[] | nu
     const keyless = readFlag(item, 'keyless');
     if (keyless !== undefined) {
       view.keyless = keyless;
+    }
+    const serverEndpoint = readFlag(item, 'serverEndpoint');
+    if (serverEndpoint !== undefined) {
+      view.serverEndpoint = serverEndpoint;
     }
     const speechModel = readFlag(item, 'speechModel');
     if (speechModel !== undefined) {

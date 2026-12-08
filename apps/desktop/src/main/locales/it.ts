@@ -1,4 +1,8 @@
 export const IT_MESSAGES: Record<string, string> = {
+  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
+    "Allow {bot} to run commands, access your files and use the network as you on this computer?",
+  Rakazo: "Rakazo",
+  "Rakazo Cloud": "Rakazo Cloud",
   // Menus
   "About {name}": "Informazioni su {name}",
   "Check for Updates…": "Verifica aggiornamenti…",

@@ -153,7 +153,3 @@ export async function runSsoFlow(
     if (!cancelled) popup?.close();
   }
 }
-
-export function cancelSsoFlow(): void {
-  cancelActiveAttempt?.();
-}

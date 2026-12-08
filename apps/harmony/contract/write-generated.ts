@@ -12,10 +12,10 @@ const biome = path.resolve(
   "../../../node_modules/.bin/biome",
 );
 
-export type GeneratedFormatter = (file: string, text: string) => string;
+type GeneratedFormatter = (file: string, text: string) => string;
 
 /** Formats `text` the way Biome would format the file at `file`; throws when Biome cannot. */
-export const formatWithBiome: GeneratedFormatter = (file, text) =>
+const formatWithBiome: GeneratedFormatter = (file, text) =>
   execFileSync(biome, ["format", `--stdin-file-path=${file}`], {
     input: text,
     encoding: "utf8",

@@ -188,11 +188,13 @@ it("offers the plans when Rakazo credits are chosen with no credits on the accou
   const root = mountRoot();
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={["/onboarding"]}>
-        <Routes>
-          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-        </Routes>
-      </MemoryRouter>,
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/onboarding"]}>
+          <Routes>
+            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     ),
   );
   await act(async () =>

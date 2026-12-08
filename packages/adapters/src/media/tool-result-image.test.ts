@@ -22,7 +22,7 @@ function sent(result: unknown) {
   const tool = result as AgentToolExecutionResult;
   expect(tool.kind).toBe("agent_tool_result");
   const image = tool.content.find((part) => part.type === "image");
-  if (!image || image.type !== "image") throw new Error("no image part");
+  if (image?.type !== "image") throw new Error("no image part");
   return { tool, image, bytes: Buffer.from(image.data, "base64") };
 }
 

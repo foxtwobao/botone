@@ -20,7 +20,7 @@ import { CreativeServiceError } from "./creative-provider.js";
 import { scopeConnectorTools } from "./integrations/connector-accounts.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "./runtime/pi/pi-runtime-limits.js";
 
-export type UserAccessCredentialReader = (userId: string) => Promise<UserAccessCredential | null>;
+type UserAccessCredentialReader = (userId: string) => Promise<UserAccessCredential | null>;
 const ID = "creative";
 const capabilitiesQuerySchema = z
   .strictObject({

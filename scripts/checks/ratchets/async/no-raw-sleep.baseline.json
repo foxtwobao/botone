@@ -11,7 +11,10 @@
   "packages/adapters/src/mcp/mcp-package-installer.ts": 1,
   "packages/adapters/src/mcp/remote-mcp.ts": 1,
   "packages/adapters/src/media/media-generation-provider.ts": 1,
-  "packages/adapters/src/messaging/messaging-delivery.ts": 1,
+  "packages/adapters/src/messaging/messaging-outbound-queue.ts": 1,
+  "packages/adapters/src/native-harness/host-process-macos.ts": 1,
+  "packages/adapters/src/native-harness/host-process.ts": 1,
+  "packages/adapters/src/native-harness/run.ts": 1,
   "packages/adapters/src/notifications/expo-push.ts": 1,
   "packages/adapters/src/providers/billing/stripe/stripe-billing.ts": 1,
   "packages/adapters/src/providers/cli-model/claude-code/cli.ts": 1,
@@ -31,6 +34,5 @@
   "packages/core/src/computers/screen-reconnect.ts": 1,
   "packages/db/src/database/database-outage.ts": 1,
   "packages/db/src/database/deferred-migrations.ts": 1,
-  "packages/logging/src/logger.ts": 1,
-  "packages/adapters/src/messaging/messaging-outbound-queue.ts": 1
+  "packages/logging/src/logger.ts": 1
 }

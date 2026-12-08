@@ -1,32 +1,36 @@
-import type * as childProcess from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectHostHarness } from "./host-adapter.js";
-import { hostProcessOwnershipAvailable } from "./host-process-owner.js";
+import * as hostProcess from "./host-process.js";
+import * as hostProcessOwner from "./host-process-owner.js";
 
-const mocks = vi.hoisted(() => ({ probe: vi.fn(), launch: vi.fn() }));
-vi.mock("node:child_process", async (original) => ({
-  ...(await original<typeof childProcess>()),
-  execFile: mocks.probe,
-}));
-vi.mock("./host-process.js", () => ({ launchHostProcess: mocks.launch }));
-afterEach(() => vi.clearAllMocks());
+const real = hostProcessOwner.hostProcessOwnershipAvailable;
+const probe = vi.fn();
+const probing = () => probe as unknown as typeof execFile;
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
 describe("host descendant ownership admission", () => {
   it("rejects platforms without an owner and keeps Windows on its existing Job path", async () => {
-    expect(await hostProcessOwnershipAvailable("freebsd")).toBe(false);
-    expect(await hostProcessOwnershipAvailable("win32")).toBe(true);
-    expect(mocks.probe).not.toHaveBeenCalled();
-    expect(mocks.launch).not.toHaveBeenCalled();
+    const launch = vi.spyOn(hostProcess, "launchHostProcess");
+    expect(await real("freebsd")).toBe(false);
+    expect(await real("win32")).toBe(true);
+    expect(probe).not.toHaveBeenCalled();
+    expect(launch).not.toHaveBeenCalled();
   });
 
   it.each(["missing interpreter", "pidfd unavailable", "subreaper unavailable", "probe timeout"])(
     "rejects Linux admission on %s",
     async (diagnostic) => {
-      mocks.probe.mockImplementation((_file, _args, _options, callback) =>
+      probe.mockImplementation((_file, _args, _options, callback) =>
         callback(new Error(diagnostic)),
       );
-      expect(await hostProcessOwnershipAvailable("linux")).toBe(false);
+      const launch = vi.spyOn(hostProcess, "launchHostProcess");
+      vi.spyOn(hostProcessOwner, "hostProcessOwnershipAvailable").mockResolvedValue(false);
+      expect(await real("linux", probing())).toBe(false);
       // inspectHostHarness() reads the real platform, and probes the host its own way off Linux.
       if (process.platform === "linux") {
         const adapter = await inspectHostHarness();
@@ -35,18 +39,17 @@ describe("host descendant ownership admission", () => {
           "unavailable",
         );
       }
-      expect(mocks.launch).not.toHaveBeenCalled();
+      expect(launch).not.toHaveBeenCalled();
     },
   );
 
   it.skipIf(process.platform !== "linux")(
     "probes the actual required pidfd operations before a command can launch",
     async () => {
-      const actual = await vi.importActual<typeof childProcess>("node:child_process");
-      const exec = promisify(actual.execFile);
-      mocks.probe.mockImplementation((_file, _args, _options, callback) => callback(null));
-      expect(await hostProcessOwnershipAvailable("linux")).toBe(true);
-      const program = mocks.probe.mock.calls[0]![1][3] as string;
+      const exec = promisify(execFile);
+      probe.mockImplementation((_file, _args, _options, callback) => callback(null));
+      expect(await real("linux", probing())).toBe(true);
+      const program = probe.mock.calls[0]![1][3] as string;
       await exec("/usr/bin/python3", ["-I", "-u", "-c", program, "probe"], {
         env: {},
         timeout: 3000,

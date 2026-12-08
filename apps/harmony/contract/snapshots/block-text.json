@@ -5,6 +5,10 @@
       "const": "text",
       "type": "string"
     },
+    "peerInline": {
+      "const": true,
+      "type": "boolean"
+    },
     "text": {
       "type": "string"
     }

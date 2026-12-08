@@ -101,7 +101,7 @@ it("sends the speaking Pod's camera to the model only when the device offers it"
           .at(-1)
           ?.tools.map((t) => t.function.name)
           .sort(),
-      ).toEqual(supported ? [volume, camera] : [volume]);
+      ).toEqual(supported ? ["read_tool_result", volume, camera] : ["read_tool_result", volume]);
     }
     expect(captures).toHaveLength(2);
   } finally {

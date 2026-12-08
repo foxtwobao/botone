@@ -77,7 +77,7 @@ interface Active {
   dirty: boolean;
   finished: boolean;
 }
-export interface DesktopHarnessOptions {
+interface DesktopHarnessOptions {
   root: string;
   currentOrigin(): string | null;
   fetch: typeof fetch;

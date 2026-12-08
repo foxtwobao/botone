@@ -276,7 +276,7 @@ export function injectNovncStorageShim(
 </script>`;
   if (!viewOnly && /<script\b[^>]*\bsrc=["'](?:\.\/)?app\/ui\.js["']/i.test(html)) {
     stockClipboardModule ??= stockClipboard();
-    html = html.replace("</head>", () => stockClipboardModule + "</head>");
+    html = html.replace("</head>", () => `${stockClipboardModule}</head>`);
   }
   return html.includes("<head>")
     ? html.replace("<head>", `<head>${shim}`)

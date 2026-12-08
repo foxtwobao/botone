@@ -38,7 +38,7 @@ export const referencePlanSchema = z.object({
   requireImage: z.boolean().optional(),
   audioOnly: z.boolean().optional(),
 });
-export type ReferencePlan = z.infer<typeof referencePlanSchema>;
+type ReferencePlan = z.infer<typeof referencePlanSchema>;
 export const referenceTransferSchema = z.object({
   digest: z.string(),
   referenceId: z.uuid().optional(),

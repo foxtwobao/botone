@@ -221,7 +221,7 @@ describe("desktop tray quick ask", () => {
     handler("desktop.tray.setRecentBots")({ sender: testWindow().webContents } as never, [bot]);
     expect(menuItems().map(({ label }) => label)).toEqual([
       "Quick Ask",
-      "Open Rakazo",
+      "Open BotONE",
       undefined,
       "Quit Rakazo",
     ]);

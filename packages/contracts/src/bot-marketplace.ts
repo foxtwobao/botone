@@ -35,7 +35,7 @@ export type MarketplaceBot = z.infer<typeof MarketplaceBotSchema>;
 /** The listing's id is its catalog slug; it never changes once created. */
 const slug = MarketplaceBotSchema.shape.id;
 
-export const MarketplaceBotStatusSchema = z.enum(["draft", "published", "unpublished"]);
+const MarketplaceBotStatusSchema = z.enum(["draft", "published", "unpublished"]);
 export type MarketplaceBotStatus = z.infer<typeof MarketplaceBotStatusSchema>;
 
 /** The template a listing installs as: market metadata stays out of the install pipeline. */

@@ -294,7 +294,7 @@ describe("connection labels from catalog names", () => {
   });
 
   it("does not split a surrogate pair and falls back to the slug for a blank name", () => {
-    expect(connectionLabelFrom("a".repeat(CONNECTION_LABEL_MAX_LENGTH - 1) + "😀", "x")).toBe(
+    expect(connectionLabelFrom(`${"a".repeat(CONNECTION_LABEL_MAX_LENGTH - 1)}😀`, "x")).toBe(
       "a".repeat(CONNECTION_LABEL_MAX_LENGTH - 1),
     );
     expect(nextCatalogAccountLabel([], { ...item, name: "  " })).toBe("gmail");

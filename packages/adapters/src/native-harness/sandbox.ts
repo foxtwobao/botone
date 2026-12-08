@@ -10,8 +10,9 @@ export async function createInitializedRunSandbox(
   }: Parameters<typeof createRunSandbox>[1] & {
     initialization?: ComputerInitializationConnection;
   },
+  selectProvider: typeof createRunSandbox = createRunSandbox,
 ) {
-  const sandbox = await createRunSandbox(kind, options);
+  const sandbox = await selectProvider(kind, options);
   if (
     !initialization ||
     !options.prisma ||

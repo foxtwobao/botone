@@ -1,24 +1,19 @@
 // @vitest-environment jsdom
+import { router, usePathname } from "expo-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   generation: 1,
-  path: "/",
   token: "fake-token",
   config: { enabled: true, modelAccountOnly: true },
   status: { enabled: true, connected: false },
-  push: vi.fn(),
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data: queryKey[0] === "config" ? state.config : state.status,
   }),
-}));
-vi.mock("expo-router", () => ({
-  usePathname: () => state.path,
-  useRouter: () => ({ push: state.push }),
 }));
 vi.mock("./api/api", () => ({ currentApiBase: () => "https://app.example.test" }));
 vi.mock("./query/query", () => ({ queryClient: {} }));
@@ -41,23 +36,23 @@ it("pushes the native account screen once, preserves back navigation and skips s
   const render = () => act(async () => root.render(<AccountAuthorizationPrompt />));
   try {
     await render();
-    expect(state.push).toHaveBeenCalledWith("/(settings)/model-account");
-    expect(state.push).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledWith("/(settings)/model-account");
+    expect(router.push).toHaveBeenCalledOnce();
     await render();
-    expect(state.push).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledOnce();
     state.status = { enabled: true, connected: true };
     await render();
     state.status = { enabled: true, connected: false };
-    state.path = "/model-account";
+    vi.mocked(usePathname).mockReturnValue("/model-account");
     await render();
-    expect(state.push).toHaveBeenCalledOnce();
-    state.path = "/thread";
+    expect(router.push).toHaveBeenCalledOnce();
+    vi.mocked(usePathname).mockReturnValue("/thread");
     await render();
-    expect(state.push).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledOnce();
     state.generation++;
     state.token = "";
     await render();
-    expect(state.push).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
     host.remove();

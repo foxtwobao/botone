@@ -190,8 +190,6 @@ export const SUPPORTED = [
   ["es-419"],
 ];
 
-type SpeechLocale = Parameters<typeof core.speechLocaleTag>[0];
-
 export function autoSpeakInputs() {
   const text = (id: string, body: string) => ({
     id,

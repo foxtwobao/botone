@@ -32,6 +32,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Notice } from "../../components/Notice";
 import { spaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import type { RoleModelOption } from "../model-settings/role-model-picker";
@@ -285,12 +286,12 @@ export function AccountModelRoleSettings({
       </ol>
       {state.busy && !settings ? <Spinner aria-label={t`Loading model catalog…`} /> : null}
       {state.error ? (
-        <div role="alert" className="text-body text-destructive">
+        <Notice tone="error">
           {state.error}
           <Button variant="ghost" disabled={state.busy} onClick={() => void controller.load()}>
             <Trans>Retry</Trans>
           </Button>
-        </div>
+        </Notice>
       ) : null}
     </section>
   );

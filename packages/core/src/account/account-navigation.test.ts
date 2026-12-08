@@ -43,7 +43,7 @@ it("accepts only exact platform-published channel destinations and isolates dedi
   expect(
     resolveAccountNavigation(
       config,
-      cookie({ v: 1, ...channel }) + ";" + cookie({ v: 1, ...channel }),
+      `${cookie({ v: 1, ...channel })};${cookie({ v: 1, ...channel })}`,
     ),
   ).toEqual(defaults);
 });

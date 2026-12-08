@@ -176,7 +176,7 @@ export async function openBotSettings(page: Page) {
 }
 
 /** Waits for fold-outs to settle before clicking or dragging their contents. */
-async function waitForTransitions(element: Locator) {
+async function _waitForTransitions(element: Locator) {
   // Base UI starts a fold a frame after the toggle.
   await element.evaluate(
     () =>
@@ -292,7 +292,7 @@ export function modelConnectionDialog(page: Page, provider: string) {
 }
 
 /** A picker option that connects a provider, listed after the connected models with a "Connect" shortcut. */
-export function modelConnectOption(page: Page, provider: string) {
+function modelConnectOption(page: Page, provider: string) {
   return page
     .locator('[role="option"][data-value^="connect:"]')
     .filter({ has: page.getByText(provider, { exact: true }) });

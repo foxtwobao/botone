@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { RakazoDesktop, UserDeviceList } from "@rakazo/contracts";
 import { desktopDeviceOrigin } from "@rakazo/contracts/network-host";
-import { Button, Switch, toast } from "@rakazo/ui-web";
+import { Button, toast } from "@rakazo/ui-web";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { listUserDevices, removeUserDevice } from "../../lib/auth/user-devices";

@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { Button } from "@rakazo/ui-web";
+import { Button, SectionHeading } from "@rakazo/ui-web";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { rpc } from "../lib/query/rpc";
@@ -39,9 +39,9 @@ function ModelAccountOnboardingContent({
 
   return (
     <div>
-      <h1 className="text-display font-medium text-foreground">
+      <SectionHeading as="h1" variant="heading" className="text-display">
         <Trans>Connect a model</Trans>
-      </h1>
+      </SectionHeading>
       {enabled && !selectingModel ? (
         <Button className="mt-4" variant="outline" onClick={() => setOpen(true)}>
           <Trans>Model account</Trans>

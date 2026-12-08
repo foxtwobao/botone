@@ -19,7 +19,7 @@ const definitions = z.array(
   }),
 );
 
-export class PeripheralDeviceConnector implements ConnectorProvider {
+class PeripheralDeviceConnector implements ConnectorProvider {
   constructor(
     private prisma: PrismaClient,
     private url: URL,

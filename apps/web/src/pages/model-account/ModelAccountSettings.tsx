@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useMemo } from "react";
 import { ModelAccount } from "../../components/ModelAccount";
+import { Notice } from "../../components/Notice";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
@@ -69,11 +70,7 @@ function ModelAccountSettingsContent({
       {scope === "account" || !status.data?.connected || status.data.recovery ? (
         <ModelAccount required onChanged={refresh} />
       ) : null}
-      {failure ? (
-        <p role="alert" className="text-body text-destructive">
-          {errorText(failure)}
-        </p>
-      ) : null}
+      {failure ? <Notice tone="error">{errorText(failure)}</Notice> : null}
       {status.data?.connected && me.data && credentials.data ? (
         <>
           <ModelRoleSettings

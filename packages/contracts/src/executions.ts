@@ -10,7 +10,7 @@ export const ExecutionModelsSchema = z
   .array(z.object({ id: z.string().min(1).max(256), label: z.string().min(1).max(100) }))
   .max(500);
 
-export const ExecutionProfileSchema = z.object({
+const ExecutionProfileSchema = z.object({
   id: z.string(),
   revision: z.number().int().positive(),
   label: z.string(),

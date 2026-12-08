@@ -21,7 +21,7 @@ import { message, run, runScenarios, T1, T2 } from "./gen-thread-fixtures-run";
 type Json = Record<string, unknown>;
 
 /** The reducer's snapshot as the fixture pins it: activeRuns normalized, no computer. */
-export interface FixtureSnapshot {
+interface FixtureSnapshot {
   threadId: string;
   botId?: string;
   groupId?: string;
@@ -65,7 +65,7 @@ export function baseSnapshot(over: Partial<LiveThreadSnapshot> = {}): LiveThread
   };
 }
 
-export interface EventSpec {
+interface EventSpec {
   type: string;
   id?: string;
   seq?: number;

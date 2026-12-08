@@ -12,7 +12,6 @@ const config = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => config }));
-vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: string }) => children }));
 vi.mock("../../components/PageLoading", () => ({ PageLoading: () => <p>Loading</p> }));
 vi.mock("../../components/ModelAccountOnboarding", () => ({
   ModelAccountOnboarding: ({ onReady }: { onReady: () => void }) => (

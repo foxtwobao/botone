@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type * as botVoicesModule from "@rakazo/mobile/lib/voice/bot-voices.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceWorld } from "../scripts/gen-voice-fixtures";
 import { DEVICE_VOICE_KEY, generateVoiceFixture } from "../scripts/gen-voice-fixtures";
 import type { FakeClock, ScriptedPlayer } from "../scripts/voice-scenario-list";
@@ -47,8 +47,11 @@ const world = vi.hoisted(
   }),
 );
 
-vi.mock(mobileRequire.resolve("expo-secure-store"), () => ({
-  getItemAsync: vi.fn(async (key: string): Promise<string | null> => {
+// expo-secure-store resolves to the shared stand-in (vitest.config.ts); script it with vi.mocked.
+import * as SecureStore from "expo-secure-store";
+
+vi.mocked(SecureStore.getItemAsync).mockImplementation(
+  async (key: string): Promise<string | null> => {
     if (key !== DEVICE_VOICE_KEY) return null;
     world.script?.hit("deviceVoice");
     if (world.reads.gate) await world.reads.gate;
@@ -57,8 +60,10 @@ vi.mock(mobileRequire.resolve("expo-secure-store"), () => ({
       throw new Error("device locked");
     }
     return world.choice;
-  }),
-  setItemAsync: vi.fn(async (key: string, value: string): Promise<void> => {
+  },
+);
+vi.mocked(SecureStore.setItemAsync).mockImplementation(
+  async (key: string, value: string): Promise<void> => {
     if (key !== DEVICE_VOICE_KEY) return;
     world.script?.hit("saveChoice", value);
     if (world.writes.gate) await world.writes.gate;
@@ -67,9 +72,8 @@ vi.mock(mobileRequire.resolve("expo-secure-store"), () => ({
       throw new Error("device locked");
     }
     world.choice = value;
-  }),
-  deleteItemAsync: vi.fn(async (): Promise<void> => undefined),
-}));
+  },
+);
 
 vi.mock(mobileRequire.resolve("expo-localization"), () => ({
   getLocales: () => [{ languageTag: world.locale, regionCode: world.region }],
@@ -200,6 +204,34 @@ const update = process.env.HARMONY_UPDATE_FIXTURES === "1";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+// pin-test-env resets the stand-in's fns before each test, so script them after that reset.
+beforeEach(() => {
+  vi.mocked(SecureStore.getItemAsync).mockImplementation(
+    async (key: string): Promise<string | null> => {
+      if (key !== DEVICE_VOICE_KEY) return null;
+      world.script?.hit("deviceVoice");
+      if (world.reads.gate) await world.reads.gate;
+      if (world.reads.fail || world.choice === "throws") {
+        world.reads.fail = false;
+        throw new Error("device locked");
+      }
+      return world.choice;
+    },
+  );
+  vi.mocked(SecureStore.setItemAsync).mockImplementation(
+    async (key: string, value: string): Promise<void> => {
+      if (key !== DEVICE_VOICE_KEY) return;
+      world.script?.hit("saveChoice", value);
+      if (world.writes.gate) await world.writes.gate;
+      if (world.writes.fail) {
+        world.writes.fail = false;
+        throw new Error("device locked");
+      }
+      world.choice = value;
+    },
+  );
 });
 
 describe("harmony layer-2 voice fixture", () => {

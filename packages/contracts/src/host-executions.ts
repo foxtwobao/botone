@@ -4,7 +4,7 @@ import { HostComputerCallSchema } from "./host-computer-tools.js";
 import { Id } from "./ids.js";
 
 const Key = z.string().min(1).max(256);
-export const HostEventSchema = z.discriminatedUnion("type", [
+const HostEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string().max(262144) }),
   z.object({
     type: z.literal("operation"),
@@ -40,15 +40,15 @@ export const HostEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cancelled") }),
   z.object({ type: z.literal("failed"), code: Key }),
 ]);
-export type HostEvent = z.infer<typeof HostEventSchema>;
-export const HostFrameSchema = z.object({
+type HostEvent = z.infer<typeof HostEventSchema>;
+const HostFrameSchema = z.object({
   sequence: z.number().int().positive(),
   event: HostEventSchema,
 });
 export type HostFrame = z.infer<typeof HostFrameSchema>;
-export const HostGrantSchema = z.object({ runId: Id, token: z.string().min(32).max(256) });
+const HostGrantSchema = z.object({ runId: Id, token: z.string().min(32).max(256) });
 export type HostGrant = z.infer<typeof HostGrantSchema>;
-export const HostStartSchema = z.object({
+const HostStartSchema = z.object({
   botId: Id,
   text: z.string().trim().min(1).max(100000),
   clientNonce: Key,

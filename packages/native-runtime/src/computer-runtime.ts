@@ -28,7 +28,7 @@ type ExecutionServiceProfile = Awaited<
   ReturnType<ComputerExecutionProvider["describe"]>
 >["profiles"][number];
 
-export interface ExecutionComputer {
+interface ExecutionComputer {
   container: ComputerExec;
   env: Record<string, string>;
   user: string;

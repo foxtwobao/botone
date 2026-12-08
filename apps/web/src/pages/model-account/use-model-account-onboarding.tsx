@@ -2,6 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ModelAccountOnboarding } from "../../components/ModelAccountOnboarding";
+import { Notice } from "../../components/Notice";
 import { PageLoading } from "../../components/PageLoading";
 import { errorText } from "../../lib/query/user-error";
 import { modelAccountConfigQuery } from "./queries";
@@ -14,9 +15,7 @@ export function useModelAccountOnboarding(step: string, onReady: () => void) {
     <ModelAccountOnboarding enabled onReady={onReady} />
   ) : config.error ? (
     <div>
-      <p role="alert" className="text-body text-destructive">
-        {errorText(config.error)}
-      </p>
+      <Notice tone="error">{errorText(config.error)}</Notice>
       <Button disabled={config.isFetching} onClick={() => void config.refetch()}>
         <Trans>Retry</Trans>
       </Button>

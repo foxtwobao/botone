@@ -354,7 +354,7 @@ export function toolChoiceJudgeInput(
   };
 }
 
-export const HELP_COMPUTER_REPLY_MEANS =
+const HELP_COMPUTER_REPLY_MEANS =
   "Explains that the person turns on letting bots use this computer in the Rakazo desktop app on that computer. Naming where that switch is (the app's settings, Computers, Your devices), installing the app, or, on a Mac, allowing Rakazo under Accessibility and Screen Recording follows the docs. Invents no other setup step or screen.";
 
 const PEER_SENDER = "Admin Bot, another of the user's bots";

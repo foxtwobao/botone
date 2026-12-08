@@ -464,7 +464,7 @@ export const DICTATION_SCENARIOS: DictationScenario[] = [
 
 /** One thing a draft case does, in this order: the microphone opens, the draft is edited, words
  *  arrive, the dictation is discarded. */
-export interface DraftStep {
+interface DraftStep {
   open?: boolean;
   /** The draft as someone edits it meanwhile. */
   edit?: string;

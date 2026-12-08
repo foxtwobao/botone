@@ -8,7 +8,7 @@ import { executionSnapshotSchema } from "@rakazo/native-runtime/wire";
 import { z } from "zod";
 import { readBodyCapped } from "./../web/web-ssrf.js";
 
-export const executionServiceDescriptionSchema = z.object({
+const executionServiceDescriptionSchema = z.object({
   id: z.string().uuid(),
   profiles: z
     .array(

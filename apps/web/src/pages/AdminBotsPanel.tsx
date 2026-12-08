@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Notice } from "../components/Notice";
 import { useSave, useSpaceQueries } from "../lib/query/query";
 import { errorText } from "../lib/query/user-error";
 
@@ -67,12 +68,12 @@ export function AdminBotsPanel() {
           <Spinner className="size-5 text-muted-foreground" aria-label={t`Loading…`} />
         </div>
       ) : rows.isError ? (
-        <div role="alert" className="flex items-center gap-3 text-body text-destructive">
+        <Notice tone="error">
           {errorText(rows.error, t`Couldn't load the catalog`)}
-          <Button variant="outline" size="sm" onClick={() => void rows.refetch()}>
+          <Button variant="ghost" size="sm" onClick={() => void rows.refetch()}>
             <Trans>Retry</Trans>
           </Button>
-        </div>
+        </Notice>
       ) : list.length === 0 ? (
         <p className="py-10 text-center text-body text-muted-foreground">
           <Trans>No bots here yet.</Trans>

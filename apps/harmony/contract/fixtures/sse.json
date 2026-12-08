@@ -48,7 +48,20 @@
           "b64": "ZGF0YTogeyJqc29uIjp7InR5cGUiOiJ0aHJlYWQucHJvZ3Jlc3MiLCJzZXEiOjEsInBheWxvYWQiOnsiZGVsdGEiOiJIaSJ9fX0NCg0KZGF0YTogeyJqc29uIjp7InR5cGUiOiJ0aHJlYWQubWVzc2FnZS5jcmVhdGVkIiwic2VxIjoyLCJwYXlsb2FkIjp7fX19Cgo="
         }
       ],
-      "events": []
+      "events": [
+        {
+          "type": "thread.progress",
+          "seq": 1,
+          "payload": {
+            "delta": "Hi"
+          }
+        },
+        {
+          "type": "thread.message.created",
+          "seq": 2,
+          "payload": {}
+        }
+      ]
     },
     {
       "name": "delimiter split across chunks",

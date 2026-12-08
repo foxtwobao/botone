@@ -14,10 +14,6 @@ const state = vi.hoisted(() => ({
   close: vi.fn(),
 }));
 
-vi.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({}),
-  useRouter: () => ({ replace: vi.fn() }),
-}));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../api/api", () => ({
   rpc: state.rpc,

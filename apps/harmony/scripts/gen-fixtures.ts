@@ -16,12 +16,12 @@ import {
   isRunWorking,
   jitterMs,
   MAX_RETRY_AFTER_MS,
+  MAX_RPC_RESPONSE_BYTES,
   parseRetryAfter,
   RECONNECT_SPREAD_MS,
   reconnectDelayMs,
   retryDelayMs,
 } from "@rakazo/core";
-import { MAX_MOBILE_RPC_RESPONSE_BYTES } from "@rakazo/mobile/lib/api/api.js";
 import { subscribeThread } from "@rakazo/mobile/lib/api/api-live.js";
 import { normalizeApiBase, probeApiBase } from "@rakazo/mobile/lib/api/endpoint.js";
 import { activateUiLocale } from "@rakazo/mobile/lib/i18n/i18n.js";
@@ -76,7 +76,7 @@ function materializeDelayError(spec: DelayError): unknown {
   return materializeError(spec);
 }
 
-export function generateRetryFixture(): RetryFixture {
+function generateRetryFixture(): RetryFixture {
   const now = 1_750_000_000_000;
   const errors: (RetryErrorSpec | string | null | undefined)[] = [
     undefined,
@@ -170,7 +170,7 @@ interface EndpointFixture {
   }[];
 }
 
-export async function generateEndpointFixture(): Promise<EndpointFixture> {
+async function generateEndpointFixture(): Promise<EndpointFixture> {
   // Render t`...` errors as their source msgid: the ArkTS port returns the msgid and the UI
   // translates it, so the fixture pins the key, not one locale's wording.
   i18n.load("en", {});
@@ -319,8 +319,8 @@ function expand(spec: ChunkSpec): Uint8Array {
   return new Uint8Array(Buffer.from(spec.b64, "base64"));
 }
 
-export async function generateSseFixture(): Promise<SseFixture> {
-  const max = MAX_MOBILE_RPC_RESPONSE_BYTES;
+async function generateSseFixture(): Promise<SseFixture> {
+  const max = MAX_RPC_RESPONSE_BYTES;
   const a = { type: "thread.progress", seq: 1, payload: { delta: "Hi" } };
   const b = { type: "thread.message.created", seq: 2, payload: {} };
   const splitText = frame({ type: "split", seq: 2, text: "鸿蒙" });
@@ -558,7 +558,7 @@ const ICU_EDGES: { msgid: string; values: Record<string, string | number> }[] = 
   { msgid: "{n, plural, one {#} other {#}}", values: { n: 1.5 } },
 ];
 
-export function generateIcuFixture(): IcuFixture {
+function generateIcuFixture(): IcuFixture {
   const cases: IcuCase[] = [];
   for (const locale of ["en", "zh-CN", "zh-TW"]) {
     const catalog = readCatalog(locale);
@@ -627,7 +627,7 @@ interface DatesFixture {
  * formatThreadTime for inbox rows, core's formatTimeSeparator for thread day separators. Today
  * reads a clock, the past week a weekday name, older a short date — all in the active locale,
  * which is what the ArkTS port (i18n/dates.ets) must reproduce. */
-export function generateDatesFixture(): DatesFixture {
+function generateDatesFixture(): DatesFixture {
   const cases: DateCase[] = [];
   // A fixed local-time "now" so day boundaries are deterministic on any host timezone.
   const now = new Date(2026, 7, 13, 21, 53, 0);
@@ -756,7 +756,7 @@ function expectedRows(bots: InboxBot[], groups: InboxGroup[], now: number) {
   );
 }
 
-export function generateInboxFixture(): InboxFixture {
+function generateInboxFixture(): InboxFixture {
   const now = Date.parse("2026-11-21T12:00:00.000Z");
   const bot = (id: string, over: Partial<InboxBot> = {}): InboxBot => ({
     id,
@@ -872,7 +872,7 @@ interface GroupFixture {
 
 /** The group default name (M8): drive the REAL contracts defaultGroupName and record its answer
  *  for the ArkTS port to replay — pick order, the 80-length cut and the surrogate-pair guard. */
-export function generateGroupFixture(): GroupFixture {
+function generateGroupFixture(): GroupFixture {
   const a80 = "A".repeat(80);
   const scripted: string[][] = [
     [],

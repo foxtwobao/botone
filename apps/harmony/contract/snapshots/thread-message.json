@@ -25,6 +25,10 @@
                 "const": "text",
                 "type": "string"
               },
+              "peerInline": {
+                "const": true,
+                "type": "boolean"
+              },
               "text": {
                 "type": "string"
               }
@@ -784,6 +788,15 @@
           {
             "additionalProperties": false,
             "properties": {
+              "answerConfirmed": {
+                "const": true,
+                "type": "boolean"
+              },
+              "answerKey": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
               "callId": {
                 "type": "string"
               },
@@ -811,6 +824,55 @@
               }
             },
             "required": ["kind", "callId", "reason", "opening", "status", "expiresAt"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "callId": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "durationSeconds": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "endReason": {
+                "enum": ["completed", "no_answer", "busy", "failed", "ended_by_user", "time_limit"],
+                "type": "string"
+              },
+              "goal": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "phone_call",
+                "type": "string"
+              },
+              "lines": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["dialing", "connected", "on_hold", "ended"],
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "toLabel": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "callId", "to", "toLabel", "goal", "status", "lines"],
             "type": "object"
           },
           {
@@ -918,6 +980,13 @@
               },
               "kind": {
                 "const": "steps",
+                "type": "string"
+              },
+              "peerInline": {
+                "const": true,
+                "type": "boolean"
+              },
+              "peerReply": {
                 "type": "string"
               },
               "steps": {
@@ -1138,6 +1207,64 @@
               }
             },
             "required": ["kind", "name", "spec", "data"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "badge": {
+                      "maxLength": 80,
+                      "type": "string"
+                    },
+                    "href": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    },
+                    "images": {
+                      "items": {
+                        "maxLength": 2048,
+                        "type": "string"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "price": {
+                      "maxLength": 80,
+                      "type": "string"
+                    },
+                    "rating": {
+                      "maximum": 5,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "reviews": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "store": {
+                      "maxLength": 120,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["title", "images"],
+                  "type": "object"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              "kind": {
+                "const": "products",
+                "type": "string"
+              }
+            },
+            "required": ["items", "kind"],
             "type": "object"
           },
           {
@@ -1597,6 +1724,10 @@
               },
               "name": {
                 "type": "string"
+              },
+              "skipModel": {
+                "const": true,
+                "type": "boolean"
               }
             },
             "required": ["kind", "artifactId", "mimeType", "name"],

@@ -31,7 +31,7 @@ function mount(width: number, count: number) {
     act(() => root.unmount());
     host.remove();
   });
-  const points = Array.from({ length: count }, (_, i) => ({ label: "W" + (i + 1), value: i + 1 }));
+  const points = Array.from({ length: count }, (_, i) => ({ label: `W${i + 1}`, value: i + 1 }));
   act(() => root.render(<Columns points={points} />));
   const svg = host.querySelector("svg")!;
   expect(svg.getAttribute("width")).toBe(String(width));
@@ -64,7 +64,7 @@ it.each([300, 43])("keeps all 52 columns and their hit targets inside a %dpx plo
   for (const i of [0, 25, 51]) {
     const { left, right } = chart.bounds[i]!;
     chart.hover((left + right) / 2);
-    expect(chart.tip()).toBe("W" + (i + 1));
+    expect(chart.tip()).toBe(`W${i + 1}`);
   }
   chart.key("Home");
   expect(chart.tip()).toBe("W1");

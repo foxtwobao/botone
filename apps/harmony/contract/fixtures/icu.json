@@ -326,39 +326,39 @@
     },
     {
       "locale": "en",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, one {# tool} other {# tools}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, one {Export # bot} other {Export # bots}}",
       "values": {
         "0": 0
       },
-      "expected": "0 tools"
+      "expected": "Export 0 bots"
     },
     {
       "locale": "en",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, one {# tool} other {# tools}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, one {Export # bot} other {Export # bots}}",
       "values": {
         "0": 1
       },
-      "expected": "1 tool"
+      "expected": "Export 1 bot"
     },
     {
       "locale": "en",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, one {# tool} other {# tools}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, one {Export # bot} other {Export # bots}}",
       "values": {
         "0": 2
       },
-      "expected": "2 tools"
+      "expected": "Export 2 bots"
     },
     {
       "locale": "en",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, one {# tool} other {# tools}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, one {Export # bot} other {Export # bots}}",
       "values": {
         "0": 5
       },
-      "expected": "5 tools"
+      "expected": "Export 5 bots"
     },
     {
       "locale": "en",
@@ -794,42 +794,6 @@
     },
     {
       "locale": "en",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, one {# skill} other {# skills}}",
-      "values": {
-        "count": 0
-      },
-      "expected": "0 skills"
-    },
-    {
-      "locale": "en",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, one {# skill} other {# skills}}",
-      "values": {
-        "count": 1
-      },
-      "expected": "1 skill"
-    },
-    {
-      "locale": "en",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, one {# skill} other {# skills}}",
-      "values": {
-        "count": 2
-      },
-      "expected": "2 skills"
-    },
-    {
-      "locale": "en",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, one {# skill} other {# skills}}",
-      "values": {
-        "count": 5
-      },
-      "expected": "5 skills"
-    },
-    {
-      "locale": "en",
       "msgid": "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}",
       "message": "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}",
       "values": {
@@ -1046,6 +1010,42 @@
     },
     {
       "locale": "en",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, one {# review} other {# reviews}}",
+      "values": {
+        "reviews": 0
+      },
+      "expected": "0 reviews"
+    },
+    {
+      "locale": "en",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, one {# review} other {# reviews}}",
+      "values": {
+        "reviews": 1
+      },
+      "expected": "1 review"
+    },
+    {
+      "locale": "en",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, one {# review} other {# reviews}}",
+      "values": {
+        "reviews": 2
+      },
+      "expected": "2 reviews"
+    },
+    {
+      "locale": "en",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, one {# review} other {# reviews}}",
+      "values": {
+        "reviews": 5
+      },
+      "expected": "5 reviews"
+    },
+    {
+      "locale": "en",
       "msgid": "{seats, plural, one {# seat} other {# seats}}",
       "message": "{seats, plural, one {# seat} other {# seats}}",
       "values": {
@@ -1199,12 +1199,12 @@
     },
     {
       "locale": "en",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, one {# tool} other {# tools}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, one {Export # bot} other {Export # bots}}",
       "values": {
         "0": 3
       },
-      "expected": "3 tools"
+      "expected": "Export 3 bots"
     },
     {
       "locale": "en",
@@ -1241,15 +1241,6 @@
         "0": 3
       },
       "expected": "The code expires in about 3 minutes."
-    },
-    {
-      "locale": "en",
-      "msgid": "{0} (deleted)",
-      "message": "{0} (deleted)",
-      "values": {
-        "0": 3
-      },
-      "expected": "3 (deleted)"
     },
     {
       "locale": "en",
@@ -1595,6 +1586,16 @@
     },
     {
       "locale": "en",
+      "msgid": "{bot}, linked to {app}",
+      "message": "{bot}, linked to {app}",
+      "values": {
+        "bot": "value",
+        "app": "value"
+      },
+      "expected": "value, linked to value"
+    },
+    {
+      "locale": "en",
       "msgid": "{botCount, plural, one {Delete {name} and its # bot?} other {Delete {name} and its # bots?}}",
       "message": "{botCount, plural, one {Delete {name} and its # bot?} other {Delete {name} and its # bots?}}",
       "values": {
@@ -1717,15 +1718,6 @@
         "count": 3
       },
       "expected": "3 selected"
-    },
-    {
-      "locale": "en",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, one {# skill} other {# skills}}",
-      "values": {
-        "count": 3
-      },
-      "expected": "3 skills"
     },
     {
       "locale": "en",
@@ -1903,6 +1895,16 @@
     },
     {
       "locale": "en",
+      "msgid": "{email} on {server}",
+      "message": "{email} on {server}",
+      "values": {
+        "email": "ada@example.com",
+        "server": "value"
+      },
+      "expected": "ada@example.com on value"
+    },
+    {
+      "locale": "en",
       "msgid": "{from} messaged {to}",
       "message": "{from} messaged {to}",
       "values": {
@@ -1999,6 +2001,36 @@
     },
     {
       "locale": "en",
+      "msgid": "{label} has {accepted}",
+      "message": "{label} has {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value has value"
+    },
+    {
+      "locale": "en",
+      "msgid": "{label} is {accepted}",
+      "message": "{label} is {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value is value"
+    },
+    {
+      "locale": "en",
+      "msgid": "{label} with {words}",
+      "message": "{label} with {words}",
+      "values": {
+        "label": "value",
+        "words": "value"
+      },
+      "expected": "value with value"
+    },
+    {
+      "locale": "en",
       "msgid": "{label}, above",
       "message": "{label}, above",
       "values": {
@@ -2079,6 +2111,15 @@
         "name": "Ada"
       },
       "expected": "Ada (could not read)"
+    },
+    {
+      "locale": "en",
+      "msgid": "{name} (deleted)",
+      "message": "{name} (deleted)",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada (deleted)"
     },
     {
       "locale": "en",
@@ -2221,6 +2262,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{name} will be skipped in future turns",
+      "message": "{name} will be skipped in future turns",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada will be skipped in future turns"
+    },
+    {
+      "locale": "en",
       "msgid": "{name}, {price} / month",
       "message": "{name}, {price} / month",
       "values": {
@@ -2265,6 +2315,15 @@
         "name": "Ada"
       },
       "expected": "Ada, unread chats in another organization"
+    },
+    {
+      "locale": "en",
+      "msgid": "{name}: account settings, switch or add accounts",
+      "message": "{name}: account settings, switch or add accounts",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada: account settings, switch or add accounts"
     },
     {
       "locale": "en",
@@ -2572,6 +2631,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, one {# review} other {# reviews}}",
+      "values": {
+        "reviews": 3
+      },
+      "expected": "3 reviews"
+    },
+    {
+      "locale": "en",
       "msgid": "{runs} runs, {tokens} tokens",
       "message": "{runs} runs, {tokens} tokens",
       "values": {
@@ -2727,6 +2795,16 @@
     },
     {
       "locale": "en",
+      "msgid": "{text}; {part}",
+      "message": "{text}; {part}",
+      "values": {
+        "text": "value",
+        "part": "value"
+      },
+      "expected": "value; value"
+    },
+    {
+      "locale": "en",
       "msgid": "{title}, {label}",
       "message": "{title}, {label}",
       "values": {
@@ -2823,6 +2901,15 @@
     },
     {
       "locale": "en",
+      "msgid": "A reply can quote up to {MAX_REPLY_QUOTES} passages.",
+      "message": "A reply can quote up to {MAX_REPLY_QUOTES} passages.",
+      "values": {
+        "MAX_REPLY_QUOTES": 3
+      },
+      "expected": "A reply can quote up to 3 passages."
+    },
+    {
+      "locale": "en",
       "msgid": "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools.",
       "message": "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools.",
       "values": {
@@ -2856,6 +2943,24 @@
         "name": "Ada"
       },
       "expected": "Account menu for Ada"
+    },
+    {
+      "locale": "en",
+      "msgid": "Account: {title}",
+      "message": "Account: {title}",
+      "values": {
+        "title": "value"
+      },
+      "expected": "Account: value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Account: {title}, unread chats in another organization",
+      "message": "Account: {title}, unread chats in another organization",
+      "values": {
+        "title": "value"
+      },
+      "expected": "Account: value, unread chats in another organization"
     },
     {
       "locale": "en",
@@ -3085,6 +3190,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Back to {email}",
+      "message": "Back to {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "Back to ada@example.com"
+    },
+    {
+      "locale": "en",
       "msgid": "Basic auth ({username})",
       "message": "Basic auth ({username})",
       "values": {
@@ -3100,6 +3214,33 @@
         "button": "value"
       },
       "expected": "Button “value” · read from the page, not checked"
+    },
+    {
+      "locale": "en",
+      "msgid": "Call ended · {minutes} min",
+      "message": "Call ended · {minutes} min",
+      "values": {
+        "minutes": "value"
+      },
+      "expected": "Call ended · value min"
+    },
+    {
+      "locale": "en",
+      "msgid": "Call ended · {total} sec",
+      "message": "Call ended · {total} sec",
+      "values": {
+        "total": "value"
+      },
+      "expected": "Call ended · value sec"
+    },
+    {
+      "locale": "en",
+      "msgid": "Call to {0}",
+      "message": "Call to {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Call to 3"
     },
     {
       "locale": "en",
@@ -3172,6 +3313,15 @@
         "0": 3
       },
       "expected": "Check failed: 3"
+    },
+    {
+      "locale": "en",
+      "msgid": "Choose at most {max} bots at a time.",
+      "message": "Choose at most {max} bots at a time.",
+      "values": {
+        "max": 8
+      },
+      "expected": "Choose at most 8 bots at a time."
     },
     {
       "locale": "en",
@@ -3274,6 +3424,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Comment on: {excerpt}",
+      "message": "Comment on: {excerpt}",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "Comment on: value"
+    },
+    {
+      "locale": "en",
       "msgid": "Computer is {percent}% full",
       "message": "Computer is {percent}% full",
       "values": {
@@ -3346,12 +3505,12 @@
     },
     {
       "locale": "en",
-      "msgid": "Connected {0}.",
-      "message": "Connected {0}.",
+      "msgid": "Connected {0}",
+      "message": "Connected {0}",
       "values": {
         "0": 3
       },
-      "expected": "Connected 3."
+      "expected": "Connected 3"
     },
     {
       "locale": "en",
@@ -3478,6 +3637,24 @@
         "failureMessage": "value"
       },
       "expected": "Could not verify computer setup (value). Fix the connection, then check again."
+    },
+    {
+      "locale": "en",
+      "msgid": "Create {0} OAuth client",
+      "message": "Create {0} OAuth client",
+      "values": {
+        "0": 3
+      },
+      "expected": "Create 3 OAuth client"
+    },
+    {
+      "locale": "en",
+      "msgid": "Create {name} OAuth client",
+      "message": "Create {name} OAuth client",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Create Ada OAuth client"
     },
     {
       "locale": "en",
@@ -3707,12 +3884,12 @@
     },
     {
       "locale": "en",
-      "msgid": "Disconnected {disconnectName}.",
-      "message": "Disconnected {disconnectName}.",
+      "msgid": "Disconnected {disconnectName}",
+      "message": "Disconnected {disconnectName}",
       "values": {
         "disconnectName": "value"
       },
-      "expected": "Disconnected value."
+      "expected": "Disconnected value"
     },
     {
       "locale": "en",
@@ -3740,6 +3917,15 @@
         "name": "Ada"
       },
       "expected": "Download Ada"
+    },
+    {
+      "locale": "en",
+      "msgid": "Edit client for {0}",
+      "message": "Edit client for {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Edit client for 3"
     },
     {
       "locale": "en",
@@ -4064,6 +4250,15 @@
     },
     {
       "locale": "en",
+      "msgid": "In call · {clock}",
+      "message": "In call · {clock}",
+      "values": {
+        "clock": "value"
+      },
+      "expected": "In call · value"
+    },
+    {
+      "locale": "en",
       "msgid": "Install {0}?",
       "message": "Install {0}?",
       "values": {
@@ -4100,6 +4295,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Jump to quoted message: {0}",
+      "message": "Jump to quoted message: {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Jump to quoted message: 3"
+    },
+    {
+      "locale": "en",
       "msgid": "Jump to replied message: {excerpt}",
       "message": "Jump to replied message: {excerpt}",
       "values": {
@@ -4115,6 +4319,16 @@
         "rate": "value"
       },
       "expected": "Large (uses value× hours)"
+    },
+    {
+      "locale": "en",
+      "msgid": "Last check {checkedAt}: {0}",
+      "message": "Last check {checkedAt}: {0}",
+      "values": {
+        "0": 3,
+        "checkedAt": "value"
+      },
+      "expected": "Last check value: 3"
     },
     {
       "locale": "en",
@@ -4178,6 +4392,15 @@
         "providerName": "value"
       },
       "expected": "Link value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Linked to {linkedApp}",
+      "message": "Linked to {linkedApp}",
+      "values": {
+        "linkedApp": "value"
+      },
+      "expected": "Linked to value"
     },
     {
       "locale": "en",
@@ -4427,12 +4650,12 @@
     },
     {
       "locale": "en",
-      "msgid": "On since {since}",
-      "message": "On since {since}",
+      "msgid": "On hold · {clock}",
+      "message": "On hold · {clock}",
       "values": {
-        "since": "value"
+        "clock": "value"
       },
-      "expected": "On since value"
+      "expected": "On hold · value"
     },
     {
       "locale": "en",
@@ -4478,6 +4701,15 @@
         "0": 3
       },
       "expected": "Open 3"
+    },
+    {
+      "locale": "en",
+      "msgid": "Open {app}",
+      "message": "Open {app}",
+      "values": {
+        "app": "value"
+      },
+      "expected": "Open value"
     },
     {
       "locale": "en",
@@ -4611,6 +4843,16 @@
     },
     {
       "locale": "en",
+      "msgid": "Photo {0} of {1}",
+      "message": "Photo {0} of {1}",
+      "values": {
+        "0": 3,
+        "1": 3
+      },
+      "expected": "Photo 3 of 3"
+    },
+    {
+      "locale": "en",
       "msgid": "Pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX}",
       "message": "Pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX}",
       "values": {
@@ -4682,6 +4924,15 @@
         "version": "value"
       },
       "expected": "Published in revision value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Rated {0} out of 5",
+      "message": "Rated {0} out of 5",
+      "values": {
+        "0": 3
+      },
+      "expected": "Rated 3 out of 5"
     },
     {
       "locale": "en",
@@ -4857,6 +5108,24 @@
     },
     {
       "locale": "en",
+      "msgid": "Remove client for {0}",
+      "message": "Remove client for {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Remove client for 3"
+    },
+    {
+      "locale": "en",
+      "msgid": "Remove quote: {excerpt}",
+      "message": "Remove quote: {excerpt}",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "Remove quote: value"
+    },
+    {
+      "locale": "en",
       "msgid": "Remove skill {0}",
       "message": "Remove skill {0}",
       "values": {
@@ -4872,6 +5141,15 @@
         "name": "Ada"
       },
       "expected": "Remove skill Ada"
+    },
+    {
+      "locale": "en",
+      "msgid": "Remove the condition {condition}",
+      "message": "Remove the condition {condition}",
+      "values": {
+        "condition": "value"
+      },
+      "expected": "Remove the condition value"
     },
     {
       "locale": "en",
@@ -5350,6 +5628,24 @@
     },
     {
       "locale": "en",
+      "msgid": "Sign out of {0}?",
+      "message": "Sign out of {0}?",
+      "values": {
+        "0": 3
+      },
+      "expected": "Sign out of 3?"
+    },
+    {
+      "locale": "en",
+      "msgid": "Signed in as {email}",
+      "message": "Signed in as {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "Signed in as ada@example.com"
+    },
+    {
+      "locale": "en",
       "msgid": "Skill {0}",
       "message": "Skill {0}",
       "values": {
@@ -5374,6 +5670,15 @@
         "position": "value"
       },
       "expected": "Skill value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Skip {name} for the model",
+      "message": "Skip {name} for the model",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Skip Ada for the model"
     },
     {
       "locale": "en",
@@ -5485,6 +5790,24 @@
     },
     {
       "locale": "en",
+      "msgid": "Switch accounts, signed in as {0}",
+      "message": "Switch accounts, signed in as {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Switch accounts, signed in as 3"
+    },
+    {
+      "locale": "en",
+      "msgid": "Switch servers, signed in as {0}",
+      "message": "Switch servers, signed in as {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Switch servers, signed in as 3"
+    },
+    {
+      "locale": "en",
       "msgid": "Switch to {name}?",
       "message": "Switch to {name}?",
       "values": {
@@ -5509,6 +5832,26 @@
         "tierTargetName": "value"
       },
       "expected": "Switch to value?"
+    },
+    {
+      "locale": "en",
+      "msgid": "Tap Start within 10 minutes, or send {code} to {address}.",
+      "message": "Tap Start within 10 minutes, or send {code} to {address}.",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "Tap Start within 10 minutes, or send value to value."
+    },
+    {
+      "locale": "en",
+      "msgid": "Tap Start within 10 minutes, or send <0>{code}</0> to <1>{address}</1>.",
+      "message": "Tap Start within 10 minutes, or send <0>{code}</0> to <1>{address}</1>.",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "Tap Start within 10 minutes, or send <0>value</0> to <1>value</1>."
     },
     {
       "locale": "en",
@@ -5599,6 +5942,15 @@
         "0": 3
       },
       "expected": "To 3"
+    },
+    {
+      "locale": "en",
+      "msgid": "Too large to export: {tooLarge}.",
+      "message": "Too large to export: {tooLarge}.",
+      "values": {
+        "tooLarge": "value"
+      },
+      "expected": "Too large to export: value."
     },
     {
       "locale": "en",
@@ -5776,6 +6128,16 @@
     },
     {
       "locale": "en",
+      "msgid": "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each.",
+      "message": "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each.",
+      "values": {
+        "ROUTINE_EVENT_CONTAINS_MAX": 3,
+        "ROUTINE_EVENT_PHRASE_MAX_LENGTH": 3
+      },
+      "expected": "Use up to 3 words or phrases of at most 3 characters each."
+    },
+    {
+      "locale": "en",
       "msgid": "Used {0}",
       "message": "Used {0}",
       "values": {
@@ -5858,6 +6220,15 @@
         "percent": "value"
       },
       "expected": "Yearly −value%"
+    },
+    {
+      "locale": "en",
+      "msgid": "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Adding another signs out of the one you used longest ago.",
+      "message": "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Adding another signs out of the one you used longest ago.",
+      "values": {
+        "MAX_SIGNED_IN_ACCOUNTS": 3
+      },
+      "expected": "You can stay signed in to up to 3 accounts. Adding another signs out of the one you used longest ago."
     },
     {
       "locale": "en",
@@ -6489,39 +6860,39 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 个工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {导出 # 个 Bot}}",
       "values": {
         "0": 0
       },
-      "expected": "0 个工具"
+      "expected": "导出 0 个 Bot"
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 个工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {导出 # 个 Bot}}",
       "values": {
         "0": 1
       },
-      "expected": "1 个工具"
+      "expected": "导出 1 个 Bot"
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 个工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {导出 # 个 Bot}}",
       "values": {
         "0": 2
       },
-      "expected": "2 个工具"
+      "expected": "导出 2 个 Bot"
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 个工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {导出 # 个 Bot}}",
       "values": {
         "0": 5
       },
-      "expected": "5 个工具"
+      "expected": "导出 5 个 Bot"
     },
     {
       "locale": "zh-CN",
@@ -6957,42 +7328,6 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 个技能}}",
-      "values": {
-        "count": 0
-      },
-      "expected": "0 个技能"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 个技能}}",
-      "values": {
-        "count": 1
-      },
-      "expected": "1 个技能"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 个技能}}",
-      "values": {
-        "count": 2
-      },
-      "expected": "2 个技能"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 个技能}}",
-      "values": {
-        "count": 5
-      },
-      "expected": "5 个技能"
-    },
-    {
-      "locale": "zh-CN",
       "msgid": "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}",
       "message": "{count, plural, other {将 # 个 Bot 切换为空间默认模型？}}",
       "values": {
@@ -7209,6 +7544,42 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 条评价}}",
+      "values": {
+        "reviews": 0
+      },
+      "expected": "0 条评价"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 条评价}}",
+      "values": {
+        "reviews": 1
+      },
+      "expected": "1 条评价"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 条评价}}",
+      "values": {
+        "reviews": 2
+      },
+      "expected": "2 条评价"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 条评价}}",
+      "values": {
+        "reviews": 5
+      },
+      "expected": "5 条评价"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{seats, plural, one {# seat} other {# seats}}",
       "message": "{seats, plural, one {# 个席位} other {# 个席位}}",
       "values": {
@@ -7362,12 +7733,12 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 个工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {导出 # 个 Bot}}",
       "values": {
         "0": 3
       },
-      "expected": "3 个工具"
+      "expected": "导出 3 个 Bot"
     },
     {
       "locale": "zh-CN",
@@ -7407,15 +7778,6 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0} (deleted)",
-      "message": "{0}（已删除）",
-      "values": {
-        "0": 3
-      },
-      "expected": "3（已删除）"
-    },
-    {
-      "locale": "zh-CN",
       "msgid": "{0} (max {ATTACHMENT_MAX_COUNT} attachments)",
       "message": "{0}（最多 {ATTACHMENT_MAX_COUNT} 个附件）",
       "values": {
@@ -7446,11 +7808,11 @@
     {
       "locale": "zh-CN",
       "msgid": "{0} draft",
-      "message": "{0}草稿",
+      "message": "{0} 草稿",
       "values": {
         "0": 3
       },
-      "expected": "3草稿"
+      "expected": "3 草稿"
     },
     {
       "locale": "zh-CN",
@@ -7758,6 +8120,16 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{bot}, linked to {app}",
+      "message": "{bot}，已关联到 {app}",
+      "values": {
+        "bot": "value",
+        "app": "value"
+      },
+      "expected": "value，已关联到 value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{botCount, plural, one {Delete {name} and its # bot?} other {Delete {name} and its # bots?}}",
       "message": "{botCount, plural, other {删除 {name} 及其 # 个 Bot？}}",
       "values": {
@@ -7880,15 +8252,6 @@
         "count": 3
       },
       "expected": "已选择 3 项"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 个技能}}",
-      "values": {
-        "count": 3
-      },
-      "expected": "3 个技能"
     },
     {
       "locale": "zh-CN",
@@ -8066,6 +8429,16 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{email} on {server}",
+      "message": "{server} 上的 {email}",
+      "values": {
+        "email": "ada@example.com",
+        "server": "value"
+      },
+      "expected": "value 上的 ada@example.com"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{from} messaged {to}",
       "message": "{from} 已向 {to} 发消息",
       "values": {
@@ -8162,6 +8535,36 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{label} has {accepted}",
+      "message": "{label} 包含 {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value 包含 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{label} is {accepted}",
+      "message": "{label} 为 {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value 为 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{label} with {words}",
+      "message": "{label}，条件：{words}",
+      "values": {
+        "label": "value",
+        "words": "value"
+      },
+      "expected": "value，条件：value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{label}, above",
       "message": "{label}，上方",
       "values": {
@@ -8242,6 +8645,15 @@
         "name": "Ada"
       },
       "expected": "Ada（无法读取）"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{name} (deleted)",
+      "message": "{name}（已删除）",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada（已删除）"
     },
     {
       "locale": "zh-CN",
@@ -8384,6 +8796,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{name} will be skipped in future turns",
+      "message": "之后的轮次将跳过 {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "之后的轮次将跳过 Ada"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{name}, {price} / month",
       "message": "{name}，每月 {price}",
       "values": {
@@ -8428,6 +8849,15 @@
         "name": "Ada"
       },
       "expected": "Ada，其他组织中有未读聊天"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{name}: account settings, switch or add accounts",
+      "message": "{name}：账户设置、切换或添加账户",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada：账户设置、切换或添加账户"
     },
     {
       "locale": "zh-CN",
@@ -8556,173 +8986,173 @@
     {
       "locale": "zh-CN",
       "msgid": "{provider} can't run this model.",
-      "message": "{provider}无法运行此模型。",
+      "message": "{provider} 无法运行此模型。",
       "values": {
         "provider": "value"
       },
-      "expected": "value无法运行此模型。"
+      "expected": "value 无法运行此模型。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} couldn't be reached. Check that it's running.",
-      "message": "无法连接到{provider}。请检查它是否正在运行。",
+      "message": "无法连接到 {provider}。请检查它是否正在运行。",
       "values": {
         "provider": "value"
       },
-      "expected": "无法连接到value。请检查它是否正在运行。"
+      "expected": "无法连接到 value。请检查它是否正在运行。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} denied access to this model.",
-      "message": "{provider}拒绝了对此模型的访问。",
+      "message": "{provider} 拒绝了对此模型的访问。",
       "values": {
         "provider": "value"
       },
-      "expected": "value拒绝了对此模型的访问。"
+      "expected": "value 拒绝了对此模型的访问。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} is overloaded right now. Try again in a moment.",
-      "message": "{provider}当前负载过高。请稍后再试。",
+      "message": "{provider} 当前负载过高。请稍后再试。",
       "values": {
         "provider": "value"
       },
-      "expected": "value当前负载过高。请稍后再试。"
+      "expected": "value 当前负载过高。请稍后再试。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} is rate limiting requests. Try again shortly.",
-      "message": "{provider}正在限制请求频率。请稍后重试。",
+      "message": "{provider} 正在限制请求频率。请稍后重试。",
       "values": {
         "provider": "value"
       },
-      "expected": "value正在限制请求频率。请稍后重试。"
+      "expected": "value 正在限制请求频率。请稍后重试。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} key hit its daily limit.",
-      "message": "{provider}的密钥已达到每日限额。",
+      "message": "{provider} 的密钥已达到每日限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value的密钥已达到每日限额。"
+      "expected": "value 的密钥已达到每日限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} key hit its limit.",
-      "message": "{provider}的密钥已达到限额。",
+      "message": "{provider} 的密钥已达到限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value的密钥已达到限额。"
+      "expected": "value 的密钥已达到限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} key hit its monthly limit.",
-      "message": "{provider}的密钥已达到每月限额。",
+      "message": "{provider} 的密钥已达到每月限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value的密钥已达到每月限额。"
+      "expected": "value 的密钥已达到每月限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} key hit its weekly limit.",
-      "message": "{provider}的密钥已达到每周限额。",
+      "message": "{provider} 的密钥已达到每周限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value的密钥已达到每周限额。"
+      "expected": "value 的密钥已达到每周限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its credit limit.",
-      "message": "{provider}已达到额度上限。",
+      "message": "{provider} 已达到额度上限。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到额度上限。"
+      "expected": "value 已达到额度上限。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its daily credit limit.",
-      "message": "{provider}已达到每日额度上限。",
+      "message": "{provider} 已达到每日额度上限。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每日额度上限。"
+      "expected": "value 已达到每日额度上限。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its daily spending limit.",
-      "message": "{provider}已达到每日支出限额。",
+      "message": "{provider} 已达到每日支出限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每日支出限额。"
+      "expected": "value 已达到每日支出限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its monthly credit limit.",
-      "message": "{provider}已达到每月额度上限。",
+      "message": "{provider} 已达到每月额度上限。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每月额度上限。"
+      "expected": "value 已达到每月额度上限。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its monthly spending limit.",
-      "message": "{provider}已达到每月支出限额。",
+      "message": "{provider} 已达到每月支出限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每月支出限额。"
+      "expected": "value 已达到每月支出限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its spending limit.",
-      "message": "{provider}已达到支出限额。",
+      "message": "{provider} 已达到支出限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到支出限额。"
+      "expected": "value 已达到支出限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its weekly credit limit.",
-      "message": "{provider}已达到每周额度上限。",
+      "message": "{provider} 已达到每周额度上限。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每周额度上限。"
+      "expected": "value 已达到每周额度上限。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} reached its weekly spending limit.",
-      "message": "{provider}已达到每周支出限额。",
+      "message": "{provider} 已达到每周支出限额。",
       "values": {
         "provider": "value"
       },
-      "expected": "value已达到每周支出限额。"
+      "expected": "value 已达到每周支出限额。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} rejected the API key. Check your connection settings.",
-      "message": "{provider}拒绝了 API 密钥。请检查连接设置。",
+      "message": "{provider} 拒绝了 API 密钥。请检查连接设置。",
       "values": {
         "provider": "value"
       },
-      "expected": "value拒绝了 API 密钥。请检查连接设置。"
+      "expected": "value 拒绝了 API 密钥。请检查连接设置。"
     },
     {
       "locale": "zh-CN",
       "msgid": "{provider} took too long to respond. Try again.",
-      "message": "{provider}响应超时。请重试。",
+      "message": "{provider} 响应超时。请重试。",
       "values": {
         "provider": "value"
       },
-      "expected": "value响应超时。请重试。"
+      "expected": "value 响应超时。请重试。"
     },
     {
       "locale": "zh-CN",
@@ -8732,6 +9162,15 @@
         "remaining": "value"
       },
       "expected": "剩余 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 条评价}}",
+      "values": {
+        "reviews": 3
+      },
+      "expected": "3 条评价"
     },
     {
       "locale": "zh-CN",
@@ -8872,12 +9311,12 @@
     {
       "locale": "zh-CN",
       "msgid": "{summary} Resets {date}.",
-      "message": "{summary} 将于{date}重置。",
+      "message": "{summary} 将于 {date} 重置。",
       "values": {
         "summary": "value",
         "date": "value"
       },
-      "expected": "value 将于value重置。"
+      "expected": "value 将于 value 重置。"
     },
     {
       "locale": "zh-CN",
@@ -8887,6 +9326,16 @@
         "summary": "value"
       },
       "expected": "value 备用模型也失败了。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{text}; {part}",
+      "message": "{text}；{part}",
+      "values": {
+        "text": "value",
+        "part": "value"
+      },
+      "expected": "value；value"
     },
     {
       "locale": "zh-CN",
@@ -8986,6 +9435,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "A reply can quote up to {MAX_REPLY_QUOTES} passages.",
+      "message": "一条回复最多只能引用 {MAX_REPLY_QUOTES} 段内容。",
+      "values": {
+        "MAX_REPLY_QUOTES": 3
+      },
+      "expected": "一条回复最多只能引用 3 段内容。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools.",
       "message": "沙盒会限制对你电脑的访问，以提高安全性。使用 {hostLabel} 可让 Bot 使用你的本地文件和工具。",
       "values": {
@@ -9005,11 +9463,11 @@
     {
       "locale": "zh-CN",
       "msgid": "About {label}",
-      "message": "关于{label}",
+      "message": "关于 {label}",
       "values": {
         "label": "value"
       },
-      "expected": "关于value"
+      "expected": "关于 value"
     },
     {
       "locale": "zh-CN",
@@ -9019,6 +9477,24 @@
         "name": "Ada"
       },
       "expected": "Ada 的账户菜单"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Account: {title}",
+      "message": "账户：{title}",
+      "values": {
+        "title": "value"
+      },
+      "expected": "账户：value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Account: {title}, unread chats in another organization",
+      "message": "账户：{title}，其他组织中有未读聊天",
+      "values": {
+        "title": "value"
+      },
+      "expected": "账户：value，其他组织中有未读聊天"
     },
     {
       "locale": "zh-CN",
@@ -9068,11 +9544,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Add {label}",
-      "message": "添加{label}",
+      "message": "添加 {label}",
       "values": {
         "label": "value"
       },
-      "expected": "添加value"
+      "expected": "添加 value"
     },
     {
       "locale": "zh-CN",
@@ -9104,20 +9580,20 @@
     {
       "locale": "zh-CN",
       "msgid": "All {credit} goes to model usage.",
-      "message": "全部 {credit} 都用于模型用量。",
+      "message": "{credit} 将全额用于模型用量。",
       "values": {
         "credit": "value"
       },
-      "expected": "全部 value 都用于模型用量。"
+      "expected": "value 将全额用于模型用量。"
     },
     {
       "locale": "zh-CN",
       "msgid": "All {price} goes to model usage.",
-      "message": "{price} 全部用于模型使用。",
+      "message": "{price} 将全额用于模型用量。",
       "values": {
         "price": "value"
       },
-      "expected": "value 全部用于模型使用。"
+      "expected": "value 将全额用于模型用量。"
     },
     {
       "locale": "zh-CN",
@@ -9248,6 +9724,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Back to {email}",
+      "message": "返回 {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "返回 ada@example.com"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Basic auth ({username})",
       "message": "基本认证（{username}）",
       "values": {
@@ -9266,6 +9751,33 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Call ended · {minutes} min",
+      "message": "通话已结束 · {minutes} 分钟",
+      "values": {
+        "minutes": "value"
+      },
+      "expected": "通话已结束 · value 分钟"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Call ended · {total} sec",
+      "message": "通话已结束 · {total} 秒",
+      "values": {
+        "total": "value"
+      },
+      "expected": "通话已结束 · value 秒"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Call to {0}",
+      "message": "呼叫 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "呼叫 3"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Call with {0}",
       "message": "与 {0} 通话",
       "values": {
@@ -9276,11 +9788,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Change {0}",
-      "message": "更改{0}",
+      "message": "更改 {0}",
       "values": {
         "0": 3
       },
-      "expected": "更改3"
+      "expected": "更改 3"
     },
     {
       "locale": "zh-CN",
@@ -9294,11 +9806,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Change {title}",
-      "message": "更改{title}",
+      "message": "更改 {title}",
       "values": {
         "title": "value"
       },
-      "expected": "更改value"
+      "expected": "更改 value"
     },
     {
       "locale": "zh-CN",
@@ -9335,6 +9847,15 @@
         "0": 3
       },
       "expected": "检查失败：3"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Choose at most {max} bots at a time.",
+      "message": "一次最多选择 {max} 个 Bot。",
+      "values": {
+        "max": 8
+      },
+      "expected": "一次最多选择 8 个 Bot。"
     },
     {
       "locale": "zh-CN",
@@ -9437,6 +9958,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Comment on: {excerpt}",
+      "message": "为“{excerpt}”添加评论",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "为“value”添加评论"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Computer is {percent}% full",
       "message": "电脑已用 {percent}% 空间",
       "values": {
@@ -9447,11 +9977,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Connect {0}",
-      "message": "连接{0}",
+      "message": "连接 {0}",
       "values": {
         "0": 3
       },
-      "expected": "连接3"
+      "expected": "连接 3"
     },
     {
       "locale": "zh-CN",
@@ -9509,12 +10039,12 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "Connected {0}.",
-      "message": "已连接 {0}。",
+      "msgid": "Connected {0}",
+      "message": "已连接 {0}",
       "values": {
         "0": 3
       },
-      "expected": "已连接 3。"
+      "expected": "已连接 3"
     },
     {
       "locale": "zh-CN",
@@ -9546,11 +10076,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Copy {0}",
-      "message": "复制{0}",
+      "message": "复制 {0}",
       "values": {
         "0": 3
       },
-      "expected": "复制3"
+      "expected": "复制 3"
     },
     {
       "locale": "zh-CN",
@@ -9573,11 +10103,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Copy {name}",
-      "message": "复制{name}",
+      "message": "复制 {name}",
       "values": {
         "name": "Ada"
       },
-      "expected": "复制Ada"
+      "expected": "复制 Ada"
     },
     {
       "locale": "zh-CN",
@@ -9644,6 +10174,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Create {0} OAuth client",
+      "message": "创建 {0} OAuth 客户端",
+      "values": {
+        "0": 3
+      },
+      "expected": "创建 3 OAuth 客户端"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create {name} OAuth client",
+      "message": "创建 {name} OAuth 客户端",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "创建 Ada OAuth 客户端"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Create a section and move {0} into it.",
       "message": "创建分组并把 {0} 移入。",
       "values": {
@@ -9681,20 +10229,20 @@
     {
       "locale": "zh-CN",
       "msgid": "Customize {label}",
-      "message": "自定义{label}",
+      "message": "自定义 {label}",
       "values": {
         "label": "value"
       },
-      "expected": "自定义value"
+      "expected": "自定义 value"
     },
     {
       "locale": "zh-CN",
       "msgid": "Customize {setting}",
-      "message": "自定义{setting}",
+      "message": "自定义 {setting}",
       "values": {
         "setting": "value"
       },
-      "expected": "自定义value"
+      "expected": "自定义 value"
     },
     {
       "locale": "zh-CN",
@@ -9870,12 +10418,12 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "Disconnected {disconnectName}.",
-      "message": "已断开 {disconnectName}。",
+      "msgid": "Disconnected {disconnectName}",
+      "message": "已断开 {disconnectName}",
       "values": {
         "disconnectName": "value"
       },
-      "expected": "已断开 value。"
+      "expected": "已断开 value"
     },
     {
       "locale": "zh-CN",
@@ -9903,6 +10451,15 @@
         "name": "Ada"
       },
       "expected": "下载 Ada"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Edit client for {0}",
+      "message": "编辑 {0} 的客户端",
+      "values": {
+        "0": 3
+      },
+      "expected": "编辑 3 的客户端"
     },
     {
       "locale": "zh-CN",
@@ -10200,11 +10757,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Hide {field}",
-      "message": "隐藏{field}",
+      "message": "隐藏 {field}",
       "values": {
         "field": "value"
       },
-      "expected": "隐藏value"
+      "expected": "隐藏 value"
     },
     {
       "locale": "zh-CN",
@@ -10224,6 +10781,15 @@
         "duration": "value"
       },
       "expected": "隐藏文字记录：value，value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "In call · {clock}",
+      "message": "通话中 · {clock}",
+      "values": {
+        "clock": "value"
+      },
+      "expected": "通话中 · value"
     },
     {
       "locale": "zh-CN",
@@ -10263,6 +10829,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Jump to quoted message: {0}",
+      "message": "跳转到引用的消息：{0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "跳转到引用的消息：3"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Jump to replied message: {excerpt}",
       "message": "跳转到回复的消息：{excerpt}",
       "values": {
@@ -10278,6 +10853,16 @@
         "rate": "value"
       },
       "expected": "大（消耗 value 倍时长）"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Last check {checkedAt}: {0}",
+      "message": "上次检查 {checkedAt}：{0}",
+      "values": {
+        "0": 3,
+        "checkedAt": "value"
+      },
+      "expected": "上次检查 value：3"
     },
     {
       "locale": "zh-CN",
@@ -10344,6 +10929,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Linked to {linkedApp}",
+      "message": "已关联到 {linkedApp}",
+      "values": {
+        "linkedApp": "value"
+      },
+      "expected": "已关联到 value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Login from {label}",
       "message": "来自 {label} 的登录信息",
       "values": {
@@ -10372,11 +10966,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Members ({count})",
-      "message": "成员 ({count})",
+      "message": "成员（{count}）",
       "values": {
         "count": 3
       },
-      "expected": "成员 (3)"
+      "expected": "成员（3）"
     },
     {
       "locale": "zh-CN",
@@ -10590,12 +11184,12 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "On since {since}",
-      "message": "自 {since} 起开启",
+      "msgid": "On hold · {clock}",
+      "message": "保持中 · {clock}",
       "values": {
-        "since": "value"
+        "clock": "value"
       },
-      "expected": "自 value 起开启"
+      "expected": "保持中 · value"
     },
     {
       "locale": "zh-CN",
@@ -10641,6 +11235,15 @@
         "0": 3
       },
       "expected": "打开 3"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Open {app}",
+      "message": "打开 {app}",
+      "values": {
+        "app": "value"
+      },
+      "expected": "打开 value"
     },
     {
       "locale": "zh-CN",
@@ -10774,6 +11377,16 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Photo {0} of {1}",
+      "message": "第 {0} 张照片，共 {1} 张",
+      "values": {
+        "0": 3,
+        "1": 3
+      },
+      "expected": "第 3 张照片，共 3 张"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX}",
       "message": "选 {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} 个",
       "values": {
@@ -10845,6 +11458,15 @@
         "version": "value"
       },
       "expected": "已在第 value 版发布"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Rated {0} out of 5",
+      "message": "评分 {0} 分（满分 5 分）",
+      "values": {
+        "0": 3
+      },
+      "expected": "评分 3 分（满分 5 分）"
     },
     {
       "locale": "zh-CN",
@@ -11020,6 +11642,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Remove client for {0}",
+      "message": "移除 {0} 的客户端",
+      "values": {
+        "0": 3
+      },
+      "expected": "移除 3 的客户端"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Remove quote: {excerpt}",
+      "message": "移除引用：{excerpt}",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "移除引用：value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Remove skill {0}",
       "message": "移除技能 {0}",
       "values": {
@@ -11035,6 +11675,15 @@
         "name": "Ada"
       },
       "expected": "移除技能 Ada"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Remove the condition {condition}",
+      "message": "移除条件 {condition}",
+      "values": {
+        "condition": "value"
+      },
+      "expected": "移除条件 value"
     },
     {
       "locale": "zh-CN",
@@ -11450,11 +12099,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Show {field}",
-      "message": "显示{field}",
+      "message": "显示 {field}",
       "values": {
         "field": "value"
       },
-      "expected": "显示value"
+      "expected": "显示 value"
     },
     {
       "locale": "zh-CN",
@@ -11513,6 +12162,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Sign out of {0}?",
+      "message": "退出 {0}？",
+      "values": {
+        "0": 3
+      },
+      "expected": "退出 3？"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Signed in as {email}",
+      "message": "已登录为 {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "已登录为 ada@example.com"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Skill {0}",
       "message": "技能 {0}",
       "values": {
@@ -11537,6 +12204,15 @@
         "position": "value"
       },
       "expected": "技能 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Skip {name} for the model",
+      "message": "让模型跳过 {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "让模型跳过 Ada"
     },
     {
       "locale": "zh-CN",
@@ -11648,6 +12324,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Switch accounts, signed in as {0}",
+      "message": "切换账户，已登录为 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "切换账户，已登录为 3"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Switch servers, signed in as {0}",
+      "message": "切换服务器，已登录为 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "切换服务器，已登录为 3"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Switch to {name}?",
       "message": "切换到 {name}？",
       "values": {
@@ -11658,11 +12352,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Switch to {place} time?",
-      "message": "切换到{place}时间？",
+      "message": "切换到 {place} 时间？",
       "values": {
         "place": "value"
       },
-      "expected": "切换到value时间？"
+      "expected": "切换到 value 时间？"
     },
     {
       "locale": "zh-CN",
@@ -11672,6 +12366,26 @@
         "tierTargetName": "value"
       },
       "expected": "切换到 value？"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Tap Start within 10 minutes, or send {code} to {address}.",
+      "message": "请在 10 分钟内点按“开始”，或将 {code} 发送到 {address}。",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "请在 10 分钟内点按“开始”，或将 value 发送到 value。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Tap Start within 10 minutes, or send <0>{code}</0> to <1>{address}</1>.",
+      "message": "请在 10 分钟内点按“开始”，或将 <0>{code}</0> 发送到 <1>{address}</1>。",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "请在 10 分钟内点按“开始”，或将 <0>value</0> 发送到 <1>value</1>。"
     },
     {
       "locale": "zh-CN",
@@ -11739,11 +12453,11 @@
     {
       "locale": "zh-CN",
       "msgid": "This deletes all {count} versions of this artifact. This can't be undone.",
-      "message": "这将删除此制品的全部 {count} 个版本，且无法撤销。",
+      "message": "这将删除此产物的全部 {count} 个版本，且无法撤销。",
       "values": {
         "count": 3
       },
-      "expected": "这将删除此制品的全部 3 个版本，且无法撤销。"
+      "expected": "这将删除此产物的全部 3 个版本，且无法撤销。"
     },
     {
       "locale": "zh-CN",
@@ -11757,11 +12471,20 @@
     {
       "locale": "zh-CN",
       "msgid": "To {0}",
-      "message": "到 {0}",
+      "message": "至 {0}",
       "values": {
         "0": 3
       },
-      "expected": "到 3"
+      "expected": "至 3"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Too large to export: {tooLarge}.",
+      "message": "过大，无法导出：{tooLarge}。",
+      "values": {
+        "tooLarge": "value"
+      },
+      "expected": "过大，无法导出：value。"
     },
     {
       "locale": "zh-CN",
@@ -11922,11 +12645,11 @@
     {
       "locale": "zh-CN",
       "msgid": "Use account settings for {label}",
-      "message": "对 {label} 使用账户设置",
+      "message": "为 {label} 使用账户设置",
       "values": {
         "label": "value"
       },
-      "expected": "对 value 使用账户设置"
+      "expected": "为 value 使用账户设置"
     },
     {
       "locale": "zh-CN",
@@ -11939,12 +12662,22 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each.",
+      "message": "最多使用 {ROUTINE_EVENT_CONTAINS_MAX} 个词或短语，每个不超过 {ROUTINE_EVENT_PHRASE_MAX_LENGTH} 个字符。",
+      "values": {
+        "ROUTINE_EVENT_CONTAINS_MAX": 3,
+        "ROUTINE_EVENT_PHRASE_MAX_LENGTH": 3
+      },
+      "expected": "最多使用 3 个词或短语，每个不超过 3 个字符。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Used {0}",
-      "message": "{0}使用过",
+      "message": "{0} 使用过",
       "values": {
         "0": 3
       },
-      "expected": "3使用过"
+      "expected": "3 使用过"
     },
     {
       "locale": "zh-CN",
@@ -12024,6 +12757,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Adding another signs out of the one you used longest ago.",
+      "message": "你最多可以同时登录 {MAX_SIGNED_IN_ACCOUNTS} 个账户。再添加一个账户将退出最久未使用的账户。",
+      "values": {
+        "MAX_SIGNED_IN_ACCOUNTS": 3
+      },
+      "expected": "你最多可以同时登录 3 个账户。再添加一个账户将退出最久未使用的账户。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Your card is charged {annualPrice} today, less the unused part of this month.",
       "message": "今天将从你的卡中扣款 {annualPrice}，并抵扣本月未使用的部分。",
       "values": {
@@ -12043,20 +12785,20 @@
     {
       "locale": "zh-CN",
       "msgid": "Your plan becomes {annualPrice} / year when your trial ends.",
-      "message": "试用结束后，你的套餐将变为每年 {annualPrice}。",
+      "message": "试用结束后，你的方案将变为每年 {annualPrice}。",
       "values": {
         "annualPrice": "value"
       },
-      "expected": "试用结束后，你的套餐将变为每年 value。"
+      "expected": "试用结束后，你的方案将变为每年 value。"
     },
     {
       "locale": "zh-CN",
       "msgid": "Your plan becomes {price} / year when your trial ends.",
-      "message": "试用结束后，你的套餐将变为每年 {price}。",
+      "message": "试用结束后，你的方案将变为每年 {price}。",
       "values": {
         "price": "value"
       },
-      "expected": "试用结束后，你的套餐将变为每年 value。"
+      "expected": "试用结束后，你的方案将变为每年 value。"
     },
     {
       "locale": "zh-CN",
@@ -12652,39 +13394,39 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 個工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {匯出 # 個機器人}}",
       "values": {
         "0": 0
       },
-      "expected": "0 個工具"
+      "expected": "匯出 0 個機器人"
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 個工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {匯出 # 個機器人}}",
       "values": {
         "0": 1
       },
-      "expected": "1 個工具"
+      "expected": "匯出 1 個機器人"
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 個工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {匯出 # 個機器人}}",
       "values": {
         "0": 2
       },
-      "expected": "2 個工具"
+      "expected": "匯出 2 個機器人"
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 個工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {匯出 # 個機器人}}",
       "values": {
         "0": 5
       },
-      "expected": "5 個工具"
+      "expected": "匯出 5 個機器人"
     },
     {
       "locale": "zh-TW",
@@ -13120,42 +13862,6 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 個技能}}",
-      "values": {
-        "count": 0
-      },
-      "expected": "0 個技能"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 個技能}}",
-      "values": {
-        "count": 1
-      },
-      "expected": "1 個技能"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 個技能}}",
-      "values": {
-        "count": 2
-      },
-      "expected": "2 個技能"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 個技能}}",
-      "values": {
-        "count": 5
-      },
-      "expected": "5 個技能"
-    },
-    {
-      "locale": "zh-TW",
       "msgid": "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}",
       "message": "{count, plural, other {要將 # 個機器人切換為空間預設模型嗎？}}",
       "values": {
@@ -13372,6 +14078,42 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 則評價}}",
+      "values": {
+        "reviews": 0
+      },
+      "expected": "0 則評價"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 則評價}}",
+      "values": {
+        "reviews": 1
+      },
+      "expected": "1 則評價"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 則評價}}",
+      "values": {
+        "reviews": 2
+      },
+      "expected": "2 則評價"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 則評價}}",
+      "values": {
+        "reviews": 5
+      },
+      "expected": "5 則評價"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{seats, plural, one {# seat} other {# seats}}",
       "message": "{seats, plural, one {# 個席位} other {# 個席位}}",
       "values": {
@@ -13525,12 +14267,12 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0, plural, one {# tool} other {# tools}}",
-      "message": "{0, plural, other {# 個工具}}",
+      "msgid": "{0, plural, one {Export # bot} other {Export # bots}}",
+      "message": "{0, plural, other {匯出 # 個機器人}}",
       "values": {
         "0": 3
       },
-      "expected": "3 個工具"
+      "expected": "匯出 3 個機器人"
     },
     {
       "locale": "zh-TW",
@@ -13567,15 +14309,6 @@
         "0": 3
       },
       "expected": "驗證碼約 3 分鐘後過期。"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "{0} (deleted)",
-      "message": "{0}（已刪除）",
-      "values": {
-        "0": 3
-      },
-      "expected": "3（已刪除）"
     },
     {
       "locale": "zh-TW",
@@ -13921,6 +14654,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{bot}, linked to {app}",
+      "message": "{bot}，已連結至 {app}",
+      "values": {
+        "bot": "value",
+        "app": "value"
+      },
+      "expected": "value，已連結至 value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{botCount, plural, one {Delete {name} and its # bot?} other {Delete {name} and its # bots?}}",
       "message": "{botCount, plural, one {要刪除 {name} 及其 # 個機器人嗎？} other {要刪除 {name} 及其 # 個機器人嗎？}}",
       "values": {
@@ -14043,15 +14786,6 @@
         "count": 3
       },
       "expected": "已選取 3 項"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "{count, plural, one {# skill} other {# skills}}",
-      "message": "{count, plural, other {# 個技能}}",
-      "values": {
-        "count": 3
-      },
-      "expected": "3 個技能"
     },
     {
       "locale": "zh-TW",
@@ -14229,6 +14963,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{email} on {server}",
+      "message": "{server} 上的 {email}",
+      "values": {
+        "email": "ada@example.com",
+        "server": "value"
+      },
+      "expected": "value 上的 ada@example.com"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{from} messaged {to}",
       "message": "{from} 已向 {to} 發訊息",
       "values": {
@@ -14325,6 +15069,36 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{label} has {accepted}",
+      "message": "{label} 包含 {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value 包含 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{label} is {accepted}",
+      "message": "{label} 為 {accepted}",
+      "values": {
+        "label": "value",
+        "accepted": "value"
+      },
+      "expected": "value 為 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{label} with {words}",
+      "message": "{label}，條件：{words}",
+      "values": {
+        "label": "value",
+        "words": "value"
+      },
+      "expected": "value，條件：value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{label}, above",
       "message": "{label}，上方",
       "values": {
@@ -14405,6 +15179,15 @@
         "name": "Ada"
       },
       "expected": "Ada（無法讀取）"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{name} (deleted)",
+      "message": "{name}（已刪除）",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada（已刪除）"
     },
     {
       "locale": "zh-TW",
@@ -14547,6 +15330,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{name} will be skipped in future turns",
+      "message": "之後的輪次將略過 {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "之後的輪次將略過 Ada"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{name}, {price} / month",
       "message": "{name}，每月 {price}",
       "values": {
@@ -14591,6 +15383,15 @@
         "name": "Ada"
       },
       "expected": "Ada，其他組織中有未讀聊天"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{name}: account settings, switch or add accounts",
+      "message": "{name}：帳號設定、切換或新增帳號",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada：帳號設定、切換或新增帳號"
     },
     {
       "locale": "zh-TW",
@@ -14898,6 +15699,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{reviews, plural, one {# review} other {# reviews}}",
+      "message": "{reviews, plural, other {# 則評價}}",
+      "values": {
+        "reviews": 3
+      },
+      "expected": "3 則評價"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{runs} runs, {tokens} tokens",
       "message": "{runs} 次執行，{tokens} 個 token",
       "values": {
@@ -15053,6 +15863,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{text}; {part}",
+      "message": "{text}；{part}",
+      "values": {
+        "text": "value",
+        "part": "value"
+      },
+      "expected": "value；value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{title}, {label}",
       "message": "{title}，{label}",
       "values": {
@@ -15149,6 +15969,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "A reply can quote up to {MAX_REPLY_QUOTES} passages.",
+      "message": "一則回覆最多只能引用 {MAX_REPLY_QUOTES} 段內容。",
+      "values": {
+        "MAX_REPLY_QUOTES": 3
+      },
+      "expected": "一則回覆最多只能引用 3 段內容。"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools.",
       "message": "沙箱會限制對你電腦的存取，以提升安全性。使用 {hostLabel} 可讓機器人使用你的本機檔案和工具。",
       "values": {
@@ -15182,6 +16011,24 @@
         "name": "Ada"
       },
       "expected": "Ada 的帳號選單"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Account: {title}",
+      "message": "帳號：{title}",
+      "values": {
+        "title": "value"
+      },
+      "expected": "帳號：value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Account: {title}, unread chats in another organization",
+      "message": "帳號：{title}，其他組織中有未讀聊天",
+      "values": {
+        "title": "value"
+      },
+      "expected": "帳號：value，其他組織中有未讀聊天"
     },
     {
       "locale": "zh-TW",
@@ -15411,6 +16258,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Back to {email}",
+      "message": "返回 {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "返回 ada@example.com"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Basic auth ({username})",
       "message": "基本驗證（{username}）",
       "values": {
@@ -15426,6 +16282,33 @@
         "button": "value"
       },
       "expected": "按鈕「value」· 讀取自頁面，未核實"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Call ended · {minutes} min",
+      "message": "通話已結束 · {minutes} 分鐘",
+      "values": {
+        "minutes": "value"
+      },
+      "expected": "通話已結束 · value 分鐘"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Call ended · {total} sec",
+      "message": "通話已結束 · {total} 秒",
+      "values": {
+        "total": "value"
+      },
+      "expected": "通話已結束 · value 秒"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Call to {0}",
+      "message": "撥打給 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "撥打給 3"
     },
     {
       "locale": "zh-TW",
@@ -15498,6 +16381,15 @@
         "0": 3
       },
       "expected": "檢查失敗：3"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Choose at most {max} bots at a time.",
+      "message": "一次最多選擇 {max} 個機器人。",
+      "values": {
+        "max": 8
+      },
+      "expected": "一次最多選擇 8 個機器人。"
     },
     {
       "locale": "zh-TW",
@@ -15600,6 +16492,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Comment on: {excerpt}",
+      "message": "對以下內容留言：{excerpt}",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "對以下內容留言：value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Computer is {percent}% full",
       "message": "電腦已使用 {percent}% 空間",
       "values": {
@@ -15672,12 +16573,12 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "Connected {0}.",
-      "message": "已連線 {0}。",
+      "msgid": "Connected {0}",
+      "message": "已連線 {0}",
       "values": {
         "0": 3
       },
-      "expected": "已連線 3。"
+      "expected": "已連線 3"
     },
     {
       "locale": "zh-TW",
@@ -15804,6 +16705,24 @@
         "failureMessage": "value"
       },
       "expected": "無法驗證電腦設定（value）。請修復連線後再次檢查。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create {0} OAuth client",
+      "message": "建立 {0} OAuth 客戶端",
+      "values": {
+        "0": 3
+      },
+      "expected": "建立 3 OAuth 客戶端"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create {name} OAuth client",
+      "message": "建立 {name} OAuth 客戶端",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "建立 Ada OAuth 客戶端"
     },
     {
       "locale": "zh-TW",
@@ -16033,12 +16952,12 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "Disconnected {disconnectName}.",
-      "message": "已中斷連結 {disconnectName}。",
+      "msgid": "Disconnected {disconnectName}",
+      "message": "已中斷 {disconnectName}",
       "values": {
         "disconnectName": "value"
       },
-      "expected": "已中斷連結 value。"
+      "expected": "已中斷 value"
     },
     {
       "locale": "zh-TW",
@@ -16066,6 +16985,15 @@
         "name": "Ada"
       },
       "expected": "下載 Ada"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Edit client for {0}",
+      "message": "編輯 {0} 的用戶端",
+      "values": {
+        "0": 3
+      },
+      "expected": "編輯 3 的用戶端"
     },
     {
       "locale": "zh-TW",
@@ -16390,6 +17318,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "In call · {clock}",
+      "message": "通話中 · {clock}",
+      "values": {
+        "clock": "value"
+      },
+      "expected": "通話中 · value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Install {0}?",
       "message": "要安裝 {0} 嗎？",
       "values": {
@@ -16426,6 +17363,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Jump to quoted message: {0}",
+      "message": "跳轉到引用的訊息：{0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "跳轉到引用的訊息：3"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Jump to replied message: {excerpt}",
       "message": "跳轉到回覆的訊息：{excerpt}",
       "values": {
@@ -16441,6 +17387,16 @@
         "rate": "value"
       },
       "expected": "大（消耗 value 倍時數）"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Last check {checkedAt}: {0}",
+      "message": "上次檢查 {checkedAt}：{0}",
+      "values": {
+        "0": 3,
+        "checkedAt": "value"
+      },
+      "expected": "上次檢查 value：3"
     },
     {
       "locale": "zh-TW",
@@ -16504,6 +17460,15 @@
         "providerName": "value"
       },
       "expected": "連結 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Linked to {linkedApp}",
+      "message": "已連結至 {linkedApp}",
+      "values": {
+        "linkedApp": "value"
+      },
+      "expected": "已連結至 value"
     },
     {
       "locale": "zh-TW",
@@ -16753,12 +17718,12 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "On since {since}",
-      "message": "自 {since} 起開啟",
+      "msgid": "On hold · {clock}",
+      "message": "保留中 · {clock}",
       "values": {
-        "since": "value"
+        "clock": "value"
       },
-      "expected": "自 value 起開啟"
+      "expected": "保留中 · value"
     },
     {
       "locale": "zh-TW",
@@ -16804,6 +17769,15 @@
         "0": 3
       },
       "expected": "開啟 3"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Open {app}",
+      "message": "開啟 {app}",
+      "values": {
+        "app": "value"
+      },
+      "expected": "開啟 value"
     },
     {
       "locale": "zh-TW",
@@ -16937,6 +17911,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Photo {0} of {1}",
+      "message": "第 {0} 張照片，共 {1} 張",
+      "values": {
+        "0": 3,
+        "1": 3
+      },
+      "expected": "第 3 張照片，共 3 張"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX}",
       "message": "選擇 {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} 個",
       "values": {
@@ -17008,6 +17992,15 @@
         "version": "value"
       },
       "expected": "已於第 value 版發布"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Rated {0} out of 5",
+      "message": "評分 {0} 分（滿分 5 分）",
+      "values": {
+        "0": 3
+      },
+      "expected": "評分 3 分（滿分 5 分）"
     },
     {
       "locale": "zh-TW",
@@ -17183,6 +18176,24 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Remove client for {0}",
+      "message": "移除 {0} 的用戶端",
+      "values": {
+        "0": 3
+      },
+      "expected": "移除 3 的用戶端"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Remove quote: {excerpt}",
+      "message": "移除引用：{excerpt}",
+      "values": {
+        "excerpt": "value"
+      },
+      "expected": "移除引用：value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Remove skill {0}",
       "message": "移除技能 {0}",
       "values": {
@@ -17198,6 +18209,15 @@
         "name": "Ada"
       },
       "expected": "移除技能 Ada"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Remove the condition {condition}",
+      "message": "移除條件 {condition}",
+      "values": {
+        "condition": "value"
+      },
+      "expected": "移除條件 value"
     },
     {
       "locale": "zh-TW",
@@ -17391,11 +18411,11 @@
     {
       "locale": "zh-TW",
       "msgid": "Runs on your {0} account.",
-      "message": "在你的 {0} 帳戶上執行。",
+      "message": "在你的 {0} 帳號上執行。",
       "values": {
         "0": 3
       },
-      "expected": "在你的 3 帳戶上執行。"
+      "expected": "在你的 3 帳號上執行。"
     },
     {
       "locale": "zh-TW",
@@ -17676,6 +18696,24 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Sign out of {0}?",
+      "message": "要登出 {0} 嗎？",
+      "values": {
+        "0": 3
+      },
+      "expected": "要登出 3 嗎？"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Signed in as {email}",
+      "message": "已登入為 {email}",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "已登入為 ada@example.com"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Skill {0}",
       "message": "技能 {0}",
       "values": {
@@ -17700,6 +18738,15 @@
         "position": "value"
       },
       "expected": "技能 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Skip {name} for the model",
+      "message": "讓模型略過 {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "讓模型略過 Ada"
     },
     {
       "locale": "zh-TW",
@@ -17811,6 +18858,24 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Switch accounts, signed in as {0}",
+      "message": "切換帳號，目前登入為 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "切換帳號，目前登入為 3"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Switch servers, signed in as {0}",
+      "message": "切換伺服器，目前登入為 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "切換伺服器，目前登入為 3"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Switch to {name}?",
       "message": "切換到 {name}？",
       "values": {
@@ -17835,6 +18900,26 @@
         "tierTargetName": "value"
       },
       "expected": "切換到 value？"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Tap Start within 10 minutes, or send {code} to {address}.",
+      "message": "請在 10 分鐘內點選「開始」，或將 {code} 傳送至 {address}。",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "請在 10 分鐘內點選「開始」，或將 value 傳送至 value。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Tap Start within 10 minutes, or send <0>{code}</0> to <1>{address}</1>.",
+      "message": "請在 10 分鐘內點選「開始」，或將 <0>{code}</0> 傳送至 <1>{address}</1>。",
+      "values": {
+        "code": "value",
+        "address": "value"
+      },
+      "expected": "請在 10 分鐘內點選「開始」，或將 <0>value</0> 傳送至 <1>value</1>。"
     },
     {
       "locale": "zh-TW",
@@ -17925,6 +19010,15 @@
         "0": 3
       },
       "expected": "截至 3"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Too large to export: {tooLarge}.",
+      "message": "過大，無法匯出：{tooLarge}。",
+      "values": {
+        "tooLarge": "value"
+      },
+      "expected": "過大，無法匯出：value。"
     },
     {
       "locale": "zh-TW",
@@ -18102,6 +19196,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each.",
+      "message": "最多使用 {ROUTINE_EVENT_CONTAINS_MAX} 個字詞或片語，每個不超過 {ROUTINE_EVENT_PHRASE_MAX_LENGTH} 個字元。",
+      "values": {
+        "ROUTINE_EVENT_CONTAINS_MAX": 3,
+        "ROUTINE_EVENT_PHRASE_MAX_LENGTH": 3
+      },
+      "expected": "最多使用 3 個字詞或片語，每個不超過 3 個字元。"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Used {0}",
       "message": "{0}使用過",
       "values": {
@@ -18184,6 +19288,15 @@
         "percent": "value"
       },
       "expected": "按年 −value%"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Adding another signs out of the one you used longest ago.",
+      "message": "你最多可同時登入 {MAX_SIGNED_IN_ACCOUNTS} 個帳號。新增其他帳號時，會登出最久未使用的帳號。",
+      "values": {
+        "MAX_SIGNED_IN_ACCOUNTS": 3
+      },
+      "expected": "你最多可同時登入 3 個帳號。新增其他帳號時，會登出最久未使用的帳號。"
     },
     {
       "locale": "zh-TW",

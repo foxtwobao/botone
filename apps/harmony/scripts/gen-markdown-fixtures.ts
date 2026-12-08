@@ -52,7 +52,7 @@ export function md4c(): Promise<ParseFn> {
   return loading;
 }
 
-export interface AstNode {
+interface AstNode {
   type: string;
   content?: string;
   attributes?: Record<string, string | undefined>;
@@ -60,7 +60,7 @@ export interface AstNode {
 }
 
 /** One document parsed exactly as the mobile bubble parses it. */
-export async function parseReference(markdown: string): Promise<AstNode> {
+async function parseReference(markdown: string): Promise<AstNode> {
   const parse = await md4c();
   return JSON.parse(parse(markdown, 0, 0, 0, 0, 0, 0, 0, 1, 1)) as AstNode;
 }
@@ -68,7 +68,7 @@ export async function parseReference(markdown: string): Promise<AstNode> {
 /** The port's node. Fields always exist on the port (defaults when absent), and the fixture writes
  * only the non-default ones, in this order, so a tree compares as one plain JSON string on both
  * sides (compactNode below and mdCompact in markdown-lite.ets are the same rule). */
-export interface MdNode {
+interface MdNode {
   type: string;
   text: string;
   href: string;
@@ -88,7 +88,7 @@ export interface MdNode {
   children: MdNode[];
 }
 
-export function emptyNode(type: string): MdNode {
+function emptyNode(type: string): MdNode {
   return {
     type,
     text: "",
@@ -112,7 +112,7 @@ const leafText = (node: AstNode): string =>
   (node.children ?? []).map((child) => child.content ?? "").join("");
 
 /** The reference tree in the port's shape: a renaming, with no rendering decisions. */
-export function projectTree(node: AstNode): MdNode | null {
+function projectTree(node: AstNode): MdNode | null {
   const attributes = node.attributes ?? {};
   const out = emptyNode(node.type);
   switch (node.type) {
@@ -221,14 +221,14 @@ export function projectTree(node: AstNode): MdNode | null {
   return out;
 }
 
-export interface MarkdownCase {
+interface MarkdownCase {
   name: string;
   markdown: string;
   tree: ReturnType<typeof compactNode>;
 }
 
 /** The fixture's form of a node: the type, then only what is not the default. */
-export function compactNode(node: MdNode): Record<string, unknown> {
+function compactNode(node: MdNode): Record<string, unknown> {
   const out: Record<string, unknown> = { type: node.type };
   const text = (key: string, value: string): void => {
     if (value !== "") out[key] = value;
@@ -250,7 +250,7 @@ export function compactNode(node: MdNode): Record<string, unknown> {
   return out;
 }
 
-export const MARKDOWN_CORPUS: { name: string; markdown: string }[] = [
+const MARKDOWN_CORPUS: { name: string; markdown: string }[] = [
   { name: "empty", markdown: "" },
   { name: "only whitespace", markdown: "   \n  \n\t\n" },
   { name: "plain paragraph", markdown: "Hello, world." },

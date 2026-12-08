@@ -7,12 +7,16 @@
     "routines",
     "meetings",
     "artifacts",
+    "board",
     "meetingCalendar",
     "pages",
     "nativeCalendar",
     "preferences",
+    "memory",
+    "messagePins",
     "integrations",
-    "vault"
+    "vault",
+    "deviceWork"
   ],
   "type": "string"
 }

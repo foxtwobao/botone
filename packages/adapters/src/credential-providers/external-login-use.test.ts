@@ -1,9 +1,4 @@
-import type {
-  AdapterContext,
-  AgentToolCompletion,
-  BrowserProvider,
-  ComputerRef,
-} from "@rakazo/adapter-kit";
+import type { AdapterContext, BrowserProvider, ComputerRef } from "@rakazo/adapter-kit";
 import type { ExternalLoginReference } from "@rakazo/contracts";
 import { encodeExternalLoginReference, encodeLoginSecret } from "@rakazo/contracts";
 import { createStreamingRedactor } from "@rakazo/core";
@@ -12,16 +7,13 @@ import { runLoginKind } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApprovedEffectReplayQueue } from "../approvals/approval-effect.js";
-import { routineWatchNote } from "../routines/routine-watch.prompt.js";
 import type * as RunContextModule from "../runs/assembly/run-context.js";
 import type * as RunEffectsModule from "../runs/lifecycle/run-effects.js";
 import type * as RunLifecycleModule from "../runs/lifecycle/run-lifecycle.js";
 import { gateToolCall } from "../runs/tools/run-tool-gate.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import { prepareToolRequest } from "../runs/tools/run-tool-request.js";
-import { applyTool } from "../runs/tools/run-tools.js";
 import { pageBrowserTool } from "../runs/tools/run-tools-computer.js";
-import { memoryTools } from "../runs/tools/run-tools-memory.js";
 import {
   encodeRunLogin,
   listBotSecrets,

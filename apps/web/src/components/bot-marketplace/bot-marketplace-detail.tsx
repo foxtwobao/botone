@@ -47,7 +47,9 @@ export function BotMarketplaceDetail({
           <LayoutTemplate size={28} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-heading2 font-semibold text-foreground">{listing.name}</h2>
+          <SectionHeading as="h2" variant="heading" className="text-heading2">
+            {listing.name}
+          </SectionHeading>
           <p className="flex flex-wrap justify-center gap-x-2 text-body-sm text-muted-foreground">
             {listing.author.url ? (
               <a

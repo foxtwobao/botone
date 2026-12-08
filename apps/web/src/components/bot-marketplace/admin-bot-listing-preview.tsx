@@ -1,6 +1,7 @@
 import { Plural, Trans } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { MarketplaceBot } from "@rakazo/contracts";
+import { SectionHeading } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { NameTile } from "./admin-bot-source-picker";
 
@@ -15,12 +16,12 @@ function Block({
 }) {
   return (
     <section className="space-y-1.5">
-      <h3 className="flex items-baseline gap-2 text-body-lg font-semibold text-foreground">
+      <SectionHeading className="flex items-baseline gap-2">
         {title}
         {note ? (
           <span className="text-body-sm font-normal text-muted-foreground">{note}</span>
         ) : null}
-      </h3>
+      </SectionHeading>
       {children}
     </section>
   );
@@ -44,7 +45,9 @@ export function AdminBotListingPreview({
         <NameTile name={listing.name} />
         <div className="min-w-0">
           <p className="text-body-sm text-muted-foreground">{categoryLabel}</p>
-          <h2 className="truncate text-heading2 font-semibold text-foreground">{listing.name}</h2>
+          <SectionHeading as="h2" variant="heading" className="truncate text-heading2">
+            {listing.name}
+          </SectionHeading>
         </div>
       </header>
       <p className="text-body-lg text-foreground">{listing.tagline}</p>

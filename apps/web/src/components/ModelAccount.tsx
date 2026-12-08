@@ -31,6 +31,7 @@ import { desktopBridge } from "../lib/platform/desktop";
 import { authErrorText } from "../lib/query/user-error";
 import { AccountI18n } from "../pages/model-account/AccountI18n";
 import { AUTHORIZATION_RETURN_PARAM } from "../pages/model-account/use-authorization-return";
+import { Notice } from "./Notice";
 
 const client = createModelAccountClient();
 function ModelAccountContent({
@@ -121,9 +122,9 @@ function ModelAccountContent({
     return required ? (
       <div className="space-y-4">
         {config || error ? (
-          <p role="alert" className="text-body text-destructive">
+          <Notice tone="error">
             <Trans>Model account unavailable</Trans>
-          </p>
+          </Notice>
         ) : (
           <p role="status" className="flex items-center gap-2 text-body text-muted-foreground">
             <Spinner aria-hidden />
@@ -255,9 +256,9 @@ function ModelAccountContent({
       <div className="space-y-4" aria-live="polite">
         {error ? (
           <>
-            <p role="alert" className="text-body text-destructive">
+            <Notice tone="error">
               <Trans>Model account unavailable</Trans>
-            </p>
+            </Notice>
             <Button className="min-h-11" onClick={() => setAttempt((value) => value + 1)}>
               <Trans>Retry</Trans>
             </Button>
@@ -297,12 +298,13 @@ function ModelAccountContent({
         </div>
       ) : null}
       {message ? (
-        <p
-          role={error ? "alert" : "status"}
-          className={error ? "text-body text-destructive" : "text-body text-muted-foreground"}
-        >
-          {message}
-        </p>
+        error ? (
+          <Notice tone="error">{message}</Notice>
+        ) : (
+          <p role="status" className="text-body text-muted-foreground">
+            {message}
+          </p>
+        )
       ) : null}
       {!setup && status.connected ? (
         <Select

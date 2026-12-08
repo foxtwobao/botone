@@ -53,7 +53,7 @@ const allowRemoval = vi.fn();
 export const usePreventRemove = vi.fn(() => allowRemoval);
 
 /** Runs while mounted, and again when the callback changes, as on a focused screen. */
-export function useFocusEffect(effect: () => undefined | void | (() => void)) {
+export function useFocusEffect(effect: () => undefined | undefined | (() => void)) {
   useEffect(effect, [effect]);
 }
 

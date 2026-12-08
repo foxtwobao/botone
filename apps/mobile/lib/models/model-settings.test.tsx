@@ -10,6 +10,8 @@ import type {
 import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
+import * as expoRouter from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
@@ -39,7 +41,7 @@ import {
 import { modelPickerRequest } from "./model-picker-selection";
 
 const savedEndpoint = "https://models.example.test/v1";
-const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoisted(() => ({
+const { params, rpcCalls, saved, pinnedTo, focus } = vi.hoisted(() => ({
   focus: { on: true },
   /** What a request pinned to a Space carries: its server, its session and the Space's header. */
   pinnedTo: (spaceId: string) => ({
@@ -47,9 +49,6 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     sessionGeneration: 1,
     headers: { "x-rakazo-space-id": spaceId },
   }),
-  push: vi.fn(),
-  back: vi.fn(),
-  replace: vi.fn(),
   params: {} as { requestId?: string; spaceId?: string; credentialId?: string; modelId?: string },
   rpcCalls: [] as [
     string,
@@ -99,7 +98,6 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     overrides: [] as string[],
   },
 }));
-const settingsRouter = { push, back, replace };
 
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
 vi.mock("../api/server-headers", () => ({
@@ -244,7 +242,10 @@ vi.mock("../api/api", () => ({
     return [];
   },
 }));
-vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
+vi.mock("../platform/app-foreground", () => ({
+  useAppForeground: () => true,
+  subscribeAppState: () => () => {},
+}));
 
 vi.hoisted(() => {
   (globalThis as Record<string, unknown>).__DEV__ = true;
@@ -253,11 +254,6 @@ vi.mock("expo", () => ({
   reloadAppAsync: vi.fn(),
   requireNativeModule: vi.fn(() => ({})),
   requireOptionalNativeModule: vi.fn(() => null),
-}));
-vi.mock("expo-secure-store", () => ({
-  getItemAsync: vi.fn(async () => null),
-  setItemAsync: vi.fn(async () => undefined),
-  deleteItemAsync: vi.fn(async () => undefined),
 }));
 vi.mock("../notifications/live-notifications", () => ({
   DEFAULT_LIVE_NOTIFICATION_SETTINGS: {
@@ -294,14 +290,6 @@ vi.mock("../api/roster-signals", () => ({
       return () => void preferenceListeners.delete(onChange);
     }, [kind, onChange, enabled]);
   },
-}));
-vi.mock("expo-router", () => ({
-  useIsFocused: () => focus.on,
-  useRouter: () => settingsRouter,
-  useNavigation: () => ({ setOptions: vi.fn() }),
-  useLocalSearchParams: () => params,
-  useFocusEffect: (effect: () => (() => void) | undefined) =>
-    useEffect(() => (focus.on ? effect() : undefined), [effect, focus.on]),
 }));
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({
@@ -460,6 +448,11 @@ i18n.activate("en");
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(useIsFocused).mockImplementation(() => focus.on);
+  vi.mocked(useLocalSearchParams).mockImplementation(() => params);
+  vi.spyOn(expoRouter, "useFocusEffect").mockImplementation((effect) =>
+    useEffect(() => (focus.on ? effect() : undefined), [effect, focus.on]),
+  );
   queryClient.clear();
   rpcCalls.length = 0;
   saved.roleCatalog = [];
@@ -469,8 +462,8 @@ beforeEach(async () => {
   saved.overrides = [];
   saved.media = { image: { options: [], selected: null }, video: { options: [], selected: null } };
   delete params.spaceId;
-  back.mockClear();
-  replace.mockClear();
+  vi.mocked(router.back).mockClear();
+  vi.mocked(router.replace).mockClear();
   saved.modelAccountOnly = false;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -549,7 +542,9 @@ async function notConnectedChoices() {
   );
   expect(firstModel).toBeDefined();
   await act(async () => firstModel!.click());
-  const route = push.mock.calls.at(-1)?.[0] as { params: { requestId: string } };
+  const route = vi.mocked(router.push).mock.calls.at(-1)?.[0] as unknown as {
+    params: { requestId: string };
+  };
   return modelPickerRequest(route.params.requestId)!.connectChoices ?? [];
 }
 
@@ -617,7 +612,7 @@ it("hands a connected model back to the slot that asked for it", async () => {
     modelId: "model-fixture",
     credentialId: "credential-new",
   });
-  expect(back).toHaveBeenCalledOnce();
+  expect(router.back).toHaveBeenCalledOnce();
 });
 
 describe("a Space's model override", () => {
@@ -633,7 +628,8 @@ describe("a Space's model override", () => {
     ]);
     expect(container.textContent).not.toContain("Add provider");
     const picker = modelPickerRequest(
-      (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
+      (vi.mocked(router.push).mock.calls.at(-1)![0] as unknown as { params: { requestId: string } })
+        .params.requestId,
     )!;
     const connect = picker.continueTo?.(picker.connectChoices![0]!) as unknown as {
       params: { requestId: string };
@@ -842,13 +838,13 @@ it("offers no protocol choice on a catalog provider's connection", async () => {
 });
 
 it("lists the connection's models, each opening its settings", async () => {
-  push.mockClear();
+  vi.mocked(router.push).mockClear();
   const row = [...container.querySelectorAll("button")].find((button) =>
     button.textContent?.startsWith("model-fixture"),
   );
   expect(row).toBeDefined();
   await act(async () => row!.click());
-  expect(push).toHaveBeenCalledWith({
+  expect(router.push).toHaveBeenCalledWith({
     pathname: "/model-settings",
     params: { credentialId: "credential-fixture", modelId: "model-fixture" },
   });
@@ -884,12 +880,12 @@ it("leaves a removed model's settings and preserves the selected Space", async (
   params.credentialId = "credential-fixture";
   params.modelId = "removed-model";
   params.spaceId = "space-override";
-  replace.mockClear();
+  vi.mocked(router.replace).mockClear();
   try {
     await remount(async () => {
       await act(async () => root.render(createElement(ModelSettingsScreen)));
     });
-    expect(replace).toHaveBeenCalledWith({
+    expect(router.replace).toHaveBeenCalledWith({
       pathname: "/models",
       params: { spaceId: "space-override" },
     });
@@ -1174,7 +1170,8 @@ it("offers the image models the member's keys make and saves the one chosen", as
   )!;
   await act(async () => row.click());
   const request = modelPickerRequest(
-    (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
+    (vi.mocked(router.push).mock.calls.at(-1)![0] as unknown as { params: { requestId: string } })
+      .params.requestId,
   )!;
   expect(request.title).toBe("Image model");
   expect(request.choices.map((choice) => choice.modelLabel)).toEqual(["Draw 2", "Draw Mini"]);
@@ -1299,7 +1296,7 @@ describe("connection success with a failed refresh", () => {
     expect(container.textContent).not.toContain("Could not connect this provider");
     expect(field("API key")?.value).toBe("");
     expect(field("API key")?.placeholder).toBe("Paste a replacement key");
-    expect(back).not.toHaveBeenCalled();
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it("keeps the typed key and unsaved state when the connection itself fails", async () => {
@@ -1381,7 +1378,8 @@ it("keeps native picker credit and personal selections distinct for the same mod
   );
   await act(async () => add!.click());
   const request = modelPickerRequest(
-    (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
+    (vi.mocked(router.push).mock.calls.at(-1)![0] as unknown as { params: { requestId: string } })
+      .params.requestId,
   )!;
   const credit = request.choices.find((choice) => choice.providerLabel === "BotONE credits")!;
   const personal = request.choices.find((choice) => choice.providerLabel?.includes("Personal"))!;
@@ -1439,7 +1437,8 @@ it("runs the main model on an organization model until another model is picked",
     );
     await act(async () => row!.click());
     return modelPickerRequest(
-      (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
+      (vi.mocked(router.push).mock.calls.at(-1)![0] as unknown as { params: { requestId: string } })
+        .params.requestId,
     )!;
   }
 

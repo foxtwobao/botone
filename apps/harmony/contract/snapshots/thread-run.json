@@ -78,6 +78,7 @@
         "cloud_agent",
         "purchase",
         "media",
+        "phone_call",
         "created",
         "tickets",
         "helper",

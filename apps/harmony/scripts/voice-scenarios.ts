@@ -11,7 +11,7 @@ export interface SpeechItem {
 }
 
 /** An action taken while a scenario runs, when a named call happens for the nth time. */
-export interface SpeechHook {
+interface SpeechHook {
   on: string;
   nth: number;
   /** stop | pause | resume | session (what the app does when the session changes) | speak */
@@ -62,7 +62,7 @@ export interface SpeechSubject {
   settle(): Promise<void>;
 }
 
-export interface ScenarioRun {
+interface ScenarioRun {
   /** [call, ...args]: every engine call in order. */
   calls: unknown[][];
   /** The playback state after each change. */
@@ -183,7 +183,7 @@ export interface DictationSubject {
   settle(): Promise<void>;
 }
 
-export interface DictationRun {
+interface DictationRun {
   /** [start|abort, at ms, and for start its lang and whether it follows the level]. */
   calls: unknown[][];
   /** [interim|final|giveUp|level|available, at ms, the text, the reason or the value]. */

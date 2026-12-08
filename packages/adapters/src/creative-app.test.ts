@@ -1,11 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import {
-  connectorToolRequiresApproval,
-  inferAttachmentMimeType,
-  messageBlockForArtifact,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import { connectorToolRequiresApproval } from "@rakazo/core";
 import { Prisma } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { capabilities, creativeFixture, musicInput } from "./creative.test-support.js";
@@ -21,60 +15,7 @@ import {
 } from "./creative-provider.js";
 import { ConnectorRegistry } from "./integrations/connector-registry.js";
 import { clipToolResultContent, TOOL_RESULT_TEXT_LIMIT } from "./runtime/pi/pi-runtime-limits.js";
-import { serializeToolResult } from "./runtime/pi/tools/pi-runtime-tools.js";
-import type { attachWorkspaceFileToThread } from "./storage/thread-artifacts.js";
-
-vi.mock("./storage/thread-artifacts.js", () => ({
-  attachWorkspaceFileToThread: async (
-    ...[deps, input]: Parameters<typeof attachWorkspaceFileToThread>
-  ) => {
-    await deps.artifacts.put(
-      {
-        name: input.filePath,
-        mimeType: inferAttachmentMimeType(input.filePath)!,
-        bytes: input.bytes,
-      },
-      {} as AdapterContext,
-    );
-    const artifact = await deps.prisma.artifact.create({
-      data: {
-        userId: input.userId,
-        spaceId: input.spaceId,
-        botId: input.botId,
-        runId: input.runId,
-        name: input.name ?? input.filePath,
-        mimeType: inferAttachmentMimeType(input.filePath)!,
-        size: input.bytes.byteLength,
-        hash: "test-hash",
-        storageKey: "test-storage",
-      },
-    });
-    await input.onAttached?.(deps.prisma, artifact);
-    return { artifactId: artifact.id, block: messageBlockForArtifact(artifact) };
-  },
-}));
-vi.mock("./runs/assembly/run-messages.js", () => ({
-  persistMessageInTransaction: async (
-    tx: PrismaClient,
-    run: { threadId: string },
-    role: string,
-    blocks: unknown[],
-    _unread: boolean,
-    clientNonce: string,
-  ) => {
-    const message = await tx.message.create({
-      data: {
-        threadId: run.threadId,
-        role,
-        blocks: blocks as never,
-        clientNonce,
-        seq: 1,
-        searchTokens: [],
-      },
-    });
-    return { message, eventSeq: 1, firstResponseRunId: undefined };
-  },
-}));
+import { serializeToolResult } from "./runtime/pi/tools/pi-runtime-tool-result.js";
 
 async function tool(
   f: ReturnType<typeof creativeFixture>,

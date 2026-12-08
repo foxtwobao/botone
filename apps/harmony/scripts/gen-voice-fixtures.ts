@@ -81,7 +81,7 @@ export interface VoiceWorld {
 }
 
 /** What the test file lends the generator: global stubs and a way to let microtasks run. */
-export interface VoiceHarness {
+interface VoiceHarness {
   stubFetch(fetching: (url: string, init: RequestInit) => Promise<Response>): void;
   /** Routes the module's setTimeout and clearTimeout through the scenario's clock. */
   stubTimers(clock: FakeClock): void;
@@ -98,9 +98,9 @@ async function mobileModules() {
       import("@rakazo/mobile/lib/voice/dictation.js"),
       import("@rakazo/mobile/lib/voice/device-voice.js"),
       import("@rakazo/mobile/lib/voice/bot-voices.js"),
-      import("@rakazo/mobile/lib/voice/auto-speak.js"),
+      import("@rakazo/core/call-client"),
       import("@rakazo/mobile/lib/calls/voice-call-entry.js"),
-      import("@rakazo/mobile/lib/voice/voice-assignment.js"),
+      import("@rakazo/core/voice-assignment"),
     ]);
   return { voice, dictation, deviceVoice, botVoices, autoSpeak, voiceCallEntry, voiceAssignment };
 }
@@ -453,7 +453,7 @@ function pickProviderCases(pickProvider: Lifted) {
 
 // ── the device-voice cases: a small script both sides replay against their own store ──
 
-export interface ChoiceStep {
+interface ChoiceStep {
   /** Reads the choice and waits for the answer. */
   load?: boolean;
   /** Starts a read without waiting for it. */

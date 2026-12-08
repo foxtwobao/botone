@@ -16,7 +16,7 @@ export function resetArtifacts() {
   uploadControl = {};
 }
 
-export function handleArtifactRpc(req, res, body) {
+function handleArtifactRpc(req, res, body) {
   const input = JSON.parse(body).json;
   const target = targetOf(input);
   if (bearer(req) !== "fake-token" || !target) {
@@ -66,7 +66,7 @@ export function handleArtifactRpc(req, res, body) {
 }
 
 /** True while the cancel test wants the upload body read slowly (see the server's walker). */
-export function uploadSlowBody() {
+function uploadSlowBody() {
   return uploadControl.slowBody === true;
 }
 
@@ -82,7 +82,7 @@ export function collectBody(req, add) {
   });
 }
 
-export function controlArtifactFixture(res, body) {
+function controlArtifactFixture(res, body) {
   uploadControl = JSON.parse(body || "{}");
   return json(res, 200, { json: { ok: true } });
 }

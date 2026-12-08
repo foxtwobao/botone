@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const id = z.string().min(1).max(256);
-export const executionScopeSchema = z
+const executionScopeSchema = z
   .object({
     spaceId: id,
     userId: id,
@@ -64,7 +64,7 @@ export const executionSteerSchema = executionControlSchema.extend({
     .min(1)
     .max(128 * 1024),
 });
-export const executionCapabilitiesSchema = z
+const executionCapabilitiesSchema = z
   .object({
     images: z.boolean(),
     resume: z.boolean(),
