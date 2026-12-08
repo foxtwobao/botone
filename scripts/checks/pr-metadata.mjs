@@ -11,7 +11,7 @@ const LOCAL_PATH = /(?:^|[\s`'"(=:])(?:\/Users\/|[A-Z]:\\Users\\)(?!<|\{|\$|\.\.
 const EMAIL = /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi;
 const ALLOWED_EMAIL =
   /(?:@users\.noreply\.github\.com|^noreply@anthropic\.com|@example\.(?:com|org|net)|@rakazo\.example)$/i;
-const RELEASE_TITLE = /^Release v\d+\.\d+\.\d+$/;
+const RELEASE_TITLE = /^(?:Release v\d+\.\d+\.\d+|Sync upstream v\d+\.\d+\.\d+\b.*)$/;
 const CATALOG = /(?:^|\/)locales\/[^/]+\/messages\.po$/;
 
 function sections(body) {
