@@ -23,6 +23,7 @@ function authWithApiKeys(apiKeyRequestsPerMinute?: number) {
   const auth = createAuth(prisma as never, {
     secret: "test-auth-secret-of-at-least-32-characters",
     baseURL: "https://api.example.test",
+    apiUrl: "https://api.example.test",
     webOrigin: "https://app.example.test",
     signupsEnabled: "true",
     signupAllowlist: "",
