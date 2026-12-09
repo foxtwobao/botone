@@ -35,8 +35,16 @@ runs:
         if gh release view "$tag" > /dev/null 2>&1; then
           gh release upload "$tag" "${files[@]}" --clobber
         else
-          title_version=$(cat client-downloads/botone-update.json 2>/dev/null | node -e \
-            'let d="";process.stdin.on("data",(c)=>d+=c).on("end",()=>{try{process.stdout.write(JSON.parse(d).version)}catch{process.stdout.write(require("./botone-release.json").version)}})')
+          metadata_path=""
+          for file in "${files[@]}"; do
+            if [[ "${file##*/}" == "botone-update.json" ]]; then
+              metadata_path="$file"
+              break
+            fi
+          done
+          title_version=$(node -e \
+            'const fs=require("fs"),path=require("path");let v="";try{v=JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version}catch{}if(!v){v=require(path.join(process.env.GITHUB_WORKSPACE??process.cwd(),"botone-release.json")).version}process.stdout.write(v)' \
+            "$metadata_path")
           gh release create "$tag" "${files[@]}" --target "$SOURCE_SHA" \
             --title "BotONE $CLIENT_PLATFORM $title_version" --notes-file "$notes" --latest=false
         fi

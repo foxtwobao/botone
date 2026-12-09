@@ -100,7 +100,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const result = mobileReleaseConfig(
       source,
       process.env.BOTONE_MOBILE_APP_ID,
-      platform === "android" ? String(mobileAndroidVersionCode) : process.env.BUILD_NUMBER,
+      platform === "android" ? String(mobileAndroidVersionCode()) : process.env.BUILD_NUMBER,
     );
     if (platform === "android") {
       const app = result.expo;

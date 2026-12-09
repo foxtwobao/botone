@@ -25,7 +25,7 @@ export const releaseVersion = desktopReleaseVersion(release.version);
 
 export function androidVersionCode(version) {
   const parts = String(version).split(".");
-  if (parts.length !== 3 || parts.some((part) => !/^\d+$/.test(part))) {
+  if (parts.length !== 3 || parts.some((part) => !/^(0|[1-9]\d*)$/.test(part))) {
     throw new Error("The mobile release needs a stable major.minor.patch version.");
   }
   const [major, minor, patch] = parts.map(Number);
@@ -36,7 +36,10 @@ export function androidVersionCode(version) {
   return code;
 }
 
-export const mobileAndroidVersionCode = androidVersionCode(mobileVersion);
+// Lazy so a pre-release app.json version cannot break unrelated desktop or tag imports.
+export function mobileAndroidVersionCode() {
+  return androidVersionCode(mobileVersion);
+}
 
 const [major, minor, patch] = releaseVersion.split(".").map(Number);
 export const androidBuildNumber = major * 1000000 + minor * 1000 + patch;
@@ -47,13 +50,13 @@ if (minor >= 1000 || patch >= 1000 || androidBuildNumber < 1 || androidBuildNumb
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [platform, path, code, name] = process.argv.slice(2);
   if (platform === "android") {
-    if (Number(code) !== mobileAndroidVersionCode || name !== mobileVersion) {
+    if (Number(code) !== mobileAndroidVersionCode() || name !== mobileVersion) {
       throw new Error("Built APK version differs from the configured mobile release.");
     }
   }
   const metadata = {
     version: platform === "android" ? mobileVersion : releaseVersion,
-    ...(platform === "android" ? { versionCode: mobileAndroidVersionCode } : {}),
+    ...(platform === "android" ? { versionCode: mobileAndroidVersionCode() } : {}),
   };
   writeFileSync(path, `${JSON.stringify(metadata)}\n`);
 }
