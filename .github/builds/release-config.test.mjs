@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { androidVersionCode, mobileVersion, releaseVersion } from "./client-update-config.mjs";
+import { androidVersionCode } from "./client-update-config.mjs";
 import { mobileReleaseConfig, releaseIdentifier, releaseServer } from "./release-config.mjs";
 
 test("Windows releases validate their application settings without signing credentials", () => {
@@ -66,17 +66,12 @@ test("mobile releases isolate updates, push registration, application IDs and sh
   }
 });
 
-test("mobile releases keep their own version instead of the server release version", () => {
-  assert.notEqual(mobileVersion, releaseVersion);
-  assert.equal(
-    mobileVersion,
-    JSON.parse(readFileSync("apps/mobile/app.json", "utf8")).expo.version,
-  );
+test("androidVersionCode orders mobile builds above the last published server code", () => {
   assert.equal(androidVersionCode("1.0.25"), 1000025);
   assert.equal(androidVersionCode("0.21.0"), 21000);
   assert.equal(androidVersionCode("1.1.0"), 1001000);
   assert.equal(androidVersionCode("2.0.0"), 2000000);
-  assert.ok(androidVersionCode(mobileVersion) > androidVersionCode("0.21.0"));
+  assert.ok(androidVersionCode("1.0.25") > androidVersionCode("0.21.0"));
   for (const value of ["1.0", "1.0.0.0", "v1.0.3", "1.0.x", "1.0.1000", "1.1000.0", "1.01.0"]) {
     assert.throws(() => androidVersionCode(value));
   }

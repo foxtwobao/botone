@@ -49,7 +49,7 @@ iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，
 - 某个平台构建失败：只允许在原 run **Re-run failed jobs**；任何 **Re-run all** 都会因同名 artifact 已存在而失败。自托管 runner 离线时，取消该 run，手动跑对应平台并选 `runner: hosted`。
 - 镜像同步失败：在原 run 重跑失败 job，或手动跑 **Mirror BotONE release to GitCode** 并选 `self-hosted`。
 - iOS 上传失败：在原 run **Re-run failed jobs**。构建号已被 Apple 记录且有问题时，手动跑 iOS workflow 填更大的 `build_number`。
-- 安装包内容有误需要修正时：递增 `botone-release.json` 的版本，重新出包发布。GitCode 清单在版本号相同时会拒绝内容变化（提示 "already published"），新建同版本 GitHub Release 无法恢复清单，只会让清单继续指向旧包。移动端独立：重新出 Android/iOS 包时还要递增 `apps/mobile/app.json` 的 `expo.version`，该版本不随 `botone-release.json` 变化。
+- 安装包内容有误需要修正时：版本号随来源独立递增——桌面（macOS/Windows）升 `botone-release.json` 的 `version`，移动端（Android/iOS）升 `apps/mobile/app.json` 的 `expo.version`，互不连带。GitCode 清单在版本号相同时会拒绝内容变化（提示 "already published"），新建同版本 GitHub Release 无法恢复清单，只会让清单继续指向旧包。
 
 构建只修改 runner 的临时 checkout，不将应用 ID、服务器地址或签名资料写回 Git。移动端不连接上游 OTA 或推送项目；既有登录回调协议保持不变。
 
