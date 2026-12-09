@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noUndeclaredEnvVars: CI packaging runs directly, outside Turbo.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import release from "../../botone-release.json" with { type: "json" };
 import {
   androidBuildNumber,
   clientUpdateFallbackUrl,
@@ -103,7 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.BOTONE_MOBILE_APP_ID,
       platform === "android" ? String(androidBuildNumber) : process.env.BUILD_NUMBER,
     );
-    result.expo.version = releaseVersion;
+    result.expo.version = platform === "ios" ? release.iosVersion : releaseVersion;
     if (platform === "android") {
       const app = result.expo;
       app.extra.androidUpdateUrl = clientUpdateUrl;
