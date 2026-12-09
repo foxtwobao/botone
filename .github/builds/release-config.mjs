@@ -2,10 +2,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
-  androidBuildNumber,
   clientUpdateFallbackUrl,
   clientUpdateUrl,
-  releaseVersion,
+  mobileAndroidVersionCode,
 } from "./client-update-config.mjs";
 
 export function releaseIdentifier(value) {
@@ -101,9 +100,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const result = mobileReleaseConfig(
       source,
       process.env.BOTONE_MOBILE_APP_ID,
-      platform === "android" ? String(androidBuildNumber) : process.env.BUILD_NUMBER,
+      platform === "android" ? String(mobileAndroidVersionCode()) : process.env.BUILD_NUMBER,
     );
-    result.expo.version = releaseVersion;
     if (platform === "android") {
       const app = result.expo;
       app.extra.androidUpdateUrl = clientUpdateUrl;

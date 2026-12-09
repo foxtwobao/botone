@@ -49,9 +49,17 @@ iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，
 - 某个平台构建失败：只允许在原 run **Re-run failed jobs**；任何 **Re-run all** 都会因同名 artifact 已存在而失败。自托管 runner 离线时，取消该 run，手动跑对应平台并选 `runner: hosted`。
 - 镜像同步失败：在原 run 重跑失败 job，或手动跑 **Mirror BotONE release to GitCode** 并选 `self-hosted`。
 - iOS 上传失败：在原 run **Re-run failed jobs**。构建号已被 Apple 记录且有问题时，手动跑 iOS workflow 填更大的 `build_number`。
-- 安装包内容有误需要修正时：递增 `botone-release.json` 的版本，重新出包发布。GitCode 清单在版本号相同时会拒绝内容变化（提示 "already published"），新建同版本 GitHub Release 无法恢复清单，只会让清单继续指向旧包。
+- 安装包内容有误需要修正时：版本号随来源独立递增——桌面（macOS/Windows）升 `botone-release.json` 的 `version`，移动端（Android/iOS）升 `apps/mobile/app.json` 的 `expo.version`，互不连带。GitCode 清单在版本号相同时会拒绝内容变化（提示 "already published"），新建同版本 GitHub Release 无法恢复清单，只会让清单继续指向旧包。
 
 构建只修改 runner 的临时 checkout，不将应用 ID、服务器地址或签名资料写回 Git。移动端不连接上游 OTA 或推送项目；既有登录回调协议保持不变。
+
+## 版本号来源
+
+- 桌面端（macOS、Windows）的版本仍来自根目录 `botone-release.json` 的 `version`。
+- 移动端（Android、iOS）使用 `apps/mobile/app.json` 的 `expo.version` 作为版本号，与服务端/桌面发布版本相互独立；两者不要求一致。
+- Android 的 versionCode 由 `expo.version` 按 major × 1000000 + minor × 1000 + patch 推导（例如 `1.0.25` → `1000025`），发布时校验 APK 的实际 versionCode 和 versionName 与该推导一致，不一致则构建失败。
+- 每次四端 tag 都会重建 Android；若 `expo.version` 未变，versionCode 相同，清单会拒绝同码的重复发布（防止用同码安装包偷换内容）。因此每次推 tag 发版前必须先递增 `expo.version`。
+- iOS 的 `buildNumber` 仍由 workflow 的 `BUILD_NUMBER`（默认运行编号）或 tag 流程的服务端版本推导值决定，与 versionCode 无关。
 
 ## Repository Secrets
 
@@ -123,7 +131,7 @@ GitHub 上发布的 Android APK、macOS DMG 和 ZIP、Windows EXE 会原样同�
 Android 和 macOS 发包默认仍使用自托管 runner。它们离线时，手动运行发包流程并选 `runner: hosted` 可继续打包。
 
 GitCode 安装包通过完整校验后，发布任务才更新 GitCode `main` 分支根目录的 [latest.json](https://raw.gitcode.com/foxtwobao/botone/raw/main/latest.json?preview=0)。三端共用这份 JSON，各自读取 `android`、`macos`、`windows` 字段。发布单个平台时，其他平台的版本和下载地址会保留。发布任务只提交 `latest.json`，独立于 GitHub 源码。只有带更新元数据的构建能推进清单。
-正式包版本统一在根目录 `botone-release.json` 的 `version` 配置。Android 的 `versionCode` 为 major × 1000000 + minor × 1000 + patch。每个平台用 `url`、`size`、`format`、`sha256` 描述更新包，用 `downloadUrl`、`downloadSize`、`downloadFormat`、`downloadSha256` 描述安装包。签名方式在 `verification.kind` 声明。
+Android 正式包版本来自 `apps/mobile/app.json` 的 `expo.version`（独立于桌面/服务端的 `botone-release.json`）；清单按 Android 的 `versionCode`（major × 1000000 + minor × 1000 + patch）推进更新。macOS 和 Windows 版本仍来自 `botone-release.json` 的 `version`。每个平台用 `url`、`size`、`format`、`sha256` 描述更新包，用 `downloadUrl`、`downloadSize`、`downloadFormat`、`downloadSha256` 描述安装包。签名方式在 `verification.kind` 声明。
 
 客户端遇到直读地址不可用时，会尝试通过 GitCode API 读取同一份清单。
 
