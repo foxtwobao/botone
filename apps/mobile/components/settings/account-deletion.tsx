@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { AccountSecurity } from "@rakazo/contracts";
 import { identityConfirmationProviders } from "@rakazo/contracts";
+import { useNavigation } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Modal,
@@ -38,6 +39,7 @@ export function useAccountDeletion({
   onSecurity?: (security: AccountSecurity) => void;
 } = {}) {
   const { t } = useLingui();
+  const navigation = useNavigation("/");
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -143,7 +145,21 @@ export function useAccountDeletion({
       }
       setOpen(false);
       await forgetSignedIn();
-      replaceWithSignIn(explicitSignInRoute);
+      const state = navigation.getState();
+      if (state) {
+        // Remove the settings sheet and signed-in history in one navigation update.
+        navigation.dispatch({
+          type: "RESET",
+          target: state.key,
+          payload: {
+            ...state,
+            index: 0,
+            routes: [{ name: "sign-in", params: explicitSignInRoute.params }],
+          },
+        });
+      } else {
+        replaceWithSignIn();
+      }
     } catch (err) {
       setError(errorText(err, t`Could not delete account`));
     } finally {

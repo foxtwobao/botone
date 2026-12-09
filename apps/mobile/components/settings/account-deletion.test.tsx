@@ -3,6 +3,10 @@
 import type { AccountSecurity } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
+import { useNavigation } from "expo-router";
+import type { StackNavigationState } from "expo-router/build/react-navigation/routers/StackRouter";
+import { StackRouter } from "expo-router/build/react-navigation/routers/StackRouter";
+import type { ParamListBase } from "expo-router/build/react-navigation/routers/types";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,7 +18,6 @@ import {
   fetchAccountSecurity,
   requestAccountDeletionCode,
 } from "../../lib/auth/api-auth";
-import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { forgetSignedIn } from "../../lib/auth/returning-user";
 import { continueWithSso } from "../../lib/auth/sso";
 import { useAccountDeletion } from "./account-deletion";
@@ -125,10 +128,6 @@ vi.mock("../../lib/native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
-vi.mock("../../lib/auth/auth-routing", () => ({
-  explicitSignInRoute: { pathname: "/sign-in", params: { mode: "in" } },
-  replaceWithSignIn: vi.fn(),
-}));
 vi.mock("../../lib/account/delete-account-prompt", () => ({
   promptAccountDeletion: vi.fn(() => false),
 }));
@@ -220,6 +219,36 @@ describe("passwordless account deletion", () => {
   });
 
   it("keeps deletion disabled until a fresh SSO sign-in and deletes after confirmation", async () => {
+    const stackRouter = StackRouter({ initialRouteName: "index" });
+    const config = {
+      routeNames: ["index", "thread", "(settings)", "sign-in"],
+      routeParamList: {},
+      routeGetIdList: {},
+    };
+    let stack: StackNavigationState<ParamListBase> = {
+      stale: false,
+      type: "stack",
+      key: "app-stack",
+      routeNames: config.routeNames,
+      index: 2,
+      routeKeySeq: 3,
+      routes: [
+        { name: "index", key: "home" },
+        { name: "thread", key: "thread" },
+        { name: "(settings)", key: "settings" },
+      ],
+    };
+    const appNavigation = {
+      getState: () => stack,
+      dispatch: (action: Parameters<typeof stackRouter.getStateForAction>[1]) => {
+        const result = stackRouter.getStateForAction(stack, action, config);
+        if (result && typeof result !== "string") stack = result.state;
+      },
+    };
+    vi.mocked(useNavigation).mockImplementation((parent) => {
+      expect(parent).toBe("/");
+      return appNavigation as unknown as ReturnType<typeof useNavigation>;
+    });
     vi.mocked(continueWithSso).mockResolvedValue(true);
     await open();
     await click("Sign in again");
@@ -229,10 +258,10 @@ describe("passwordless account deletion", () => {
     await click("Delete");
     expect(deleteAccount).toHaveBeenCalledExactlyOnceWith(undefined, undefined);
     expect(forgetSignedIn).toHaveBeenCalledOnce();
-    expect(replaceWithSignIn).toHaveBeenCalledExactlyOnceWith({
-      pathname: "/sign-in",
-      params: { mode: "in" },
-    });
+    expect(stack.index).toBe(0);
+    expect(stack.routes).toEqual([
+      expect.objectContaining({ name: "sign-in", params: { mode: "in" } }),
+    ]);
   });
 
   it("cannot be swiped away while a deletion is in flight", async () => {
