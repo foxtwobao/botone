@@ -53,6 +53,13 @@ iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，
 
 构建只修改 runner 的临时 checkout，不将应用 ID、服务器地址或签名资料写回 Git。移动端不连接上游 OTA 或推送项目；既有登录回调协议保持不变。
 
+## 版本号来源
+
+- 桌面端（macOS、Windows）的版本仍来自根目录 `botone-release.json` 的 `version`。
+- 移动端（Android、iOS）使用 `apps/mobile/app.json` 的 `expo.version` 作为版本号，与服务端/桌面发布版本相互独立；两者不要求一致。
+- Android 的 versionCode 由 `expo.version` 按 major × 1000000 + minor × 1000 + patch 推导（例如 `1.0.25` → `1000025`），发布时校验 APK 的实际 versionCode 和 versionName 与该推导一致，不一致则构建失败。
+- iOS 的 `buildNumber` 仍由 workflow 的 `BUILD_NUMBER`（默认运行编号）或 tag 流程的服务端版本推导值决定，与 versionCode 无关。
+
 ## Repository Secrets
 
 ### iOS

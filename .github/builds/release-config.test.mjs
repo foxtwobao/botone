@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import {
+  androidBuildNumber,
+  androidVersionCode,
+  mobileAndroidVersionCode,
+  mobileVersion,
+  releaseVersion,
+} from "./client-update-config.mjs";
 import { mobileReleaseConfig, releaseIdentifier, releaseServer } from "./release-config.mjs";
 
 test("Windows releases validate their application settings without signing credentials", () => {
@@ -61,6 +70,52 @@ test("mobile releases isolate updates, push registration, application IDs and sh
   for (const value of [undefined, "", "com..example", "not-an-id", "com.example\nunsafe"]) {
     assert.throws(() => releaseIdentifier(value));
   }
+});
+
+test("mobile releases keep their own version instead of the server release version", () => {
+  assert.notEqual(mobileVersion, releaseVersion);
+  assert.equal(
+    mobileVersion,
+    JSON.parse(readFileSync("apps/mobile/app.json", "utf8")).expo.version,
+  );
+  assert.equal(mobileAndroidVersionCode, androidVersionCode("1.0.25"));
+  assert.equal(androidVersionCode("1.0.25"), 1000025);
+  assert.equal(androidVersionCode("0.21.0"), 21000);
+  assert.ok(mobileAndroidVersionCode > 21000);
+  for (const value of ["1.0", "1.0.0.0", "v1.0.3", "1.0.x", "1.0.1000", "1.1000.0"]) {
+    assert.throws(() => androidVersionCode(value));
+  }
+});
+
+test("the Android update metadata CLI validates against the mobile app.json version", () => {
+  const script = fileURLToPath(new URL("./client-update-config.mjs", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "botone-update-"));
+  const metadataPath = join(dir, "botone-update.json");
+  const valid = spawnSync(
+    process.execPath,
+    [script, "android", metadataPath, String(mobileAndroidVersionCode), mobileVersion],
+    { encoding: "utf8" },
+  );
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(metadataPath, "utf8")), {
+    version: mobileVersion,
+    versionCode: mobileAndroidVersionCode,
+  });
+  for (const [code, name] of [
+    [String(androidBuildNumber), releaseVersion],
+    [String(mobileAndroidVersionCode + 1), mobileVersion],
+    [String(mobileAndroidVersionCode), "0.21.0"],
+  ]) {
+    const invalid = spawnSync(process.execPath, [script, "android", metadataPath, code, name], {
+      encoding: "utf8",
+    });
+    assert.notEqual(invalid.status, 0);
+  }
+  const desktop = spawnSync(process.execPath, [script, "macos", metadataPath], {
+    encoding: "utf8",
+  });
+  assert.equal(desktop.status, 0, desktop.stderr);
+  assert.equal(JSON.parse(readFileSync(metadataPath, "utf8")).version, releaseVersion);
 });
 
 test("desktop release signing cannot silently degrade or inherit upstream updates", () => {

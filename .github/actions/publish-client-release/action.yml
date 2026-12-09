@@ -35,8 +35,10 @@ runs:
         if gh release view "$tag" > /dev/null 2>&1; then
           gh release upload "$tag" "${files[@]}" --clobber
         else
+          title_version=$(cat client-downloads/botone-update.json 2>/dev/null | node -e \
+            'let d="";process.stdin.on("data",(c)=>d+=c).on("end",()=>{try{process.stdout.write(JSON.parse(d).version)}catch{process.stdout.write(require("./botone-release.json").version)}})')
           gh release create "$tag" "${files[@]}" --target "$SOURCE_SHA" \
-            --title "BotONE $CLIENT_PLATFORM $(node -p 'require("./botone-release.json").version')" --notes-file "$notes" --latest=false
+            --title "BotONE $CLIENT_PLATFORM $title_version" --notes-file "$notes" --latest=false
         fi
         url=$(gh release view "$tag" --json url --jq .url)
         printf '[Download installer](%s)\n' "$url" >> "$GITHUB_STEP_SUMMARY"
