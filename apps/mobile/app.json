@@ -137,7 +137,7 @@
     "ios": {
       "bundleIdentifier": "com.rakazo.app",
       "buildNumber": "1",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "icon": "../../packages/ui-tokens/assets/BotONE.icon",
       "config": {
         "usesNonExemptEncryption": false
