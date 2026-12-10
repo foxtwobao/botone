@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { androidVersionCode } from "./client-update-config.mjs";
 import { mobileReleaseConfig, releaseIdentifier, releaseServer } from "./release-config.mjs";
 
 test("Windows releases validate their application settings without signing credentials", () => {
@@ -60,6 +63,105 @@ test("mobile releases isolate updates, push registration, application IDs and sh
   }
   for (const value of [undefined, "", "com..example", "not-an-id", "com.example\nunsafe"]) {
     assert.throws(() => releaseIdentifier(value));
+  }
+});
+
+test("androidVersionCode orders mobile builds above the last published server code", () => {
+  assert.equal(androidVersionCode("1.0.25"), 1000025);
+  assert.equal(androidVersionCode("0.21.0"), 21000);
+  assert.equal(androidVersionCode("1.1.0"), 1001000);
+  assert.equal(androidVersionCode("2.0.0"), 2000000);
+  assert.ok(androidVersionCode("1.0.25") > androidVersionCode("0.21.0"));
+  for (const value of ["1.0", "1.0.0.0", "v1.0.3", "1.0.x", "1.0.1000", "1.1000.0", "1.01.0"]) {
+    assert.throws(() => androidVersionCode(value));
+  }
+});
+
+function releaseFixture() {
+  const root = mkdtempSync(join(tmpdir(), "botone-release-"));
+  mkdirSync(join(root, ".github", "builds"), { recursive: true });
+  mkdirSync(join(root, "apps", "mobile"), { recursive: true });
+  for (const name of ["release-config.mjs", "client-update-config.mjs"]) {
+    copyFileSync(new URL(`./${name}`, import.meta.url), join(root, ".github", "builds", name));
+  }
+  // Fixture versions intentionally differ from the repository's real ones.
+  const appJson = `${JSON.stringify({
+    expo: { version: "1.0.30", android: {}, ios: {}, plugins: [], extra: {} },
+  })}\n`;
+  writeFileSync(join(root, "apps", "mobile", "app.json"), appJson);
+  writeFileSync(
+    join(root, "botone-release.json"),
+    `${JSON.stringify({ version: "0.22.0", iosVersion: "1.0.28" })}\n`,
+  );
+  return { root, appJson };
+}
+
+function runReleaseConfig(root, platform, extraEnv = {}) {
+  return spawnSync(process.execPath, [join(".github", "builds", "release-config.mjs"), platform], {
+    cwd: root,
+    env: {
+      BOTONE_MOBILE_APP_ID: "work.example.bot",
+      EXPO_PUBLIC_API_URL: "https://app.example.com",
+      ...extraEnv,
+    },
+    encoding: "utf8",
+  });
+}
+
+test("release-config uses the configured version for each mobile platform", () => {
+  const { root, appJson } = releaseFixture();
+  const android = runReleaseConfig(root, "android", {
+    ANDROID_KEYSTORE_BASE64: "keystore",
+    ANDROID_KEYSTORE_PASSWORD: "password",
+    ANDROID_KEY_ALIAS: "alias",
+    ANDROID_KEY_PASSWORD: "password",
+  });
+  assert.equal(android.status, 0, android.stderr);
+  const androidApp = JSON.parse(readFileSync(join(root, "apps", "mobile", "app.json"), "utf8"));
+  assert.equal(androidApp.expo.version, "1.0.30");
+  assert.equal(androidApp.expo.android.versionCode, 1000030);
+
+  writeFileSync(join(root, "apps", "mobile", "app.json"), appJson);
+  const ios = runReleaseConfig(root, "ios", {
+    BUILD_NUMBER: "77",
+    APPLE_TEAM_ID: "team",
+    IOS_DISTRIBUTION_P12_BASE64: "p12",
+    IOS_DISTRIBUTION_P12_PASSWORD: "password",
+    IOS_MAIN_PROFILE_BASE64: "profile",
+    IOS_WIDGET_PROFILE_BASE64: "profile",
+    IOS_SHARE_PROFILE_BASE64: "profile",
+    IOS_NOTIFICATION_PROFILE_BASE64: "profile",
+  });
+  assert.equal(ios.status, 0, ios.stderr);
+  const iosApp = JSON.parse(readFileSync(join(root, "apps", "mobile", "app.json"), "utf8"));
+  assert.equal(iosApp.expo.version, "1.0.28");
+  assert.equal(iosApp.expo.ios.buildNumber, "77");
+});
+
+test("the Android update metadata CLI validates against the fixture mobile version", () => {
+  const { root } = releaseFixture();
+  const script = join(".github", "builds", "client-update-config.mjs");
+  const metadataPath = join(root, "botone-update.json");
+  const valid = spawnSync(
+    process.execPath,
+    [script, "android", metadataPath, "1000030", "1.0.30"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(metadataPath, "utf8")), {
+    version: "1.0.30",
+    versionCode: 1000030,
+  });
+  for (const [code, name] of [
+    ["22000", "0.22.0"],
+    ["1000031", "1.0.30"],
+    ["1000030", "0.22.0"],
+  ]) {
+    const invalid = spawnSync(process.execPath, [script, "android", metadataPath, code, name], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.notEqual(invalid.status, 0);
   }
 });
 

@@ -3,10 +3,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import release from "../../botone-release.json" with { type: "json" };
 import {
-  androidBuildNumber,
   clientUpdateFallbackUrl,
   clientUpdateUrl,
-  releaseVersion,
+  mobileAndroidVersionCode,
 } from "./client-update-config.mjs";
 
 export function releaseIdentifier(value) {
@@ -102,9 +101,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const result = mobileReleaseConfig(
       source,
       process.env.BOTONE_MOBILE_APP_ID,
-      platform === "android" ? String(androidBuildNumber) : process.env.BUILD_NUMBER,
+      platform === "android" ? String(mobileAndroidVersionCode()) : process.env.BUILD_NUMBER,
     );
-    result.expo.version = platform === "ios" ? release.iosVersion : releaseVersion;
+    if (platform === "ios" && release.iosVersion !== undefined) {
+      result.expo.version = release.iosVersion;
+    }
     if (platform === "android") {
       const app = result.expo;
       app.extra.androidUpdateUrl = clientUpdateUrl;
