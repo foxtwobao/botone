@@ -89,7 +89,10 @@ function releaseFixture() {
     expo: { version: "1.0.30", android: {}, ios: {}, plugins: [], extra: {} },
   })}\n`;
   writeFileSync(join(root, "apps", "mobile", "app.json"), appJson);
-  writeFileSync(join(root, "botone-release.json"), `${JSON.stringify({ version: "0.22.0" })}\n`);
+  writeFileSync(
+    join(root, "botone-release.json"),
+    `${JSON.stringify({ version: "0.22.0", iosVersion: "1.0.28" })}\n`,
+  );
   return { root, appJson };
 }
 
@@ -105,7 +108,7 @@ function runReleaseConfig(root, platform, extraEnv = {}) {
   });
 }
 
-test("release-config stamps the mobile version onto app.json, not the server version", () => {
+test("release-config uses the configured version for each mobile platform", () => {
   const { root, appJson } = releaseFixture();
   const android = runReleaseConfig(root, "android", {
     ANDROID_KEYSTORE_BASE64: "keystore",
@@ -131,7 +134,7 @@ test("release-config stamps the mobile version onto app.json, not the server ver
   });
   assert.equal(ios.status, 0, ios.stderr);
   const iosApp = JSON.parse(readFileSync(join(root, "apps", "mobile", "app.json"), "utf8"));
-  assert.equal(iosApp.expo.version, "1.0.30");
+  assert.equal(iosApp.expo.version, "1.0.28");
   assert.equal(iosApp.expo.ios.buildNumber, "77");
 });
 

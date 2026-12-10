@@ -56,7 +56,7 @@ iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，
 ## 版本号来源
 
 - 桌面端（macOS、Windows）的版本仍来自根目录 `botone-release.json` 的 `version`。
-- 移动端（Android、iOS）使用 `apps/mobile/app.json` 的 `expo.version` 作为版本号，与服务端/桌面发布版本相互独立；两者不要求一致。
+- Android 使用 `apps/mobile/app.json` 的 `expo.version`。BotONE iOS 发布优先使用 `botone-release.json` 的 `iosVersion`，未配置时使用 `expo.version`。
 - Android 的 versionCode 由 `expo.version` 按 major × 1000000 + minor × 1000 + patch 推导（例如 `1.0.25` → `1000025`），发布时校验 APK 的实际 versionCode 和 versionName 与该推导一致，不一致则构建失败。
 - 每次四端 tag 都会重建 Android；若 `expo.version` 未变，versionCode 相同，清单会拒绝同码的重复发布（防止用同码安装包偷换内容）。因此每次推 tag 发版前必须先递增 `expo.version`。
 - iOS 的 `buildNumber` 仍由 workflow 的 `BUILD_NUMBER`（默认运行编号）或 tag 流程的服务端版本推导值决定，与 versionCode 无关。
