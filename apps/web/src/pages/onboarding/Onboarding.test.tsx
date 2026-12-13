@@ -58,6 +58,9 @@ function mountRoot(host = document.body.appendChild(document.createElement("div"
   const root = createRoot(host);
   roots.add(root);
   const client = new QueryClient();
+  // No account-mode onboarding in these tests: the fork's gate reads this config and falls
+  // back to the ordinary model form without it.
+  client.setQueryData(["model-account-config"], { enabled: false });
   return {
     render: (node: ReactNode) =>
       root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>),

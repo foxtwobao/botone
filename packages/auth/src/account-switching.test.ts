@@ -21,6 +21,8 @@ async function browser(bearerPlugin?: boolean) {
   });
   const jar = new Map<string, string>();
   const sessionCookieName = (await auth.$context).authCookies.sessionToken.name;
+  // The signed bearer the sign-in handed back; the next call carries it unless overridden.
+  let bearerToken: string | undefined;
   async function call(path: string, body?: unknown, extraHeaders: Record<string, string> = {}) {
     const response = await auth.handler(
       new Request(`${origin}/api/auth${path}`, {
@@ -29,6 +31,9 @@ async function browser(bearerPlugin?: boolean) {
           origin,
           "content-type": "application/json",
           cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+          ...(bearerToken !== undefined && extraHeaders.authorization === undefined
+            ? { authorization: `Bearer ${bearerToken}` }
+            : {}),
           ...extraHeaders,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -38,6 +43,8 @@ async function browser(bearerPlugin?: boolean) {
       if (cookie["max-age"] === 0) jar.delete(name);
       else jar.set(name, cookie.value);
     }
+    const token = response.headers.get("set-auth-token");
+    if (token) bearerToken = decodeURIComponent(token);
     return { status: response.status, body: await response.json().catch(() => null) };
   }
   const signUp = (email: string) =>
@@ -49,10 +56,21 @@ async function browser(bearerPlugin?: boolean) {
       (account) => account.email,
     );
   /** Signs out through the cookie path: no bearer rides along, and kept cookies stay in the jar. */
-  const cookieSignOut = async () => call("/sign-out", {});
+  const cookieSignOut = async () => {
+    const token = bearerToken;
+    bearerToken = undefined;
+    const result = await call("/sign-out", {});
+    bearerToken = token;
+    return result;
+  };
   /** Sends this Authorization header on the next call, in place of the current bearer. */
-  const callWithBearer = async (authorization: string) =>
-    call("/sign-out", {}, { authorization });
+  const callWithBearer = async (authorization: string) => {
+    const token = bearerToken;
+    bearerToken = undefined;
+    const result = await call("/sign-out", {}, { authorization });
+    bearerToken = token;
+    return result;
+  };
   const signedOut = (value: string, key = secret) =>
     `${value}.${createHmac("sha256", key).update(value).digest("base64")}`;
   /** The kept account's session token: the _account- cookie holds the signed session token. */

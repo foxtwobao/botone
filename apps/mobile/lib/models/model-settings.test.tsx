@@ -11,7 +11,7 @@ import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@rakazo/contract
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
 import * as expoRouter from "expo-router";
-import { router, useIsFocused, useLocalSearchParams } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams, useNavigation } from "expo-router";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
@@ -459,6 +459,14 @@ i18n.activate("en");
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.mocked(useIsFocused).mockImplementation(() => focus.on);
+  vi.mocked(useNavigation).mockImplementation(
+    () =>
+      ({
+        // The screen's header save button lands here (useScreenHeader's setOptions).
+        setOptions: (next: { headerRight?: () => ReactNode }) =>
+          Object.assign(headerOptions, next),
+      }) as never,
+  );
   vi.mocked(useLocalSearchParams).mockImplementation(() => params);
   vi.spyOn(expoRouter, "useFocusEffect").mockImplementation((effect) =>
     useEffect(() => (focus.on ? effect() : undefined), [effect, focus.on]),
