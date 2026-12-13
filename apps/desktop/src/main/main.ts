@@ -31,7 +31,8 @@ import { confirmBrowserEgress, registerUserDeviceIpc } from "./devices/user-devi
 import { createWindowDevices } from "./devices/window-devices.js";
 import { startDesktopHarness, stopDesktopHarnessBeforeQuit } from "./host-harness.js";
 import { createLocaleHandler, errorDetail, startDesktopLocale, t, withDetail } from "./i18n.js";
-import { handleIpc } from "./ipc/ipc.js";
+import type { IpcCaller } from "./ipc/ipc.js";
+import { handleIpc, sentFrom } from "./ipc/ipc.js";
 import { registerPageApps } from "./page-apps/page-apps-ipc.js";
 import {
   DEFAULT_LOCAL_WEB_URL,
@@ -59,7 +60,10 @@ import {
   installDesktopEarlyErrorReporting,
   reportDesktopError,
 } from "./system/monitoring.js";
-import { activateDesktopMonitoring } from "./system/monitoring-session.js";
+import {
+  activateDesktopMonitoring,
+  isMonitoredDesktopTarget,
+} from "./system/monitoring-session.js";
 import { createSystemSpeech } from "./system/system-speech.js";
 import { focusDesktopComposer, registerDesktopTrayQuickAsk } from "./system/tray-quick-ask.js";
 import {
@@ -332,7 +336,7 @@ async function openAppOnce(targetUrl: string, mode: OpenMode) {
     });
     win = created.win;
     win.on("unresponsive", () => {
-      if (monitoringTargetUrl === targetUrl && monitoringSession === target.value)
+      if (isMonitoredDesktopTarget(targetUrl, target.value))
         reportDesktopError(new Error("Renderer unresponsive"), "desktop.unresponsive");
     });
     // Kept until the caller commits (after setup.json is written) or the switch is abandoned.

@@ -36,6 +36,7 @@ const displaySchema = z.discriminatedUnion("kind", [
       apiProtocol: true,
       headerNames: true,
       reasoning: true,
+      defaultReasoningModelIds: true,
       thinkingLevel: true,
       enabledModelIds: true,
       visionModelIds: true,

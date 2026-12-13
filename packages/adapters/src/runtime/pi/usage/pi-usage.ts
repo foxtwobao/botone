@@ -535,7 +535,7 @@ export function observedPiStream(
               collectRawUsage
                 ? { ...historyOptions, fetch: historyOptions?.fetch ?? globalThis.fetch }
                 : historyOptions,
-              hooks.onRejectedRequest,
+              onRejectedRequest,
               hooks.peripheralTurn
                 ? (deviceTools) =>
                     getLogger().info("peripheral.model_tools", {

@@ -382,7 +382,7 @@ export function mountPeripheralRoutes(
     if (target.kind === "bot") {
       if (!model || (target.bot.modelProvider && target.bot.modelProvider !== model.modelProvider))
         return c.json({ error: "model_connection_required" }, 403);
-      await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
+      await assertTeachingSendAllowed(deps.prisma, actor, target.botId);
       await ensurePodToolApprovals(deps.prisma, actor);
       receipt = await sendThreadMessage(deps, actor, target, {
         text,
