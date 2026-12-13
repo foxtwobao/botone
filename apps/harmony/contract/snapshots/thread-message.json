@@ -92,6 +92,10 @@
               "answerMessageId": {
                 "type": "string"
               },
+              "anySite": {
+                "const": true,
+                "type": "boolean"
+              },
               "approvalEffectId": {
                 "minLength": 1,
                 "type": "string"
@@ -320,6 +324,11 @@
                         "pattern": "^[a-z][a-z0-9_]*$",
                         "type": "string"
                       },
+                      "replyTo": {
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$",
+                        "type": "string"
+                      },
                       "subject": {
                         "maxLength": 64,
                         "pattern": "^[a-z][a-z0-9_]*$",
@@ -331,8 +340,13 @@
                         "type": "string"
                       }
                     },
-                    "required": ["to", "body"],
+                    "required": ["body"],
                     "type": "object"
+                  },
+                  "replyLink": {
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "type": "string"
                   },
                   "source": {
                     "maxLength": 80,
@@ -386,6 +400,27 @@
                           }
                         },
                         "required": ["kind", "to", "body"],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "body": {
+                            "maxLength": 16000,
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "post",
+                            "type": "string"
+                          },
+                          "replyTo": {
+                            "maxLength": 254,
+                            "minLength": 1,
+                            "pattern": "^\\S+$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["kind", "body"],
                         "type": "object"
                       }
                     ]
@@ -973,6 +1008,20 @@
           {
             "additionalProperties": false,
             "properties": {
+              "kind": {
+                "const": "thinking",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "text"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
               "durationMs": {
                 "maximum": 9007199254740991,
                 "minimum": 0,
@@ -1233,6 +1282,9 @@
                       "minItems": 1,
                       "type": "array"
                     },
+                    "inStock": {
+                      "type": "boolean"
+                    },
                     "price": {
                       "maxLength": 80,
                       "type": "string"
@@ -1249,6 +1301,11 @@
                     },
                     "store": {
                       "maxLength": 120,
+                      "type": "string"
+                    },
+                    "variant": {
+                      "maxLength": 120,
+                      "minLength": 1,
                       "type": "string"
                     }
                   },
@@ -2112,6 +2169,10 @@
                 "const": "bot_message_sent",
                 "type": "string"
               },
+              "markUnread": {
+                "const": true,
+                "type": "boolean"
+              },
               "text": {
                 "type": "string"
               },
@@ -2136,6 +2197,10 @@
               "fromBotName": {
                 "type": "string"
               },
+              "hasSharedFiles": {
+                "const": true,
+                "type": "boolean"
+              },
               "hop": {
                 "maximum": 9007199254740991,
                 "minimum": 0,
@@ -2148,6 +2213,10 @@
               "kind": {
                 "const": "bot_message_received",
                 "type": "string"
+              },
+              "markUnread": {
+                "const": true,
+                "type": "boolean"
               },
               "returnToMessageId": {
                 "minLength": 1,

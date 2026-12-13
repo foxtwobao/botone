@@ -24,7 +24,10 @@ function fakeSpeech(started: () => Promise<boolean> = async () => true) {
 }
 
 function useDesktop(speech: ReturnType<typeof fakeSpeech>["speech"]) {
-  vi.stubGlobal("window", { rakazoDesktop: { platform: "darwin", speech } });
+  vi.stubGlobal("window", {
+    location: { href: "http://127.0.0.1:5173" },
+    rakazoDesktop: { platform: "darwin", speech },
+  });
   vi.stubGlobal("navigator", { language: "es-CL", userAgent: "Mozilla/5.0 Electron/45.0.0" });
 }
 
@@ -147,9 +150,9 @@ describe("Dictation on the desktop app", () => {
     const dictation = new Dictation();
     await dictation.listen({ mode: "hold", transcribe: false, onFinal: () => undefined });
     desktop.emit({ session: desktop.session(), type: "error", error: "not-allowed" });
-    // The brand in the message comes from the loaded catalog; assert only the instruction.
-    expect(dictation.state.error).toMatch(
-      /Speech Recognition and the microphone in System Settings\./,
+    expect(dictation.state.permissionDenied).toBe(true);
+    expect(dictation.state.error).toBe(
+      "Allow Rakazo to use Speech Recognition and the microphone in System Settings.",
     );
   });
 });

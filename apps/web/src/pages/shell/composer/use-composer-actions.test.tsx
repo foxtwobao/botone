@@ -6,7 +6,11 @@ import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@rakazo/contracts";
 import { deferred, flush as flushTimer } from "@rakazo/core/test-async";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { composerHoldsUnsavedWork } from "../../../lib/composer/composer-draft";
+import {
+  clearComposerDrafts,
+  composerHoldsUnsavedWork,
+  forgetUnsavedDrafts,
+} from "../../../lib/composer/composer-draft";
 import { uploadArtifactFile } from "../../../lib/pages/artifact-open";
 import type { PageSession } from "../../../lib/pages/pages";
 import { createPageSession } from "../../../lib/pages/pages";
@@ -256,11 +260,14 @@ it("discards a deleted chat's attachments with their previews and unsaved-work f
   try {
     act(() => void latest.onAttachmentPick([file]));
     expect(composerHoldsUnsavedWork()).toBe(true);
+    forgetUnsavedDrafts({ botId: "bot-1" });
     act(() => latest.discardThreadAttachments("bot-1"));
+    act(() => void latest.onAttachmentPick([file]));
     expect(latest.activePendingAttachments).toEqual([]);
     expect(revoke).toHaveBeenCalledWith("blob:preview-a");
     expect(composerHoldsUnsavedWork()).toBe(false);
   } finally {
+    clearComposerDrafts();
     create.mockRestore();
     revoke.mockRestore();
   }
@@ -340,6 +347,57 @@ it("does not send another chat's attachments from the open chat", async () => {
   );
   switchChat("bot-1");
   expect(latest.activePendingAttachments.map((pending) => pending.file)).toEqual([file]);
+});
+
+it("keeps files picked in a bot's private chat out of its shared chat", async () => {
+  const file = new File(["a"], "a.txt", { type: "text/plain" });
+  activeSnapshot = {
+    botId: "bot-1",
+    threadId: "private-1",
+    messages: [],
+  } as unknown as ThreadSnapshot;
+  act(() => root.render(<Harness />));
+  act(() => void latest.onAttachmentPick([file]));
+  activeSnapshot = {
+    botId: "bot-1",
+    threadId: "shared-1",
+    messages: [],
+  } as unknown as ThreadSnapshot;
+  act(() => root.render(<Harness />));
+  expect(latest.activePendingAttachments).toEqual([]);
+  rpc.threads.send.mockResolvedValue({ runId: "run-1", taskId: "task-1" });
+  await act(async () => {
+    await latest.sendMessage("hello", [], "nonce-2");
+  });
+  expect(rpc.artifacts.create).not.toHaveBeenCalled();
+  expect(rpc.threads.send).toHaveBeenCalledWith(
+    expect.objectContaining({ artifactIds: undefined, expectedThreadId: "shared-1" }),
+  );
+  activeSnapshot = {
+    botId: "bot-1",
+    threadId: "private-1",
+    messages: [],
+  } as unknown as ThreadSnapshot;
+  act(() => root.render(<Harness />));
+  expect(latest.activePendingAttachments.map((pending) => pending.file)).toEqual([file]);
+});
+
+it("drops a reply picked in a bot's private chat when the bot moves to its shared chat", () => {
+  activeSnapshot = {
+    botId: "bot-1",
+    threadId: "private-1",
+    messages: [replyCandidate("m-1")],
+  } as unknown as ThreadSnapshot;
+  act(() => root.render(<Harness />));
+  act(() => latest.replyToMessage(replyCandidate("m-1")));
+  expect(latest.replyTarget).not.toBeNull();
+  activeSnapshot = {
+    botId: "bot-1",
+    threadId: "shared-1",
+    messages: [],
+  } as unknown as ThreadSnapshot;
+  act(() => root.render(<Harness />));
+  expect(latest.replyTarget).toBeNull();
 });
 
 const digest = { kind: "routine" as const, id: "routine-1", name: "digest" };
@@ -459,10 +517,14 @@ it("asks the chat to follow on submit, before the send lands", async () => {
   act(() => {
     sent = latest.sendMessage("hello", [], "nonce-1");
   });
+  await flush();
   expect(latest.sentCount).toBe(1);
+  expect(latest.pendingSendBotId).toBe("bot-1");
   finishSend();
   await act(async () => void (await sent));
   expect(latest.sentCount).toBe(1);
+  expect(latest.pendingSendBotId).toBeUndefined();
+  expect(latest.sentRunIds.current.has("run-1")).toBe(true);
 
   rpc.threads.sendWithRoutines.mockResolvedValue({ routineRunIds: ["routine-run"] });
   expect(await send("@digest", [digest])).toBe(true);

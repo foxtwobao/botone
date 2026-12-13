@@ -1,0 +1,8 @@
+{
+  "apps/harmony/contract/alignment.test.ts": 3,
+  "apps/mobile/lib/billing/store-payments.test.ts": 1,
+  "packages/adapters/src/runs/executor/executor-approval-replay.test.ts": 1,
+  "packages/contracts/src/clients/content-security-policy.test.ts": 2,
+  "packages/core/src/computers/artifact-sandbox.test.ts": 1,
+  "packages/core/src/runs/run-state.test.ts": 1
+}

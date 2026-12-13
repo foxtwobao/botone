@@ -78,6 +78,12 @@ describe("MarketplaceBotSchema", () => {
     const { intro: _intro, firstQuestion: _question, ...silent } = listing;
     expect(MarketplaceBotSchema.safeParse(silent).success).toBe(true);
   });
+
+  it("requires a sample so the Harmony market decoder accepts the listing", () => {
+    const { sample: _sample, ...withoutSample } = listing;
+    expect(MarketplaceBotSchema.safeParse(withoutSample).success).toBe(false);
+    expect(MarketplaceBotSchema.safeParse({ ...listing, sample: "" }).success).toBe(false);
+  });
 });
 
 describe("marketplaceBotTemplate", () => {

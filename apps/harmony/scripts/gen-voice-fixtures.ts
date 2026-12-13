@@ -47,8 +47,9 @@ import {
   runSpeechScenario,
 } from "./voice-scenarios.ts";
 
-/** The key the mobile module keeps the device-voice choice under; the fixture pins it. */
-export const DEVICE_VOICE_KEY = "rakazo.device-voice";
+/** The keys the mobile module keeps the device-voice choice under; the fixture pins the new one. */
+export const DEVICE_VOICE_KEY = "rakazo.device-voice.opt-in";
+export const LEGACY_DEVICE_VOICE_KEY = "rakazo.device-voice";
 
 type MobileVoice = typeof import("@rakazo/mobile/lib/voice/voice.js");
 type MobileDictation = typeof import("@rakazo/mobile/lib/voice/dictation.js");
@@ -261,6 +262,7 @@ function mobileDraftSubject(): DraftSubject {
       setDraft: () => {
         writes += 1;
       },
+      setWrapped: () => undefined,
       pendingNativeEdit: { current: null },
       nativeSelection: { current: { start: 0, end: 0 } },
       selectionHistory: { current: [] },

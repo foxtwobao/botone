@@ -25,6 +25,7 @@ import {
 import { explicitSignInRoute, replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { forgetSignedIn } from "../../lib/auth/returning-user";
 import { continueWithSso } from "../../lib/auth/sso";
+import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 
@@ -42,6 +43,7 @@ export function useAccountDeletion({
   const navigation = useNavigation("/");
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const sideInsets = useSideInsets();
   const [open, setOpen] = useState(false);
   const [security, setSecurityState] = useState<AccountSecurity | null>(null);
   const [codeSent, setCodeSent] = useState(false);
@@ -177,7 +179,9 @@ export function useAccountDeletion({
       allowSwipeDismissal={!pending}
       onRequestClose={close}
     >
-      <View style={Platform.OS === "ios" ? styles.sheet : styles.dialogOverlay}>
+      <View
+        style={Platform.OS === "ios" ? { ...styles.sheet, ...sideInsets } : styles.dialogOverlay}
+      >
         {Platform.OS !== "ios" ? (
           <Pressable
             accessibilityLabel={t`Cancel`}

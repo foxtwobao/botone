@@ -612,6 +612,9 @@ export class ScriptedPlayer {
     this.script.hit("player.pause");
   };
 
+  /** As expo-audio's player: the engine sets a clip rate at start; no scenario scripts a change. */
+  setPlaybackRate = (_rate: number, _quality?: string): void => undefined;
+
   release = (): void => undefined;
 
   /** As the port's player: resolves when the clip ended or was stopped. */

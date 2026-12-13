@@ -5,6 +5,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { parseSetCookieHeader } from "better-auth/cookies";
 import { bearer } from "better-auth/plugins";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { signedBearer } from "./account-security.js";
 import { accountSwitching } from "./account-switching.js";
 
 const origin = "https://app.example.test";
@@ -16,24 +17,25 @@ async function browser(bearerPlugin?: boolean) {
     secret,
     database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
     emailAndPassword: { enabled: true },
-    plugins: [...(bearerPlugin ? [bearer({ requireSignature: true })] : []), accountSwitching()],
+    plugins: [...(bearerPlugin ? [signedBearer] : []), accountSwitching()],
   });
   const jar = new Map<string, string>();
   const sessionCookieName = (await auth.$context).authCookies.sessionToken.name;
+  // The signed bearer the sign-in handed back; the next call carries it unless overridden.
   let bearerToken: string | undefined;
-  let bearerOverride: string | undefined;
-  async function call(path: string, body?: unknown) {
-    const headers: Record<string, string> = {
-      origin,
-      "content-type": "application/json",
-      cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
-    };
-    if (bearerOverride) headers.authorization = bearerOverride;
-    else if (bearerToken) headers.authorization = `Bearer ${bearerToken}`;
+  async function call(path: string, body?: unknown, extraHeaders: Record<string, string> = {}) {
     const response = await auth.handler(
       new Request(`${origin}/api/auth${path}`, {
         method: body === undefined ? "GET" : "POST",
-        headers,
+        headers: {
+          origin,
+          "content-type": "application/json",
+          cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+          ...(bearerToken !== undefined && extraHeaders.authorization === undefined
+            ? { authorization: `Bearer ${bearerToken}` }
+            : {}),
+          ...extraHeaders,
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     );
@@ -41,7 +43,8 @@ async function browser(bearerPlugin?: boolean) {
       if (cookie["max-age"] === 0) jar.delete(name);
       else jar.set(name, cookie.value);
     }
-    bearerToken = decodeURIComponent(response.headers.get("set-auth-token") ?? "") || bearerToken;
+    const token = response.headers.get("set-auth-token");
+    if (token) bearerToken = decodeURIComponent(token);
     return { status: response.status, body: await response.json().catch(() => null) };
   }
   const signUp = (email: string) =>
@@ -64,9 +67,7 @@ async function browser(bearerPlugin?: boolean) {
   const callWithBearer = async (authorization: string) => {
     const token = bearerToken;
     bearerToken = undefined;
-    bearerOverride = authorization;
-    const result = await call("/sign-out", {});
-    bearerOverride = undefined;
+    const result = await call("/sign-out", {}, { authorization });
     bearerToken = token;
     return result;
   };
@@ -79,6 +80,8 @@ async function browser(bearerPlugin?: boolean) {
   };
   const sessionExists = async (token: string | undefined) =>
     Boolean(token && (await (await auth.$context).internalAdapter.findSession(token)));
+  const sessionsOf = async (userId: string) =>
+    (await auth.$context).internalAdapter.listSessions(userId);
   return {
     call,
     signUp,
@@ -90,6 +93,7 @@ async function browser(bearerPlugin?: boolean) {
     signedOut,
     keptSessionToken,
     sessionExists,
+    sessionsOf,
   };
 }
 
@@ -247,5 +251,15 @@ describe("account switching", () => {
     for (const token of remembered) {
       expect(await sessionExists(token)).toBe(false);
     }
+  });
+
+  it("logs out of every account when a bearer header it cannot use comes along", async () => {
+    const { call, signUp, signedInEmail, sessionsOf } = await browser();
+    const first = (await signUp("first@example.test")).body as { user: { id: string } };
+    await signUp("second@example.test");
+    await call("/sign-out", {}, { authorization: "Bearer not-a-signed-token" });
+
+    expect(await signedInEmail()).toBeUndefined();
+    expect(await sessionsOf(first.user.id)).toEqual([]);
   });
 });

@@ -14,23 +14,14 @@ import {
   popularModelProvidersFirst,
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import {
-  Button,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DropdownMenuItem,
-  SectionHeading,
-  Spinner,
-} from "@rakazo/ui-web";
+import { Button, DropdownMenuItem, FormActions, SectionHeading, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Notice } from "../../components/Notice";
+import { OverlayDialog } from "../../components/OverlayDialog";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { SettingsCard } from "../../components/settings/SettingsRows";
 import type { ModelCredential } from "../../lib/models/model-auth";
@@ -42,6 +33,7 @@ import type { ModelRoleConnectIntent } from "./ModelRoleSettings";
 import { ModelRoleSettings, useModelRole } from "./ModelRoleSettings";
 import { MediaModelSettings } from "./media-model-settings";
 import { ModelSettingsPanel } from "./model-settings-panel";
+import { ModelsInUse } from "./models-in-use";
 import { ProviderPage } from "./provider-page";
 import { ConnectionNameField, ProvidersSection } from "./providers-section";
 import type { ConnectableProvider } from "./role-model-picker";
@@ -118,7 +110,11 @@ function ConnectionModelSettings({
   // Adding another account is open to every provider, connected or not.
   const allProviders = popularModelProvidersFirst<ConnectableProvider>(
     [
-      ...groups.map((group) => ({ id: group.id, name: group.name })),
+      ...groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        ...(group.entries[0]?.auth ? { auth: group.entries[0].auth } : {}),
+      })),
       ...(groups.some((group) => group.id === OPENAI_COMPATIBLE_PROVIDER_ID)
         ? endpointPresets.map((preset) => ({
             id: OPENAI_COMPATIBLE_PROVIDER_ID,
@@ -143,6 +139,7 @@ function ConnectionModelSettings({
     return modelConnectionNames(
       localizeModelEntry(group?.entries[0] ?? { provider: entry.provider }),
       entry,
+      credentials,
     ).connectionName;
   };
   const providerLabel = (id: string) =>
@@ -222,50 +219,56 @@ function ConnectionModelSettings({
   // Always the last thing on a connection's page.
   const connectionFooter =
     connected && credential ? (
-      <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <FormActions
+        className="mt-8 border-t border-border pt-4"
+        destructive={
+          <Button
+            type="button"
+            variant="destructive-secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => setConfirmDisconnect(true)}
+          >
+            <Unplug data-icon="inline-start" />
+            {pending === "disconnect" ? <Trans>Disconnecting…</Trans> : <Trans>Disconnect</Trans>}
+          </Button>
+        }
+      >
         <ConnectionNameField key={credential.id} credential={credential} disabled={busy} />
-        <Button
-          type="button"
-          variant="destructive-secondary"
-          size="sm"
-          disabled={busy}
-          onClick={() => setConfirmDisconnect(true)}
-        >
-          <Unplug data-icon="inline-start" />
-          {pending === "disconnect" ? <Trans>Disconnecting…</Trans> : <Trans>Disconnect</Trans>}
-        </Button>
-      </div>
+      </FormActions>
     ) : null;
 
   const connection = selected ? (
     isOpenAiCompatible ? (
       <>
         <CompatibleModelFields {...model} keyField={<CompatibleKeyInput {...model} />} />
-        <Button
-          type="button"
-          variant="secondary"
-          className="mt-3"
-          size="sm"
-          disabled={busy || !model.openAiCompatibleReady}
-          onClick={() => void connectKey()}
-        >
-          {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-        </Button>
+        <FormActions className="mt-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy || !model.openAiCompatibleReady}
+            onClick={() => void connectKey()}
+          >
+            {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+          </Button>
+        </FormActions>
       </>
     ) : credential ? (
       <>
         <ConnectionControls {...model} />
         {settingsDirty ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="mt-4"
-            disabled={busy}
-            onClick={() => void connectKey({ settingsOnly: true })}
-          >
-            {pending === "settings" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-          </Button>
+          <FormActions className="mt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void connectKey({ settingsOnly: true })}
+            >
+              {pending === "settings" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+            </Button>
+          </FormActions>
         ) : null}
       </>
     ) : (
@@ -310,7 +313,7 @@ function ConnectionModelSettings({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             className="-me-1.5 shrink-0 text-muted-foreground"
             aria-label={t`Close`}
             tabIndex={framed ? undefined : -1}
@@ -461,6 +464,12 @@ function ConnectionModelSettings({
               panel={connectionAt === "providers:add" ? panelFor(true) : null}
             />
           )}
+          <ModelsInUse
+            userId={me.userId}
+            spaceId={me.spaceId}
+            scope={scope}
+            providerLabel={providerLabel}
+          />
         </>
       ) : loading ? (
         <div className="grid place-items-center py-10">
@@ -559,31 +568,17 @@ function ConnectionModelSettings({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) handleClose();
-      }}
+    <OverlayDialog
+      onClose={handleClose}
+      size="2xl"
+      title={<Trans>Models</Trans>}
+      closeLabel={t`Close model settings`}
     >
-      <DialogContent showCloseButton={false} size="2xl" className="bg-card">
-        <DialogHeader className="flex-row items-start justify-between px-6 pt-6 sm:px-8 sm:pt-7">
-          <DialogTitle className="text-heading2 font-medium text-foreground">
-            <Trans>Models</Trans>
-          </DialogTitle>
-          <DialogClose
-            render={<Button variant="ghost" size="icon-sm" aria-label={t`Close model settings`} />}
-          >
-            <X />
-          </DialogClose>
-        </DialogHeader>
-        <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
-          <div className="max-w-[600px]">
-            {body}
-            {disconnectDialog}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div className="max-w-[600px]">
+        {body}
+        {disconnectDialog}
+      </div>
+    </OverlayDialog>
   );
 }
 

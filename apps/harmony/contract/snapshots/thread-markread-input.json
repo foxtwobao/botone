@@ -5,6 +5,11 @@
       "minLength": 1,
       "type": "string"
     },
+    "displayedSeq": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
     "groupId": {
       "minLength": 1,
       "type": "string"

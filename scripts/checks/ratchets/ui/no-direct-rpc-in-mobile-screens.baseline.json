@@ -9,7 +9,6 @@
   "apps/mobile/app/computer.tsx": 7,
   "apps/mobile/app/pages.tsx": 1,
   "apps/mobile/components/account-model-role-settings.tsx": 1,
-  "apps/mobile/components/cards/AppConnectCard.tsx": 3,
   "apps/mobile/components/execution-settings.tsx": 3,
   "apps/mobile/components/integrations/use-connection-actions.ts": 1,
   "apps/mobile/components/models/model-role-settings.tsx": 1

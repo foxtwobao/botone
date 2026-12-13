@@ -12,6 +12,8 @@ const EMAIL = /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi;
 const ALLOWED_EMAIL =
   /(?:@users\.noreply\.github\.com|^noreply@anthropic\.com|@example\.(?:com|org|net)|@rakazo\.example)$/i;
 const RELEASE_TITLE = /^(?:Release v\d+\.\d+\.\d+|Sync upstream v\d+\.\d+\.\d+\b.*)$/;
+// A sync merge legitimately carries the upstream CHANGELOG and translation catalogs.
+const SYNC_TITLE = /^Sync upstream v\d+\.\d+\.\d+\b/;
 const CATALOG = /(?:^|\/)locales\/[^/]+\/messages\.po$/;
 
 function sections(body) {
@@ -82,7 +84,8 @@ export function scopeProblems(title, files) {
   const catalogs = files.filter((file) => CATALOG.test(file.path));
   const addsLanguage = catalogs.some((file) => file.status === "A");
   const translationOnly = files.every((file) => CATALOG.test(file.path));
-  if (catalogs.length > 0 && !addsLanguage && !translationOnly) {
+  const syncMerge = SYNC_TITLE.test(title);
+  if (catalogs.length > 0 && !addsLanguage && !translationOnly && !syncMerge) {
     problems.push(
       "Scope: feature pull requests change UI strings in code only. Revert the messages.po edits (no intl:extract); the catalog sync picks them up.",
     );

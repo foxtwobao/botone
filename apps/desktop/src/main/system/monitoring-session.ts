@@ -39,3 +39,8 @@ export function activateDesktopMonitoring(url: string | undefined, targetSession
     reportsErrors: desktopReportsErrors(app.isPackaged),
   });
 }
+
+/** Whether hang reports belong to the server this window opened, not one since selected. */
+export function isMonitoredDesktopTarget(url: string, targetSession?: Session): boolean {
+  return monitoringTargetUrl === url && monitoringSession === targetSession;
+}

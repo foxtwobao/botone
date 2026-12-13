@@ -87,8 +87,9 @@ function approvalSpeech(block: Extract<MessageBlock, { kind: "ask" }>, tool?: st
       : "想完成一笔付款";
   }
   if (block.outgoingDraft) {
-    const { kind, to } = block.outgoingDraft.values;
-    return `想给 ${truncatedPlainText(to, 80)} 发送${kind === "email" ? "邮件" : "消息"}`;
+    const draft = block.outgoingDraft.values;
+    if (draft.kind === "post") return "想发布一篇帖子";
+    return `想给 ${truncatedPlainText(draft.to, 80)} 发送${draft.kind === "email" ? "邮件" : "消息"}`;
   }
   const action = tool && approvalActions.get(tool);
   return action ? `想${action}` : "有一项操作等你确认，请在 Botone 查看详情";

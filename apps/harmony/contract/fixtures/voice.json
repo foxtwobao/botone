@@ -1,6 +1,6 @@
 {
   "constants": {
-    "deviceVoiceKey": "rakazo.device-voice",
+    "deviceVoiceKey": "rakazo.device-voice.opt-in",
     "endpointSilenceMs": 1200,
     "endOfSpeechGraceMs": 500,
     "quietRestartMs": 15000
@@ -4758,7 +4758,7 @@
     {
       "name": "dictation, device off, recognizer true, ready",
       "expected": {
-        "kind": "provider",
+        "kind": "device",
         "transcribe": false
       }
     },
@@ -4772,7 +4772,8 @@
     {
       "name": "dictation, device off, recognizer true, neither",
       "expected": {
-        "kind": "settings"
+        "kind": "device",
+        "transcribe": false
       }
     },
     {
@@ -4798,7 +4799,7 @@
     {
       "name": "dictation, device off, recognizer false, neither",
       "expected": {
-        "kind": "settings"
+        "kind": "dictation"
       }
     },
     {
@@ -5164,15 +5165,15 @@
   "choice": [
     {
       "name": "defaults to on, and keeps that answer, when no hosted voice is ready",
-      "expected": [true, true, "1"]
+      "expected": [false, false, null]
     },
     {
       "name": "keeps a hosted voice that is already ready",
-      "expected": [false, false, "0"]
+      "expected": [false, false, null]
     },
     {
       "name": "uses this device without remembering it when the server cannot answer",
-      "expected": [true, false, "0"]
+      "expected": [false, false, null]
     },
     {
       "name": "persists on and off",
@@ -5180,7 +5181,7 @@
     },
     {
       "name": "never overwrites a choice saved while the default was being worked out",
-      "expected": ["ok", true, "1"]
+      "expected": ["ok", false, "1"]
     },
     {
       "name": "reads a choice still being saved instead of writing a default over it",
@@ -5192,7 +5193,7 @@
     },
     {
       "name": "rejects when the store cannot write, so callers can roll back",
-      "expected": ["device locked", false, "0"]
+      "expected": ["device locked", false, null]
     },
     {
       "name": "rejects when the store cannot be read, instead of treating the preference as off",
@@ -6209,8 +6210,7 @@
       "run": {
         "calls": [
           ["deviceVoice"],
-          ["status"],
-          ["saveChoice", "0"],
+          ["deviceVoice"],
           ["capture"],
           ["prepare", "Read this", "bot-1"],
           ["render", "First."]
@@ -6266,12 +6266,9 @@
       "run": {
         "calls": [
           ["deviceVoice"],
-          ["status"],
-          ["saveChoice", "1"],
-          ["deviceVoiceFor", "bot-1"],
-          ["deviceStop"],
-          ["deviceSpeak", "Hello there.", "voice-bot-1"],
-          ["deviceSpeak", "How are you today?", "voice-bot-1"]
+          ["deviceVoice"],
+          ["capture"],
+          ["prepare", "Hello there. How are you today?", "bot-1"]
         ],
         "states": [
           {
@@ -6284,22 +6281,13 @@
             }
           },
           {
-            "status": "playing",
-            "botId": "bot-1",
-            "canPause": true,
-            "speaker": {
-              "name": "Speaker",
-              "color": "#102030"
-            }
-          },
-          {
             "status": "idle",
             "canPause": false
           }
         ],
         "results": [
           {
-            "value": true
+            "value": false
           }
         ]
       }

@@ -256,6 +256,66 @@ describe("finalizeRun", () => {
     );
   });
 
+  it("returns the saved reply ID when a run completes", async () => {
+    const tx = {
+      space: { findUnique: vi.fn(async () => null) },
+      $executeRaw: vi.fn(async () => 0),
+      externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+      $queryRaw: vi.fn(async () => []),
+      run: {
+        findUnique: vi.fn(async () => ({ status: "running", startedAt: null })),
+        findUniqueOrThrow: vi.fn(async () => ({ sourceMessage: null })),
+        findFirst: vi.fn(async () => null),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+      },
+      attempt: { updateMany: vi.fn(async () => ({ count: 1 })) },
+      task: { updateMany: vi.fn(async () => ({ count: 1 })) },
+      thread: { update: vi.fn(async () => ({ nextEventSeq: 1, nextMessageSeq: 5 })) },
+      secret: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+      event: {
+        create: vi.fn(async ({ data }: { data: { type: string } }) => ({
+          ...data,
+          threadId: "thread-1",
+          seq: 0,
+          createdAt: new Date(),
+        })),
+        deleteMany: vi.fn(async () => ({ count: 0 })),
+        findMany: vi.fn(async () => []),
+      },
+      steeringMessage: {
+        deleteMany: vi.fn(async () => ({ count: 0 })),
+        findMany: vi.fn(async () => []),
+        updateMany: vi.fn(async () => ({ count: 0 })),
+      },
+      message: {
+        findFirst: vi.fn(async () => null),
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+          ...data,
+          id: "message-reply",
+        })),
+      },
+      bot: { update: vi.fn(async () => ({})) },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+    await expect(
+      finalizeRun(prisma, {
+        spaceId: "space-1",
+        threadId: "thread-1",
+        botId: "bot-1",
+        runId: "run-1",
+        taskId: "task-1",
+        attemptId: "attempt-1",
+        leaseOwner: "worker-1",
+        leaseFence: 1,
+        outcome: "completed",
+        blocks: [{ kind: "text", text: "A reply" }],
+      }),
+    ).resolves.toEqual({ continuationRunId: null, messageId: "message-reply" });
+    expect(tx.message.create).toHaveBeenCalledOnce();
+  });
+
   it("saves no message for a failure without a partial reply", async () => {
     const create = vi.fn();
     const tx = {
@@ -1065,10 +1125,12 @@ describe("releaseUserControl", () => {
       },
       bot: {
         findFirst: vi.fn().mockResolvedValue({ thread: { id: "thread-1" } }),
-        findUnique: vi.fn().mockResolvedValue({ thread: { id: "thread-1" } }),
       },
       computer: { updateMany: vi.fn().mockResolvedValue({ count: cleared }) },
-      thread: { update: vi.fn().mockResolvedValue({ nextEventSeq: 8 }) },
+      thread: {
+        findUnique: vi.fn().mockResolvedValue({ id: "thread-1" }),
+        update: vi.fn().mockResolvedValue({ nextEventSeq: 8 }),
+      },
       event: {
         create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
           ...event(data.seq),
@@ -1126,7 +1188,7 @@ describe("releaseUserControl", () => {
 
     await expect(releaseUserControl(prisma, input)).resolves.toBe(true);
     // Only recordings bound to this very lease are locked and ended.
-    expect(tx.$queryRaw.mock.calls[0]?.slice(1)).toEqual(["lease-1"]);
+    expect(tx.$queryRaw.mock.calls.map((call) => call.slice(1))).toContainEqual(["lease-1"]);
     expect(tx.taughtSkill.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "skill-1" },
@@ -1555,10 +1617,12 @@ describe("pauseRunForTakeover", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           type: "computer.takeover.requested",
+          // Clients learn whose answer the request waits on without a run.started event.
           payload: {
             reason: "Sign in",
             takeoverRequested: true,
             retainedControl: true,
+            userId: "user-1",
           },
         }),
       }),
@@ -4439,7 +4503,10 @@ describe("queue admission beside pending cards", () => {
     const tx = {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
-      thread: { update: vi.fn().mockResolvedValue({ nextMessageSeq: 3, nextEventSeq: 4 }) },
+      thread: {
+        findUnique: vi.fn(async () => null),
+        update: vi.fn().mockResolvedValue({ nextMessageSeq: 3, nextEventSeq: 4 }),
+      },
       message: {
         create: vi.fn().mockResolvedValue({ id: "message-new", seq: 2 }),
         update: vi.fn(),
@@ -4652,6 +4719,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -4794,6 +4862,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -4856,6 +4925,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -4922,6 +4992,7 @@ describe("sendUserMessage", () => {
         $queryRaw: vi.fn(async () => []),
         space: { findUnique: vi.fn() },
         thread: {
+          findUnique: vi.fn(async () => null),
           update: vi
             .fn()
             .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5008,6 +5079,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5084,6 +5156,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5148,6 +5221,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5203,6 +5277,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5266,6 +5341,7 @@ describe("sendUserMessage", () => {
         $queryRaw: vi.fn(async () => []),
         space: { findUnique: vi.fn() },
         thread: {
+          findUnique: vi.fn(async () => null),
           update: vi
             .fn()
             .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5327,6 +5403,7 @@ describe("sendUserMessage", () => {
       space: { findUnique: vi.fn() },
       $queryRaw: vi.fn(async () => []),
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5380,6 +5457,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5496,6 +5574,7 @@ describe("sendUserMessage", () => {
       $queryRaw: vi.fn(async () => []),
       space: { findUnique: vi.fn() },
       thread: {
+        findUnique: vi.fn(async () => null),
         update: vi
           .fn()
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
@@ -5597,6 +5676,7 @@ describe("claimSteering", () => {
           findUnique: vi.fn().mockResolvedValue({ status: "running", startedAt: null }),
         },
         thread: {
+          findUnique: vi.fn(async () => null),
           findUniqueOrThrow: vi.fn().mockResolvedValue({ nextMessageSeq: 7 }),
           update: vi.fn().mockResolvedValue({ nextEventSeq: 1 }),
         },
@@ -5640,6 +5720,7 @@ describe("claimSteering", () => {
         findUnique: vi.fn().mockResolvedValue({ status: "running", startedAt: null }),
       },
       thread: {
+        findUnique: vi.fn(async () => null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({ nextMessageSeq: 7 }),
         update: vi.fn().mockResolvedValue({ nextEventSeq: 1 }),
       },
@@ -5909,6 +5990,7 @@ describe("clearThread", () => {
       },
       externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
       thread: {
+        findUnique: vi.fn(async () => null),
         findMany: vi.fn(async () => []),
         updateMany: vi.fn(async () => ({ count: 0 })),
         update: vi
@@ -5998,6 +6080,7 @@ describe("clearThread", () => {
       $queryRaw: vi.fn(async () => [{ id: "group-1" }]),
       externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
       thread: {
+        findUnique: vi.fn(async () => null),
         findMany: vi.fn(async () => []),
         updateMany: vi.fn(async () => ({ count: 0 })),
         update: vi

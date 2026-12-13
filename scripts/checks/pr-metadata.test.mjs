@@ -65,6 +65,12 @@ test("keeps catalog edits out of feature pull requests unless a language is adde
   );
 });
 
+test("a sync pull request may carry the upstream catalogs and changelog", () => {
+  const catalog = { status: "M", path: "packages/i18n/locales/de/messages.po" };
+  const changelog = { status: "M", path: "CHANGELOG.md" };
+  assert.deepEqual(scopeProblems("Sync upstream v0.28.1", [catalog, changelog]), []);
+});
+
 test("skips the description sections only when every file is a catalog", () => {
   const catalog = { status: "M", path: "packages/i18n/locales/de/messages.po" };
   const readme = { status: "M", path: "packages/i18n/locales/de/README.md" };

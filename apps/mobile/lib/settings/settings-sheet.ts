@@ -8,6 +8,7 @@ let closeSheet: (() => void) | null = null;
 const settingsScreens = new Set([
   "billing",
   "account",
+  "agent-import",
   "ai-data-sharing",
   "app-icon",
   "approval-rule-add",
@@ -18,6 +19,7 @@ const settingsScreens = new Set([
   "market",
   "change-password",
   "computers",
+  "feedback",
   "general",
   "integration-setup",
   "integrations",
