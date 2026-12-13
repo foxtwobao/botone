@@ -45,6 +45,7 @@ import {
   openAiCompatAllowPublicHosts,
   PiAgentRuntime,
   PostgresRealtimeFanout,
+  RemoteDiskAgentHomeStore,
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
@@ -164,6 +165,7 @@ async function main() {
         ? { url: process.env.BETTER_AUTH_URL, signingKey: process.env.ENCRYPTION_KEY }
         : undefined,
     unreferencedMachines: machineCleanupRecords(jobs),
+    remoteDiskHome: home instanceof RemoteDiskAgentHomeStore ? home : undefined,
   });
   const { messaging, installations: messagingInstallations } = configuredMessaging({
     prisma,

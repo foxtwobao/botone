@@ -371,8 +371,11 @@ describe("computer terminal and file transfer", () => {
     const prisma = {
       spaceMember: { count: vi.fn(async () => 1) },
       bot: {
+        findUnique: vi.fn(async () => prisma.bot.findFirst({} as never)),
         findFirst: vi.fn().mockResolvedValue({
           id: "bot-1",
+          spaceId: "workspace-1",
+          archivedAt: null,
           screenGeneration: 2,
           thread: { id: "thread-1" },
           computer: {
@@ -1005,6 +1008,7 @@ describe("quarantined computer stop", () => {
         .spyOn(adapters, "checkpointAndStopComputer")
         .mockImplementation(async () => {
           if (race === "during-stop") row.state = "quarantined";
+          return "stopped" as const;
         });
       const deps = {
         prisma,
@@ -1073,6 +1077,7 @@ describe("bot restore computer quota", () => {
       bot: botApi,
       computer,
       routine: { findMany: vi.fn(async () => []) },
+      botTemplateShare: { findFirst: vi.fn(async () => null) },
       $queryRaw,
       $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
         callback({ $queryRaw, computer, bot: botApi }),

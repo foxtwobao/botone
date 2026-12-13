@@ -9,11 +9,13 @@ import {
   createCallEnding,
   createCallReplySpeech,
   createCallSendTracker,
+  createCallThreadGuard,
   createInterimBargeIn,
   errorStatus,
   isActive,
   isApprovalAskBlock,
   isCallBargeIn,
+  isChatMovedError,
   isFarewell,
   isRunTerminalEvent,
   isRunWorking,
@@ -40,7 +42,12 @@ import { recheckSessionOnUnauthorized, rpc } from "../query/rpc.js";
 import { errorText } from "../query/user-error";
 import { callAutoLanguage } from "./call-language-preference.js";
 import { pickUp } from "./call-pickup.js";
-import { dictation, usesServerDictation } from "./dictation.js";
+import {
+  dictation as composerDictation,
+  callDictation as dictation,
+  recognitionLanguage,
+  usesServerDictation,
+} from "./dictation.js";
 import { speaker } from "./tts.js";
 
 /** `ringing` until the call picks up; the rest describe the conversation. */
@@ -55,6 +62,7 @@ export interface CallState {
   connectedAt: number | null;
   phase: CallPhase;
   muted: boolean;
+  microphoneError?: string;
   /** The call window is tucked away; the call keeps running. */
   minimized: boolean;
   transcriptOpen: boolean;
@@ -86,11 +94,18 @@ const callSends = createCallSendTracker();
 /** Bumped when the session ends: a hang-up still queued then would run signed out or as someone else. */
 let sessionEpoch = 0;
 let transcribe: boolean | undefined;
+let deviceVoice: SpeechSynthesisVoice | undefined;
+let deviceLanguage: string | undefined;
 /** How the microphone that is open, or last was, transcribes. */
 let autoLanguage = false;
 /** The caller's latest choice, taken up the next time the microphone opens. */
 let chosenAutoLanguage = false;
 let thread: ThreadSnapshot | null = null;
+type CallTurnReceipt =
+  | Awaited<ReturnType<typeof rpc.threads.answer>>
+  | Awaited<ReturnType<typeof rpc.threads.send>>;
+/** The chat the call began in; a turn is refused once the bot moves this person to another. */
+let callThread = createCallThreadGuard({ onFeedLost: () => undefined });
 let feed: {
   controller: AbortController;
   load: () => Promise<ThreadSnapshot | null>;
@@ -130,6 +145,7 @@ const interim = createInterimBargeIn(() => {
 const watchers = new Set<() => void>();
 
 callAutoLanguage.subscribe(() => {
+  if (transcribe === false) return;
   chosenAutoLanguage = callAutoLanguage.get();
   // A turn the old choice could not open (no transcription for it) opens with the new one.
   if (state?.phase === "listening" && !micOpen && chosenAutoLanguage !== autoLanguage) {
@@ -169,16 +185,32 @@ export function startCall(call: {
   botColor?: string;
   botAvatarSet?: BotAvatarSet;
   transcribe?: boolean;
+  deviceVoice?: SpeechSynthesisVoice;
   autoLanguage?: boolean;
   /** The bot called and the user picked up: no ringing, and the bot speaks first. */
   answered?: { callId: string; opening: string };
+  /** The chat the call was placed from; a turn after the bot moves this person elsewhere ends it. */
+  threadId?: string;
 }): void {
   if (leaving) return;
   endCall();
+  if (composerDictation.state.status === "listening") composerDictation.stop("cancel");
   prepareCallAudio();
   callId = call.answered?.callId ?? newClientId();
+  const startedCallId = callId;
+  // The bot switched between shared and private chats: this call's chat is no longer the
+  // person's, so nothing more is said into it.
+  callThread = createCallThreadGuard({
+    threadId: call.threadId,
+    onFeedLost: () => {
+      if (callId === startedCallId) endCall();
+    },
+  });
   transcribe = call.transcribe;
-  autoLanguage = call.autoLanguage ?? callAutoLanguage.get();
+  deviceVoice = call.deviceVoice;
+  // A fallback playback voice can have a different region or script from the caller.
+  deviceLanguage = deviceVoice ? recognitionLanguage() : undefined;
+  autoLanguage = transcribe !== false && (call.autoLanguage ?? callAutoLanguage.get());
   chosenAutoLanguage = autoLanguage;
   spokenMemory.clear();
   replySpeech.clear();
@@ -238,7 +270,8 @@ export function startCall(call: {
     } else interim.clear();
     if (heard.error) {
       if (heard.status === "idle") micOpen = false;
-      set({ caption: heard.error });
+      if (heard.permissionDenied) set({ microphoneError: heard.error, muted: true });
+      else set({ caption: heard.error });
     }
   });
   watchThread(call.botId);
@@ -263,7 +296,7 @@ export function startCall(call: {
     });
     spokenMemory.remember(opening);
     openingPending = true;
-    void speaker.speak(opening, { botId: call.botId, callId }).catch(() => {
+    void speaker.speak(opening, { botId: call.botId, callId, deviceVoice }).catch(() => {
       if (callId !== ringingCallId) return;
       openingPending = false;
       void listen();
@@ -299,6 +332,8 @@ export function endCall(): void {
 
 /** Stops the call on this device only. */
 function dropCall(): void {
+  deviceVoice = undefined;
+  deviceLanguage = undefined;
   pickup?.abort();
   pickup = null;
   openingPending = false;
@@ -341,6 +376,7 @@ export function sessionChangedUnderPage(): boolean {
 /** The session is already gone: end the call without a hang-up the old user can no longer send. */
 function endCallSignedOut(): void {
   sessionEpoch += 1;
+  composerDictation.stop("cancel");
   dropCall();
 }
 
@@ -365,6 +401,7 @@ function reloadForNewSession(): void {
  */
 export async function endCallBeforeSignOut(): Promise<void> {
   leaving = true;
+  composerDictation.stop("cancel");
   endCall();
   await callSends.closesSettled();
   sessionEpoch += 1;
@@ -419,7 +456,7 @@ function publishSignedInUser(userId: string | null): void {
 export function toggleMute(): void {
   if (!state) return;
   const muted = !state.muted;
-  set({ muted });
+  set({ muted, microphoneError: undefined });
   if (muted) {
     pendingTranscript = undefined;
     dictation.stop("cancel");
@@ -427,8 +464,10 @@ export function toggleMute(): void {
     set({ heard: "" });
     return;
   }
-  if (state.phase === "listening") void listen();
-  else if (state.phase === "speaking") void openMic();
+  if (state.phase === "listening") {
+    set({ caption: "" });
+    void listen();
+  } else if (state.phase === "speaking") void openMic();
 }
 
 export function toggleTranscript(): void {
@@ -529,12 +568,13 @@ function speakFarewell(payload: Record<string, unknown>) {
   awaitingReply = false;
   set({ exchanges: [...state.exchanges, { role: "bot", text: farewell }], heard: "" });
   spokenMemory.remember(farewell);
-  const options = { botId: state.botId, messageId, callId };
+  const options = { botId: state.botId, messageId, callId, deviceVoice };
   void (afterReply ? speaker.queue(farewell, options) : speaker.speak(farewell, options));
 }
 
 function commit(next: ThreadSnapshot | null) {
   if (!next) return null;
+  callThread.recordThreadId(next.threadId);
   const nextRuns = [...(next.activeRuns ?? []), ...(next.run ? [next.run] : [])];
   for (const run of [...(thread?.activeRuns ?? []), ...(thread?.run ? [thread.run] : [])]) {
     if (
@@ -607,6 +647,7 @@ async function openMic() {
   try {
     await dictation.listen({
       mode: "endpoint",
+      deviceLanguage,
       callId,
       transcribe,
       ...(autoLanguage ? { autoLanguage } : {}),
@@ -685,7 +726,7 @@ async function handleTranscript(text: string) {
   let releasePendingSend: () => void = () => undefined;
   try {
     const clientNonce = callClientNonce(turnCallId);
-    const sendRequest =
+    const sendRequest = callThread.run<CallTurnReceipt>((expectedThreadId) =>
       turn.kind === "answer"
         ? rpc.threads.answer({
             botId,
@@ -693,16 +734,19 @@ async function handleTranscript(text: string) {
             messageId: turn.messageId,
             answer: turn.answer,
             clientNonce,
+            expectedThreadId,
           })
         : turn.kind === "follow_up"
-          ? rpc.threads.followUp({ botId, text, clientNonce })
-          : rpc.threads.send({ botId, clientNonce, text });
+          ? rpc.threads.followUp({ botId, text, clientNonce, expectedThreadId })
+          : rpc.threads.send({ botId, clientNonce, text, expectedThreadId }),
+    );
     releasePendingSend = callSends.track(turnCallId, sendRequest);
     const receipt = await sendRequest;
     if (!state || state.botId !== botId || callId !== turnCallId) return;
     if ("runId" in receipt) awaitedRunId = receipt.runId;
   } catch (error) {
-    if (!state || state.botId !== botId || callId !== turnCallId) return;
+    // The call guard already ended a call whose chat moved.
+    if (!state || state.botId !== botId || callId !== turnCallId || isChatMovedError(error)) return;
     awaitingReply = false;
     set({ caption: errorText(error, t`Could not send that`) });
     void listen();
@@ -795,7 +839,7 @@ function reactToThread() {
             ? t`Say yes or no, or answer in a sentence.`
             : "";
       const said = instruction ? (rest ? thenSay(rest, instruction) : instruction) : rest;
-      const options = { botId, messageId: lastBot.id, callId };
+      const options = { botId, messageId: lastBot.id, callId, deviceVoice };
       // The rest follows the sentences still playing; with nothing left, the turn ends once
       // they have played.
       if (!said) {
@@ -842,7 +886,12 @@ function speakAsWritten(runId: string | null, messages: readonly ThreadMessage[]
   spokenMemory.remember(sentences);
   // Until the reply lands as a message, the live message on screen is what is being read.
   void speaker
-    .queue(sentences, { botId: state.botId, messageId: progressMessageId({ runId }), callId })
+    .queue(sentences, {
+      botId: state.botId,
+      messageId: progressMessageId({ runId }),
+      callId,
+      deviceVoice,
+    })
     .then(() => {
       // A failed clip may have gone unheard: the finished reply is said whole instead.
       if (speaker.state.error) replySpeech.forget(runId);

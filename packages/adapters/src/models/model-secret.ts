@@ -109,6 +109,12 @@ export type StoredModelSecret =
       /** What the server's model list said about the enabled models when last saved. */
       listedModels?: Record<string, ListedModelDetails>;
     } & StoredModelLimits &
+      StoredModelSettings)
+  | ({
+      kind: "cli";
+      maxTokens?: number;
+      enabledModelIds?: string[];
+    } & StoredModelLimits &
       StoredModelSettings);
 
 function readOAuthCredential(value: unknown): OAuthCredential | undefined {
@@ -231,6 +237,17 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
       ...parsedModelSettings(parsed.models),
     };
   }
+  if (parsed.kind === "cli") {
+    const maxTokens = parsedMaxTokens(parsed.maxTokens);
+    const enabledModelIds = parsedModelIds(parsed.enabledModelIds);
+    return {
+      kind: "cli",
+      ...(maxTokens !== undefined ? { maxTokens } : {}),
+      ...(enabledModelIds ? { enabledModelIds } : {}),
+      ...modelLimits(parsed),
+      ...parsedModelSettings(parsed.models),
+    };
+  }
   if (parsed.kind === "oauth") {
     const maxTokens = parsedMaxTokens(parsed.maxTokens);
     const models = parsedModelSettings(parsed.models);
@@ -276,6 +293,15 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
       credential: secret.credential,
       ...(secret.maxTokens !== undefined ? { maxTokens: secret.maxTokens } : {}),
       ...models,
+    });
+  }
+  if (secret.kind === "cli") {
+    return JSON.stringify({
+      kind: "cli",
+      ...(secret.maxTokens !== undefined ? { maxTokens: secret.maxTokens } : {}),
+      ...(secret.enabledModelIds !== undefined ? { enabledModelIds: secret.enabledModelIds } : {}),
+      ...modelLimits(secret as unknown as Record<string, unknown>),
+      ...serializedModelSettings(secret),
     });
   }
   if (secret.kind === "openai_compatible") {
@@ -332,6 +358,7 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
 const MIN_REDACTED_HEADER_VALUE_LENGTH = 8;
 
 export function secretValuesToRedact(secret: StoredModelSecret): string[] {
+  if (secret.kind === "cli") return [];
   if (secret.kind === "api_key") return secret.key ? [secret.key] : [];
   if (secret.kind === "openai_compatible")
     return [
@@ -348,6 +375,7 @@ const STORED_MODEL_SECRET_BILLING = {
   oauth: "subscription",
   api_key: "api_key",
   openai_compatible: "custom_endpoint",
+  cli: "subscription",
 } as const satisfies Record<StoredModelSecret["kind"], ModelBilling>;
 
 /** Who pays for a call: credits when metered, else the user's stored connection, else the deployment. */

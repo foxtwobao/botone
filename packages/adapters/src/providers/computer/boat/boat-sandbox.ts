@@ -20,6 +20,7 @@ import type {
   PageBrowserResult,
   PortableFile,
   ProcessEvent,
+  SandboxDestroyOptions,
   SandboxProvider,
   ScreenRequest,
   ScreenSession,
@@ -64,7 +65,11 @@ import {
   abortedCommandEvents,
   timedOutCommandEvents,
 } from "../../../computers/sandbox/sandbox-command-events.js";
-import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
+import {
+  isSandboxGoneError,
+  isSandboxNotFoundError,
+  SandboxConnectionRequiredError,
+} from "../../../computers/sandbox/sandbox-errors.js";
 import {
   shellExportScript,
   sourceEnvironmentCommand,
@@ -102,7 +107,7 @@ import {
   createBoatClient,
   nextPoll,
 } from "./boat-client.js";
-import { BOAT_MACHINE_TYPES, boatComputer, boatComputerSize } from "./boat-computer.js";
+import { boatComputer, boatComputerSize, boatMachineType } from "./boat-computer.js";
 import {
   BoatApiError,
   boatCwdMissing,
@@ -111,7 +116,7 @@ import {
   boatRetryableRefusal,
   boatSdk,
 } from "./boat-errors.js";
-import { readBoatStoppedFile } from "./boat-stopped-file.js";
+import { listBoatStoppedFiles, readBoatStoppedFile } from "./boat-stopped-file.js";
 
 const DISPLAY_START = 20;
 const BOAT_HOME = "/home/user";
@@ -152,7 +157,7 @@ const BOAT_RECOVER_WAIT_CODES = new Set([
 ]);
 
 /** A sandbox a call works on, with what that call wakes it at if it finds it stopped. */
-type BoatTarget = Pick<ComputerRef, "startSize"> & { id: string };
+type BoatTarget = Pick<ComputerRef, "startSize" | "trial"> & { id: string };
 
 interface BoatCommandResult {
   stdout: string;
@@ -284,6 +289,7 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
       providerKind?: ComputerRef["kind"];
       savedAt?: Date;
       size?: ComputerSize;
+      trial?: boolean;
     },
     context: AdapterContext,
   ): Promise<ComputerRef> {
@@ -306,10 +312,11 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
       providerKind?: ComputerRef["kind"];
       savedAt?: Date;
       size?: ComputerSize;
+      trial?: boolean;
     },
     context: AdapterContext,
   ): Promise<ComputerRef> {
-    const type = request.size ? BOAT_MACHINE_TYPES[request.size] : undefined;
+    const type = boatMachineType(request.size, request.trial);
     if (request.providerRef && request.providerKind === "boat") {
       try {
         const running = await this.ensureRunnable(request.providerRef, context.signal, {
@@ -530,7 +537,9 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
       const result = await this.runCommand(
         sandbox,
         envFile ? sourceEnvironmentCommand(envFile, argv) : argv,
-        path.posix.relative(BOAT_HOME, workspaceCwd(BOAT_WORKSPACE, request.cwd, [BOAT_HOME])),
+        request.outsideWorkspace
+          ? undefined
+          : path.posix.relative(BOAT_HOME, workspaceCwd(BOAT_WORKSPACE, request.cwd, [BOAT_HOME])),
         timeoutMs,
         context.signal,
       );
@@ -649,6 +658,18 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
       context.signal,
       options,
     );
+  }
+
+  listStoppedFiles(
+    ...[computer, directory, context, options]: Parameters<
+      NonNullable<SandboxProvider["listStoppedFiles"]>
+    >
+  ) {
+    const relative = workspaceRelativePath(
+      BOAT_WORKSPACE,
+      workspacePath(BOAT_WORKSPACE, workspaceRelativePath(BOAT_WORKSPACE, directory)),
+    );
+    return listBoatStoppedFiles(this.client, this.id(computer), relative, context.signal, options);
   }
 
   async writeFile(computer: ComputerRef, file: PortableFile, context: AdapterContext) {
@@ -810,15 +831,36 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
     }
   }
 
-  async destroy(computer: ComputerRef, _context: AdapterContext): Promise<void> {
+  async assertDestroyConnection(computer: ComputerRef, signal: AbortSignal): Promise<void> {
+    const result = await this.client
+      .get({ sandboxId: this.id(computer) }, { signal })
+      .catch((error: unknown) => {
+        // An expired workspace may still have a provider record. Strict deletion checks again.
+        if (isSandboxNotFoundError(error)) return null;
+        if (error instanceof BoatApiError && [401, 403].includes(error.response.status))
+          throw new SandboxConnectionRequiredError();
+        throw error;
+      });
+    const access = result?.sandbox?.access;
+    if (access === "use" || access === "view") throw new SandboxConnectionRequiredError();
+  }
+
+  async destroy(
+    computer: ComputerRef,
+    context: AdapterContext,
+    options?: SandboxDestroyOptions,
+  ): Promise<void> {
     const id = this.id(computer);
     try {
-      await this.client.deleteSandbox(id);
+      await this.client.deleteSandbox(
+        id,
+        options?.requireRemoval ? { signal: context.signal } : undefined,
+      );
     } catch (error) {
-      // Another API key created this sandbox, so this key can never delete it. Retrying cannot
-      // help, so the computer is removed here and the sandbox is left to its creator.
       if (!(error instanceof BoatApiError && error.code === "api_key_action_forbidden"))
         throw error;
+      if (options?.requireRemoval) throw new SandboxConnectionRequiredError();
+      // Reset can replace the computer and leave the sandbox to the key that created it.
       getLogger().warn("sandbox.destroy", { provider: "boat", outcome: "not_owned" });
     } finally {
       this.forget(id);
@@ -989,7 +1031,7 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
 
   /** Brings the sandbox up for a call, at the call's size if it has to start it. */
   private async wake(sandbox: BoatTarget, signal: AbortSignal | undefined): Promise<void> {
-    const type = sandbox.startSize && BOAT_MACHINE_TYPES[sandbox.startSize];
+    const type = boatMachineType(sandbox.startSize, sandbox.trial);
     await this.ensureRunnable(sandbox.id, signal, undefined, type);
   }
 
@@ -1550,7 +1592,7 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
   }
 
   private target(computer: ComputerRef): BoatTarget {
-    return { id: this.id(computer), startSize: computer.startSize };
+    return { id: this.id(computer), startSize: computer.startSize, trial: computer.trial };
   }
 
   private forget(id: string): void {

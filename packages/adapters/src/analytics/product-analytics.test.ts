@@ -1,4 +1,5 @@
 import { AnalyticsEvent, AnalyticsScreenInput } from "@rakazo/contracts";
+import { deferred } from "@rakazo/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductAnalytics } from "./product-analytics.js";
 
@@ -102,19 +103,32 @@ describe("content-free product analytics", () => {
     analytics.capture("internal-user-id", { name: "signed_in" });
     analytics.setPersonProperties("internal-user-id", { billingCustomerId: "cus_fixture" });
     analytics.setPersonProperties("internal-user-id", {
+      signupSurveyReason: "Automate inbox",
+      signupSurveySource: "YouTube",
+    });
+    analytics.setPersonProperties("internal-user-id", {});
+    analytics.setPersonProperties("internal-user-id", {
       billingCustomerId: "cus_fixture",
       email: "person@example.test",
     } as never);
     analytics.setPersonProperties("internal-user-id", { billingCustomerId: "person@example.test" });
     await analytics.flush();
-    const [event, set, ...rest] = JSON.parse(fetch.mock.calls[0]![1].body).batch;
+    const [event, setBilling, setSurvey, ...rest] = JSON.parse(fetch.mock.calls[0]![1].body).batch;
     expect(rest).toEqual([]);
-    expect(set).toMatchObject({
+    expect(setBilling).toMatchObject({
       event: "$set",
       distinct_id: event.distinct_id,
       properties: { $set: { billingCustomerId: "cus_fixture" }, $geoip_disable: true },
     });
-    expect(set.properties).not.toHaveProperty("$process_person_profile");
+    expect(setBilling.properties).not.toHaveProperty("$process_person_profile");
+    expect(setSurvey).toMatchObject({
+      event: "$set",
+      distinct_id: event.distinct_id,
+      properties: {
+        $set: { signupSurveyReason: "Automate inbox", signupSurveySource: "YouTube" },
+        $geoip_disable: true,
+      },
+    });
   });
 
   it("links a validated anonymous visitor id to the same pseudonymous person", async () => {
@@ -215,5 +229,35 @@ describe("content-free product analytics", () => {
     expect(
       AnalyticsEvent.safeParse({ name: "tool_connected", displayName: "Work Gmail" }).success,
     ).toBe(false);
+  });
+
+  it("waits for a second queued batch when multiple flushes overlap", async () => {
+    const first = deferred<Response>();
+    const second = deferred<Response>();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const analytics = createProductAnalytics(env, fetch)!;
+
+    analytics.capture("u1", { name: "signed_in" });
+    const flush1 = analytics.flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    analytics.capture("u2", { name: "signed_in" });
+    const flush2 = analytics.flush();
+    let flush3Done = false;
+    const flush3 = analytics.flush().then(() => {
+      flush3Done = true;
+    });
+
+    first.resolve(new Response(null, { status: 200 }));
+    await flush1;
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(flush3Done).toBe(false);
+
+    second.resolve(new Response(null, { status: 200 }));
+    await Promise.all([flush2, flush3]);
+    expect(flush3Done).toBe(true);
   });
 });

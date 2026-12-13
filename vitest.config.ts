@@ -44,9 +44,26 @@ const mutatesSharedState =
 // their expected values are generated in a fixed zone. Pinning it here keeps the committed
 // fixtures valid on every host and on CI, which runs in UTC.
 const harmonyContract = globSync("apps/harmony/contract/**/*.test.ts", { cwd: root });
+// Opt-in database, canary, live-E2E, and backup suites skip every test unless their env flag is
+// set. Excluding them up front avoids transforming and importing 250+ heavy suites during offline
+// unit runs.
+const skippedSuites = [
+  ...(process.env.VERIFY_DATABASE === "1" || process.env.COPY_TEST_DATABASE === "1"
+    ? []
+    : [
+        "**/*.postgres.test.*",
+        "packages/testkit/src/product/{journeys,authorization,attachments,voice,search,executor-lifecycle,connections,bot-secrets}.test.ts",
+      ]),
+  ...(process.env.VERIFY_PROVIDERS ? [] : ["**/*.canary.test.*"]),
+  ...(process.env.RUN_COMPUTER_E2E === "1" ? [] : ["**/*.e2e.test.*"]),
+  ...(process.env.VERIFY_COMPOSE_BACKUP === "1" ? [] : ["**/*.backup.test.*"]),
+];
+
 const isolated = isolatedTestFiles(
   include
-    .flatMap((pattern) => globSync(pattern, { cwd: root }))
+    .flatMap((pattern) =>
+      globSync(pattern, { cwd: root, exclude: [...skippedSuites, ...harmonyContract] }),
+    )
     .filter((file) => !harmonyContract.includes(file)),
   processes,
   (file) =>
@@ -139,7 +156,7 @@ export default defineConfig({
         test: {
           name: "shared",
           include,
-          exclude: [...processes, ...isolated, ...harmonyContract],
+          exclude: [...processes, ...isolated, ...harmonyContract, ...skippedSuites],
           isolate: false,
         },
       },

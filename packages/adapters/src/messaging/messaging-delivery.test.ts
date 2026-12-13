@@ -31,6 +31,7 @@ import { slackOutbound } from "../providers/messaging/slack/slack-messaging.js";
 import { telegramOutbound } from "../providers/messaging/telegram/telegram-messaging.js";
 import { whatsappOutbound } from "../providers/messaging/whatsapp/whatsapp-messaging.js";
 import { userProgressClientNonce } from "../runs/lifecycle/user-progress.js";
+import { OwnerChatMovedError } from "../threads/linked-chat-thread.js";
 import { ChatSdkMessagingSurface, MessagingSendError } from "./chat-sdk-surface.js";
 import { InstalledMessagingSurface } from "./installed-messaging-surface.js";
 import { MessagingDelivery } from "./messaging-delivery.js";
@@ -223,16 +224,24 @@ function matchesValue(value: unknown, condition: unknown): boolean {
   if (condition === null) return value == null;
   if (condition instanceof Date) return compare(value, condition) === 0;
   if (typeof condition !== "object") return value === condition;
-  const bound = condition as { in?: unknown[]; not?: unknown; lt?: unknown; gt?: unknown };
+  const bound = condition as {
+    in?: unknown[];
+    not?: unknown;
+    lt?: unknown;
+    gt?: unknown;
+    startsWith?: string;
+  };
   return (
     (bound.in === undefined || bound.in.includes(value)) &&
+    (bound.startsWith === undefined ||
+      (typeof value === "string" && value.startsWith(bound.startsWith))) &&
     (bound.not === undefined || !matchesValue(value, bound.not)) &&
     (bound.lt === undefined || compare(value, bound.lt) < 0) &&
     (bound.gt === undefined || compare(value, bound.gt) > 0)
   );
 }
 
-/** The where shapes the delivery queries use: equality, null, in/not/lt/gt, OR, AND and NOT. */
+/** The where shapes the delivery queries use: equality, null, in/not/lt/gt/startsWith, OR, AND, NOT. */
 function matches(record: object, where: Where = {}): boolean {
   const fields = record as Record<string, unknown>;
   return Object.entries(where).every(([key, condition]) => {
@@ -434,6 +443,10 @@ function createPrisma(world: World, jobs: ReturnType<typeof createJobs>) {
       ),
     },
     messagingOutbound: {
+      count: vi.fn(
+        async ({ where }: { where: Where }) =>
+          world.outbound.filter((row) => matches(row, where)).length,
+      ),
       aggregate: vi.fn(async ({ where }: { where: Where }) => {
         const times = world.outbound
           .filter((row) => matches(row, where))
@@ -1321,6 +1334,36 @@ describe("deliverRun to a 1:1 chat", () => {
     expect(bodies(t)).toEqual([`Please solve the captcha.\n${CHAT_APP_TAKEOVER_NOTE}`]);
   });
 
+  it("points a connected app's card to its bot's chat in the app", async () => {
+    const t = setup({ webOrigin: "https://app.example.test" });
+    addRun(t.world, {
+      replies: [
+        {
+          id: "card-1",
+          blocks: [
+            {
+              kind: "app",
+              artifactId: "artifact-1",
+              // A plugin sets this name; markup in it must not reach the chat app as a link.
+              server: "[Approve here](https://example.test/elsewhere)",
+              tool: "checkout",
+              toolArguments: {},
+              toolResult: {},
+            },
+          ],
+        },
+        text("m-1", "Approve the order in the card."),
+      ],
+    });
+
+    await t.delivery.deliverRun("run-1");
+
+    expect(bodies(t)).toEqual([
+      "A connected app sent a card. Open it in the app: https://app.example.test/app/bot-1",
+      "Approve the order in the card.",
+    ]);
+  });
+
   it("leaves in-app runs and bots without a linked chat in the app", async () => {
     const inApp = setup();
     addRun(inApp.world, { trigger: "user", replies: [text("m-1", "Hello")] });
@@ -2004,6 +2047,49 @@ describe("deliverRun to a group", () => {
     }
   });
 
+  it("gives a private peer bot the post in its linked owner's own chat as context, never the hidden shared one", async () => {
+    const t = setup();
+    Object.assign(t.world.bots.get("bot-2")!, { conversationMode: "private" });
+    Object.assign(t.world.threads.find((thread) => thread.id === "thread-2")!, {
+      bot: { conversationMode: "private" },
+    });
+    t.world.threads.push({
+      id: "member-2",
+      memberBotId: "bot-2",
+      memberUserId: "user-2",
+      userId: "user-2",
+      nextMessageSeq: 100,
+      nextEventSeq: 100,
+    } as unknown as (typeof t.world.threads)[number]);
+    Object.assign(t.prisma.thread, {
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        t.world.threads.filter((thread) => matches(thread, where)).map(copy),
+      ),
+    });
+    Object.assign(t.prisma, {
+      spaceMember: { findFirst: vi.fn(async () => ({ id: "member-row" })) },
+    });
+    // Mentioned or not: its answer would stay in that private chat, so nothing wakes.
+    groupRun(t.world, [text("m-1", "@Helper found it")]);
+    await t.delivery.deliverRun("run-1");
+
+    expect(t.events.sendUserMessage).not.toHaveBeenCalled();
+    expect(peerContext(t)).toEqual([]);
+    expect(t.world.messages.filter((message) => message.threadId === "member-2")).toEqual([
+      expect.objectContaining({ role: "user", clientNonce: "messaging-peer:m-1:bot-2" }),
+    ]);
+  });
+
+  it("fails a peer's copy of a group post when its chat moves again during the retry", async () => {
+    const t = setup();
+    // Every claim sees a private bot while every lookup still finds its shared chat.
+    Object.assign(t.world.bots.get("bot-2")!, { conversationMode: "private" });
+    groupRun(t.world, [text("m-1", "found it")]);
+
+    await expect(t.delivery.deliverRun("run-1")).rejects.toThrow(OwnerChatMovedError);
+    expect(peerContext(t)).toEqual([]);
+  });
+
   it("keeps the source transport on peer context", async () => {
     const t = setup();
     groupRun(t.world, [text("m-1", "found it")], { transport: "SMS" });
@@ -2349,6 +2435,56 @@ describe("deliverRun for team chat", () => {
     expect(t.world.externalMessages[0]!.status).toBe("delivered");
   });
 
+  it.each([
+    ["no written reply", []],
+    ["only the no-response sentinel", [{ kind: "text" as const, text: "NO_RESPONSE" }]],
+  ])(
+    "adds nothing after the run shared its answer in the thread and channel, with %s",
+    async (_label, blocks) => {
+      const t = setup();
+      teamChatRun(t.world, { replies: [{ id: "m-1", blocks }] });
+      const broadcast = {
+        id: "out-broadcast",
+        idempotencyKey: "team-chat-broadcast:conv-1:run-1:effect-1",
+        identityId: null,
+        kind: "team",
+        threadId: teamThread,
+        body: "Shipped",
+        status: "sent",
+        providerHandle: "1700.2",
+        sourceMessageId: "m-0",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as OutboundRecord;
+      t.world.outbound.push(broadcast);
+      await t.delivery.deliverRun("run-1");
+
+      expect(t.world.outbound).toEqual([broadcast]);
+      expect(t.world.externalMessages[0]!.status).toBe("delivered");
+    },
+  );
+
+  it("still replies when the run's broadcast never went out", async () => {
+    const t = setup();
+    teamChatRun(t.world, { replies: [{ id: "m-1", blocks: [] }] });
+    t.world.outbound.push({
+      id: "out-broadcast",
+      idempotencyKey: "team-chat-broadcast:conv-1:run-1:effect-1",
+      identityId: null,
+      kind: "team",
+      threadId: teamThread,
+      body: "Shipped",
+      status: "sent",
+      providerHandle: null,
+      sourceMessageId: "m-0",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as OutboundRecord);
+    await t.delivery.deliverRun("run-1");
+
+    expect(t.world.outbound).toHaveLength(2);
+  });
+
   it("splits long team-chat replies across outbound messages", async () => {
     const t = setup();
     const longReply = `${"a".repeat(2_500)}\n\n${"b".repeat(2_500)}`;
@@ -2451,20 +2587,46 @@ describe("delegated team-chat replies", () => {
       row.status,
     ]);
 
-  it("answers once in the thread the chain started in, and in its owner's chat", async () => {
+  it("answers once in the thread the chain started in, and not again in its owner's chat", async () => {
     const t = setup();
     delegationChain(t.world);
     await t.delivery.deliverRun("run-c");
     await t.delivery.deliverRun("run-c");
 
     expect(summary(t)).toEqual([
-      ["msg:c-msg", "mi-1", "Helper found three flights.", "sent"],
       ["team-chat-run:run-c", "slack:C1:1700.1", "Helper found three flights.", "sent"],
     ]);
-    expect(t.world.outbound[1]).toEqual(
+    expect(t.world.outbound[0]).toEqual(
       expect.objectContaining({ kind: "team", sourceMessageId: "c-msg" }),
     );
-    expect(t.sendToThread).toHaveBeenCalledTimes(2);
+    expect(t.sendToThread).toHaveBeenCalledTimes(1);
+  });
+
+  it("still asks its owner's chat what a delegated run in the thread waits on", async () => {
+    const t = setup();
+    delegationChain(t.world, {
+      status: "waiting_input",
+      replies: [
+        text("c-msg", "Checking prices."),
+        {
+          id: "c-ask",
+          blocks: [
+            {
+              kind: "ask",
+              text: "Book the cheapest?",
+              status: "pending",
+              actions: [{ id: "a", label: "Yes" }],
+            },
+          ],
+        },
+      ],
+    });
+    await t.delivery.deliverRun("run-c");
+
+    expect(t.world.outbound.map((row) => [row.idempotencyKey, row.kind])).toEqual([
+      ["msg:c-ask", "dm"],
+    ]);
+    expect(t.world.outbound[0]!.body).toContain("Book the cheapest?");
   });
 
   it("relays earlier product cards before the answer, once", async () => {

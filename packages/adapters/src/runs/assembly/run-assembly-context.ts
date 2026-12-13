@@ -12,12 +12,16 @@ import { bestEffort } from "@rakazo/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
+import { shownRecalledMemory } from "../../memory/recalled-memory.js";
 import { routineItemsPrompt } from "../../routines/items/routine-items.prompt.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { routineEnded } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
-import { formatCompactedSummary } from "../../runtime/context/history-compaction.prompt.js";
+import {
+  formatCompactedSummary,
+  formatRecalledMemory,
+} from "../../runtime/context/history-compaction.prompt.js";
 import { inferScript } from "../../runtime/scripted-runtime.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
@@ -28,6 +32,7 @@ import {
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
 import { createReplyState } from "../lifecycle/run-progress.js";
+import { approvalRuleCallArgs, SUGGEST_APPROVAL_RULE } from "../tools/run-tools-approval-rules.js";
 import { offlineUserComputerCalls } from "../tools/run-tools-user-computer.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
@@ -35,7 +40,6 @@ import { checkpointAnswerHistory } from "./checkpoint-answer-history.js";
 import { formatCurrentTimeInstruction, unknownTimeZoneInstruction } from "./current-time.prompt.js";
 import { loadReplyContext } from "./reply-context.js";
 import type {
-  ComputerInstructions,
   PreparedRunComputer,
   RunCapabilities,
   SelectedRunTools,
@@ -43,6 +47,7 @@ import type {
 } from "./run-assembly-capabilities.js";
 import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
+import type { ComputerInstructions } from "./run-computer-instructions.js";
 import type { RunContext, RunState } from "./run-context.js";
 import {
   restoreTurnCheckpointEffects,
@@ -75,7 +80,7 @@ export async function createRunContext(
     media: RunMediaSources;
   },
 ) {
-  const { web, mediaGeneration, paidServices, browser } = services;
+  const { web, mediaGeneration, paidServices, credentialProxy, browser } = services;
   const {
     deps,
     run,
@@ -88,6 +93,7 @@ export async function createRunContext(
     runningHelpers,
     settleHelpers,
     stopHeartbeatAfterCompletion,
+    pauseComputerLeaseRenewal,
     secrets: runSecrets,
   } = hold;
   const { heldForTakeover, takeoverResume } = hold.takeover;
@@ -100,6 +106,7 @@ export async function createRunContext(
     historySearchBeforeSeq,
     nonOwnerChatRun,
     peerMessage,
+    privateMemberUserId,
     task,
     thread,
     conversationThread,
@@ -192,7 +199,15 @@ export async function createRunContext(
 
   const ctx: RunContext = {
     deps,
-    providers: { web, mediaGeneration, media: parts.media, paidServices, browser, cloudAgent },
+    providers: {
+      web,
+      mediaGeneration,
+      media: parts.media,
+      paidServices,
+      credentialProxy,
+      browser,
+      cloudAgent,
+    },
     run,
     runId,
     workerId,
@@ -200,6 +215,7 @@ export async function createRunContext(
     attempt,
     bot,
     thread,
+    privateMemberUserId,
     task,
     context,
     abortController: runAbortController,
@@ -266,6 +282,7 @@ export async function createRunContext(
     state,
     settleRunningHelpers: settleHelpers,
     stopHeartbeatAfterCompletion,
+    pauseComputerLeaseRenewal,
   };
   return ctx;
 }
@@ -306,7 +323,7 @@ export async function buildTurnPrompt(
     currentTurnMessage,
     history,
     historyMessages,
-    recalledMemory,
+    recalledMemories,
     turnBlocks,
   } = parts.turnContext;
   const { resolved, runModelId, runModelProvider } = parts.model;
@@ -382,45 +399,66 @@ export async function buildTurnPrompt(
     if (checkpointModelResolver && !turnCheckpoint)
       throw new Error("Pinned computer mode checkpoint cannot be restored");
   }
+  const listedTools = partitionTools(tools).listed;
   const approvalContinuation = turnCheckpoint
     ? undefined
     : buildApprovalContinuation(
-        approvedEffects,
+        approvedEffects.map((effect) =>
+          effect.kind === SUGGEST_APPROVAL_RULE
+            ? { ...effect, request: approvalRuleCallArgs(effect.request) }
+            : effect,
+        ),
         (request) => redactSecrets(JSON.stringify(request), runSecrets),
-        { exposedToolNames: new Set(partitionTools(tools).listed.map((tool) => tool.name)) },
+        {
+          exposedToolNames: new Set(listedTools.map((tool) => tool.name)),
+          exposedTools: listedTools,
+        },
       );
-  const replyContext = (await loadReplyContext(deps.prisma, thread.id, run.sourceMessageId))?.note;
-  let userTimeZone: string | null | undefined;
-  try {
-    userTimeZone = (
-      await deps.prisma.user.findUnique({
+  const lateSince = current.lateSince ?? firstLateSince;
+  const [replyContextRow, userTimeZone, routine, sharedSpaceNote] = await Promise.all([
+    loadReplyContext(deps.prisma, thread.id, run.sourceMessageId),
+    deps.prisma.user
+      .findUnique({
         where: { id: run.userId },
         select: { timezone: true },
       })
-    )?.timezone;
-  } catch {
-    // Timezone is optional context; a lookup failure must not prevent a run.
-  }
+      .then(
+        (row) => row?.timezone,
+        () => undefined,
+      ),
+    // Daily check-ins share the routine trigger but belong to no routine.
+    run.trigger === "routine" && run.routineId
+      ? bestEffort(
+          "load the routine for its run's prompt",
+          deps.prisma.routine.findUnique({
+            where: { id: run.routineId },
+            select: {
+              name: true,
+              timezone: true,
+              crons: true,
+              watch: true,
+              endsAt: true,
+              active: true,
+              nextRunAt: true,
+            },
+          }),
+        )
+      : Promise.resolve(undefined),
+    // Other members' account names are text the owner of a routine with their computer never approved.
+    (people || parts.records.privateMemberUserId) && !ownerComputerRoutine
+      ? loadSharedSpaceNote(
+          deps.prisma,
+          run.spaceId,
+          parts.records.privateMemberUserId ?? run.userId,
+          Boolean(parts.records.privateMemberUserId),
+          !parts.records.computerOff,
+        )
+      : Promise.resolve(undefined),
+  ]);
+  const replyContext = replyContextRow?.note;
   let routineNote: string | undefined;
   let lateRoutineNote: string | undefined;
-  const lateSince = current.lateSince ?? firstLateSince;
-  // Daily check-ins share the routine trigger but belong to no routine.
   if (run.trigger === "routine" && run.routineId) {
-    const routine = await bestEffort(
-      "load the routine for its run's prompt",
-      deps.prisma.routine.findUnique({
-        where: { id: run.routineId },
-        select: {
-          name: true,
-          timezone: true,
-          crons: true,
-          watch: true,
-          endsAt: true,
-          active: true,
-          nextRunAt: true,
-        },
-      }),
-    );
     // The name is not part of what the owner approved, and any of their runs can rename it.
     routineNote = routineRunInstruction(
       ownerComputerRoutine ? undefined : routine?.name,
@@ -430,11 +468,6 @@ export async function buildTurnPrompt(
     if (routine && lateSince)
       lateRoutineNote = lateRoutineRunInstruction(lateSince, executionStartedAt, routine.timezone);
   }
-  // Other members' account names are text the owner of a routine with their computer never approved.
-  const sharedSpaceNote =
-    people && !ownerComputerRoutine
-      ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
-      : undefined;
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -488,8 +521,19 @@ export async function buildTurnPrompt(
   }
   // Recall changes with each run's request, so it goes after the kept history: placed before
   // it, the history would no longer be a prefix the provider's prompt cache can reuse.
-  const recalledContext: AgentRunRequest["history"] = recalledMemory
-    ? [{ role: "user", content: redactSecrets(recalledMemory, runSecrets) }]
+  const recalledContext: AgentRunRequest["history"] = recalledMemories.length
+    ? [
+        {
+          role: "user",
+          // Each memory is hidden whole before it is cut; the rest covers ids and entities.
+          content: redactSecrets(
+            formatRecalledMemory(
+              recalledMemories.map((recalled) => shownRecalledMemory(recalled, runSecrets)),
+            ),
+            runSecrets,
+          ),
+        },
+      ]
     : [];
   const resumeHistory = turnCheckpoint
     ? await checkpointAnswerHistory(
