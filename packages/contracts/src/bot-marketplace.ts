@@ -12,6 +12,9 @@ const httpUrl = z.url({ protocol: /^https?$/ }).max(500);
  * operator writes; it is posted as the bot's first message without running a model.
  */
 export const MarketplaceBotSchema = BotTemplateSchema.extend({
+  // Required here even though the shared template allows omitting it: the Harmony market
+  // decoder rejects listings without one, so the admin chain must not save or publish such a listing.
+  sample: z.string().min(1).max(2000),
   author: z.strictObject({
     name: z.string().min(1).max(100),
     url: httpUrl.optional(),

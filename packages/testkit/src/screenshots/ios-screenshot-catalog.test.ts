@@ -16,9 +16,9 @@ const UNCOVERED: Record<string, string> = {
   "collections/index": "behind the collections Labs toggle; the catalog fixtures do not enable it",
   "feedback/index": "opens only on billing deployments; the catalog fixtures run without billing",
   "integration-setup": "redirects to Integrations",
-  "model-account":
+  "model-account/index":
     "requires an authorized model account, which the screenshot backend does not provide",
-  "model-authorization": "browser callback redirects immediately and has no visible screen",
+  "model-authorization/index": "browser callback redirects immediately and has no visible screen",
   "mail/index": "behind the mail Labs toggle; the catalog fixtures do not enable it",
   "meeting-calendar": "the catalog fixtures do not enable a meeting calendar",
   "meeting-transcript": "the catalog fixtures produce no meeting transcripts",

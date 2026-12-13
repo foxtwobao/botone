@@ -517,6 +517,7 @@ it("asks the chat to follow on submit, before the send lands", async () => {
   act(() => {
     sent = latest.sendMessage("hello", [], "nonce-1");
   });
+  await flush();
   expect(latest.sentCount).toBe(1);
   expect(latest.pendingSendBotId).toBe("bot-1");
   finishSend();

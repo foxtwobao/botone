@@ -198,6 +198,9 @@ export function creativeFixture() {
       status: "running",
       trigger: "user",
       sourceMessage: { role: "user" },
+      // The store returns this embed for run.findUnique's thread select; the in-memory
+      // table ignores selects, so the shared chat shape stands in for it.
+      thread: { memberUserId: null, helperBotId: null },
     },
   ];
   const threads: Row[] = [
