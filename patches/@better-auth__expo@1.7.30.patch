@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index 3190ccdc28b860f24244ce1ac7ffc0f25509127e..030cfacc131ab0073eb4f7983c7034fc3a5c25ad 100644
+index d00a6673b4a0ab22e6d8f37cb86fdf23fd4e9db3..030cfacc131ab0073eb4f7983c7034fc3a5c25ad 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -45,7 +45,10 @@ const expoAuthorizationProxy = createAuthEndpoint("/expo-authorization-proxy", {
