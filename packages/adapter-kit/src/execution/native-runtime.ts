@@ -1,5 +1,5 @@
-import type { ComputerRef } from "./computers.js";
-import type { AdapterContext } from "./types.js";
+import type { ComputerRef } from "../computers.js";
+import type { AdapterContext } from "../types.js";
 
 /** Optional capability using the computer provider's existing trusted connection. */
 export interface ComputerExecutionCapability {

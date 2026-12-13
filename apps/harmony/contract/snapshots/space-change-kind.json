@@ -1,8 +1,10 @@
 {
   "enum": [
     "computerUpdates",
+    "browserRouting",
     "capabilities",
     "deploymentModel",
+    "botTemplates",
     "runs",
     "routines",
     "meetings",
@@ -10,6 +12,9 @@
     "board",
     "meetingCalendar",
     "pages",
+    "pins",
+    "collections",
+    "mail",
     "nativeCalendar",
     "preferences",
     "memory",

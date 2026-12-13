@@ -11,97 +11,25 @@ import {
   mergeThreadSnapshot,
   reconcileRefreshedThread,
   reduceLiveMessageBlocks,
-  reduceThreadSnapshot,
   rememberTerminalRun,
 } from "@rakazo/core";
+import {
+  baseSnapshot,
+  event,
+  reduceScenario,
+  snapshotOf,
+  type EventSpec,
+  type FixtureSnapshot,
+  type ReduceScenario,
+  T0,
+} from "./gen-thread-fixtures-builders";
 import { message, run, runScenarios, T1, T2 } from "./gen-thread-fixtures-run";
 
 // ---------------------------------------------------------------- shapes
 
 type Json = Record<string, unknown>;
 
-/** The reducer's snapshot as the fixture pins it: activeRuns normalized, no computer. */
-interface FixtureSnapshot {
-  threadId: string;
-  botId?: string;
-  groupId?: string;
-  cursor?: number;
-  olderCursor: number | null;
-  messages: Json[];
-  run: Json | null;
-  activeRuns: Json[];
-}
-
-function snapshotOf(value: LiveThreadSnapshot | null): FixtureSnapshot | null {
-  if (!value) return null;
-  return JSON.parse(
-    JSON.stringify({
-      threadId: value.threadId,
-      ...(value.botId !== undefined ? { botId: value.botId } : {}),
-      ...(value.groupId !== undefined ? { groupId: value.groupId } : {}),
-      ...(value.cursor !== undefined ? { cursor: value.cursor } : {}),
-      olderCursor: value.olderCursor,
-      messages: value.messages,
-      run: value.run,
-      activeRuns: value.activeRuns ?? (value.run ? [value.run] : []),
-      ...(value.members !== undefined ? { members: value.members } : {}),
-    }),
-  ) as FixtureSnapshot;
-}
-
-const T0 = "2026-11-21T12:00:00.000Z";
 const T3 = "2026-11-21T12:00:03.000Z";
-
-export function baseSnapshot(over: Partial<LiveThreadSnapshot> = {}): LiveThreadSnapshot {
-  return {
-    threadId: "thread-1",
-    botId: "bot-1",
-    cursor: 0,
-    olderCursor: null,
-    messages: [],
-    run: null,
-    activeRuns: [],
-    ...over,
-  };
-}
-
-interface EventSpec {
-  type: string;
-  id?: string;
-  seq?: number;
-  threadId?: string;
-  botId?: string;
-  runId?: string;
-  createdAt?: string;
-  payload?: Json;
-}
-
-export function event(spec: EventSpec): EventSpec {
-  return { createdAt: T0, botId: "bot-1", threadId: "thread-1", ...spec };
-}
-
-// ---------------------------------------------------------------- reducer scenarios
-
-export interface ReduceScenario {
-  name: string;
-  initial: FixtureSnapshot | null;
-  events: EventSpec[];
-  expected: (FixtureSnapshot | null)[];
-}
-
-export function reduceScenario(
-  name: string,
-  initial: LiveThreadSnapshot | null,
-  events: EventSpec[],
-): ReduceScenario {
-  let current = initial;
-  const expected: (FixtureSnapshot | null)[] = [];
-  for (const spec of events) {
-    current = reduceThreadSnapshot(current, spec);
-    expected.push(snapshotOf(current));
-  }
-  return { name, initial: snapshotOf(initial), events, expected };
-}
 
 function progressScenarios(): ReduceScenario[] {
   return [

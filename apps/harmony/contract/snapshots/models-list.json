@@ -3,7 +3,7 @@
     "additionalProperties": false,
     "properties": {
       "auth": {
-        "enum": ["api-key", "oauth", "both"],
+        "enum": ["api-key", "oauth", "both", "cli"],
         "type": "string"
       },
       "id": {

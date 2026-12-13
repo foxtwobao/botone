@@ -10,6 +10,7 @@ export interface VoiceStatusView {
 }
 
 export interface VoicePlanDeps {
+  autoLanguage?: boolean;
   loadDeviceVoiceEnabled: () => Promise<boolean>;
   dictationAvailable: () => Promise<boolean>;
   loadVoiceStatus: () => Promise<VoiceStatusView>;
@@ -32,7 +33,7 @@ interface MissingPlan {
 
 export type VoiceCallPlan = DevicePlan | ProviderPlan | MissingPlan;
 
-/** Chooses the listening and speaking path; `purpose` is "dictation" for the composer. */
+/** Chooses the call input/output path before any provider setup is required. */
 export async function resolveVoiceCallPlan(deps: VoicePlanDeps, purpose: string = 'call'): Promise<VoiceCallPlan> {
   let deviceVoiceEnabled = false;
   try {
@@ -40,19 +41,44 @@ export async function resolveVoiceCallPlan(deps: VoicePlanDeps, purpose: string 
   } catch (err) {
     deviceVoiceEnabled = true;
   }
-  let deviceDictationAvailable = false;
-  if (deviceVoiceEnabled) {
-    deviceDictationAvailable = await deps.dictationAvailable();
-  }
+
+  const autoLanguage = purpose === 'call' && deps.autoLanguage === true;
+  const deviceDictationAvailable =
+    deviceVoiceEnabled && !autoLanguage && (await deps.dictationAvailable());
   if (deviceVoiceEnabled && deviceDictationAvailable) {
-    const plan: DevicePlan = { kind: 'device', transcribe: false };
-    return plan;
+    const device: DevicePlan = { kind: 'device', transcribe: false };
+    return device;
   }
+
   const status = await deps.loadVoiceStatus();
-  if (!status.ready && !(purpose === 'dictation' && status.transcribe)) {
+  if (autoLanguage && !status.transcribe) {
+    const missing: MissingPlan = { kind: 'dictation' };
+    return missing;
+  }
+  if (deviceVoiceEnabled && autoLanguage) {
+    const device: DevicePlan = { kind: 'device', transcribe: status.transcribe };
+    return device;
+  }
+  if (purpose === 'dictation') {
+    if (status.transcribe) {
+      const provider: ProviderPlan = { kind: 'provider', transcribe: true };
+      return provider;
+    }
+    const canDictate = deviceVoiceEnabled
+      ? deviceDictationAvailable
+      : await deps.dictationAvailable();
+    if (canDictate) {
+      const device: DevicePlan = { kind: 'device', transcribe: false };
+      return device;
+    }
+    const missing: MissingPlan = { kind: 'dictation' };
+    return missing;
+  }
+  if (!status.ready) {
     const missing: MissingPlan = { kind: deviceVoiceEnabled ? 'dictation' : 'settings' };
     return missing;
   }
+
   if (!status.transcribe) {
     const canDictate = deviceVoiceEnabled
       ? deviceDictationAvailable
@@ -62,6 +88,7 @@ export async function resolveVoiceCallPlan(deps: VoicePlanDeps, purpose: string 
       return missing;
     }
   }
-  const plan: ProviderPlan = { kind: 'provider', transcribe: status.transcribe };
-  return plan;
+
+  const provider: ProviderPlan = { kind: 'provider', transcribe: status.transcribe };
+  return provider;
 }

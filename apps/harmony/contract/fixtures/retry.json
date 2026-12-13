@@ -1,7 +1,7 @@
 {
   "constants": {
     "maxRetryAfterMs": 300000,
-    "reconnectSpreadMs": 5000
+    "reconnectSpreadMs": 15000
   },
   "isRetryable": [
     {
@@ -814,15 +814,15 @@
     },
     {
       "random": 0.25,
-      "expected": 1250
+      "expected": 3750
     },
     {
       "random": 0.5,
-      "expected": 2500
+      "expected": 7500
     },
     {
       "random": 0.999,
-      "expected": 4995
+      "expected": 14985
     },
     {
       "random": 0,
@@ -833,21 +833,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "text": "transport failure"
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "text": "transport failure"
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "text": "transport failure"
       }
@@ -859,17 +859,17 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {}
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {}
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {}
     },
     {
@@ -881,21 +881,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 302
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 302
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 302
       }
@@ -909,21 +909,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 400
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 400
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 400
       }
@@ -937,21 +937,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 401
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 401
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 401
       }
@@ -965,21 +965,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 404
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 404
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 404
       }
@@ -993,21 +993,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 408
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 408
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 408
       }
@@ -1021,21 +1021,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 426
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 426
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 426
       }
@@ -1049,21 +1049,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 429
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 429
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 429
       }
@@ -1077,21 +1077,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 500
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 500
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 500
       }
@@ -1105,21 +1105,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "status": 503
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "status": 503
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "status": 503
       }
@@ -1140,14 +1140,14 @@
     },
     {
       "random": 0.5,
-      "expected": 5000,
+      "expected": 7500,
       "error": {
         "retryAfterMs": 5000
       }
     },
     {
       "random": 0.999,
-      "expected": 5000,
+      "expected": 14985,
       "error": {
         "retryAfterMs": 5000
       }
@@ -1193,21 +1193,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "retryAfterMs": 0
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "retryAfterMs": 0
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "retryAfterMs": 0
       }
@@ -1221,21 +1221,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "retryAfterMs": -5
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "retryAfterMs": -5
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "retryAfterMs": -5
       }
@@ -1249,21 +1249,21 @@
     },
     {
       "random": 0.25,
-      "expected": 1250,
+      "expected": 3750,
       "error": {
         "retryAfterMs": null
       }
     },
     {
       "random": 0.5,
-      "expected": 2500,
+      "expected": 7500,
       "error": {
         "retryAfterMs": null
       }
     },
     {
       "random": 0.999,
-      "expected": 4995,
+      "expected": 14985,
       "error": {
         "retryAfterMs": null
       }

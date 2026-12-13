@@ -14,7 +14,11 @@ import { fileURLToPath } from "node:url";
 import type * as botVoicesModule from "@rakazo/mobile/lib/voice/bot-voices.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceWorld } from "../scripts/gen-voice-fixtures";
-import { DEVICE_VOICE_KEY, generateVoiceFixture } from "../scripts/gen-voice-fixtures";
+import {
+  DEVICE_VOICE_KEY,
+  LEGACY_DEVICE_VOICE_KEY,
+  generateVoiceFixture,
+} from "../scripts/gen-voice-fixtures";
 import type { FakeClock, ScriptedPlayer } from "../scripts/voice-scenario-list";
 import { engineFailure } from "../scripts/voice-scenarios";
 import { writeGenerated } from "./write-generated";
@@ -52,7 +56,7 @@ import * as SecureStore from "expo-secure-store";
 
 vi.mocked(SecureStore.getItemAsync).mockImplementation(
   async (key: string): Promise<string | null> => {
-    if (key !== DEVICE_VOICE_KEY) return null;
+    if (key !== DEVICE_VOICE_KEY && key !== LEGACY_DEVICE_VOICE_KEY) return null;
     world.script?.hit("deviceVoice");
     if (world.reads.gate) await world.reads.gate;
     if (world.reads.fail || world.choice === "throws") {
@@ -64,7 +68,7 @@ vi.mocked(SecureStore.getItemAsync).mockImplementation(
 );
 vi.mocked(SecureStore.setItemAsync).mockImplementation(
   async (key: string, value: string): Promise<void> => {
-    if (key !== DEVICE_VOICE_KEY) return;
+    if (key !== DEVICE_VOICE_KEY && key !== LEGACY_DEVICE_VOICE_KEY) return;
     world.script?.hit("saveChoice", value);
     if (world.writes.gate) await world.writes.gate;
     if (world.writes.fail) {
@@ -210,7 +214,7 @@ afterEach(() => {
 beforeEach(() => {
   vi.mocked(SecureStore.getItemAsync).mockImplementation(
     async (key: string): Promise<string | null> => {
-      if (key !== DEVICE_VOICE_KEY) return null;
+      if (key !== DEVICE_VOICE_KEY && key !== LEGACY_DEVICE_VOICE_KEY) return null;
       world.script?.hit("deviceVoice");
       if (world.reads.gate) await world.reads.gate;
       if (world.reads.fail || world.choice === "throws") {
@@ -222,7 +226,7 @@ beforeEach(() => {
   );
   vi.mocked(SecureStore.setItemAsync).mockImplementation(
     async (key: string, value: string): Promise<void> => {
-      if (key !== DEVICE_VOICE_KEY) return;
+      if (key !== DEVICE_VOICE_KEY && key !== LEGACY_DEVICE_VOICE_KEY) return;
       world.script?.hit("saveChoice", value);
       if (world.writes.gate) await world.writes.gate;
       if (world.writes.fail) {

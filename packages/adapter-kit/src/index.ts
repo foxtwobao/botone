@@ -23,7 +23,7 @@ export * from "./memory.js";
 export * from "./messaging.js";
 export * from "./messaging-installations.js";
 export * from "./model-errors.js";
-export * from "./native-runtime.js";
+export * from "./execution/native-runtime.js";
 export * from "./notifications.js";
 export * from "./paid-services.js";
 export * from "./partner-program.js";

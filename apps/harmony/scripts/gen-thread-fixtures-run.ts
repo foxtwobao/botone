@@ -3,8 +3,8 @@
 // pin every observable snapshot; the shared builders live in gen-thread-fixtures.ts.
 
 import type { LiveThreadMessage, LiveThreadRun } from "@rakazo/core";
-import type { ReduceScenario } from "./gen-thread-fixtures";
-import { baseSnapshot, event, reduceScenario } from "./gen-thread-fixtures";
+import type { ReduceScenario } from "./gen-thread-fixtures-builders";
+import { baseSnapshot, event, reduceScenario } from "./gen-thread-fixtures-builders";
 
 export const T1 = "2026-11-21T12:00:01.000Z";
 export const T2 = "2026-11-21T12:00:02.000Z";

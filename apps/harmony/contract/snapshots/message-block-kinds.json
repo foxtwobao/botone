@@ -15,6 +15,7 @@
     "routine_event",
     "delivery",
     "progress",
+    "thinking",
     "steps",
     "subagent",
     "child_bot",
