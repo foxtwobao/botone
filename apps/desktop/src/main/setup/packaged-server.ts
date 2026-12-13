@@ -9,5 +9,8 @@ export function readPackagedServer(appPath: string) {
     // No manifest where this build looks for one (a development or test run): nothing baked in.
     return { defaultServerUrl: undefined, startAtDefaultServer: false };
   }
-  return { defaultServerUrl: parsed.defaultServerUrl, startAtDefaultServer: parsed.startAtDefaultServer === true };
+  return {
+    defaultServerUrl: parsed.defaultServerUrl,
+    startAtDefaultServer: parsed.startAtDefaultServer === true,
+  };
 }

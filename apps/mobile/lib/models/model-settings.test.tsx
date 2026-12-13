@@ -463,8 +463,7 @@ beforeEach(async () => {
     () =>
       ({
         // The screen's header save button lands here (useScreenHeader's setOptions).
-        setOptions: (next: { headerRight?: () => ReactNode }) =>
-          Object.assign(headerOptions, next),
+        setOptions: (next: { headerRight?: () => ReactNode }) => Object.assign(headerOptions, next),
       }) as never,
   );
   vi.mocked(useLocalSearchParams).mockImplementation(() => params);

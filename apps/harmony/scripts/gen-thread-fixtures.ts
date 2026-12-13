@@ -13,14 +13,12 @@ import {
   reduceLiveMessageBlocks,
   rememberTerminalRun,
 } from "@rakazo/core";
+import type { EventSpec, FixtureSnapshot, ReduceScenario } from "./gen-thread-fixtures-builders";
 import {
   baseSnapshot,
   event,
   reduceScenario,
   snapshotOf,
-  type EventSpec,
-  type FixtureSnapshot,
-  type ReduceScenario,
   T0,
 } from "./gen-thread-fixtures-builders";
 import { message, run, runScenarios, T1, T2 } from "./gen-thread-fixtures-run";

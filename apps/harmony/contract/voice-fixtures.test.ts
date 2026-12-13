@@ -16,8 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceWorld } from "../scripts/gen-voice-fixtures";
 import {
   DEVICE_VOICE_KEY,
-  LEGACY_DEVICE_VOICE_KEY,
   generateVoiceFixture,
+  LEGACY_DEVICE_VOICE_KEY,
 } from "../scripts/gen-voice-fixtures";
 import type { FakeClock, ScriptedPlayer } from "../scripts/voice-scenario-list";
 import { engineFailure } from "../scripts/voice-scenarios";
