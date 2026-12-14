@@ -7,6 +7,34 @@ description: Prepare a Rakazo release - draft the CHANGELOG section from the pul
 
 Feature pull requests never touch `CHANGELOG.md`; the release writes it in one pass.
 
+## Fork release chain (botone)
+
+A fork release is a tag push, not a PR. Three version sequences stay separate; do not unify them:
+
+| Surface                | Version source                                                                                                                     | Current example          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Server image + desktop | `botone-release.json` `version`, and the tag must equal `v<version>`                                                               | `0.28.1` → tag `v0.28.1` |
+| Android                | `apps/mobile/app.json` expo `version` (displayed), `versionCode` derived from the desktop sequence (major·10⁶ + minor·10³ + patch) | `1.0.27`, code `28001`   |
+| iOS (TestFlight)       | `botone-release.json` `iosVersion` overrides the expo version at build time                                                        | `1.0.23`, build `28001`  |
+
+After a sync merge, the desktop bump and the upstream CHANGELOG sections already landed with it, so no release PR is needed — just retag and push (see below). Open a release PR only when the fork version moved without a sync carrying it.
+
+Pushing the tag starts three chains at once:
+
+- `publish-server-image` → ghcr image, then `Publish Docker Hub amd64`, whose completion auto-triggers `redeploy-komodo-stack` (self-host redeploy).
+- `BotONE release on tag` → validates (tag equals the desktop version, tag is an ancestor of main, `CLIENTS_PUBLISH_ENABLED=true`) then builds macOS universal, Windows x64, Android APK, and uploads the iOS IPA to TestFlight.
+- The upstream `release-desktop` workflow also fires but is unused on this fork.
+
+Upstream syncs fetch upstream's own tags into the local `v*` namespace (e.g. upstream's `v0.28.1` points at the upstream release commit). Retag locally before pushing, so the fork's tag points at the fork merge commit:
+
+```sh
+git tag -f v0.28.1 <main-sha> && git push origin v0.28.1
+```
+
+The fork's own tag history on origin is independent (…, v0.18.0, v0.21.0, …) and unaffected.
+
+Desktop cold builds log nothing for 30–60 minutes (the iOS step pipes through `tail`), and the job timeout is 90 minutes: a silent log is not a stuck job, do not cancel it.
+
 ## 1. Gather
 
 ```sh
