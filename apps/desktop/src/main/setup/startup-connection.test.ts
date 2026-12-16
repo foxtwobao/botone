@@ -10,7 +10,6 @@ vi.mock("electron", () => ({
   app: { getName: () => "BotONE", quit },
   dialog: { showMessageBox },
 }));
-vi.mock("../windows/app-window.js", () => ({ PROBE_TIMEOUT_MS: 8_000 }));
 vi.mock("../desktop-state.js", () => ({ desktop: { quitting: false, mainWindow: {} } }));
 
 describe("fixed-server startup", () => {

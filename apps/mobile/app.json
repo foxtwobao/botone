@@ -4,7 +4,7 @@
     "slug": "rakazo",
     "owner": "inbox-zero",
     "scheme": "rakazo",
-    "version": "1.0.27",
+    "version": "1.0.28",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -27,14 +27,14 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": false,
-          "microphonePermission": "BotONE uses the microphone for voice calls with your bots."
+          "microphonePermission": "BotONE uses the microphone for voice calls and to record meetings, including while the screen is locked."
         }
       ],
       [
         "expo-speech-recognition",
         {
           "speechRecognitionPermission": "BotONE turns your speech into messages during voice calls.",
-          "microphonePermission": "BotONE uses the microphone for voice calls with your bots."
+          "microphonePermission": "BotONE uses the microphone for voice calls and to record meetings, including while the screen is locked."
         }
       ],
       "expo-localization",
@@ -65,7 +65,7 @@
         {
           "photosPermission": "BotONE uses your photo library so you can attach images to a bot message.",
           "cameraPermission": "BotONE uses the camera so you can attach photos to a bot message.",
-          "microphonePermission": "BotONE uses the microphone for voice calls with your bots."
+          "microphonePermission": "BotONE uses the microphone for voice calls and to record meetings, including while the screen is locked."
         }
       ],
       "./plugins/with-share-extension",
@@ -183,7 +183,10 @@
               "appExtensions": [
                 {
                   "targetName": "RakazoWidgets",
-                  "bundleIdentifier": "com.rakazo.app.widgets"
+                  "bundleIdentifier": "com.rakazo.app.widgets",
+                  "entitlements": {
+                    "com.apple.security.application-groups": ["group.com.rakazo.app"]
+                  }
                 },
                 {
                   "targetName": "expo-sharing-extension",

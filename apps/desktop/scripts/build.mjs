@@ -57,6 +57,7 @@ const result = await build({
     "process.env.RAKAZO_PASSKEY_RP_ID": JSON.stringify(process.env.RAKAZO_PASSKEY_RP_ID ?? ""),
     // Build-time plain-HTTP tunnel host suffixes (see network-host.ts in @rakazo/contracts).
     "process.env.RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS": JSON.stringify(plainHttpHostsRaw),
+    "process.env.RAKAZO_DESKTOP_PUSH": JSON.stringify(process.env.RAKAZO_DESKTOP_PUSH ?? ""),
   },
 });
 

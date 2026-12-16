@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@rakazo/db";
+import { phoneCallToolAccess } from "../phone-calls/phone-call-tool-access.js";
 
 /** A deployment can deliver calls through its peripheral bridge or a user's voice connection. */
 export async function canReceiveBotCall(
@@ -16,4 +17,25 @@ export async function canReceiveBotCall(
       select: { id: true },
     }),
   );
+}
+
+/**
+ * The call tools a run is offered, with the deployment's peripheral bridge included: a call
+ * rings the bot's own person in their own app chat, and the bridge can receive one even when
+ * the person set up no voice connection of their own.
+ */
+export async function peripheralCallToolAccess(
+  deps: Parameters<typeof phoneCallToolAccess>[0],
+  run: Parameters<typeof phoneCallToolAccess>[1],
+  parts: Parameters<typeof phoneCallToolAccess>[2],
+): Promise<Awaited<ReturnType<typeof phoneCallToolAccess>>> {
+  const access = await phoneCallToolAccess(deps, run, parts);
+  const { bot, conversationThread } = parts.records;
+  const bridged =
+    access.phoneCallsEnabled ||
+    (Boolean(deps.phoneCallsEnabled) &&
+      run.userId === bot.userId &&
+      !conversationThread.externalConversationId &&
+      (await canReceiveBotCall(deps.prisma, run.userId)));
+  return { ...access, phoneCallsEnabled: bridged };
 }

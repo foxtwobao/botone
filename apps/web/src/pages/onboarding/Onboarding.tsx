@@ -33,6 +33,8 @@ export function OnboardingPage() {
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [afterSurvey, setAfterSurvey] = useState<"model" | "bot" | null>(null);
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const catalogRead = useRef<AbortController | null>(null);
   const model = useOnboardingModel({
     catalog,
     billingEnabled,
@@ -45,14 +47,10 @@ export function OnboardingPage() {
   useEffect(() => {
     const leaving = new AbortController();
     const { signal } = leaving;
-    void Promise.all([
-      rpc.me(undefined, { signal }),
-      rpc.models.list(undefined, { signal }).catch(() => []),
-    ])
-      .then(([me, models]) => {
+    void Promise.all([rpc.me(undefined, { signal }), loadCatalog()])
+      .then(([me]) => {
         if (signal.aborted) return;
         setBillingEnabled(me.billingEnabled);
-        setCatalog(models);
         const next = me.needsModel ? "model" : "bot";
         setAfterSurvey(next);
         if (!linkedStep) goTo(me.needsSignupSurvey ? "survey" : next);
@@ -65,6 +63,8 @@ export function OnboardingPage() {
       });
     return () => {
       leaving.abort();
+      catalogRead.current?.abort();
+      catalogRead.current = null;
       modelProbe.invalidate();
     };
   }, []);
@@ -74,6 +74,24 @@ export function OnboardingPage() {
     setSurveyDone(false);
     goTo(afterSurvey);
   }, [surveyDone, afterSurvey]);
+
+  // Without the catalog the model step has no providers to offer. One read at a time, so a
+  // second click cannot cancel or overrule the read already running.
+  async function loadCatalog() {
+    if (catalogRead.current) return;
+    const read = new AbortController();
+    catalogRead.current = read;
+    try {
+      const models = await rpc.models.list(undefined, { signal: read.signal });
+      if (read.signal.aborted) return;
+      setCatalog(models);
+      setCatalogFailed(false);
+    } catch {
+      if (!read.signal.aborted) setCatalogFailed(true);
+    } finally {
+      if (catalogRead.current === read) catalogRead.current = null;
+    }
+  }
 
   function goTo(next: "survey" | "model" | "bot") {
     if (next === "bot") setCreatingBot(true);
@@ -118,7 +136,11 @@ export function OnboardingPage() {
         {step === "survey" ? <SignupSurvey onDone={() => setSurveyDone(true)} /> : null}
         {step === "model" && accountModel.accountMode ? accountModel.content : null}
         {step === "model" && !accountModel.accountMode ? (
-          <ModelStep model={model} fieldId={fieldId} />
+          <ModelStep
+            model={model}
+            fieldId={fieldId}
+            onRetryCatalog={catalogFailed ? () => void loadCatalog() : undefined}
+          />
         ) : null}
         {step === "bot" ? (
           <FirstBotRetry error={error} onRetry={() => void createFirstBot()} />

@@ -1,6 +1,8 @@
 import { createPublicKey, verify } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import type { DownloadedUpdate } from "./auto-update.js";
+import path from "node:path";
+import type { DownloadedUpdate, DownloadVerifier } from "./auto-update.js";
 import { sha512File } from "./linux-update-signature.js";
 
 export async function verifyDownloadedWindowsUpdate(
@@ -19,4 +21,11 @@ export async function verifyDownloadedWindowsUpdate(
   ) {
     throw new Error("Windows update signature is invalid.");
   }
+}
+
+/** A verifier for a Windows release that ships the public key beside its resources, else none. */
+export function windowsUpdateVerifier(): DownloadVerifier | undefined {
+  const publicKeyPath = path.join(process.resourcesPath, "windows-update-public.pem");
+  if (process.platform !== "win32" || !existsSync(publicKeyPath)) return undefined;
+  return (update) => verifyDownloadedWindowsUpdate(update, publicKeyPath);
 }

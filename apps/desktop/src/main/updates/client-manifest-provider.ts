@@ -7,6 +7,7 @@ import {
 import type { AppUpdater, UpdateInfo } from "electron-updater";
 import { Provider } from "electron-updater";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
+import type { ElectronAutoUpdater } from "./auto-update.js";
 
 type DesktopPlatform = "macos" | "windows";
 
@@ -36,7 +37,7 @@ export function readDesktopUpdate(
 }
 
 /** Keep Electron's install flow and source the current platform entry from the shared manifest. */
-export async function configureClientManifestFeed(
+async function configureClientManifestFeed(
   updater: AppUpdater,
   appPath: string,
   platform: NodeJS.Platform,
@@ -74,4 +75,16 @@ export async function configureClientManifestFeed(
 
   updater.setFeedURL({ provider: "custom", updateProvider: ClientManifestProvider });
   updater.disableDifferentialDownload = true;
+}
+
+/** Loaded only when a packaged build checks for updates. */
+export async function loadBotoneUpdater(
+  appPath: string,
+  platform: NodeJS.Platform,
+  fetchManifest: (url: string, signal: AbortSignal) => Promise<Response>,
+): Promise<ElectronAutoUpdater> {
+  const module = await import("electron-updater");
+  const updater = (module.default ?? module).autoUpdater;
+  await configureClientManifestFeed(updater, appPath, platform, fetchManifest);
+  return updater as ElectronAutoUpdater;
 }

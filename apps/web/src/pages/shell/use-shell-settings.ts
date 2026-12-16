@@ -39,8 +39,17 @@ export function useShellSettings({
     if (settingsSpaceGone) setOverlay(null);
   }, [settingsSpaceGone]);
 
-  function openSettings(section: SettingsSection = "general", spaceId: string | null = null) {
-    setOverlay({ kind: "settings", section, spaceId });
+  function openSettings(
+    section: SettingsSection = "general",
+    spaceId: string | null = null,
+    provider: string | null = null,
+  ) {
+    setOverlay({
+      kind: "settings",
+      section,
+      spaceId,
+      ...(provider ? { provider } : {}),
+    });
   }
   useAccountAuthorizationPrompt(
     () => openSettings("models"),
