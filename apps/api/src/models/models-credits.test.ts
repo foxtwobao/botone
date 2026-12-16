@@ -77,6 +77,32 @@ it("persists an explicit approved credit route alongside the personal route", as
         (entry: { creditOfferingId?: string }) => entry.creditOfferingId === offering.id,
       ),
     ).toBe(false);
+    // The saved route re-sent unchanged is kept without re-validating against its
+    // unavailable connection.
+    expect((await call("models/setRole", { role: "main", primary: credit })).response.status).toBe(
+      200,
+    );
+    expect(roles()).toEqual([
+      expect.objectContaining({ ...credit, credentialId: null }),
+      expect.objectContaining({ ...personal, creditOfferingId: null }),
+    ]);
+    // The same runtime key on another funding source is a changed row, so it is refused.
+    expect(
+      (
+        await call("models/setRole", {
+          role: "main",
+          primary: {
+            ...credit,
+            creditOfferingId: undefined,
+            credentialId: `credits:${offering.id}`,
+          },
+        })
+      ).response.status,
+    ).toBe(400);
+    // Removing it works; choosing it again is refused while its connection is down.
+    expect(
+      (await call("models/setRole", { role: "main", primary: null, backups: [] })).response.status,
+    ).toBe(200);
     expect((await call("models/setRole", { role: "main", primary: credit })).response.status).toBe(
       400,
     );
