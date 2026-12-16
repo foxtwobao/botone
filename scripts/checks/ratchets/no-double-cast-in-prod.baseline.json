@@ -4,7 +4,6 @@
   "apps/api/src/cli/space-transfer/transfer-selection.ts": 2,
   "apps/api/src/threads/thread-dispatch.ts": 1,
   "apps/cli/src/main.ts": 2,
-  "apps/desktop/src/main/main.ts": 1,
   "apps/mobile/lib/query/query.ts": 1,
   "apps/mobile/lib/thread/use-leave-deleted-chat.ts": 1,
   "apps/mobile/lib/voice/dictation.ts": 1,

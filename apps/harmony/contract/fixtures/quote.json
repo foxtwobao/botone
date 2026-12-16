@@ -754,7 +754,10 @@
       "role": "bot",
       "blocks": [
         {
-          "kind": "chart"
+          "kind": "chart",
+          "name": "Adoption",
+          "spec": {},
+          "data": []
         }
       ],
       "expected": false

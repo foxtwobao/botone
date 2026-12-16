@@ -99,7 +99,7 @@ export async function seedMarketplace(
         version: listing.version,
         status: options.publish ? "published" : "draft",
         sortOrder: index * 10,
-        listing: listing as unknown as Prisma.InputJsonValue,
+        listing: listing as Prisma.InputJsonValue,
         publishedAt: options.publish ? new Date() : null,
       },
     });

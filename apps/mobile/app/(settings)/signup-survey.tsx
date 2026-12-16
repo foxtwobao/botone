@@ -11,10 +11,9 @@ import {
   signupSurveyAsksTeamSize,
   signupWalkthroughSteps,
 } from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -35,7 +34,6 @@ import {
   useStackedSettings,
 } from "../../components/settings/settings-group";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
-import { rpc } from "../../lib/api/api";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { hapticSelection } from "../../lib/native/haptics";
@@ -64,10 +62,7 @@ export default function SignupSurvey() {
 }
 
 function ClassicSignupSurvey() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
-  const router = useRouter();
   const call = useContext(CallKeyboardContext);
-  const finished = useRef(false);
   const sideInsets = useSideInsets();
   const insets = useSafeAreaInsets();
   const { t } = useLingui();
@@ -90,19 +85,6 @@ function ClassicSignupSurvey() {
     { key: "work", label: t`Work` },
     { key: "both", label: t`Both` },
   ];
-
-  function finish() {
-    if (finished.current) return;
-    finished.current = true;
-    const survey = signupSurveyAnswers({ reason, use, teamSize, source });
-    if (next === "models") {
-      // Answers are optional, so a slow or failed save never holds up the new account.
-      void bestEffort("save signup survey answers", rpc("onboarding/signupSurvey", survey));
-      router.replace("/models");
-    } else {
-      answers.run(survey);
-    }
-  }
 
   return (
     <KeyboardAvoidingView

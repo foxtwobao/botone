@@ -899,6 +899,12 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "accountParentId": {
+                      "type": "string"
+                    },
+                    "accountServerId": {
+                      "type": "string"
+                    },
                     "connectorId": {
                       "type": "string"
                     },
@@ -916,6 +922,9 @@
                       "type": "string"
                     },
                     "provider": {
+                      "type": "string"
+                    },
+                    "requestedByUserId": {
                       "type": "string"
                     },
                     "status": {
@@ -1163,6 +1172,10 @@
                     "kind": {
                       "const": "progress",
                       "type": "string"
+                    },
+                    "modelRetry": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "pendingToolNames": {
                       "items": {
@@ -1498,6 +1511,67 @@
                     }
                   },
                   "required": ["items", "kind"],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "app": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "context": {
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    "imageArtifactId": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "point_source",
+                      "type": "string"
+                    },
+                    "label": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "pageTitle": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "pageUrl": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    },
+                    "role": {
+                      "enum": [
+                        "message",
+                        "cell",
+                        "row",
+                        "paragraph",
+                        "event",
+                        "heading",
+                        "link",
+                        "control",
+                        "text",
+                        "image",
+                        "region"
+                      ],
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 4000,
+                      "type": "string"
+                    },
+                    "windowTitle": {
+                      "maxLength": 200,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["app", "role", "label", "kind"],
                   "type": "object"
                 },
                 {

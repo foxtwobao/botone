@@ -25,6 +25,7 @@
         "memory",
         "messagePins",
         "integrations",
+        "integrationInventory",
         "vault",
         "deviceWork",
         "organizations",

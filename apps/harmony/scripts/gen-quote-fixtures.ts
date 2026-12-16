@@ -249,7 +249,7 @@ export async function generateQuoteFixture() {
   ];
   const probe = "hello";
   const empty: MessageBlock[] = [{ kind: "text", text: "   " }];
-  const chart: MessageBlock[] = [{ kind: "chart" } as unknown as MessageBlock];
+  const chart: MessageBlock[] = [{ kind: "chart", name: "Adoption", spec: {}, data: [] }];
   const imageOnly: MessageBlock[] = [{ kind: "text", text: "![alt](https://e.test/i.png)" }];
   const oversized: MessageBlock[] = [
     { kind: "text", text: "a".repeat(MAX_QUOTABLE_SOURCE_LENGTH) },

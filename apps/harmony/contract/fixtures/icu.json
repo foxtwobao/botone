@@ -2755,6 +2755,16 @@
     },
     {
       "locale": "en",
+      "msgid": "{owner}'s {peer}",
+      "message": "{owner}'s {peer}",
+      "values": {
+        "owner": "value",
+        "peer": "value"
+      },
+      "expected": "value's value"
+    },
+    {
+      "locale": "en",
       "msgid": "{owner}'s {peer} wants to connect to {agent}",
       "message": "{owner}'s {peer} wants to connect to {agent}",
       "values": {
@@ -3727,6 +3737,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Change model for {name}",
+      "message": "Change model for {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Change model for Ada"
+    },
+    {
+      "locale": "en",
       "msgid": "Chart failed to render: {error}",
       "message": "Chart failed to render: {error}",
       "values": {
@@ -4138,6 +4157,42 @@
         "name": "Ada"
       },
       "expected": "Create Ada OAuth client"
+    },
+    {
+      "locale": "en",
+      "msgid": "Create a {0} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "Create a {0} OAuth client with this redirect URI, then enter its client ID.",
+      "values": {
+        "0": 3
+      },
+      "expected": "Create a 3 OAuth client with this redirect URI, then enter its client ID."
+    },
+    {
+      "locale": "en",
+      "msgid": "Create a {0} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "Create a {0} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "values": {
+        "0": 3
+      },
+      "expected": "Create a 3 OAuth web client with this redirect URI, then enter its client ID and secret."
+    },
+    {
+      "locale": "en",
+      "msgid": "Create a {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "Create a {name} OAuth client with this redirect URI, then enter its client ID.",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Create a Ada OAuth client with this redirect URI, then enter its client ID."
+    },
+    {
+      "locale": "en",
+      "msgid": "Create a {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "Create a {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Create a Ada OAuth web client with this redirect URI, then enter its client ID and secret."
     },
     {
       "locale": "en",
@@ -6635,6 +6690,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Thinking: {0}",
+      "message": "Thinking: {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Thinking: 3"
+    },
+    {
+      "locale": "en",
       "msgid": "Thinking: {level}",
       "message": "Thinking: {level}",
       "values": {
@@ -6974,6 +7038,15 @@
         "names": "value"
       },
       "expected": "Without value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Working in {0}",
+      "message": "Working in {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Working in 3"
     },
     {
       "locale": "en",
@@ -10052,6 +10125,16 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{owner}'s {peer}",
+      "message": "{owner} 的 {peer}",
+      "values": {
+        "owner": "value",
+        "peer": "value"
+      },
+      "expected": "value 的 value"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{owner}'s {peer} wants to connect to {agent}",
       "message": "{owner} 的 {peer} 想要连接到 {agent}",
       "values": {
@@ -11024,6 +11107,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Change model for {name}",
+      "message": "更换 {name} 的模型",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "更换 Ada 的模型"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Chart failed to render: {error}",
       "message": "图表渲染失败：{error}",
       "values": {
@@ -11435,6 +11527,42 @@
         "name": "Ada"
       },
       "expected": "创建 Ada OAuth 客户端"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create a {0} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "使用此重定向 URI 创建一个 {0} OAuth 客户端，然后输入其客户端 ID。",
+      "values": {
+        "0": 3
+      },
+      "expected": "使用此重定向 URI 创建一个 3 OAuth 客户端，然后输入其客户端 ID。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create a {0} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "使用此重定向 URI 创建一个 {0} OAuth Web 客户端，然后输入其客户端 ID 和密钥。",
+      "values": {
+        "0": 3
+      },
+      "expected": "使用此重定向 URI 创建一个 3 OAuth Web 客户端，然后输入其客户端 ID 和密钥。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create a {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "使用此重定向 URI 创建一个 {name} OAuth 客户端，然后输入其客户端 ID。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重定向 URI 创建一个 Ada OAuth 客户端，然后输入其客户端 ID。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create a {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "使用此重定向 URI 创建一个 {name} OAuth Web 客户端，然后输入其客户端 ID 和密钥。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重定向 URI 创建一个 Ada OAuth Web 客户端，然后输入其客户端 ID 和密钥。"
     },
     {
       "locale": "zh-CN",
@@ -13932,6 +14060,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Thinking: {0}",
+      "message": "思考：{0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "思考：3"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Thinking: {level}",
       "message": "思考：{level}",
       "values": {
@@ -14271,6 +14408,15 @@
         "names": "value"
       },
       "expected": "不含 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Working in {0}",
+      "message": "正在使用 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "正在使用 3"
     },
     {
       "locale": "zh-CN",
@@ -17349,6 +17495,16 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{owner}'s {peer}",
+      "message": "{owner} 的 {peer}",
+      "values": {
+        "owner": "value",
+        "peer": "value"
+      },
+      "expected": "value 的 value"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{owner}'s {peer} wants to connect to {agent}",
       "message": "{owner} 的 {peer} 想要連線到 {agent}",
       "values": {
@@ -18321,6 +18477,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Change model for {name}",
+      "message": "更換 {name} 的模型",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "更換 Ada 的模型"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Chart failed to render: {error}",
       "message": "圖表渲染失敗：{error}",
       "values": {
@@ -18732,6 +18897,42 @@
         "name": "Ada"
       },
       "expected": "建立 Ada OAuth 客戶端"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create a {0} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "請使用此重新導向 URI 建立 {0} OAuth 客戶端，然後輸入其客戶端 ID。",
+      "values": {
+        "0": 3
+      },
+      "expected": "請使用此重新導向 URI 建立 3 OAuth 客戶端，然後輸入其客戶端 ID。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create a {0} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "請使用此重新導向 URI 建立 {0} OAuth 網頁客戶端，然後輸入其客戶端 ID 和金鑰。",
+      "values": {
+        "0": 3
+      },
+      "expected": "請使用此重新導向 URI 建立 3 OAuth 網頁客戶端，然後輸入其客戶端 ID 和金鑰。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create a {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "請使用此重新導向 URI 建立 {name} OAuth 客戶端，然後輸入其客戶端 ID。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "請使用此重新導向 URI 建立 Ada OAuth 客戶端，然後輸入其客戶端 ID。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create a {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "請使用此重新導向 URI 建立 {name} OAuth 網頁客戶端，然後輸入其客戶端 ID 和金鑰。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "請使用此重新導向 URI 建立 Ada OAuth 網頁客戶端，然後輸入其客戶端 ID 和金鑰。"
     },
     {
       "locale": "zh-TW",
@@ -21229,6 +21430,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Thinking: {0}",
+      "message": "思考：{0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "思考：3"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Thinking: {level}",
       "message": "思考：{level}",
       "values": {
@@ -21568,6 +21778,15 @@
         "names": "value"
       },
       "expected": "不含 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Working in {0}",
+      "message": "正在使用 {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "正在使用 3"
     },
     {
       "locale": "zh-TW",

@@ -19,7 +19,7 @@ import {
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
 } from "@rakazo/contracts";
-import { desktopDeviceOrigin, secureHttpOrigin } from "@rakazo/contracts/network-host";
+import { desktopDeviceOrigin } from "@rakazo/contracts/network-host";
 import {
   ClientError,
   isRetryableError,

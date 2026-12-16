@@ -10,7 +10,7 @@
         "additionalProperties": false,
         "properties": {
           "avatarSet": {
-            "enum": ["organic", "rakazo"],
+            "enum": ["organic", "graphic", "matte", "birds", "rakazo"],
             "type": "string"
           },
           "botId": {
