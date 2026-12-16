@@ -286,12 +286,12 @@ export const JA_MESSAGES: Record<string, string> = {
     "パスワードまたはキーのようなので選択できません。",
   "This window is private, so it can't be picked.": "このウインドウは非公開のため選択できません。",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "領域を選択するには、システム設定 > プライバシーとセキュリティ > 画面収録 で Rakazo を許可してください。",
+    "領域を選択するには、システム設定 > プライバシーとセキュリティ > 画面収録 で BotONE を許可してください。",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "選択するには、システム設定 > プライバシーとセキュリティ > アクセシビリティ で Rakazo を許可してください。",
+    "選択するには、システム設定 > プライバシーとセキュリティ > アクセシビリティ で BotONE を許可してください。",
   "Turn on accessibility support to pick.":
     "選択するには、アクセシビリティのサポートをオンにしてください。",
-  "Can’t reach Rakazo Cloud": "Rakazo Cloudに接続できません",
+  "Can’t reach Rakazo Cloud": "BotONE Cloudに接続できません",
   "Can’t reach {host}": "{host}に接続できません",
   "Reconnecting…": "再接続しています…",
   "Switch server": "サーバーを切り替え",

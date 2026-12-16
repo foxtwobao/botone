@@ -264,11 +264,11 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
     "这看起来像密码或密钥，因此无法选择。",
   "This window is private, so it can't be picked.": "此窗口是隐私窗口，因此无法选择。",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "要选择区域，请在“系统设置 > 隐私与安全性 > 录屏与系统录音”中允许 Rakazo。",
+    "要选择区域，请在“系统设置 > 隐私与安全性 > 录屏与系统录音”中允许 BotONE。",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "要进行选择，请在“系统设置 > 隐私与安全性 > 辅助功能”中允许 Rakazo。",
+    "要进行选择，请在“系统设置 > 隐私与安全性 > 辅助功能”中允许 BotONE。",
   "Turn on accessibility support to pick.": "请打开辅助功能支持以进行选择。",
-  "Can’t reach Rakazo Cloud": "无法连接到 Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "无法连接到 BotONE Cloud",
   "Can’t reach {host}": "无法连接到 {host}",
   "Reconnecting…": "正在重新连接…",
   "Switch server": "切换服务器",

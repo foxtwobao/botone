@@ -267,11 +267,11 @@ export const TH_MESSAGES: Record<string, string> = {
   "This looks like a password or key, so it can't be picked.": "ดูเหมือนเป็นรหัสผ่านหรือคีย์ จึงเลือกไม่ได้",
   "This window is private, so it can't be picked.": "หน้าต่างนี้เป็นแบบส่วนตัว จึงเลือกไม่ได้",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "หากต้องการเลือกพื้นที่ ให้อนุญาต Rakazo ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การบันทึกหน้าจอ",
+    "หากต้องการเลือกพื้นที่ ให้อนุญาต BotONE ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การบันทึกหน้าจอ",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "หากต้องการเลือก ให้อนุญาต Rakazo ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การช่วยการเข้าถึง",
+    "หากต้องการเลือก ให้อนุญาต BotONE ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การช่วยการเข้าถึง",
   "Turn on accessibility support to pick.": "เปิดการรองรับการช่วยการเข้าถึงเพื่อเลือก",
-  "Can’t reach Rakazo Cloud": "ไม่สามารถเชื่อมต่อกับ Rakazo Cloud ได้",
+  "Can’t reach Rakazo Cloud": "ไม่สามารถเชื่อมต่อกับ BotONE Cloud ได้",
   "Can’t reach {host}": "ไม่สามารถเชื่อมต่อกับ {host} ได้",
   "Reconnecting…": "กำลังเชื่อมต่อใหม่…",
   "Switch server": "เปลี่ยนเซิร์ฟเวอร์",

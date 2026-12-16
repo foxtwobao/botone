@@ -280,11 +280,11 @@ export const TR_MESSAGES: Record<string, string> = {
     "Bu bir parola veya anahtar gibi görünüyor, bu yüzden seçilemez.",
   "This window is private, so it can't be picked.": "Bu pencere özel, bu yüzden seçilemez.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Bir bölge seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Ekran Kaydı'nda Rakazo'ya izin verin.",
+    "Bir bölge seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Ekran Kaydı'nda BotONE'ya izin verin.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Rakazo'ya izin verin.",
+    "Seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te BotONE'ya izin verin.",
   "Turn on accessibility support to pick.": "Seçmek için erişilebilirlik desteğini açın.",
-  "Can’t reach Rakazo Cloud": "Rakazo Cloud adresine ulaşılamıyor",
+  "Can’t reach Rakazo Cloud": "BotONE Cloud adresine ulaşılamıyor",
   "Can’t reach {host}": "{host} adresine ulaşılamıyor",
   "Reconnecting…": "Yeniden bağlanılıyor…",
   "Switch server": "Sunucuyu değiştir",

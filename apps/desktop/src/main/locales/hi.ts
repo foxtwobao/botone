@@ -275,11 +275,11 @@ export const HI_MESSAGES: Record<string, string> = {
     "यह पासवर्ड या कुंजी जैसा दिखता है, इसलिए इसे चुना नहीं जा सकता।",
   "This window is private, so it can't be picked.": "यह विंडो निजी है, इसलिए इसे चुना नहीं जा सकता।",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "क्षेत्र चुनने के लिए, सिस्टम सेटिंग्ज़ > गोपनीयता और सुरक्षा > स्क्रीन रिकॉर्डिंग में Rakazo को अनुमति दें।",
+    "क्षेत्र चुनने के लिए, सिस्टम सेटिंग्ज़ > गोपनीयता और सुरक्षा > स्क्रीन रिकॉर्डिंग में BotONE को अनुमति दें।",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "चुनने के लिए, सिस्टम सेटिंग्ज़ > गोपनीयता और सुरक्षा > ऐक्सेसिबिलिटी में Rakazo को अनुमति दें।",
+    "चुनने के लिए, सिस्टम सेटिंग्ज़ > गोपनीयता और सुरक्षा > ऐक्सेसिबिलिटी में BotONE को अनुमति दें।",
   "Turn on accessibility support to pick.": "चुनने के लिए ऐक्सेसिबिलिटी सहायता चालू करें।",
-  "Can’t reach Rakazo Cloud": "Rakazo Cloud से कनेक्ट नहीं हो पा रहा",
+  "Can’t reach Rakazo Cloud": "BotONE Cloud से कनेक्ट नहीं हो पा रहा",
   "Can’t reach {host}": "{host} से कनेक्ट नहीं हो पा रहा",
   "Reconnecting…": "फिर से कनेक्ट हो रहा है…",
   "Switch server": "सर्वर बदलें",

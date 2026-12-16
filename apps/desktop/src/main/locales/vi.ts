@@ -277,11 +277,11 @@ export const VI_MESSAGES: Record<string, string> = {
   "This window is private, so it can't be picked.":
     "Cửa sổ này ở chế độ riêng tư nên không thể chọn.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Để chọn một vùng, hãy cho phép Rakazo trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Ghi màn hình.",
+    "Để chọn một vùng, hãy cho phép BotONE trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Ghi màn hình.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Để chọn, hãy cho phép Rakazo trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Trợ năng.",
+    "Để chọn, hãy cho phép BotONE trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Trợ năng.",
   "Turn on accessibility support to pick.": "Bật hỗ trợ trợ năng để chọn.",
-  "Can’t reach Rakazo Cloud": "Không thể kết nối tới Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "Không thể kết nối tới BotONE Cloud",
   "Can’t reach {host}": "Không thể kết nối tới {host}",
   "Reconnecting…": "Đang kết nối lại…",
   "Switch server": "Đổi máy chủ",

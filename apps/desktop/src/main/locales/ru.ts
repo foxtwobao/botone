@@ -285,12 +285,12 @@ export const RU_MESSAGES: Record<string, string> = {
     "Похоже на пароль или ключ, поэтому это нельзя выбрать.",
   "This window is private, so it can't be picked.": "Это окно личное, поэтому его нельзя выбрать.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Чтобы выбрать область, разрешите Rakazo в Системные настройки > Конфиденциальность и безопасность > Запись экрана.",
+    "Чтобы выбрать область, разрешите BotONE в Системные настройки > Конфиденциальность и безопасность > Запись экрана.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Чтобы выбирать, разрешите Rakazo в Системные настройки > Конфиденциальность и безопасность > Универсальный доступ.",
+    "Чтобы выбирать, разрешите BotONE в Системные настройки > Конфиденциальность и безопасность > Универсальный доступ.",
   "Turn on accessibility support to pick.":
     "Включите поддержку специальных возможностей, чтобы выбирать.",
-  "Can’t reach Rakazo Cloud": "Не удаётся подключиться к Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "Не удаётся подключиться к BotONE Cloud",
   "Can’t reach {host}": "Не удаётся подключиться к {host}",
   "Reconnecting…": "Повторное подключение…",
   "Switch server": "Сменить сервер",

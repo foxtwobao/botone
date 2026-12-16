@@ -298,11 +298,11 @@ export const PL_MESSAGES: Record<string, string> = {
   "This window is private, so it can't be picked.":
     "To okno jest prywatne, więc nie można go wybrać.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Aby wybrać obszar, zezwól Rakazo w Ustawienia systemowe > Prywatność i ochrona > Nagrywanie ekranu.",
+    "Aby wybrać obszar, zezwól BotONE w Ustawienia systemowe > Prywatność i ochrona > Nagrywanie ekranu.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Aby wybierać, zezwól Rakazo w Ustawienia systemowe > Prywatność i ochrona > Dostępność.",
+    "Aby wybierać, zezwól BotONE w Ustawienia systemowe > Prywatność i ochrona > Dostępność.",
   "Turn on accessibility support to pick.": "Włącz obsługę dostępności, aby wybierać.",
-  "Can’t reach Rakazo Cloud": "Nie można połączyć z Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "Nie można połączyć z BotONE Cloud",
   "Can’t reach {host}": "Nie można połączyć z {host}",
   "Reconnecting…": "Ponowne łączenie…",
   "Switch server": "Zmień serwer",

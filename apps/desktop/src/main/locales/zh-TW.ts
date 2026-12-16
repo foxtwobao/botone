@@ -267,11 +267,11 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
     "這看起來像密碼或金鑰，因此無法選取。",
   "This window is private, so it can't be picked.": "此視窗是私密視窗，因此無法選取。",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "若要選取區域，請在「系統設定 > 隱私權與安全性 > 螢幕與系統錄音」中允許 Rakazo。",
+    "若要選取區域，請在「系統設定 > 隱私權與安全性 > 螢幕與系統錄音」中允許 BotONE。",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "若要選取，請在「系統設定 > 隱私權與安全性 > 輔助使用」中允許 Rakazo。",
+    "若要選取，請在「系統設定 > 隱私權與安全性 > 輔助使用」中允許 BotONE。",
   "Turn on accessibility support to pick.": "請開啟輔助使用支援以進行選取。",
-  "Can’t reach Rakazo Cloud": "無法連線至 Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "無法連線至 BotONE Cloud",
   "Can’t reach {host}": "無法連線至 {host}",
   "Reconnecting…": "正在重新連線…",
   "Switch server": "切換伺服器",

@@ -279,11 +279,11 @@ export const KO_MESSAGES: Record<string, string> = {
     "암호나 키로 보이므로 선택할 수 없습니다.",
   "This window is private, so it can't be picked.": "이 윈도우는 비공개이므로 선택할 수 없습니다.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "영역을 선택하려면 시스템 설정 > 개인정보 보호 및 보안 > 화면 기록에서 Rakazo를 허용하세요.",
+    "영역을 선택하려면 시스템 설정 > 개인정보 보호 및 보안 > 화면 기록에서 BotONE를 허용하세요.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "선택하려면 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 Rakazo를 허용하세요.",
+    "선택하려면 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 BotONE를 허용하세요.",
   "Turn on accessibility support to pick.": "선택하려면 접근성 지원을 켜세요.",
-  "Can’t reach Rakazo Cloud": "Rakazo Cloud에 연결할 수 없습니다",
+  "Can’t reach Rakazo Cloud": "BotONE Cloud에 연결할 수 없습니다",
   "Can’t reach {host}": "{host}에 연결할 수 없습니다",
   "Reconnecting…": "다시 연결하는 중…",
   "Switch server": "서버 변경",

@@ -287,12 +287,12 @@ export const NL_MESSAGES: Record<string, string> = {
   "This window is private, so it can't be picked.":
     "Dit venster is privé en kan daarom niet worden gekozen.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Sta Rakazo toe in Systeeminstellingen > Privacy en beveiliging > Schermopname om een gebied te kiezen.",
+    "Sta BotONE toe in Systeeminstellingen > Privacy en beveiliging > Schermopname om een gebied te kiezen.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Sta Rakazo toe in Systeeminstellingen > Privacy en beveiliging > Toegankelijkheid om te kiezen.",
+    "Sta BotONE toe in Systeeminstellingen > Privacy en beveiliging > Toegankelijkheid om te kiezen.",
   "Turn on accessibility support to pick.":
     "Zet ondersteuning voor toegankelijkheid aan om te kiezen.",
-  "Can’t reach Rakazo Cloud": "Kan Rakazo Cloud niet bereiken",
+  "Can’t reach Rakazo Cloud": "Kan BotONE Cloud niet bereiken",
   "Can’t reach {host}": "Kan {host} niet bereiken",
   "Reconnecting…": "Opnieuw verbinden…",
   "Switch server": "Server wisselen",

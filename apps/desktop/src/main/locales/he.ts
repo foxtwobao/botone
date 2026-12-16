@@ -276,11 +276,11 @@ export const HE_MESSAGES: Record<string, string> = {
     "זה נראה כמו סיסמה או מפתח, לכן לא ניתן לבחור בו.",
   "This window is private, so it can't be picked.": "החלון הזה פרטי, לכן לא ניתן לבחור בו.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "כדי לבחור אזור, יש לאשר את Rakazo בהגדרות מערכת > פרטיות ואבטחה > הקלטת מסך.",
+    "כדי לבחור אזור, יש לאשר את BotONE בהגדרות מערכת > פרטיות ואבטחה > הקלטת מסך.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "כדי לבחור, יש לאשר את Rakazo בהגדרות מערכת > פרטיות ואבטחה > נגישות.",
+    "כדי לבחור, יש לאשר את BotONE בהגדרות מערכת > פרטיות ואבטחה > נגישות.",
   "Turn on accessibility support to pick.": "יש להפעיל תמיכה בנגישות כדי לבחור.",
-  "Can’t reach Rakazo Cloud": "לא ניתן להתחבר אל Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "לא ניתן להתחבר אל BotONE Cloud",
   "Can’t reach {host}": "לא ניתן להתחבר אל {host}",
   "Reconnecting…": "מתחבר מחדש…",
   "Switch server": "החלפת שרת",

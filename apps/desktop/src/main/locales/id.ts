@@ -295,11 +295,11 @@ export const ID_MESSAGES: Record<string, string> = {
   "This window is private, so it can't be picked.":
     "Jendela ini pribadi, jadi tidak dapat dipilih.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Untuk memilih area, izinkan Rakazo di Pengaturan Sistem > Privasi & Keamanan > Perekaman Layar.",
+    "Untuk memilih area, izinkan BotONE di Pengaturan Sistem > Privasi & Keamanan > Perekaman Layar.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Untuk memilih, izinkan Rakazo di Pengaturan Sistem > Privasi & Keamanan > Aksesibilitas.",
+    "Untuk memilih, izinkan BotONE di Pengaturan Sistem > Privasi & Keamanan > Aksesibilitas.",
   "Turn on accessibility support to pick.": "Aktifkan dukungan aksesibilitas untuk memilih.",
-  "Can’t reach Rakazo Cloud": "Tidak dapat menjangkau Rakazo Cloud",
+  "Can’t reach Rakazo Cloud": "Tidak dapat menjangkau BotONE Cloud",
   "Can’t reach {host}": "Tidak dapat menjangkau {host}",
   "Reconnecting…": "Menyambungkan kembali…",
   "Switch server": "Ganti server",
