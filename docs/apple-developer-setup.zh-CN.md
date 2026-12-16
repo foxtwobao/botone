@@ -39,7 +39,7 @@
 | 分享扩展 | `com.example.botone.expo-sharing-extension` |
 | 通知扩展 | `com.example.botone.notifications` |
 
-创建分享用 App Group，例如 `group.com.example.botone`，将它关联到主应用和分享扩展。再与技术负责人核对推送通知、Associated Domains、Time Sensitive Notifications、Communication Notifications 等实际启用的能力。以最终工程的 entitlements 为准，不要为每个扩展盲目开启所有能力。
+创建 App Group，例如 `group.com.example.botone`，将它关联到主应用、实时活动 Widget 和分享扩展。再与技术负责人核对推送通知、Associated Domains、Time Sensitive Notifications、Communication Notifications 等实际启用的能力。以最终工程的 entitlements 为准，不要为每个扩展盲目开启所有能力。
 
 标识、能力、团队和描述文件必须匹配；修改能力后需要重新生成相应描述文件。[描述文件更新说明](https://developer.apple.com/help/account/provisioning-profiles/edit-download-or-delete-profiles/)
 

@@ -76,7 +76,7 @@ iOS 构建号在 tag 流程固定为 major × 1000000 + minor × 1000 + patch，
 - `APP_STORE_CONNECT_KEY_ID`：Key ID 原文
 - `APP_STORE_CONNECT_ISSUER_ID`：Issuer ID 原文
 
-四个描述文件均使用 App Store Connect 分发类型，分别对应主应用、`.widgets`、`.expo-sharing-extension`、`.notifications`。需要与同一个分发证书和 Team 匹配，并启用原生项目使用的能力。分享扩展的 App Group 为 `group.<BOTONE_MOBILE_APP_ID>`。构建校验描述文件有效期、应用 ID、Team 和证书；临时钥匙串和导入文件在结束时清理。
+四个描述文件均使用 App Store Connect 分发类型，分别对应主应用、`.widgets`、`.expo-sharing-extension`、`.notifications`。需要与同一个分发证书和 Team 匹配，并启用原生项目使用的能力。`.widgets` 与分享扩展的 App Group 均为 `group.<BOTONE_MOBILE_APP_ID>`，对应描述文件都需要启用该 App Group。构建校验描述文件有效期、应用 ID、Team 和证书；临时钥匙串和导入文件在结束时清理。
 
 先在 App Store Connect 创建对应 Bundle ID 的 App，并确认协议已接受、API 密钥具有该 App 的上传权限（如 App Manager）。上传使用 Xcode 自带的 `altool`，不需要 Expo 账户或 `ASC_APP_ID`；可以复用 macOS 的同名 API Secrets，但密钥必须具备上传权限。临时 `.p8` 文件只允许当前用户读写，并在上传结束或失败时清理。
 
