@@ -156,16 +156,29 @@ def download_asset(tag, asset, directory):
     name = asset["name"]
     url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{quote(name, safe='')}"
     file = directory / name
-    subprocess.run(
-        [
+    expected_size = asset["size"]
+    # The proxy to GitHub can be fast and then stall on one connection; resume the
+    # partial download on a fresh connection instead of failing after 180 seconds.
+    for attempt in range(30):
+        if file.exists() and file.stat().st_size == expected_size:
+            return file
+        args = [
             "curl", "--fail", "--silent", "--show-error", "--location",
             "--proto", "=https", "--proto-redir", "=https",
-            "--connect-timeout", "30", "--max-time", "180",
-            "--retry", "2", "--retry-max-time", "360", "--output", str(file), url,
-        ],
-        check=True,
-    )
-    return file
+            "--connect-timeout", "30", "--max-time", "300",
+            "--output", str(file), url,
+        ]
+        if file.exists() and 0 < file.stat().st_size < expected_size:
+            args[-2:-2] = ["--continue-at", "-"]
+        result = subprocess.run(args, check=False)
+        if result.returncode == 0:
+            if file.exists() and file.stat().st_size == expected_size:
+                return file
+            raise RuntimeError(f"Size mismatch for {name}.")
+        if result.returncode == 22:
+            raise RuntimeError(f"Download of {name} failed (HTTP error).")
+        time.sleep(5)
+    raise RuntimeError(f"Tried {attempt + 1} times. Download of {name} failed.")
 
 
 def mirror(tag, token, username):
