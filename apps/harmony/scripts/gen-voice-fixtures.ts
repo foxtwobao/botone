@@ -660,7 +660,7 @@ export async function generateVoiceFixture(
     await mobileModules();
 
   const inputs = utteranceInputs();
-  const intl = Intl as unknown as { Segmenter?: unknown };
+  const intl = Intl as { Segmenter?: typeof Intl.Segmenter };
   const segmenter = intl.Segmenter;
   let withSegmenter: string[][] = [];
   let utterances: string[][] = [];

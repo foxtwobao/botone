@@ -37,6 +37,7 @@ import {
   drainRuns,
   emailProviderConfigFromEnv,
   GraphileJobPublisher,
+  homeCacheSweeper,
   homeStorageSweeper,
   InMemoryJobQueue,
   loadConfiguredApps,
@@ -132,8 +133,10 @@ async function main() {
   const sandboxOptions = sandboxProviderOptionsFromEnv(process.env);
   const connectedApps = await loadConfiguredApps({ env: process.env });
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
-  const home = createAgentHomeStore(env.dataDir, prisma, process.env, env.workspaceSaveLimits);
-  void home.removeStaleStaging().catch((error) => logger.error("home staging cleanup", error));
+  const home = createAgentHomeStore(env.dataDir, prisma, process.env, {
+    saveLimits: env.workspaceSaveLimits,
+    pool: pool,
+  });
   const artifacts = createArtifactStore(env.dataDir, prisma);
   const shutdown = new AbortController();
   const inMemoryJobs = process.env.WAKEUP_DRIVER === "memory" ? new InMemoryJobQueue() : undefined;
@@ -225,12 +228,7 @@ async function main() {
     provider: meetingProvider,
     meetings,
     calendar: meetingCalendar,
-  } = await createMeetingServices({
-    prisma,
-    jobs,
-    events,
-    webOrigin: env.webOrigin,
-  });
+  } = await createMeetingServices({ prisma, jobs, events, env });
   const phoneCalls = await configuredPhoneCalls({ prisma, events, jobs, realtime, notifications });
   const { executor, jobHandlers, messagingDelivery, teamChat } = createRunRuntime(env, connectors, {
     analytics,
@@ -238,8 +236,7 @@ async function main() {
     pageRevisionRuntime: new PiAgentRuntime(),
     mediaGeneration,
     meetingWork: meetingProvider && meetings.work.bind(meetings),
-    meetingCalendarSync:
-      meetingCalendar && (({ connectionId }) => meetingCalendar.sync(connectionId)),
+    meetingCalendar,
     prisma,
     runtime,
     // Live per-account Codex catalog; never refreshes or writes credentials.
@@ -295,6 +292,7 @@ async function main() {
     {
       prisma,
       secretStore: secrets,
+      phoneCalls,
       jobs,
       events,
       notifications,
@@ -310,7 +308,8 @@ async function main() {
         : createRoutineRetryNoticeReconciler(pool, (runId) =>
             executor.notifyRoutineRetryAttemptsExhausted(runId),
           ),
-      reconcileHomeStorage: homeStorageSweeper(home),
+      reconcileHomeCache: homeCacheSweeper(home, { pool, sandbox, signal: shutdown.signal }),
+      reconcileHomeStorage: homeStorageSweeper(home, shutdown.signal),
       reconcileDeadJobs: inMemoryJobs ? undefined : createDeadJobPruner(pool),
     },
     { messagingDelivery, teamChat },

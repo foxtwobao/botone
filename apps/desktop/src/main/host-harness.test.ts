@@ -10,7 +10,7 @@ import {
   stopDesktopHarnessBeforeQuit,
 } from "./host-harness.js";
 import type { IpcCaller } from "./ipc/ipc.js";
-import { handleIpc } from "./ipc/ipc.js";
+import { handleIpc, sentFrom } from "./ipc/ipc.js";
 
 const harness = vi.hoisted(() => ({
   profiles: vi.fn(),
@@ -26,6 +26,10 @@ const harness = vi.hoisted(() => ({
 const appOn = vi.hoisted(() =>
   vi.fn<(name: string, listener: (event: unknown, contents: WebContents) => void) => void>(),
 );
+const desktopState = vi.hoisted(() => ({
+  currentSetup: null as { mode: "new" | "existing"; serverUrl: string } | null,
+  currentTargetUrl: null as string | null,
+}));
 vi.mock("@rakazo/adapters/host-harness", async (actual) => ({
   ...(await actual<typeof HarnessModule>()),
   DesktopHarness: vi.fn(
@@ -42,10 +46,14 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 vi.mock("./i18n.js", () => ({ t: (text: string) => text }));
-vi.mock("./ipc/ipc.js", () => ({ handleIpc: vi.fn() }));
+vi.mock("./desktop-state.js", () => ({ desktop: desktopState }));
+vi.mock("./ipc/ipc.js", () => ({ handleIpc: vi.fn(), sentFrom: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(sentFrom).mockReturnValue(false);
+  desktopState.currentSetup = null;
+  desktopState.currentTargetUrl = null;
   harness.hasRuns.mockReturnValue(false);
   harness.close.mockResolvedValue(undefined);
 });
@@ -101,6 +109,28 @@ describe("desktop harness boundary", () => {
       "configure",
     ] as const)
       expect(harness[method]).not.toHaveBeenCalled();
+  });
+
+  it("refuses a point-and-ask selection when the main window and remote origin are gone", async () => {
+    const f = fixture();
+    f.setOrigin(null);
+    vi.mocked(sentFrom).mockReturnValue(true);
+    desktopState.currentSetup = { mode: "existing", serverUrl: "https://product.example.test" };
+    desktopState.currentTargetUrl = "https://product.example.test/app";
+    await expect(f.invoke("selection", { spaceId: "space", botId: "bot" })).rejects.toThrow(
+      "Local agent unavailable",
+    );
+    expect(harness.selection).not.toHaveBeenCalled();
+  });
+
+  it("keeps a point-and-ask selection as null on the local stack", async () => {
+    const f = fixture();
+    f.setOrigin(null);
+    vi.mocked(sentFrom).mockReturnValue(true);
+    desktopState.currentSetup = { mode: "new", serverUrl: "http://127.0.0.1:3000" };
+    desktopState.currentTargetUrl = "http://127.0.0.1:3000/app";
+    expect(await f.invoke("selection", { spaceId: "space", botId: "bot" })).toBeNull();
+    expect(harness.selection).not.toHaveBeenCalled();
   });
 
   it("validates trusted IPC and rejects injected launch parameters", async () => {

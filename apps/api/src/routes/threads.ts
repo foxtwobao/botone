@@ -14,7 +14,6 @@ import {
   CALL_CLIENT_NONCE_PREFIX,
   ClientError,
   callClientNonce,
-  expandSkillReferencesInPrompt,
   QUEUE_HOLDING_RUN_STATUSES,
   resolveAskChoice,
 } from "@rakazo/core";
@@ -45,6 +44,7 @@ import { botsCanRunWithoutDefaultModel } from "../execution-model.js";
 import { stopThreadExecutionRuns } from "../execution-stop.js";
 import {
   createRoutineTestRun,
+  manualRoutineInstructions,
   routineTestRunNonce,
   routineTestTarget,
 } from "../routines/routines.js";
@@ -53,6 +53,7 @@ import { assertShownThread } from "../threads/chat-moved.js";
 import { skipThreadImage } from "../threads/thread-images.js";
 import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import {
+  canReadThreadBlocks,
   createThreadRunClassifier,
   loadMessagePage,
   loadWaitingAskMessages,
@@ -122,7 +123,11 @@ export function threadsRoutes(ctx: RouterContext) {
   ) => {
     const trimmedText = "text" in input ? input.text?.trim().toLowerCase() : undefined;
     const waitingIntroRun =
-      deps.analytics && "botId" in input && input.botId && trimmedText !== "stop"
+      deps.analytics &&
+      !input.meetingTranscript &&
+      "botId" in input &&
+      input.botId &&
+      trimmedText !== "stop"
         ? await bestEffort(
             "check first-bot intro run before send",
             deps.prisma.run.findFirst({
@@ -263,7 +268,7 @@ export function threadsRoutes(ctx: RouterContext) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input, {
           includeArchived: true,
         });
-        return exportChat(deps.prisma, context.actor.spaceId, target);
+        return exportChat(deps.prisma, context.actor.spaceId, target, context.signal);
       }),
       subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
@@ -284,6 +289,7 @@ export function threadsRoutes(ctx: RouterContext) {
           { ...context, stillAuthorized },
           (signal) => deps.events.follow(target.threadId, input.cursor, signal),
           async (event) => {
+            if (!canReadThreadBlocks(event.payload.blocks, context.actor.userId)) return false;
             switch (await classifyRun(event.runId)) {
               case "peer":
                 return shouldForwardPeerThreadEvent(event);
@@ -342,14 +348,16 @@ export function threadsRoutes(ctx: RouterContext) {
           ),
         );
         const skillRecords = await agentSkills.listWithContent(actor);
-        const routines = targets.map((target) => ({
-          target,
-          prompt: expandSkillReferencesInPrompt(target.routine.prompt, skillRecords),
-          nonce: routineTestRunNonce(
-            actor,
-            `routine-mention:${input.clientNonce}:${target.routine.id}`,
-          ),
-        }));
+        const routines = await Promise.all(
+          targets.map(async (target) => ({
+            target,
+            instructions: await manualRoutineInstructions(deps.prisma, actor, target, skillRecords),
+            nonce: routineTestRunNonce(
+              actor,
+              `routine-mention:${input.clientNonce}:${target.routine.id}`,
+            ),
+          })),
+        );
         const nonces = routines.map((routine) => routine.nonce);
         const savedRuns = (db: Pick<Prisma.TransactionClient, "run">) =>
           db.run.findMany({
@@ -364,7 +372,13 @@ export function threadsRoutes(ctx: RouterContext) {
           const runs = [];
           for (const routine of routines) {
             runs.push(
-              await createRoutineTestRun(tx, actor, routine.target, routine.prompt, routine.nonce),
+              await createRoutineTestRun(
+                tx,
+                actor,
+                routine.target,
+                routine.instructions,
+                routine.nonce,
+              ),
             );
           }
           return runs;

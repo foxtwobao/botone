@@ -2,6 +2,11 @@ import { t } from "@lingui/core/macro";
 import type { ThreadMessage } from "@rakazo/contracts";
 import { desktopBridge } from "./platform/desktop";
 
+/** Whether a send has to ask the device which agent runs it; only the desktop app can answer. */
+export function hostSelectionNeeded(input: { botId?: string; groupId?: string }): boolean {
+  return Boolean(desktopBridge()?.harness && input.botId && !input.groupId);
+}
+
 /** Resolve the device's choice on each send; a failed local send never falls through to a server run. */
 export async function selectedHostSend(input: {
   botId?: string;

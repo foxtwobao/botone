@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
 }));
+vi.mock("./api/api", () => ({ rpc: () => ({}) }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => state.me }));
 vi.mock("./model-account-client", () => ({ modelAccountConfigQuery: () => ({}) }));
 vi.mock("./query/query", () => ({ queryClient: {}, rpcQuery: () => ({}) }));

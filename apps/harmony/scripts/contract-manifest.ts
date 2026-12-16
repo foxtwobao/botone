@@ -563,7 +563,9 @@ const voiceConnectInputView = pickRefined(procedureInput(appContract.voice.conne
   "scope",
 ]);
 const voiceDisconnectInputView = procedureInput(appContract.voice.disconnect);
-const voiceSetVoiceInputView = procedureInput(appContract.voice.setVoice).pick({
+// voice/setVoice takes a connection's own voice, or the account's included one. The port sends
+// only the first, so its view is that member; `useIncluded` is not sent from HarmonyOS.
+const voiceSetVoiceInputView = procedureInput(appContract.voice.setVoice).options[0].pick({
   scope: true,
   voiceId: true,
   provider: true,

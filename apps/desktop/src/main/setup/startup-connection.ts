@@ -1,68 +1,8 @@
-import type { DesktopReachability } from "@rakazo/contracts";
-import { app, dialog, net } from "electron";
+import { app, dialog } from "electron";
 import { desktop } from "../desktop-state.js";
 import { t } from "../i18n.js";
-import { PROBE_TIMEOUT_MS } from "../windows/app-window.js";
-import {
-  isRakazoHealth,
-  normalizeServerUrl,
-  probeFailureMessage,
-  readProbeJson,
-} from "./setup-config.js";
-
-export async function probeServer(
-  rawUrl: string,
-  signal?: AbortSignal,
-  headers: Record<string, string> = {},
-): Promise<DesktopReachability> {
-  const url = normalizeServerUrl(rawUrl);
-  if (url === null) return { ok: false, error: t("Enter a valid http:// or https:// address.") };
-  const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS);
-
-  try {
-    const response = await net.fetch(`${url}/rpc/health`, {
-      method: "POST",
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ json: {} }),
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "manual",
-      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-    });
-    if (response.status >= 300 && response.status < 400) {
-      return {
-        ok: false,
-        status: response.status,
-        url,
-        error: t("That address redirects elsewhere. Enter the final Rakazo server address."),
-      };
-    }
-    if (!response.ok) {
-      return {
-        ok: false,
-        status: response.status,
-        url,
-        error: t("The server answered with HTTP {status}.", { status: response.status }),
-      };
-    }
-    const health = await readProbeJson(response);
-    if (!isRakazoHealth(health)) {
-      return {
-        ok: false,
-        status: response.status,
-        url,
-        error: t("That address did not respond like a Rakazo server."),
-      };
-    }
-    return {
-      ok: true,
-      status: response.status,
-      url,
-    };
-  } catch (error) {
-    return { ok: false, url, error: probeFailureMessage(error) };
-  }
-}
+import { probeServer } from "./probe-server.js";
+import type { StartupTarget } from "./setup-config.js";
 
 /** A release retries the same server without opening the instance chooser. */
 export function createFixedServerStartup(connect: (url: string) => Promise<string | null>) {
@@ -99,5 +39,46 @@ export function createFixedServerStartup(connect: (url: string) => Promise<strin
         inProgress = false;
       }
     },
+  };
+}
+
+/**
+ * A release that names one server opens that server on every launch and on every reopen of
+ * its window, asking Retry or Quit while it cannot be reached.
+ */
+export function fixedServerStartup(deps: {
+  open: (url: string) => Promise<void>;
+  applyPendingLinks: () => void;
+}) {
+  let url: string | null = null;
+  const startup = createFixedServerStartup(async (target) => {
+    desktop.setupError = null;
+    const reachability = await probeServer(target, undefined, desktop.currentSetup?.headers);
+    if (!reachability.ok) return reachability.error ?? t("Could not reach that address.");
+    await deps.open(target);
+    return desktop.setupError;
+  });
+  return {
+    busy: startup.busy,
+    /** The packaged server is not one of the saved servers, so an earlier setup does not apply to it. */
+    async resolve(target: StartupTarget) {
+      if (target.kind === "app" && target.source === "fixed") {
+        url = target.url;
+        if (
+          desktop.currentSetup?.mode !== "existing" ||
+          desktop.currentSetup.serverUrl !== target.url
+        )
+          desktop.currentSetup = null;
+      }
+      return target;
+    },
+    /** Reopens the packaged server; false when the window shows another server. */
+    reopen(): boolean {
+      if (url === null || (desktop.currentTargetUrl ?? url) !== url) return false;
+      void startup.open(url).then(deps.applyPendingLinks);
+      return true;
+    },
+    start: (target: StartupTarget) =>
+      target.kind === "app" && target.source === "fixed" ? startup.open(target.url) : null,
   };
 }

@@ -1,6 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { ChatMarkdown, MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
+import { MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
 import type { LoginFieldInput, MessageBlock } from "@rakazo/contracts";
 import { isAttachmentAudioMimeType } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
@@ -60,7 +60,6 @@ import { ImageAttachmentDeck } from "../media/image-attachment-deck";
 import { InlineImageAttachment } from "../media/inline-image-attachment";
 import { MessageMentions } from "../messages/bot-mention";
 import { MessageCaption } from "../messages/message-caption";
-import { NativeSymbol } from "../native/native-symbol";
 import { AgentEventLabel } from "./agent-event-label";
 import { AskBlock } from "./ask-block";
 import { McpAppCard } from "./mcp-app-card";
@@ -611,9 +610,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   }
   const attachments = attachmentGroups(message.blocks);
   if (attachments.length > 0) {
-    const caption = message.blocks
-      .flatMap((block) => (block.kind === "text" && block.text ? [block.text] : []))
-      .join("\n");
+    const caption = blockText({
+      ...message,
+      blocks: message.blocks.filter(
+        (block) => block.kind === "text" || block.kind === "point_source",
+      ),
+    });
     const speaker =
       message.role === "bot"
         ? (botDisplayName(members, bots, message.botId) ?? botName)

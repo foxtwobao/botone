@@ -110,7 +110,6 @@ export async function createRunContext(
     task,
     thread,
     conversationThread,
-    savedSkills,
   } = parts.records;
   const { connectedPlugins, context, memoryScope, runAbortController, semanticMemory } =
     parts.connected;
@@ -216,7 +215,12 @@ export async function createRunContext(
     bot,
     thread,
     privateMemberUserId,
-    task,
+    // Ordinary call review sees the same permitted expansion as the model.
+    // Trust loaders continue to use the owner's original words.
+    task:
+      parts.turnContext.routinePrompt === undefined
+        ? task
+        : { ...task, prompt: parts.turnContext.routinePrompt },
     context,
     abortController: runAbortController,
     runtimeAbortController: new AbortController(),
@@ -338,7 +342,7 @@ export async function buildTurnPrompt(
   } = parts.capabilities;
   const { approvedEffects, tools } = parts.tools;
   const { ctx } = parts;
-  // A routine with its owner's computer runs the exact text they approved, skills already expanded,
+  // A routine with its owner's computer runs the exact text they approved
   // and reads no app or skill names, which others can change after the owner approved it.
   const pluginLine = ownerComputerRoutine
     ? undefined
@@ -358,20 +362,29 @@ export async function buildTurnPrompt(
   );
   const agentSkillsLine = formatSkillsCatalogInstruction(runAgentSkills);
   const missingImagesInstruction = missingTurnImagesInstruction(turnBlocks, currentTurnImages);
-  const taskPrompt = expandSkillReferencesInPrompt(
-    mapLegacyBuiltinSkillMentions(
-      [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
-      runAgentSkills,
-    ),
-    runAgentSkills,
-  );
-  const invokedSkill = runSavedSkills.find(
-    (skill) =>
-      // Taught skills are the space's. Only a person's own message may pull in one someone
-      // else taught; any other run, a routine included, follows only those its own person taught.
-      ((ownerStartedRun && run.trigger !== "routine") || skill.userId === run.userId) &&
-      promptInvokesSkill(taskPrompt, skill.name || skill.goal),
-  );
+  const { routinePrompt } = parts.turnContext;
+  const input = [routinePrompt ?? task.prompt, attachedFilesPrompt, missingImagesInstruction]
+    .filter(Boolean)
+    .join("\n\n");
+  const taskPrompt =
+    routinePrompt === undefined
+      ? expandSkillReferencesInPrompt(
+          mapLegacyBuiltinSkillMentions(input, runAgentSkills),
+          runAgentSkills,
+        )
+      : input;
+  const invokedSkill =
+    !task.routinePromptSnapshot &&
+    runSavedSkills.find(
+      (skill) =>
+        // Taught skills are the space's. Only a person's own message may pull in one someone
+        // else taught; any other run, a routine included, follows only those its own person taught.
+        ((ownerStartedRun && run.trigger !== "routine") || skill.userId === run.userId) &&
+        promptInvokesSkill(
+          parts.records.routineInstructions ?? taskPrompt,
+          skill.name || skill.goal,
+        ),
+    );
   const basePrompt = invokedSkill
     ? `${formatSkillRunPrompt(
         invokedSkill.name || invokedSkill.goal.slice(0, 80),

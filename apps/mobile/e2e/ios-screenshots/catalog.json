@@ -173,7 +173,8 @@
       "index",
       "organization/index",
       "organization/members",
-      "organization/models"
+      "organization/models",
+      "organization/integrations"
     ]
   }
 ]

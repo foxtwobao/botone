@@ -198,7 +198,7 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
               slug: listing.id,
               version: 1,
               status: "draft",
-              listing: listing as unknown as Prisma.InputJsonValue,
+              listing: listing as Prisma.InputJsonValue,
               createdBy: context.actor.userId,
               updatedBy: context.actor.userId,
             },
@@ -224,7 +224,7 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
             where: { slug: input.slug },
             data: {
               version,
-              listing: listing as unknown as Prisma.InputJsonValue,
+              listing: listing as Prisma.InputJsonValue,
               ...(input.featured !== undefined ? { featured: input.featured } : {}),
               ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
               updatedBy: context.actor.userId,

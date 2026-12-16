@@ -14,11 +14,8 @@ import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { SpeechSummarizer } from "../calls/speech-summary.js";
 import type { RouterDeps } from "../router.js";
 import { HEARTBEAT, withHeartbeats } from "../routes/shared.js";
-import {
-  resolveThreadTarget,
-  sendTargetBotIds,
-  sendThreadMessage,
-} from "../threads/thread-target.js";
+import { sendThreadMessage } from "../threads/thread-dispatch.js";
+import { resolveThreadTarget, sendTargetBotIds } from "../threads/thread-target.js";
 import { resolvePeripheralActor } from "./peripheral-auth.js";
 import type { PeripheralDecisionDeps } from "./peripheral-decisions.js";
 import { decisionInput, peripheralDecision, peripheralFleet } from "./peripheral-decisions.js";

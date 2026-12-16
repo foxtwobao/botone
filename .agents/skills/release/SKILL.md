@@ -11,11 +11,11 @@ Feature pull requests never touch `CHANGELOG.md`; the release writes it in one p
 
 A fork release is a tag push, not a PR. Three version sequences stay separate; do not unify them:
 
-| Surface                | Version source                                                                                                                     | Current example          |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Server image + desktop | `botone-release.json` `version`, and the tag must equal `v<version>`                                                               | `0.28.1` → tag `v0.28.1` |
-| Android                | `apps/mobile/app.json` expo `version` (displayed), `versionCode` derived from the desktop sequence (major·10⁶ + minor·10³ + patch) | `1.0.27`, code `28001`   |
-| iOS (TestFlight)       | `botone-release.json` `iosVersion` overrides the expo version at build time                                                        | `1.0.23`, build `28001`  |
+| Surface                | Version source                                                                                                                                                                                                         | Current example          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Server image + desktop | `botone-release.json` `version`, and the tag must equal `v<version>`                                                                                                                                                   | `0.31.0` → tag `v0.31.0` |
+| Android                | `apps/mobile/app.json` expo `version` (displayed), and `versionCode` derived from that expo version (major·10⁶ + minor·10³ + patch)                                                                                    | `1.0.28`, code `1000028` |
+| iOS (TestFlight)       | `botone-release.json` `iosVersion` overrides the expo version at build time; the build number is the desktop `version` encoded the same way (major·10⁶ + minor·10³ + patch), or the manual `build_number` / run number | `1.0.23`, build `31000`  |
 
 After a sync merge, the desktop bump and the upstream CHANGELOG sections already landed with it, so no release PR is needed — just retag and push (see below). Open a release PR only when the fork version moved without a sync carrying it.
 

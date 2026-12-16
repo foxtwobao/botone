@@ -195,4 +195,9 @@ export const EN_MESSAGES = {
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker is installed but not running. Start the Docker service to continue.",
   "Rakazo stopped unexpectedly.": "BotONE stopped unexpectedly.",
+  "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
+    "To pick a region, allow BotONE in System Settings > Privacy & Security > Screen Recording.",
+  "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
+    "To pick, allow BotONE in System Settings > Privacy & Security > Accessibility.",
+  "Can’t reach Rakazo Cloud": "Can’t reach BotONE Cloud",
 };

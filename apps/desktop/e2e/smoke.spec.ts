@@ -115,6 +115,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     "passkeys",
     "phoneAccess",
     "platform",
+    "pointAskSettings",
     "server",
     "settings",
     // The dictation bridge is macOS-only; Linux preload omits it.

@@ -4,10 +4,17 @@
     "configured": {
       "type": "boolean"
     },
+    "included": {
+      "enum": ["active", "available"],
+      "type": "string"
+    },
     "provider": {
       "type": ["string", "null"]
     },
     "ready": {
+      "type": "boolean"
+    },
+    "realtime": {
       "type": "boolean"
     },
     "transcribe": {
