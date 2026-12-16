@@ -673,6 +673,7 @@ export function useComposerActions({
               spaceId: bootstrapMe?.spaceId,
               textOnly: !(
                 attachments.length ||
+                pointPicks ||
                 plan.shouldRunRoutines ||
                 replyAtSend ||
                 replyToMessageId ||

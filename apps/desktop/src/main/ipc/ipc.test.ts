@@ -223,6 +223,34 @@ describe("sentFrom", () => {
     expect(sentFrom("backgroundOrPoint", panel.event)).toBe(false);
   });
 
+  it("lets the committed Point and Ask page use the local agent selection and send only", async () => {
+    const { app } = open();
+    const panel = fakeWindow(`${APP_URL}/app/bot`);
+    desktop.currentTargetUrl = APP_URL;
+    pointAskWindow.current = panel.win;
+    appWindowTargets.set(panel.win, APP_URL);
+    const selection = vi.fn(() => ({ profileId: "device" }));
+    const send = vi.fn(() => ({ runId: "run", taskId: "task", seq: 1 }));
+    const profiles = vi.fn(() => []);
+    handleIpc("desktop.harness.selection", selection);
+    handleIpc("desktop.harness.send", send);
+    handleIpc("desktop.harness.profiles", profiles);
+
+    expect(await mocks.invoke.get("desktop.harness.selection")?.(panel.event, {})).toEqual({
+      profileId: "device",
+    });
+    expect(await mocks.invoke.get("desktop.harness.send")?.(panel.event, { text: "hi" })).toEqual({
+      runId: "run",
+      taskId: "task",
+      seq: 1,
+    });
+    expect(selection).toHaveBeenCalledWith(panel.event, {});
+    expect(send).toHaveBeenCalledWith(panel.event, { text: "hi" });
+    expect(mocks.invoke.get("desktop.harness.profiles")?.(panel.event, {})).toEqual([]);
+    expect(profiles).not.toHaveBeenCalled();
+    expect(sentFrom("app", panel.event)).toBe(false);
+  });
+
   it("accepts a page app's shell only, never its frame or another window", () => {
     const shell = fakeWindow("rakazo-page-app://shell/page-app-shell.html");
     desktop.pageAppWindow = shell.win;

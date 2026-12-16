@@ -901,7 +901,7 @@ describe("in the Point and Ask window", () => {
     },
   ] as const;
 
-  async function mountPointAsk(shared = false) {
+  async function mountPointAsk(shared = false, extra: Record<string, unknown> = {}) {
     me = { userId: "user-1", spaceId: "space-1" } as Me;
     botsRef.current = [
       {
@@ -919,7 +919,7 @@ describe("in the Point and Ask window", () => {
       sent: vi.fn(async () => undefined),
       close: vi.fn(async () => undefined),
     };
-    (window as { rakazoDesktop?: unknown }).rakazoDesktop = { pointAsk: bridge };
+    (window as { rakazoDesktop?: unknown }).rakazoDesktop = { pointAsk: bridge, ...extra };
     act(() => root.unmount());
     root = createQueryRoot(document.createElement("div"));
     act(() => root.render(<Harness />));
@@ -973,6 +973,46 @@ describe("in the Point and Ask window", () => {
     expect(latest.pointAsk?.since).toBe(7);
     switchChat("bot-2");
     expect(latest.pointAsk?.since).toBeNull();
+  });
+
+  it("refuses a selected local agent before uploading picks", async () => {
+    const selection = vi.fn(async () => ({ profileId: "device" }));
+    const send = vi.fn();
+    await mountPointAsk(false, { harness: { selection, send } });
+    await flush();
+    vi.mocked(uploadArtifactFile).mockResolvedValue({ id: "artifact-crop" });
+
+    await act(async () => {
+      expect(await latest.sendMessage("Which is closer?", [], "nonce-1")).toBe(false);
+    });
+
+    expect(selection).toHaveBeenCalledWith({ botId: "bot-1", spaceId: "space-1" });
+    expect(uploadArtifactFile).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(rpc.threads.send).not.toHaveBeenCalled();
+    expect(latest.sendError).toBe(
+      "Local agents accept text messages. Send attachments, replies and routines with a server agent.",
+    );
+  });
+
+  it("sends picks to the server when no local agent is selected", async () => {
+    const selection = vi.fn(async () => null);
+    const send = vi.fn();
+    await mountPointAsk(false, { harness: { selection, send } });
+    await flush();
+    vi.mocked(uploadArtifactFile).mockResolvedValue({ id: "artifact-crop" });
+    rpc.threads.send.mockResolvedValue({ runId: "run-1", taskId: "task-1" });
+
+    await act(async () => {
+      expect(await latest.sendMessage("Which is closer?", [], "nonce-1")).toBe(true);
+    });
+
+    expect(selection).toHaveBeenCalledWith({ botId: "bot-1", spaceId: "space-1" });
+    expect(uploadArtifactFile).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+    expect(rpc.threads.send).toHaveBeenCalledWith(
+      expect.objectContaining({ botId: "bot-1", artifactIds: ["artifact-crop"] }),
+    );
   });
 
   it("blocks a shared chat before uploading anything", async () => {

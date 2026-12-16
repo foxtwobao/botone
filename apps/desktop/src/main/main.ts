@@ -860,7 +860,7 @@ app.whenReady().then(async () => {
   });
   /** The remote server the app window shows; null for the local stack, or once the window moved on. */
   const remoteDeviceOrigin = (event: IpcCaller) =>
-    sentFrom("app", event) ? remoteServerOrigin() : null;
+    sentFrom("appOrPoint", event) ? remoteServerOrigin() : null;
   startDesktopHarness(userDataDir, remoteServerOrigin, remoteDeviceOrigin);
   registerUserDeviceIpc();
   handleIpc(
