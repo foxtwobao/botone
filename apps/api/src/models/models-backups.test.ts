@@ -339,6 +339,85 @@ describe("model backup settings API", () => {
     expect(userModelRoleChoice.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("deletes next to a retired model but still validates new rows", async () => {
+    const { call, roles } = setup({
+      compatible: { enabledModelIds: ["local-a"], defaultModel: "local-a" },
+      existing: [
+        { userId: owner.userId, provider: "openai-compatible", modelId: "local-a", position: 0 },
+        { userId: owner.userId, provider: "openai-compatible", modelId: "local-b", position: 1 },
+      ],
+    });
+
+    // A delete re-sends the kept rows; the retired local-b is unchanged from its save, so
+    // removing the row next to it is no longer refused.
+    const kept = await call("models/setRole", {
+      role: "main",
+      backups: [{ provider: "openai-compatible", modelId: "local-b" }],
+    });
+    expect(kept.response.status).toBe(200);
+    expect(roles()).toEqual([
+      expect.objectContaining({ provider: "openai-compatible", modelId: "local-b", position: 1 }),
+    ]);
+
+    const saved = await call("models/setRole", {
+      role: "main",
+      primary: { provider: "openai-compatible", modelId: "local-a" },
+      backups: [],
+    });
+    expect(saved.response.status).toBe(200);
+    expect(roles()).toEqual([
+      expect.objectContaining({ provider: "openai-compatible", modelId: "local-a", position: 0 }),
+    ]);
+
+    // A row the enabled list does not name is still refused.
+    const refused = await call("models/setRole", {
+      role: "main",
+      backups: [{ provider: "openai-compatible", modelId: "local-z" }],
+    });
+    expect(refused.response.status).toBe(400);
+    await expect(refused.response.json()).resolves.toMatchObject({
+      json: { message: "Unknown model for that provider" },
+    });
+    expect(roles()).toEqual([
+      expect.objectContaining({ provider: "openai-compatible", modelId: "local-a", position: 0 }),
+    ]);
+  });
+
+  it("revalidates a saved CLI primary that a save demotes to a backup", async () => {
+    const { call, roles, userModelRoleChoice } = setup();
+    // Seed the account's saved primary directly: a personal CLI row at position 0.
+    await userModelRoleChoice.createMany({
+      data: [
+        {
+          userId: owner.userId,
+          role: "main",
+          position: 0,
+          provider: "antigravity-cli",
+          modelId: "gemini-3-pro",
+          thinkingLevel: null,
+        },
+      ],
+    });
+
+    const demoted = await call("models/setRole", {
+      role: "main",
+      backups: [{ provider: "antigravity-cli", modelId: "gemini-3-pro" }],
+    });
+    expect(demoted.response.status).toBe(400);
+    await expect(demoted.response.json()).resolves.toMatchObject({
+      json: {
+        message: "Local CLI connections can only be used as the main model, not as a backup model.",
+      },
+    });
+    expect(roles()).toEqual([
+      expect.objectContaining({
+        provider: "antigravity-cli",
+        modelId: "gemini-3-pro",
+        position: 0,
+      }),
+    ]);
+  });
+
   it("isolates writes between users", async () => {
     const actor: Actor = {
       ...owner,
@@ -1006,6 +1085,41 @@ describe("role-based model settings API", () => {
     expect(roles()[0]).toMatchObject({ position: 0, thinkingLevel: "high" });
     // The main model lives only in its role; the connection's own choice is untouched.
     expect(preferences.upsert).not.toHaveBeenCalled();
+  });
+  it("revalidates a repeated row whose thinking level changed to an unsupported one", async () => {
+    const { call, roles } = setup();
+    // A model that lists "high" but not "xhigh": the second save changes only the level.
+    const [entry] = listPiCatalog().filter(
+      (e) =>
+        e.provider === "openrouter" &&
+        !e.placeholder &&
+        e.thinkingLevels?.includes("high") &&
+        !e.thinkingLevels.includes("xhigh"),
+    );
+    const model = { provider: entry!.provider, modelId: entry!.id };
+    expect(
+      (await call("models/setRole", { role: "main", primary: { ...model, thinkingLevel: "high" } }))
+        .response.status,
+    ).toBe(200);
+
+    const unsupported = await call("models/setRole", {
+      role: "main",
+      primary: { ...model, thinkingLevel: "xhigh" },
+    });
+    expect(unsupported.response.status).toBe(400);
+    await expect(unsupported.response.json()).resolves.toMatchObject({
+      json: {
+        message: `Thinking level must be one of: ${entry!.thinkingLevels!.join(", ")}`,
+      },
+    });
+    expect(roles()).toEqual([
+      expect.objectContaining({
+        provider: model.provider,
+        modelId: model.modelId,
+        position: 0,
+        thinkingLevel: "high",
+      }),
+    ]);
   });
 
   it("serves a compatible main model from the connection that enables it", async () => {

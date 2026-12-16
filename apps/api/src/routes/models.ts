@@ -29,7 +29,7 @@ import {
   subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
 } from "@rakazo/adapters";
-import type { Actor, ModelCredential, ThinkingLevel } from "@rakazo/contracts";
+import type { Actor, ModelCredential, ModelRoleChoice, ThinkingLevel } from "@rakazo/contracts";
 import {
   backupChoiceKey,
   ConnectionSetupError,
@@ -224,9 +224,37 @@ export function modelsRoutes(ctx: RouterContext) {
           throw new ORPCError("FORBIDDEN");
         const { role, primary, backups, scope } = input;
         const reads: CatalogReads = new Map();
-        if (primary) await validateRoleChoices(context.actor, role, [primary], reads);
-        if (backups?.length) {
-          await validateRoleChoices(context.actor, role, backups, reads, { allowCli: false });
+        const current = await appliedModelRole(deps.prisma, context.actor, role, scope);
+        // A row kept unchanged was validated when it was saved; re-validating it against the
+        // connection's current model list would leave the member unable to delete that row or
+        // any row next to it after the provider renamed or retired the model.
+        // shortcut: the saved list is read before the locked write, so a concurrent save can
+        // carry a row past this check; upgrade when a save must be validated atomically.
+        const savedRows = [...(current.primary ? [current.primary] : []), ...current.backups];
+        // Funding is compared field by field: the runtime connection id folds a credit
+        // offering and a credential named after it onto the same key.
+        const same = (left: ModelRoleChoice, right: ModelRoleChoice) =>
+          backupChoiceKey(left) === backupChoiceKey(right) &&
+          left.credentialId === right.credentialId &&
+          left.creditOfferingId === right.creditOfferingId;
+        const unchanged = (choice: ModelRoleChoice) =>
+          savedRows.some(
+            (row) =>
+              same(row, choice) &&
+              (choice.thinkingLevel === undefined ? row.thinkingLevel : choice.thinkingLevel) ===
+                row.thinkingLevel,
+          );
+        if (primary && !unchanged(primary))
+          await validateRoleChoices(context.actor, role, [primary], reads);
+        // Position is part of every save: a personal CLI demoted from primary to backup must
+        // re-validate even though its key and level did not change.
+        const changedBackups = backups?.filter(
+          (choice) => !unchanged(choice) || connectablePersonalCli(choice.provider) !== undefined,
+        );
+        if (changedBackups?.length) {
+          await validateRoleChoices(context.actor, role, changedBackups, reads, {
+            allowCli: false,
+          });
         }
         const deployment = await deploymentDefault(context.actor, role, scope);
         const settings = await updateModelRole(
