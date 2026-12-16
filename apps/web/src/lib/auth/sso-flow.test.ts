@@ -379,6 +379,67 @@ it("reports a popup's recovery error without navigating away from the original p
   expect(fixture.location.assign).not.toHaveBeenCalled();
 });
 
+it("does not start a native desktop sign-in for an already aborted signal", async () => {
+  const desktop = browserDesktop();
+  const abort = new AbortController();
+  abort.abort();
+
+  await expect(
+    runSsoFlow(desktop.begin, ["/app"], { signal: abort.signal }),
+  ).resolves.toEqual({ data: null, error: null });
+  expect(desktop.sso.prepare).not.toHaveBeenCalled();
+  expect(desktop.begin).not.toHaveBeenCalled();
+  expect(desktop.location.assign).not.toHaveBeenCalled();
+});
+
+it("cancels a native desktop sign-in when its caller aborts", async () => {
+  const desktop = browserDesktop();
+  const abort = new AbortController();
+  const flow = runSsoFlow(desktop.begin, ["/app"], { signal: abort.signal });
+  await vi.waitFor(() => expect(desktop.sso.open).toHaveBeenCalledOnce());
+
+  abort.abort();
+
+  await expect(flow).resolves.toEqual({ data: null, error: null });
+  expect(desktop.sso.cancel).toHaveBeenCalledExactlyOnceWith(
+    new URL(desktop.callback()).searchParams.get("nonce"),
+  );
+  expect(desktop.location.assign).not.toHaveBeenCalled();
+  expect(desktop.listening()).toBe(false);
+  expect(desktop.reports.map((r) => r.name)).toEqual([
+    "desktop_sso_started",
+    "desktop_sso_cancelled",
+  ]);
+});
+
+it("lands the result of a native desktop sign-in without navigating when navigate is false", async () => {
+  const desktop = browserDesktop();
+  const flow = runSsoFlow(desktop.begin, ["/app"], { navigate: false });
+  await vi.waitFor(() => expect(desktop.sso.open).toHaveBeenCalledOnce());
+
+  desktop.complete({ nonce: "attempt", url: "https://rakazo.example.test/app" });
+
+  await expect(flow).resolves.toBe(result);
+  expect(desktop.location.assign).not.toHaveBeenCalled();
+  expect(desktop.sso.cancel).toHaveBeenCalledExactlyOnceWith("attempt");
+});
+
+it("returns a native desktop callback error without navigating when navigate is false", async () => {
+  const desktop = browserDesktop();
+  const flow = runSsoFlow(desktop.begin, ["/app"], { navigate: false });
+  await vi.waitFor(() => expect(desktop.sso.open).toHaveBeenCalledOnce());
+
+  desktop.complete({
+    nonce: "attempt",
+    url: "https://rakazo.example.test/app?error=access_denied",
+    signedIn: false,
+  });
+
+  await expect(flow).resolves.toEqual({ data: null, error: { code: "access_denied" } });
+  expect(desktop.location.assign).not.toHaveBeenCalled();
+  expect(desktop.reports.at(-1)?.name).toBe("desktop_sso_return_failed");
+});
+
 it.each([
   ["/app", "/app", "desktop_sso_completed"],
   ["/onboarding", "/onboarding", "desktop_sso_completed"],
