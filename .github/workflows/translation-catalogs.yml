@@ -153,7 +153,7 @@ jobs:
             echo "Catalog PR publishing was skipped because GH_DEPENDENCY_UPDATES_PAT is not configured. Extracted changes remain in the translation-catalogs artifact when present." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          pr="$(gh pr list --state open --head "$BRANCH" --json number,isCrossRepository \
+          pr="$(gh pr list --state open --head "$BRANCH" --repo foxtwobao/botone --json number,isCrossRepository \
             --jq '.[] | select(.isCrossRepository == false) | .number')"
           remote="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
           if [ -n "$pr" ]; then
@@ -161,7 +161,7 @@ jobs:
             # Someone pushed translations to the open PR: keep them until it merges. Every commit
             # on the PR counts, not only the latest, and the PR's commit list is complete even
             # though this checkout is shallow.
-            others="$(gh pr view "$pr" --json commits \
+            others="$(gh pr view "$pr" --repo foxtwobao/botone --json commits \
               --jq '[.commits[].authors[].name | select(. != "github-actions[bot]")] | unique | join(", ")')"
             if [ -n "$others" ]; then
               echo "::notice::#$pr has commits from $others; leaving it as it is until it merges."
@@ -175,8 +175,8 @@ jobs:
               gh auth setup-git
               checked="$(git rev-parse "origin/$BRANCH")"
               if git push --force-with-lease="refs/heads/$BRANCH:$checked" origin ":refs/heads/$BRANCH"; then
-                gh pr comment "$pr" --body "The catalogs on main are current."
-                gh pr close "$pr" 2>/dev/null || true
+                gh pr comment "$pr" --repo foxtwobao/botone --body "The catalogs on main are current."
+                gh pr close "$pr" --repo foxtwobao/botone 2>/dev/null || true
               else
                 echo "::notice::$BRANCH changed since it was checked; leaving #$pr open."
               fi
@@ -209,7 +209,7 @@ jobs:
           gh auth setup-git
           git push --force-with-lease="refs/heads/$BRANCH:$remote" origin "HEAD:refs/heads/$BRANCH"
           if [ -z "$pr" ]; then
-            pr="$(gh pr create --base main --head "$BRANCH" --title "Update translation catalogs" \
+            pr="$(gh pr create --repo foxtwobao/botone --base main --head "$BRANCH" --title "Update translation catalogs" \
               --body "$(cat <<'EOF'
           ## What
 
@@ -231,4 +231,4 @@ jobs:
           EOF
           )")"
           fi
-          gh pr merge "$pr" --auto --squash
+          gh pr merge "$pr" --repo foxtwobao/botone --auto --squash
