@@ -5,7 +5,6 @@ import {
   fetchClientUpdateManifest,
 } from "@rakazo/contracts/client-update-manifest";
 import type { AppUpdater, UpdateInfo } from "electron-updater";
-import { Provider } from "electron-updater";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
 import type { ElectronAutoUpdater } from "./auto-update.js";
 
@@ -42,6 +41,7 @@ async function configureClientManifestFeed(
   appPath: string,
   platform: NodeJS.Platform,
   fetchManifest: (url: string, signal: AbortSignal) => Promise<Response>,
+  Provider: typeof import("electron-updater").Provider,
 ) {
   if (platform !== "darwin" && platform !== "win32") return;
   const { clientUpdateManifestUrl, clientUpdateManifestFallbackUrl } = JSON.parse(
@@ -85,6 +85,6 @@ export async function loadBotoneUpdater(
 ): Promise<ElectronAutoUpdater> {
   const module = await import("electron-updater");
   const updater = (module.default ?? module).autoUpdater;
-  await configureClientManifestFeed(updater, appPath, platform, fetchManifest);
+  await configureClientManifestFeed(updater, appPath, platform, fetchManifest, module.Provider);
   return updater as ElectronAutoUpdater;
 }
