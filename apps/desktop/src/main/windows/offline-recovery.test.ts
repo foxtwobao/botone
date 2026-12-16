@@ -5,6 +5,7 @@ import { RAKAZO_CLOUD_URL } from "../setup/setup-config.js";
 import {
   cancelOfflineRecovery,
   enterOfflineRecovery,
+  entersOfflineRecovery,
   fromOfflineFrame,
   isOfflineRecovering,
   OFFLINE_MAX_AUTO_RETRIES,
@@ -155,5 +156,13 @@ describe("offline recovery", () => {
 
     cancelOfflineRecovery(win);
     expect(fromOfflineFrame({ sender: webContents, senderFrame: mainFrame as never })).toBe(false);
+  });
+
+  it("keeps a fixed-server launch failure out of offline recovery", () => {
+    const healthyLaunch = { switching: false, windowAlive: true, fixedStartup: false };
+    expect(entersOfflineRecovery(healthyLaunch)).toBe(true);
+    expect(entersOfflineRecovery({ ...healthyLaunch, fixedStartup: true })).toBe(false);
+    expect(entersOfflineRecovery({ ...healthyLaunch, switching: true })).toBe(false);
+    expect(entersOfflineRecovery({ ...healthyLaunch, windowAlive: false })).toBe(false);
   });
 });

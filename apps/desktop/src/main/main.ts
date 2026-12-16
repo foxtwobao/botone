@@ -147,6 +147,7 @@ import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
 import { registerMenuIpc } from "./windows/menu-ipc.js";
 import {
   enterOfflineRecovery,
+  entersOfflineRecovery,
   offlineStateFor,
   retryOfflineWindow,
 } from "./windows/offline-recovery.js";
@@ -384,7 +385,15 @@ async function openAppOnce(targetUrl: string, mode: OpenMode) {
       return false;
     }
     // On launch, stay in the app window with automatic reconnect instead of returning to setup.
-    if (!switching && win !== null && !win.isDestroyed()) {
+    if (
+      entersOfflineRecovery({
+        switching,
+        windowAlive: win !== null && !win.isDestroyed(),
+        fixedStartup: fixedStartup.busy(),
+      }) &&
+      win !== null &&
+      !win.isDestroyed()
+    ) {
       const recoveredWindow = win;
       const recoveredTarget = target;
       const launchHeaders = serverHeadersFor(targetUrl, desktop.currentSetup);

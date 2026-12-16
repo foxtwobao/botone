@@ -113,6 +113,15 @@ type OfflineRecoveryDeps = {
  * Keeps a launch window alive when the server cannot be reached, showing the offline page
  * and retrying with backoff (plus on focus or explicit retry) until the server answers.
  */
+/** A fixed-server build retries through its own Retry/Quit dialog, never the offline page. */
+export function entersOfflineRecovery(input: {
+  switching: boolean;
+  windowAlive: boolean;
+  fixedStartup: boolean;
+}): boolean {
+  return !input.switching && input.windowAlive && !input.fixedStartup;
+}
+
 export function enterOfflineRecovery(
   win: BrowserWindow,
   targetUrl: string,
