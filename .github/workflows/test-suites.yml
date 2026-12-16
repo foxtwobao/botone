@@ -135,7 +135,9 @@ jobs:
           revision=${SIZE_POLICY_SHA:-$BASE_SHA}
           # Bootstrap only against the exact pre-size checker that this change replaces.
           checker=$(git rev-parse "$revision:scripts/checks/pr-metadata.mjs")
-          if [[ "$checker" == 3f618945d90b97e0dbf438b50872441b5d94b25d ]]; then
+          # 3f618945 is upstream's pre-size checker; 22bb747e is the fork main checker it
+          # replaced (same old policy plus the sync title exemption, without --size-only).
+          if [[ "$checker" == 3f618945d90b97e0dbf438b50872441b5d94b25d || "$checker" == 22bb747ee8d0ade33ef08cc16548344dec6c3c44 ]]; then
             revision=HEAD
           fi
           git archive "$revision" scripts/checks | tar -x -C "$policy"
