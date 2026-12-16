@@ -1,11 +1,12 @@
 import path from "node:path";
 import { DesktopHarness, hostIpcSchemas } from "@rakazo/adapters/host-harness";
+import { secureHttpOrigin } from "@rakazo/contracts/network-host";
 import type { BrowserWindow } from "electron";
 import { app, dialog, net } from "electron";
 import { desktop } from "./desktop-state.js";
 import { t } from "./i18n.js";
 import type { IpcCaller } from "./ipc/ipc.js";
-import { handleIpc } from "./ipc/ipc.js";
+import { handleIpc, sentFrom } from "./ipc/ipc.js";
 
 let stopBeforeQuit: ((event: { preventDefault(): void }) => boolean) | undefined;
 
@@ -81,7 +82,17 @@ export function prepareDesktopHarness(options: {
   });
   handleIpc("desktop.harness.selection", async (event, input) => {
     const origin = options.originForEvent(event);
-    return origin ? harness.selection(origin, hostIpcSchemas.selection.parse(input)) : null;
+    if (origin) return harness.selection(origin, hostIpcSchemas.selection.parse(input));
+    // A point-and-ask window can outlive the main window, which is where the remote origin is read.
+    // Refuse instead of answering "no local agent", so the page never falls back to a server send.
+    if (
+      sentFrom("pointAsk", event) &&
+      desktop.currentSetup?.mode !== "new" &&
+      desktop.currentTargetUrl !== null &&
+      secureHttpOrigin(desktop.currentTargetUrl) !== null
+    )
+      throw new Error("Local agent unavailable");
+    return null;
   });
   handleIpc("desktop.harness.configure", async (event, input) => {
     const origin = options.originForEvent(event);

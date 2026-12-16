@@ -13,7 +13,7 @@ A fork release is a tag push, not a PR. Three version sequences stay separate; d
 
 | Surface                | Version source                                                                                                                                                                                                         | Current example          |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Server image + desktop | `botone-release.json` `version`, and the tag must equal `v<version>`                                                                                                                                                   | `0.28.1` → tag `v0.28.1` |
+| Server image + desktop | `botone-release.json` `version`, and the tag must equal `v<version>`                                                                                                                                                   | `0.31.0` → tag `v0.31.0` |
 | Android                | `apps/mobile/app.json` expo `version` (displayed), and `versionCode` derived from that expo version (major·10⁶ + minor·10³ + patch)                                                                                    | `1.0.28`, code `1000028` |
 | iOS (TestFlight)       | `botone-release.json` `iosVersion` overrides the expo version at build time; the build number is the desktop `version` encoded the same way (major·10⁶ + minor·10³ + patch), or the manual `build_number` / run number | `1.0.23`, build `31000`  |
 

@@ -26,8 +26,7 @@ import type { MouseEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth/auth";
-import { runSsoFlow } from "../lib/auth/browser-sign-in";
-import { cancelSsoFlow } from "../lib/auth/sso-flow";
+import { cancelSsoFlow, runSessionSsoFlow } from "../lib/auth/sso-flow";
 import { desktopBridge } from "../lib/platform/desktop";
 import { authErrorText } from "../lib/query/user-error";
 import { AccountI18n } from "../pages/model-account/AccountI18n";
@@ -160,7 +159,7 @@ function ModelAccountContent({
       if (kind === "identity") {
         setAuthorizing(Boolean(desktopBridge()));
         const returnTo = window.location.href;
-        const result = await runSsoFlow(
+        const result = await runSessionSsoFlow(
           (disableRedirect, callbackURL) =>
             authClient.linkSocial({
               provider: "oidc",
@@ -195,7 +194,7 @@ function ModelAccountContent({
           }
         } else {
           setAuthorizing(true);
-          const result = await runSsoFlow(
+          const result = await runSessionSsoFlow(
             async (_disableRedirect, callbackURL) => {
               const connected = await client.connect(callbackURL(returnTo), abort.signal);
               return { data: { url: connected.url }, error: null };
