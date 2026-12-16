@@ -33,10 +33,29 @@ class ArtifactSource(unittest.TestCase):
         for field, value in [
             ("conclusion", "failure"), ("status", "in_progress"), ("event", "pull_request"),
             ("head_branch", "another-branch"), ("path", ".github/workflows/untrusted.yml"),
+            ("head_branch", "v1.2.3"), ("event", "push"),
         ]:
-            with self.subTest(field=field):
+            with self.subTest(field=field, value=value):
                 with self.assertRaises(ValueError):
                     module.validate_source({**self.run, field: value}, "example-branch")
+
+    def test_selects_artifact_from_a_release_tag_run(self):
+        tag_run = {
+            **self.run, "event": "push", "head_branch": "v1.2.3",
+            "path": ".github/workflows/botone-release-tag.yml",
+        }
+        self.assertEqual(module.validate_source(tag_run, "main"), (123, "botone-ios-release-6"))
+        # The tag run can fail on another platform after its IPA artifact was kept.
+        self.assertEqual(
+            module.validate_source({**tag_run, "conclusion": "failure"}, "main"),
+            (123, "botone-ios-release-6"),
+        )
+        with self.assertRaises(ValueError):
+            module.validate_source({**tag_run, "status": "in_progress"}, "main")
+        with self.assertRaises(ValueError):
+            module.validate_source({**tag_run, "path": ".github/workflows/untrusted.yml"}, "main")
+        with self.assertRaises(ValueError):
+            module.validate_source({**tag_run, "head_branch": "main"}, "main")
 
     def test_new_build_uses_current_artifact_without_requesting_another_run(self):
         with tempfile.TemporaryDirectory() as directory:
