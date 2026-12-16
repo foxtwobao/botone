@@ -15,9 +15,14 @@ import uuid
 
 
 def validate_source(run, branch):
-    if (
-        run.get("status") != "completed"
-        or run.get("conclusion") != "success"
+    if run.get("status") != "completed":
+        raise ValueError("Reuse requires a completed BotONE iOS release or tag run.")
+    tag = re.fullmatch(r"v\d+\.\d+\.\d+", str(run.get("head_branch") or ""))
+    if run.get("event") == "push" and tag:
+        if run.get("path") != ".github/workflows/botone-release-tag.yml":
+            raise ValueError("Reuse requires a BotONE iOS release or tag run.")
+    elif (
+        run.get("conclusion") != "success"
         or run.get("event") != "workflow_dispatch"
         or run.get("head_branch") != branch
         or run.get("path") != ".github/workflows/botone-release-ios.yml"

@@ -7,6 +7,10 @@ on:
         description: Build number (empty uses the workflow run number)
         type: string
         default: ""
+      upload_runner:
+        description: Runner for the upload job
+        type: string
+        default: "xcode-27"
   workflow_dispatch:
     inputs:
       build_number:
@@ -17,6 +21,11 @@ on:
         description: Upload an existing successful run's IPA instead of rebuilding (Actions run ID, not run number)
         type: string
         default: ""
+      upload_runner:
+        description: Runner for the upload job
+        type: choice
+        default: xcode-27
+        options: [xcode-27, macos-15-intel]
 
 permissions:
   contents: read
@@ -74,7 +83,7 @@ jobs:
     name: Upload to App Store Connect
     needs: build
     if: ${{ !cancelled() && ((inputs.source_run_id == '' && needs.build.result == 'success') || (inputs.source_run_id != '' && needs.build.result == 'skipped')) }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.upload_runner || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
