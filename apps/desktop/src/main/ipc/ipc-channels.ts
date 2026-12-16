@@ -136,10 +136,7 @@ export const ipcChannels = {
   "desktop.harness.configure": appPage<Desktop["harness"]["configure"]>(REJECTS),
   "desktop.harness.disconnect": appPage<Desktop["harness"]["disconnect"]>(undefined),
   "desktop.harness.profiles": appPage<Desktop["harness"]["profiles"]>([]),
-  "desktop.harness.selection": orPointPage<Desktop["harness"]["selection"]>(
-    "appOrPoint",
-    null,
-  ),
+  "desktop.harness.selection": orPointPage<Desktop["harness"]["selection"]>("appOrPoint", null),
   "desktop.harness.send": orPointPage<Desktop["harness"]["send"]>("appOrPoint", REJECTS),
   "desktop.harness.stop": appPage<Desktop["harness"]["stop"]>(undefined),
   "desktop.locale.set": appPage<Desktop["locale"]["set"]>(undefined),

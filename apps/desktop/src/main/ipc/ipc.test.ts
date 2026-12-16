@@ -224,12 +224,16 @@ describe("sentFrom", () => {
   });
 
   it("lets the committed Point and Ask page use the local agent selection and send only", async () => {
-    const { app } = open();
+    open();
     const panel = fakeWindow(`${APP_URL}/app/bot`);
     desktop.currentTargetUrl = APP_URL;
     pointAskWindow.current = panel.win;
     appWindowTargets.set(panel.win, APP_URL);
-    const selection = vi.fn(() => ({ profileId: "device" }));
+    const selection = vi.fn(() => ({
+      profileId: "device",
+      target: "workspace" as const,
+      workspace: "fixture-workspace",
+    }));
     const send = vi.fn(() => ({ runId: "run", taskId: "task", seq: 1 }));
     const profiles = vi.fn(() => []);
     handleIpc("desktop.harness.selection", selection);
@@ -238,6 +242,8 @@ describe("sentFrom", () => {
 
     expect(await mocks.invoke.get("desktop.harness.selection")?.(panel.event, {})).toEqual({
       profileId: "device",
+      target: "workspace",
+      workspace: "fixture-workspace",
     });
     expect(await mocks.invoke.get("desktop.harness.send")?.(panel.event, { text: "hi" })).toEqual({
       runId: "run",

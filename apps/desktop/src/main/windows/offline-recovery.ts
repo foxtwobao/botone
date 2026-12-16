@@ -114,12 +114,12 @@ type OfflineRecoveryDeps = {
  * and retrying with backoff (plus on focus or explicit retry) until the server answers.
  */
 /** A fixed-server build retries through its own Retry/Quit dialog, never the offline page. */
-export function entersOfflineRecovery(input: {
-  switching: boolean;
-  windowAlive: boolean;
-  fixedStartup: boolean;
-}): boolean {
-  return !input.switching && input.windowAlive && !input.fixedStartup;
+export function offlineRecoveryWindow(
+  switching: boolean,
+  win: BrowserWindow | null,
+  fixedStartup: boolean,
+): BrowserWindow | null {
+  return !switching && !fixedStartup && win !== null && !win.isDestroyed() ? win : null;
 }
 
 export function enterOfflineRecovery(

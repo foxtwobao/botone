@@ -166,17 +166,15 @@ async function signInThroughBrowser(
     );
     const failure = await Promise.race([notOpened, cancellation, timeout]);
     if (failure !== null) return { data: null, error: failure };
-    const { page, outcome: returnedOutcome, error: callbackError } = await Promise.race([
-      returned,
-      cancellation,
-      timeout,
-    ]);
+    const {
+      page,
+      outcome: returnedOutcome,
+      error: callbackError,
+    } = await Promise.race([returned, cancellation, timeout]);
     if (!sso.onCallback) void report("desktop_sso_callback_received");
     finish(returnedOutcome);
     if (options.navigate === false) {
-      return callbackError === undefined
-        ? result
-        : { data: null, error: { code: callbackError } };
+      return callbackError === undefined ? result : { data: null, error: { code: callbackError } };
     }
     window.location.assign(page.href);
     return result;

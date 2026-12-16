@@ -384,9 +384,10 @@ it("does not start a native desktop sign-in for an already aborted signal", asyn
   const abort = new AbortController();
   abort.abort();
 
-  await expect(
-    runSsoFlow(desktop.begin, ["/app"], { signal: abort.signal }),
-  ).resolves.toEqual({ data: null, error: null });
+  await expect(runSsoFlow(desktop.begin, ["/app"], { signal: abort.signal })).resolves.toEqual({
+    data: null,
+    error: null,
+  });
   expect(desktop.sso.prepare).not.toHaveBeenCalled();
   expect(desktop.begin).not.toHaveBeenCalled();
   expect(desktop.location.assign).not.toHaveBeenCalled();

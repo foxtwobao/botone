@@ -5,13 +5,13 @@ import { RAKAZO_CLOUD_URL } from "../setup/setup-config.js";
 import {
   cancelOfflineRecovery,
   enterOfflineRecovery,
-  entersOfflineRecovery,
   fromOfflineFrame,
   isOfflineRecovering,
   OFFLINE_MAX_AUTO_RETRIES,
   OFFLINE_RETRY_BASE_MS,
   OFFLINE_RETRY_MAX_MS,
   offlinePageUrl,
+  offlineRecoveryWindow,
   offlineStateFor,
   retryOfflineWindow,
 } from "./offline-recovery.js";
@@ -159,10 +159,12 @@ describe("offline recovery", () => {
   });
 
   it("keeps a fixed-server launch failure out of offline recovery", () => {
-    const healthyLaunch = { switching: false, windowAlive: true, fixedStartup: false };
-    expect(entersOfflineRecovery(healthyLaunch)).toBe(true);
-    expect(entersOfflineRecovery({ ...healthyLaunch, fixedStartup: true })).toBe(false);
-    expect(entersOfflineRecovery({ ...healthyLaunch, switching: true })).toBe(false);
-    expect(entersOfflineRecovery({ ...healthyLaunch, windowAlive: false })).toBe(false);
+    const { win } = createFakeWindow();
+    expect(offlineRecoveryWindow(false, win, false)).toBe(win);
+    expect(offlineRecoveryWindow(false, win, true)).toBeNull();
+    expect(offlineRecoveryWindow(true, win, false)).toBeNull();
+    expect(offlineRecoveryWindow(false, null, false)).toBeNull();
+    win.destroy();
+    expect(offlineRecoveryWindow(false, win, false)).toBeNull();
   });
 });
