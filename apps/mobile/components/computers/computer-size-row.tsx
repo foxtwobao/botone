@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { selectedSpaceId } from "../../lib/api/api";
+import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsRow } from "../settings/settings-group";
@@ -59,7 +60,7 @@ export function ComputerSizeRow({
       Alert.alert(
         t`Your plan does not include this size.`,
         undefined,
-        billsHere
+        IN_APP_PAYMENTS && billsHere
           ? [
               { text: t`Cancel`, style: "cancel" },
               { text: t`Upgrade`, onPress: () => router.push("/billing") },

@@ -8,6 +8,7 @@ import { FileIcon, RotateCw, X } from "lucide-react";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef } from "react";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
+import { AccountAuthError, useAccountAuthError } from "../../model-account/AccountAuthError";
 
 export function ComposerError({
   sendError,
@@ -122,7 +123,8 @@ export function ComposerError({
     ? normalizeRunError(runError, translateRunError, i18n.locale || "en")
     : null;
   // The one action that fixes the failure; a transient one already says to try again.
-  const recovery = sendError ? undefined : normalizedRunError?.recovery;
+  const accountAuth = useAccountAuthError(normalizedRunError?.kind);
+  const recovery = sendError || accountAuth ? undefined : normalizedRunError?.recovery;
   const hoursOut = recovery === "plan" && billing ? computerHoursOut(billing) : null;
   const hoursOutSummary =
     hoursOut === "trial"
@@ -172,7 +174,9 @@ export function ComposerError({
             {sendError}
           </Button>
         ) : (
-          (sendError ?? hoursOutSummary ?? normalizedRunError?.summary ?? null)
+          (sendError ??
+          hoursOutSummary ??
+          (accountAuth ? <AccountAuthError /> : normalizedRunError?.summary))
         )}
         {warning && onSendAsFile ? (
           <div className="mt-2 flex flex-wrap gap-2">

@@ -27,6 +27,7 @@ import {
   renewComputerExecutionLease,
 } from "../../computers/computer-lifecycle.js";
 import { runComputerTarget } from "../../computers/member-computers.js";
+import { executionRelations } from "../../native-harness/run-state.js";
 import { lateRoutineRunDueAt } from "../../routines/routine-lateness.js";
 import type {
   RunComputerUseState,
@@ -71,9 +72,7 @@ export async function findContinuableRun(
       routine: {
         select: { name: true, inChat: true, rememberItems: true, computerPromptHash: true },
       },
-      nativeExecution: true,
-      hostExecution: { select: { runId: true } },
-      bot: { select: { executionConfiguration: true } },
+      ...executionRelations,
     },
   });
   if (!run) return;

@@ -5,16 +5,21 @@ import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@rakazo/contra
 import { siteHost } from "@rakazo/core";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { Button, FormActions, Input } from "@rakazo/ui-web";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { lazyComponent } from "../../lib/platform/preload-recovery";
 import { useEventListener } from "../../lib/use-event-listener";
 import { BuiCard } from "../ai/primitives";
+import { ErrorBoundary, SectionLoadFailed } from "../ErrorBoundary";
 import { VaultTile } from "../vault/kinds";
 import { passwordManagerIgnore } from "../vault/password-manager-ignore";
 import { useVaultContacts } from "../vault/use-vault-contacts";
 import type { VaultEditorResult } from "../vault/VaultItemEditor";
-import { VaultItemEditor } from "../vault/VaultItemEditor";
 import type { AskBlock, AskCardProps } from "./AskCard";
 import { ChatCardStatus } from "./ChatCardStatus";
+
+const VaultItemEditor = lazyComponent(() =>
+  import("../vault/VaultItemEditor").then((module) => module.VaultItemEditor),
+);
 
 type FormKind = "login" | "card" | "contact";
 
@@ -294,11 +299,15 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
         {error}
       </p>
       {editorProps && editorOpen ? (
-        form === "card" ? (
-          <CardEditor {...editorProps} />
-        ) : (
-          <VaultItemEditor {...editorProps} />
-        )
+        <ErrorBoundary fallback={<SectionLoadFailed />}>
+          <Suspense fallback={null}>
+            {form === "card" ? (
+              <CardEditor {...editorProps} />
+            ) : (
+              <VaultItemEditor {...editorProps} />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       ) : null}
     </BuiCard>
   );

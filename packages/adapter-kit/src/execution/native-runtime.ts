@@ -1,4 +1,6 @@
+import type { ExecutionServiceProfile } from "@rakazo/contracts";
 import type { ComputerRef } from "../computers.js";
+import type { SandboxProvider } from "../interfaces.js";
 import type { AdapterContext } from "../types.js";
 
 /** Optional capability using the computer provider's existing trusted connection. */
@@ -19,6 +21,17 @@ export function supportsComputerExecution(
     "execution" in provider &&
     typeof provider.execution === "function"
   );
+}
+
+export function routeComputerExecution(
+  route: (computer: ComputerRef) => SandboxProvider | Promise<SandboxProvider>,
+): ComputerExecutionCapability["execution"] {
+  return async (computer, context, identity) => {
+    const provider = await route(computer);
+    return supportsComputerExecution(provider)
+      ? provider.execution(computer, context, identity)
+      : undefined;
+  };
 }
 
 /** An execution service owns processes; the application owns authorization and durable runs. */
@@ -142,26 +155,37 @@ export interface NativeExecutionProvider {
 export interface ComputerExecutionProvider extends NativeExecutionProvider {
   stop: NonNullable<NativeExecutionProvider["stop"]>;
   toolResult: NonNullable<NativeExecutionProvider["toolResult"]>;
-  describe(signal?: AbortSignal): Promise<{
-    id: string;
-    profiles: Array<{
-      id: string;
-      revision: number;
-      label: string;
-      spaceId: string;
-      userIds: string[];
-      computerId: string;
-      engineVersion: string;
-      defaultModel?: string;
-      models?: Array<{ id: string; label: string }>;
-      status:
-        | "missing"
-        | "unsupported"
-        | "unauthenticated"
-        | "unverified"
-        | "unavailable"
-        | "stopped"
-        | "ready";
-    }>;
-  }>;
+  describe(signal?: AbortSignal): Promise<{ id: string; profiles: ExecutionServiceProfile[] }>;
+}
+
+type ExecutionOwner = Pick<NativeExecutionScope, "spaceId" | "userId">;
+type Connection = { identity: string; computerId: string };
+type Description = Awaited<ReturnType<ComputerExecutionProvider["describe"]>>;
+
+export function executionProfilesFor(
+  description: Description,
+  connection: Connection,
+  actor: ExecutionOwner,
+) {
+  if (description.id !== connection.identity) return;
+  return description.profiles.filter(
+    (profile) =>
+      profile.spaceId === actor.spaceId &&
+      profile.computerId === connection.computerId &&
+      profile.userIds.includes(actor.userId),
+  );
+}
+
+export function readyExecutionProfile(
+  description: Description,
+  connection: Connection,
+  actor: ExecutionOwner,
+  choice: Pick<NativeExecutionScope, "profileId" | "revision">,
+) {
+  return executionProfilesFor(description, connection, actor)?.find(
+    (profile) =>
+      profile.status === "ready" &&
+      profile.id === choice.profileId &&
+      profile.revision === choice.revision,
+  );
 }

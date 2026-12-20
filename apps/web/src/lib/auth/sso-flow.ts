@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { newClientId } from "@rakazo/core";
 import { desktopBridge } from "../platform/desktop";
+import type { SsoOptions } from "./sso-authorization";
+import { finishSso } from "./sso-authorization";
 
 export type SsoResult = {
   data: { url?: string } | null;
@@ -90,7 +92,7 @@ export function returnedTarget(href: string, callbacks: readonly URL[]): URL | n
 export async function runSessionSsoFlow(
   begin: Begin,
   callbackURLs: readonly string[],
-  options: { navigate?: boolean; signal?: AbortSignal } = {},
+  options: SsoOptions = {},
 ): Promise<SsoResult> {
   if (options.signal?.aborted) return { data: null, error: null };
   if (!desktopBridge()) return begin(false, (url) => url);
@@ -134,9 +136,8 @@ export async function runSessionSsoFlow(
     popup.location.href = target.href;
     // COOP can sever the handle while authentication continues. Retrying
     // cancels this wait; a closed handle is never a success signal.
-    let callbackError: string | undefined;
-    await Promise.race([
-      new Promise<void>((resolve) => {
+    return await Promise.race([
+      new Promise<SsoResult>((resolve) => {
         channel.onmessage = (event: MessageEvent) => {
           const message: unknown = event.data;
           if (!message || typeof message !== "object") return;
@@ -150,18 +151,12 @@ export async function runSessionSsoFlow(
             return;
           const returned = returnedTarget(message.url, callbacks);
           if (!returned) return;
-          if (message.type === "sso-error")
-            callbackError = returned.searchParams.get("error") ?? "unavailable";
-          if (options.navigate !== false) window.location.assign(returned.href);
-          resolve();
+          resolve(finishSso(result, returned, message.type === "sso-error", options));
         };
       }),
       cancellation,
       timeout,
     ]);
-    return callbackError && options.navigate === false
-      ? { data: null, error: { code: callbackError } }
-      : result;
   } catch (error) {
     if (cancelled) return { data: null, error: null };
     throw error;

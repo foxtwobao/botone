@@ -1,13 +1,9 @@
 export const HE_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "לאפשר ל־{bot} להריץ פקודות, לגשת לקבצים שלך ולהשתמש ברשת במחשב הזה עם ההרשאות שלך?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "אודות {name}",
   "Check for Updates…": "בדיקת עדכונים…",
   "Computer Access…": "גישה למחשב…",
   "Revoke Local Computer Access": "ביטול הגישה למחשב המקומי",
-  "Change Rakazo Server…": "החלפת שרת BotONE…",
+  "Change Rakazo Server…": "החלפת שרת Rakazo…",
   "Switch Server": "החלפת שרת",
   "Open Server in New Window": "פתיחת שרת בחלון חדש",
   "Add Server…": "הוספת שרת…",
@@ -15,7 +11,7 @@ export const HE_MESSAGES: Record<string, string> = {
   "Hide Others": "הסתרת אחרים",
   "Show All": "הצגת הכל",
   "Quick Ask": "שאלה מהירה",
-  "Open Rakazo": "פתיחת BotONE",
+  "Open Rakazo": "פתיחת Rakazo",
   "Recent Bots": "בוטים אחרונים",
   "{name}, unread": "{name}, לא נקרא",
   "1 unread chat": "צ׳אט אחד שלא נקרא",
@@ -52,23 +48,23 @@ export const HE_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "בודק עדכונים…",
   "Downloading Update…": "מוריד עדכון…",
   "Restart to Update…": "הפעלה מחדש לעדכון…",
-  "Downloading Rakazo {version}…": "מוריד את BotONE {version}…",
-  "Rakazo {version} is ready to install.": "BotONE {version} מוכן להתקנה.",
+  "Downloading Rakazo {version}…": "מוריד את Rakazo {version}…",
+  "Rakazo {version} is ready to install.": "Rakazo {version} מוכן להתקנה.",
   Restart: "הפעלה מחדש",
   Later: "אחר כך",
   "Could not install the update.": "לא ניתן היה להתקין את העדכון.",
   "Could not check for updates.": "לא ניתן היה לבדוק אם יש עדכונים.",
-  "Rakazo is up to date.": "BotONE מעודכן.",
+  "Rakazo is up to date.": "Rakazo מעודכן.",
   "Version {version}": "גרסה {version}",
   "Automatic updates are turned off for this install.": "העדכונים האוטומטיים כבויים בהתקנה הזו.",
   "Automatic updates only run in an installed build.": "עדכונים אוטומטיים פועלים רק בגרסה מותקנת.",
   "No desktop releases are published for this build yet.":
     "עדיין לא פורסמו גרסאות שולחן עבודה עבור ה-build הזה.",
   "Move Rakazo to Applications to install updates.":
-    "יש להעביר את BotONE לתיקיית ״יישומים״ כדי להתקין עדכונים.",
+    "יש להעביר את Rakazo לתיקיית ״יישומים״ כדי להתקין עדכונים.",
   "Free up disk space to install updates.": "יש לפנות מקום בדיסק כדי להתקין עדכונים.",
   "This update could not be verified. Reinstall Rakazo from a trusted download.":
-    "לא ניתן היה לאמת את העדכון הזה. יש להתקין מחדש את BotONE מהורדה מהימנה.",
+    "לא ניתן היה לאמת את העדכון הזה. יש להתקין מחדש את Rakazo מהורדה מהימנה.",
   "The update could not be completed. Try again later.":
     "לא ניתן היה להשלים את העדכון. כדאי לנסות שוב מאוחר יותר.",
   "Could not reach the update server.": "לא ניתן היה להתחבר לשרת העדכונים.",
@@ -95,12 +91,12 @@ export const HE_MESSAGES: Record<string, string> = {
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "לא ניתן היה לפתוח התחברות בדפדפן. יש לסגור ניסיונות התחברות אחרים ולנסות שוב.",
   "Sign-in callback rejected. Return to Rakazo to retry.":
-    "תגובת ההתחברות נדחתה. יש לחזור ל-BotONE כדי לנסות שוב.",
-  "You can close this tab and return to Rakazo.": "אפשר לסגור את הכרטיסייה הזו ולחזור ל-BotONE.",
-  "Set up Rakazo": "הגדרת BotONE",
-  "Quit Rakazo": "יציאה מ-BotONE",
-  "Welcome to Rakazo": "ברוכים הבאים ל-BotONE",
-  "Choose where Rakazo runs.": "בחרו איפה BotONE יפעל.",
+    "תגובת ההתחברות נדחתה. יש לחזור ל-Rakazo כדי לנסות שוב.",
+  "You can close this tab and return to Rakazo.": "אפשר לסגור את הכרטיסייה הזו ולחזור ל-Rakazo.",
+  "Set up Rakazo": "הגדרת Rakazo",
+  "Quit Rakazo": "יציאה מ-Rakazo",
+  "Welcome to Rakazo": "ברוכים הבאים ל-Rakazo",
+  "Choose where Rakazo runs.": "בחרו איפה Rakazo יפעל.",
   Instance: "מופע",
   "This computer": "המחשב הזה",
   "Existing instance": "מופע קיים",
@@ -113,15 +109,15 @@ export const HE_MESSAGES: Record<string, string> = {
   Continue: "המשך",
   Retry: "ניסיון חוזר",
   "Getting ready…": "מתכוננים…",
-  "Downloading Rakazo…": "מוריד את BotONE…",
-  "Starting Rakazo…": "מפעיל את BotONE…",
+  "Downloading Rakazo…": "מוריד את Rakazo…",
+  "Starting Rakazo…": "מפעיל את Rakazo…",
   "Almost ready…": "כמעט מוכן…",
-  "Rakazo is ready.": "BotONE מוכן.",
+  "Rakazo is ready.": "Rakazo מוכן.",
   "{size} downloaded": "הורדו {size}",
   "{done} of {total}": "{done} מתוך {total}",
   "Connecting…": "מתחבר…",
   "Checking…": "בודק…",
-  "Rakazo answered at {url}.": "BotONE הגיב בכתובת {url}.",
+  "Rakazo answered at {url}.": "Rakazo הגיב בכתובת {url}.",
   "Enter a server address first.": "יש להזין קודם כתובת שרת.",
   "Could not save that address.": "לא ניתן היה לשמור את הכתובת הזו.",
   "Could not save that address. Try again.": "לא ניתן היה לשמור את הכתובת הזו. כדאי לנסות שוב.",
@@ -132,15 +128,15 @@ export const HE_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.": "לא ניתן היה לבדוק את החיבור. כדאי לנסות שוב.",
   "Setup bridge unavailable.": "גשר ההגדרה לא זמין.",
   "Setup could not start. Quit Rakazo and try again.":
-    "לא ניתן היה להתחיל את ההגדרה. יש לצאת מ-BotONE ולנסות שוב.",
+    "לא ניתן היה להתחיל את ההגדרה. יש לצאת מ-Rakazo ולנסות שוב.",
   "Enter a server address.": "יש להזין כתובת שרת.",
   "Enter a valid http:// or https:// address.": "יש להזין כתובת http:// או https:// תקינה.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "יש להזין כתובת שרת תקינה. שרתים ציבוריים מחייבים HTTPS; מופע מקומי חדש חייב להשתמש ב-localhost.",
   "Invalid custom headers": "כותרות מותאמות אישית לא תקינות",
   "That address redirects elsewhere. Enter the final Rakazo server address.":
-    "הכתובת הזו מפנה למקום אחר. יש להזין את הכתובת הסופית של שרת BotONE.",
-  "That address did not respond like a Rakazo server.": "הכתובת הזו לא הגיבה כמו שרת BotONE.",
+    "הכתובת הזו מפנה למקום אחר. יש להזין את הכתובת הסופית של שרת Rakazo.",
+  "That address did not respond like a Rakazo server.": "הכתובת הזו לא הגיבה כמו שרת Rakazo.",
   "The server answered with HTTP {status}.": "השרת הגיב עם HTTP {status}.",
   "Timed out reaching that address.": "תם הזמן לחיבור לכתובת הזו.",
   "Nothing is listening at that address yet.": "עדיין אין שום דבר שמאזין בכתובת הזו.",
@@ -164,7 +160,7 @@ export const HE_MESSAGES: Record<string, string> = {
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "החיבור הצליח, אבל לא ניתן היה לשמור את ההגדרה להפעלה הבאה. יש ללחוץ שוב על ״המשך״.",
   "The app-managed Rakazo services are not ready. Retry setup.":
-    "שירותי BotONE שהאפליקציה מנהלת אינם מוכנים. יש לנסות את ההגדרה שוב.",
+    "שירותי Rakazo שהאפליקציה מנהלת אינם מוכנים. יש לנסות את ההגדרה שוב.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker מותקן, אבל Docker Compose חסר. יש להתקין את Docker Desktop או את docker-compose-plugin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -185,9 +181,9 @@ export const HE_MESSAGES: Record<string, string> = {
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose חסר. יש להתקין את Docker Desktop או את docker-compose-plugin ולנסות שוב.",
   "Downloading Rakazo images failed. Check the output below, then retry.":
-    "הורדת האימג׳ים של BotONE נכשלה. יש לעיין בפלט שלמטה ולנסות שוב.",
+    "הורדת האימג׳ים של Rakazo נכשלה. יש לעיין בפלט שלמטה ולנסות שוב.",
   "Rakazo services did not start. Check the output below, then retry.":
-    "שירותי BotONE לא הופעלו. יש לעיין בפלט שלמטה ולנסות שוב.",
+    "שירותי Rakazo לא הופעלו. יש לעיין בפלט שלמטה ולנסות שוב.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "ה-Stack הופעל, אבל אפליקציית האינטרנט לא הגיבה. יש לנסות שוב ולעיין בפלט שלמטה.",
   "Check that the desktop stack’s .env file is readable and no larger than 4 MiB, then retry.":
@@ -214,14 +210,14 @@ export const HE_MESSAGES: Record<string, string> = {
   Help: "עזרה",
   "Keyboard Shortcuts": "קיצורי מקלדת",
   "Downloading Rakazo failed. Check the internet connection, then retry.":
-    "ההורדה של BotONE נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.",
+    "ההורדה של Rakazo נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "לא ניתן להעביר את הנתונים מ-Docker. בדקו את הפלט למטה ונסו שוב.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "סביבת ההרצה של המחשבים שכבר פועלת ישנה מדי. עדכנו או סגרו אותה ונסו שוב.",
   "Your Rakazo data is in a different computer runtime. Quit the one running, then retry.":
-    "הנתונים שלכם ב-BotONE נמצאים בסביבת הרצה אחרת של המחשבים. סגרו את זו שפועלת ונסו שוב.",
-  "Run Rakazo without Docker?": "להפעיל את BotONE בלי Docker?",
+    "הנתונים שלכם ב-Rakazo נמצאים בסביבת הרצה אחרת של המחשבים. סגרו את זו שפועלת ונסו שוב.",
+  "Run Rakazo without Docker?": "להפעיל את Rakazo בלי Docker?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "הבוטים והנתונים שלכם יועברו. Docker ייעצר, לא יוסר.",
   Move: "העברה",
@@ -231,10 +227,10 @@ export const HE_MESSAGES: Record<string, string> = {
   "Connect to a server you or your team already run.":
     "התחברות לשרת שאתם או הצוות שלכם כבר מפעילים.",
   "Rakazo needs Docker Desktop to run on this computer.":
-    "BotONE צריך את Docker Desktop כדי לפעול במחשב הזה.",
-  "Rakazo needs Docker to run on this computer.": "BotONE צריך את Docker כדי לפעול במחשב הזה.",
+    "Rakazo צריך את Docker Desktop כדי לפעול במחשב הזה.",
+  "Rakazo needs Docker to run on this computer.": "Rakazo צריך את Docker כדי לפעול במחשב הזה.",
   "Docker Desktop is a free app that runs Rakazo in the background. Install it and open it once.":
-    "Docker Desktop היא אפליקציה חינמית שמפעילה את BotONE ברקע. מתקינים ופותחים אותה פעם אחת.",
+    "Docker Desktop היא אפליקציה חינמית שמפעילה את Rakazo ברקע. מתקינים ופותחים אותה פעם אחת.",
   "Install Docker Engine and start it.": "מתקינים את Docker Engine ומפעילים אותו.",
   "Download Docker Desktop": "הורדת Docker Desktop",
   "Install Docker": "התקנת Docker",
@@ -243,19 +239,19 @@ export const HE_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app} מופעל…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker מותקן אבל לא פועל. יש להפעיל את שירות Docker כדי להמשיך.",
-  "Rakazo stopped unexpectedly.": "BotONE נעצר באופן בלתי צפוי.",
+  "Rakazo stopped unexpectedly.": "Rakazo נעצר באופן בלתי צפוי.",
   Reload: "טען מחדש",
   "Mac app control": "שליטה ביישומי Mac",
   "Set up Mac app control": "הגדרת שליטה ביישומי Mac",
   "Commands already work. To use apps, allow Accessibility and Screen Recording for Rakazo in System Settings, then restart Rakazo.":
-    "פקודות כבר פועלות. כדי להשתמש ביישומים, אפשרו ל-BotONE גישה לנגישות ולהקלטת מסך בהגדרות המערכת, ואז הפעילו מחדש את BotONE.",
+    "פקודות כבר פועלות. כדי להשתמש ביישומים, אפשרו ל-Rakazo גישה לנגישות ולהקלטת מסך בהגדרות המערכת, ואז הפעילו מחדש את Rakazo.",
   "Open System Settings": "פתיחת הגדרות המערכת",
-  "Restart Rakazo": "הפעלה מחדש של BotONE",
+  "Restart Rakazo": "הפעלה מחדש של Rakazo",
   "Not Now": "לא עכשיו",
-  "Restart Rakazo to finish setup": "הפעילו מחדש את BotONE כדי להשלים את ההגדרה",
+  "Restart Rakazo to finish setup": "הפעילו מחדש את Rakazo כדי להשלים את ההגדרה",
   // Page apps
   "Keep on Top": "השאר למעלה",
-  "Open in Rakazo": "פתח ב-BotONE",
+  "Open in Rakazo": "פתח ב-Rakazo",
   "Uninstall…": "הסר התקנה…",
   "Uninstall {name}?": "להסיר את {name}?",
   Uninstall: "הסר התקנה",
@@ -276,11 +272,11 @@ export const HE_MESSAGES: Record<string, string> = {
     "זה נראה כמו סיסמה או מפתח, לכן לא ניתן לבחור בו.",
   "This window is private, so it can't be picked.": "החלון הזה פרטי, לכן לא ניתן לבחור בו.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "כדי לבחור אזור, יש לאשר את BotONE בהגדרות מערכת > פרטיות ואבטחה > הקלטת מסך.",
+    "כדי לבחור אזור, יש לאשר את Rakazo בהגדרות מערכת > פרטיות ואבטחה > הקלטת מסך.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "כדי לבחור, יש לאשר את BotONE בהגדרות מערכת > פרטיות ואבטחה > נגישות.",
+    "כדי לבחור, יש לאשר את Rakazo בהגדרות מערכת > פרטיות ואבטחה > נגישות.",
   "Turn on accessibility support to pick.": "יש להפעיל תמיכה בנגישות כדי לבחור.",
-  "Can’t reach Rakazo Cloud": "לא ניתן להתחבר אל BotONE Cloud",
+  "Can’t reach Rakazo Cloud": "לא ניתן להתחבר אל Rakazo Cloud",
   "Can’t reach {host}": "לא ניתן להתחבר אל {host}",
   "Reconnecting…": "מתחבר מחדש…",
   "Switch server": "החלפת שרת",

@@ -48,7 +48,7 @@ export async function savedStartupTarget(
  * Whether something is saved where the setup goes, readable or not. Only nothing there means a
  * first launch; any other failure to look counts as saved, so it is not mistaken for one.
  */
-export async function hasSavedSetup(userDataDir: string): Promise<boolean> {
+async function hasSavedSetup(userDataDir: string): Promise<boolean> {
   try {
     await lstat(setupFilePath(userDataDir));
     return true;

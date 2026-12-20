@@ -9,9 +9,8 @@ import { linkedPlanSearch } from "../../lib/billing/plan-selection";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
-import { useModelAccountOnboarding } from "../model-account/use-model-account-onboarding";
+import { ModelStep } from "../model-account/ModelStep";
 import { FirstBotRetry } from "./first-bot";
-import { ModelStep } from "./model-step";
 import { useOnboardingModel } from "./use-onboarding-model";
 
 export function OnboardingPage() {
@@ -29,7 +28,6 @@ export function OnboardingPage() {
   const [creatingBot, setCreatingBot] = useState(false);
   const [surveyDone, setSurveyDone] = useState(false);
   const step = creatingBot ? "bot" : surveyDone ? "loading" : (linkedStep ?? "loading");
-  const accountModel = useModelAccountOnboarding(step, () => goTo("bot"));
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [afterSurvey, setAfterSurvey] = useState<"model" | "bot" | null>(null);
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
@@ -134,10 +132,10 @@ export function OnboardingPage() {
       <AccountMenu signingOut={signingOut} onLogOut={() => void logOut()} />
       <div className="mx-auto w-full max-w-[560px]">
         {step === "survey" ? <SignupSurvey onDone={() => setSurveyDone(true)} /> : null}
-        {step === "model" && accountModel.accountMode ? accountModel.content : null}
-        {step === "model" && !accountModel.accountMode ? (
+        {step === "model" ? (
           <ModelStep
             model={model}
+            onReady={() => goTo("bot")}
             fieldId={fieldId}
             onRetryCatalog={catalogFailed ? () => void loadCatalog() : undefined}
           />

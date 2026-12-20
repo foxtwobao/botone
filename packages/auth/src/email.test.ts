@@ -8,6 +8,7 @@ import {
   accountDeletionEmail,
   CATALOGS,
   emailLocale,
+  emailText,
   identityCodeEmail,
   passwordResetEmail,
   signInCodeEmail,
@@ -290,9 +291,15 @@ describe("email languages", () => {
     expect(turkish.text).not.toContain("kuruluş");
   });
 
+  it("brands fallback email templates without changing names supplied by the sender", () => {
+    expect(emailText("unknown")("Your Rakazo page claim: {name}", { name: "Rakazo Docs" })).toBe(
+      "Your BotONE page claim: Rakazo Docs",
+    );
+  });
+
   it.each(Object.entries(CATALOGS))(
     "translates every email string into %s with its placeholders",
-    (_locale, catalog) => {
+    (locale, catalog) => {
       const dir = dirname(fileURLToPath(import.meta.url));
       const ids = readdirSync(dir)
         .filter((file) => file.endsWith(".tsx"))
@@ -305,6 +312,7 @@ describe("email languages", () => {
       const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
       for (const id of ids) {
         expect(catalog[id], id).toBeTruthy();
+        if (id.includes("Rakazo")) expect(emailText(locale)(id)).not.toContain("Rakazo");
         expect(placeholders(catalog[id] ?? ""), id).toEqual(placeholders(id));
       }
     },

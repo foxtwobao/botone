@@ -946,8 +946,11 @@ export function isApprovalAskBlock(block: {
   const gated = !block.approvalEffectId && block.nativeKind !== "permission";
   if (block.kind !== "ask" || gated || !block.actions?.length) return false;
   const actionIds = new Set(block.actions.map((action) => action.id));
-  const known = [...actionIds].every((id) => id === "allow" || id === "always" || id === "deny");
-  return actionIds.has("allow") && actionIds.has("deny") && known;
+  return (
+    actionIds.has("allow") &&
+    actionIds.has("deny") &&
+    [...actionIds].every((id) => id === "allow" || id === "always" || id === "deny")
+  );
 }
 
 /**

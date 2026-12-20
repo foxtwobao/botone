@@ -390,6 +390,7 @@
       "development": "./src/primitives/retry.ts",
       "default": "./src/primitives/retry.ts"
     },
+    "./product-messages": "./src/locale/product-messages.ts",
     "./translate": {
       "types": "./src/locale/translate.ts",
       "development": "./src/locale/translate.ts",

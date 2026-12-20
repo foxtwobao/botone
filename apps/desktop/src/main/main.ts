@@ -43,10 +43,9 @@ import {
   normalizeServerUrl,
   probeFailureMessage,
   readProbeJson,
-  resolvePackagedStartupTarget,
   serverHeadersFor,
 } from "./setup/setup-config.js";
-import { hasSavedSetup, readSavedSetup, readUiLocale, writeUiLocale } from "./setup/setup-store.js";
+import { readSavedSetup, readUiLocale, writeUiLocale } from "./setup/setup-store.js";
 import {
   destroySetupWindow,
   isSetupSaveInProgress,
@@ -55,7 +54,7 @@ import {
   serverWindowClosed,
   showSetupWindow,
 } from "./setup/setup-window.js";
-import { fixedServerStartup } from "./setup/startup-connection.js";
+import { fixedServerStartup, offlineRecoveryWindow } from "./setup/startup-connection.js";
 import { createClipboardHandler } from "./system/clipboard.js";
 import "./system/desktop-push-install.js";
 import { liveWindowFrames } from "./point-ask/point-backend.js";
@@ -123,7 +122,7 @@ import { loadBotoneUpdater } from "./updates/client-manifest-provider.js";
 import { installedBundleVersion } from "./updates/installed-version.js";
 import { verifyDownloadedLinuxUpdate } from "./updates/linux-update-signature.js";
 import { windowsUpdateVerifier } from "./updates/windows-update-signature.js";
-import { quitWithLastWindow, withStartupGuard } from "./windows/app-lifetime.js";
+import { quitWithLastWindow } from "./windows/app-lifetime.js";
 import { applicationMenuInstaller, followUpdateState, installUpdate } from "./windows/app-menu.js";
 import type { OpenMode } from "./windows/app-opener.js";
 import { createAppOpener } from "./windows/app-opener.js";
@@ -147,7 +146,6 @@ import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
 import { registerMenuIpc } from "./windows/menu-ipc.js";
 import {
   enterOfflineRecovery,
-  offlineRecoveryWindow,
   offlineStateFor,
   retryOfflineWindow,
 } from "./windows/offline-recovery.js";
@@ -292,16 +290,9 @@ async function probeManagedStack(
     return null;
   }
 }
-/**
- * Failures raised here carry their translated detail; any other is a network error. Their
- * messages stay English for error reports.
- */
-function openFailureDetail(error: unknown): string {
-  return errorDetail(error) ?? probeFailureMessage(error);
-}
 // A saved-server failure already has a caller to display it. Keep any setup draft intact.
-function reportOpenFailure(message: string) {
-  if (isSetupSaveInProgress() && openServerUrls().length > 0) {
+function reportOpenFailure(message: string, fixedLaunch = false) {
+  if (fixedLaunch || (isSetupSaveInProgress() && openServerUrls().length > 0)) {
     desktop.setupError = message;
     return;
   }
@@ -427,16 +418,15 @@ async function openAppOnce(targetUrl: string, mode: OpenMode) {
     abandonAppAppearance(
       previous !== null && !previous.isDestroyed() ? previous.webContents : null,
     );
-    // General-purpose builds need a setup window before Windows/Linux loses its last window.
-    // A fixed-server launch keeps the app alive while its retry dialog is pending.
-    const message = t("Could not open that server. {detail}", {
-      detail: openFailureDetail(error),
-    });
     // Show the setup window BEFORE destroying the failed one: on Windows/Linux,
     // destroying the last window fires "window-all-closed" -> app.quit() before
     // showSetupWindow() runs, so the app silently exits instead of showing this error.
-    if (fixedStartup.busy() && !switching) desktop.setupError = message;
-    else reportOpenFailure(message);
+    reportOpenFailure(
+      t("Could not open that server. {detail}", {
+        detail: errorDetail(error) ?? probeFailureMessage(error),
+      }),
+      fixedStartup.busy() && !switching,
+    );
     if (win !== null && !win.isDestroyed()) win.destroy();
     return false;
   }
@@ -702,14 +692,7 @@ app.whenReady().then(async () => {
   });
   ({ setup: desktop.currentSetup, servers: desktop.savedServers } =
     await readSavedSetup(userDataDir));
-  const target = await fixedStartup.resolve(
-    resolvePackagedStartupTarget(app.getAppPath(), {
-      envUrl: process.env.RAKAZO_WEB_URL,
-      saved: desktop.currentSetup,
-      hasSetupFile: await hasSavedSetup(userDataDir),
-      forceSetup: process.env.RAKAZO_FORCE_SETUP === "1",
-    }),
-  );
+  const target = await fixedStartup.resolve(userDataDir);
   const userStackDir = stackDir(userDataDir);
   const resourceDir = stackResourceDir({
     packaged: app.isPackaged,
@@ -825,7 +808,9 @@ app.whenReady().then(async () => {
   if (desktop.currentSetup?.mode === "new") await settleLocalStack();
   if (process.env.RAKAZO_PERFORMANCE_CLEAR_CACHE === "1") {
     const cacheSessions = new Set<Session>([session.defaultSession]);
-    if (target.kind === "app") cacheSessions.add((await resolveSessionForTarget(target.url)).value);
+    if (target.kind === "app") {
+      cacheSessions.add((await resolveSessionForTarget(target.url)).value);
+    }
     await Promise.all(
       [...cacheSessions].flatMap((value) => [value.clearCache(), value.clearCodeCaches({})]),
     );
@@ -953,11 +938,7 @@ app.whenReady().then(async () => {
   }
   deepLinks?.finishStartup(tray.startTray());
 });
-quitWithLastWindow(
-  app,
-  () => BrowserWindow.getAllWindows(),
-  withStartupGuard(desktop, fixedStartup.busy),
-);
+quitWithLastWindow(app, () => BrowserWindow.getAllWindows(), desktop, fixedStartup.busy);
 app.on("quit", (_event, exitCode) => {
   if (exitCode === 0) desktop.desktopUpdater?.installOnQuit();
 });

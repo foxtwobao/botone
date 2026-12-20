@@ -200,7 +200,7 @@
   "packages/adapters/src/models/model-credential-refresh.ts": 1,
   "packages/adapters/src/native-harness/host-adapter.ts": 1,
   "packages/adapters/src/native-harness/host-process.ts": 1,
-  "packages/adapters/src/native-harness/run.ts": 4,
+  "packages/adapters/src/native-harness/run.ts": 2,
   "packages/adapters/src/network/local-service-endpoint.ts": 2,
   "packages/adapters/src/notifications/realtime.ts": 2,
   "packages/adapters/src/providers/billing/stripe/stripe-billing.ts": 1,

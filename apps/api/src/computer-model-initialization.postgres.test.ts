@@ -3,6 +3,7 @@ import {
   computerInitializationGrant,
   configuredModelAccount,
   EncryptedSecretStore,
+  executionConnectionClient,
   parseModelSecret,
 } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
@@ -178,10 +179,12 @@ integration("computer initialization with persisted authorization", () => {
     });
     rejectOriginal = true;
     ensure.mockResolvedValueOnce({ apiKey: "fake-recovered-key" });
+    modelFetch.mockClear();
     const response = await request("/computer", token);
     expect(response.status).toBe(200);
     expect((await response.json()).apiKey).toBe("fake-recovered-key");
     expect(ensure).toHaveBeenCalledOnce();
+    expect(modelFetch).toHaveBeenCalledTimes(2);
     const after = await prisma.userModelCredential.findUniqueOrThrow({ where: { id: before.id } });
     expect(after.createdAt).toEqual(before.createdAt);
     expect(after.secretId).not.toBe(before.secretId);
@@ -189,6 +192,7 @@ integration("computer initialization with persisted authorization", () => {
     expect(stored.ciphertext).not.toContain("fake-recovered-key");
     expect(parseModelSecret(await store.load(stored.ciphertext, stored.id))).toMatchObject({
       apiKey: "fake-recovered-key",
+      enabledModelIds: ["fixture-model"],
     });
   });
 
@@ -275,6 +279,9 @@ integration("computer initialization with persisted authorization", () => {
     const rows = await prisma.executionConnection.findMany({ where: { userId, spaceId } });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.secretRef).not.toContain("a".repeat(64));
+    await expect(
+      executionConnectionClient(deps, { ...rows[0]!, computerId: "other-computer" }),
+    ).rejects.toThrow("execution_scope_mismatch");
     await prisma.executionConnection.update({
       where: { id: rows[0]!.id },
       data: { revokedAt: new Date() },

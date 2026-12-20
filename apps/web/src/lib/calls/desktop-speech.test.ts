@@ -1,16 +1,14 @@
+import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { RakazoDesktopSpeechEvent } from "@rakazo/contracts";
+import { messages } from "@rakazo/i18n/locales/en/messages.po";
+import { productMessages } from "@rakazo/i18n/product-messages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DesktopSpeechRecognition } from "./desktop-speech.js";
 import { Dictation } from "./dictation.js";
 
-// Activate the real English catalog so brand-critical copy reads as shipped, regardless of
-// whether an earlier file in a shared worker left another locale active.
-beforeEach(async () => {
-  const { messages } = (await import("@rakazo/i18n/locales/en/messages.po")) as unknown as {
-    messages: Record<string, string>;
-  };
-  i18n.load("en", messages);
+beforeEach(() => {
+  i18n.load("en", productMessages(messages as Messages));
   i18n.activate("en");
 });
 

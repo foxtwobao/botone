@@ -8,6 +8,25 @@ import { FakeHarnessProcess, scope, startRequest, tick } from "./protocol.test-s
 import { NativeHarnessExecutionService } from "./service.js";
 
 const cleanup: Array<() => void | Promise<void>> = [];
+it("launches only the admitted revision for the requesting user when profile IDs overlap", async () => {
+  const { service, profiles, processes } = fixture();
+  const allowed = profiles[0]!;
+  const other = {
+    ...allowed,
+    launch: async () => {
+      throw new Error("wrong profile");
+    },
+  };
+  service.replaceComputerProfiles(scope.computerId, [
+    { ...other, userIds: ["other"] },
+    { ...other, revision: allowed.revision + 1 },
+    allowed,
+  ]);
+  await service.start(startRequest());
+  await tick();
+  expect(processes).toHaveLength(1);
+});
+
 it("records stop before dispatch and never launches the stopped run", async () => {
   const { service, processes, profiles } = fixture();
   const admitted = [...profiles];

@@ -1,8 +1,4 @@
 export const UK_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "Allow {bot} to run commands, access your files and use the network as you on this computer?",
-  Rakazo: "Rakazo",
-  "Rakazo Cloud": "Rakazo Cloud",
   "About {name}": "Про {name}",
   "Check for Updates…": "Перевірити оновлення…",
   "Computer Access…": "Доступ до комп'ютера…",
@@ -281,11 +277,11 @@ export const UK_MESSAGES: Record<string, string> = {
   "This window is private, so it can't be picked.":
     "Це вікно приватне, тому його не можна вибрати.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Щоб вибрати область, дозвольте BotONE в Системні параметри > Приватність і безпека > Запис екрана.",
+    "Щоб вибрати область, дозвольте Rakazo в Системні параметри > Приватність і безпека > Запис екрана.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Щоб вибирати, дозвольте BotONE в Системні параметри > Приватність і безпека > Доступність.",
+    "Щоб вибирати, дозвольте Rakazo в Системні параметри > Приватність і безпека > Доступність.",
   "Turn on accessibility support to pick.": "Увімкніть підтримку доступності, щоб вибирати.",
-  "Can’t reach Rakazo Cloud": "Не вдається підключитися до BotONE Cloud",
+  "Can’t reach Rakazo Cloud": "Не вдається підключитися до Rakazo Cloud",
   "Can’t reach {host}": "Не вдається підключитися до {host}",
   "Reconnecting…": "Повторне підключення…",
   "Switch server": "Змінити сервер",

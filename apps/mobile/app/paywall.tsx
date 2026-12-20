@@ -14,7 +14,7 @@ import { canDeleteOrganization } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount, planUsageLabel } from "@rakazo/i18n/billing";
 import { botColors, botEyeColor, typeScale } from "@rakazo/ui-tokens";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -42,7 +42,6 @@ import {
   setPaywallShown,
   subscribedPlan,
 } from "../lib/billing/billing";
-import { IN_APP_PAYMENTS } from "../lib/billing/store-payments";
 import { endCallBeforeSessionEnd } from "../lib/calls/call-session";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
@@ -77,7 +76,7 @@ const CREW = [
  * The plan choice. Shown over the app until the organization can run bots, and from Billing
  * (`?dismissible=1`) to pick a plan without leaving what was open.
  */
-function Paywall() {
+export default function Paywall() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const dateLocale = useDateLocale();
@@ -811,8 +810,3 @@ const styles = StyleSheet.create({
   failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
   done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32 },
 });
-
-/** Store builds sell nothing in the app, so a link here goes home instead. */
-export default function PaywallRoute() {
-  return IN_APP_PAYMENTS ? <Paywall /> : <Redirect href="/" />;
-}

@@ -9,7 +9,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import type { createApp } from "@rakazo/api/app";
-import { runAsSystem, runAsTenant } from "@rakazo/db";
+import { createThreadMessageInTransaction, runAsSystem, runAsTenant } from "@rakazo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeHarnessProcess } from "../../native-runtime/src/protocol.test-support.js";
 import { NativeHarnessExecutionService } from "../../native-runtime/src/service.js";
@@ -158,7 +158,14 @@ integration("native execution with real authorization, history and leases", () =
     const identity = randomUUID();
     Object.assign(app.sandbox, {
       execution: async () => ({
-        describe: async () => ({ id: identity, profiles: [profile] }),
+        describe: async () => ({
+          id: identity,
+          profiles: [
+            { ...profile, userIds: ["another-user"], defaultModel: "private-model" },
+            { ...profile, revision: 2, defaultModel: "other-revision" },
+            profile,
+          ],
+        }),
         start: (request) => service.start(request),
         attach: (request) => service.attach(request),
         stop: (request) => service.stop(request),
@@ -169,6 +176,7 @@ integration("native execution with real authorization, history and leases", () =
       }),
     } satisfies ComputerExecutionCapability);
     const listing = await rpc<Array<{ id: string }>>("executions/list", { botId });
+    expect(listing[0]).toMatchObject({ profiles: [{ revision: 2 }, { revision: 1 }] });
     connectionId = listing[0]!.id;
     await rpc("executions/configure", {
       botId,
@@ -231,6 +239,7 @@ integration("native execution with real authorization, history and leases", () =
     const current = await run();
     const work = execute(current.id, "first-worker");
     const interaction = await pending(current.id);
+    expect(requests.at(-1)?.model).toBe("model-a");
     expect((await db.run.findUniqueOrThrow({ where: { id: current.id } })).status).toBe("running");
     expect(
       await runAsTenant({ ...actor, userId: "another-user" }, () =>
@@ -304,6 +313,74 @@ integration("native execution with real authorization, history and leases", () =
     expect((await db.run.findUniqueOrThrow({ where: { id: current.id } })).status).toBe(
       "completed",
     );
+  });
+
+  async function completeTurn() {
+    const current = await run();
+    const work = execute(current.id, "history-worker");
+    const interaction = await pending(current.id);
+    await rpc("threads/answer", {
+      botId,
+      runId: current.id,
+      messageId: interaction.messageId,
+      answer: "deny",
+    });
+    await work;
+    return db.nativeExecution.findUniqueOrThrow({ where: { runId: current.id } });
+  }
+
+  it("starts a fresh native session after clear and can resume the new one", async () => {
+    const before = await completeTurn();
+    expect(before.sessionId).toBeTruthy();
+    await rpc("threads/clear", { botId });
+    const fresh = await completeTurn();
+    expect(requests.at(-1)?.session).toBeUndefined();
+    expect(requests.at(-1)?.context).toEqual([]);
+    expect(fresh.sessionId).not.toBe(before.sessionId);
+    await db.$transaction((tx) =>
+      createThreadMessageInTransaction(tx, {
+        threadId,
+        role: "user",
+        authorUserId: actor.userId,
+        blocks: [{ kind: "text", text: "After clear" }],
+      }),
+    );
+    await completeTurn();
+    expect(requests.at(-1)?.session?.id).toBe(fresh.sessionId);
+    expect(requests.at(-1)?.context).toEqual([{ role: "user", content: "After clear" }]);
+  });
+
+  it("keeps the latest context in order within both message and total limits", async () => {
+    await rpc("threads/clear", { botId });
+    const tail = "b".repeat(128 * 1024 - 1);
+    const texts = [
+      ...Array.from({ length: 200 }, (_, index) => String(index)),
+      "a".repeat(90_000),
+      `😀${tail}`,
+      "end",
+    ];
+    await db.$transaction(async (tx) => {
+      const thread = await tx.thread.update({
+        where: { id: threadId },
+        data: { nextMessageSeq: { increment: texts.length } },
+      });
+      await tx.message.createMany({
+        data: texts.map((text, index) => ({
+          threadId,
+          seq: thread.nextMessageSeq - texts.length + index,
+          role: "user",
+          authorUserId: actor.userId,
+          blocks: [{ kind: "text", text }],
+        })),
+      });
+    });
+    await completeTurn();
+    expect(requests.at(-1)?.context).toEqual([
+      { role: "user", content: "a".repeat(200_000 - tail.length - "end".length) },
+      { role: "user", content: tail },
+      { role: "user", content: "end" },
+    ]);
+    await rpc("threads/clear", { botId });
   });
 
   it("switches a new bot past its welcome question only after confirmation", async () => {

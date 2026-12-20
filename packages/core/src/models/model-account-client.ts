@@ -129,6 +129,16 @@ export function createModelAccountClient(
   };
 }
 
+/** A saved binding can still report connected while its rejected key needs replacing. */
+export function modelAccountSetupStatus(
+  status: ModelAccountStatus | undefined,
+  rejected: boolean,
+): ModelAccountStatus | undefined {
+  return rejected && status?.connected && !status.recovery
+    ? { ...status, recovery: "authorization_required" }
+    : status;
+}
+
 /** A missing connection or unfinished authorization needs a direct user action. */
 export function modelAccountAuthorizationReason(status: ModelAccountStatus | undefined) {
   if (!status) return null;

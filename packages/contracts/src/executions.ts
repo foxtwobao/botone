@@ -27,6 +27,19 @@ const ExecutionProfileSchema = z.object({
     "ready",
   ]),
 });
+// Only the service transport carries admission data. The client receives ExecutionProfileSchema.
+const serviceId = z.string().min(1).max(256);
+export const ExecutionServiceProfileSchema = ExecutionProfileSchema.extend({
+  id: serviceId,
+  spaceId: serviceId,
+  userIds: z.array(serviceId).max(1000),
+  computerId: serviceId,
+  label: z.string().min(1).max(100),
+  engineVersion: z.string().min(1).max(100),
+  defaultModel: serviceId.optional(),
+});
+export type ExecutionServiceProfile = z.infer<typeof ExecutionServiceProfileSchema>;
+
 export const ExecutionConnectionSchema = z.object({
   id: Id,
   computerId: Id,

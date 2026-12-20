@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createQueryRoot } from "../../lib/query/query-root.test-support";
 import type { ShellOverlay } from "./shell-overlay-url";
 import { useShellSettings } from "./use-shell-settings";
 
-let root: ReturnType<typeof createQueryRoot>;
+let root: Root;
 let settings: ReturnType<typeof useShellSettings>;
 const setOverlay = vi.fn<(overlay: ShellOverlay) => void>();
 
@@ -27,7 +28,7 @@ function Probe({ overrides }: { overrides: string[] }) {
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  root = createQueryRoot(document.createElement("div"));
+  root = createRoot(document.createElement("div"));
   setOverlay.mockClear();
 });
 

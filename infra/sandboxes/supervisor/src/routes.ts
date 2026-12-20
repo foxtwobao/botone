@@ -70,7 +70,6 @@ import {
   managedContainer,
 } from "./identity.js";
 import { withBotLifecycleLock, withSpaceComputerLock } from "./locks.js";
-import { registerNativeExecution } from "./native-execution.js";
 import {
   computerNetworkName,
   ensureBotNetwork,
@@ -153,8 +152,6 @@ app.get("/diagnostics/egress", (c) => c.text(computerEgressReport()));
 
 app.use("/computers", limitSupervisorRequestBody);
 app.use("/computers/*", limitSupervisorRequestBody);
-
-export const closeNativeExecution = registerNativeExecution(app);
 
 app.post("/computers", async (c) => {
   const headers = identityHeaders(c);

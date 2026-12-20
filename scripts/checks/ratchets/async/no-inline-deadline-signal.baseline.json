@@ -1,7 +1,6 @@
 {
   "apps/api/src/calls/speech-summary.ts": 1,
   "apps/api/src/calls/voice.ts": 1,
-  "apps/api/src/computer-model-initialization.ts": 1,
   "apps/api/src/integrations/connection-flows.ts": 1,
   "packages/adapters/src/application-proxy.ts": 1,
   "packages/adapters/src/approvals/auto-review.ts": 1,
@@ -15,9 +14,6 @@
   "packages/adapters/src/media/media-generation-provider.ts": 1,
   "packages/adapters/src/models/model-connect-check.ts": 1,
   "packages/adapters/src/models/model-credential-refresh.ts": 1,
-  "packages/adapters/src/native-harness/host-computer.ts": 1,
-  "packages/adapters/src/native-harness/host-desktop.ts": 3,
-  "packages/adapters/src/native-harness/http-client.ts": 1,
   "packages/adapters/src/providers/cloud-agent/cursor/cursor-cloud-agent.ts": 1,
   "packages/adapters/src/providers/computer/boat/boat-client.ts": 1,
   "packages/adapters/src/providers/computer/boat/boat-commands.ts": 1,

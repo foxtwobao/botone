@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { settleCallRequest, stopNativeThreadRuns, wakeRun } from "@rakazo/adapters";
+import { settleCallRequest, wakeRun } from "@rakazo/adapters";
 import type { Actor, MessageBlock } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -11,8 +11,8 @@ import type { PrismaClient } from "@rakazo/db";
 import { answerToolQuestion, storedMessageBlocks } from "@rakazo/db";
 import * as z from "zod";
 import { answerExecutionInput } from "../execution-answer.js";
+import { stopThreadExecutionRuns } from "../execution-stop.js";
 import type { RouterDeps } from "../router.js";
-import { stopThreadRuns } from "../threads/thread-stop.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";
 
 export type PeripheralDecisionDeps = Pick<
@@ -260,8 +260,7 @@ export async function peripheralDecision(
       groupId: thread.groupId ?? undefined,
     });
     // The admitted thread belongs to the device owner, as in the signed-in Stop path.
-    await stopNativeThreadRuns(deps, actor.spaceId, target.threadId);
-    await stopThreadRuns(deps, actor, target);
+    await stopThreadExecutionRuns(deps, actor, target);
     return { ok: true };
   }
 

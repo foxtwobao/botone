@@ -416,7 +416,7 @@ integration("desktop-originated runs through the authenticated API", () => {
     write.mockRestore();
   });
 
-  it("expires approvals and preserves acknowledged partial output when stopped from another surface", async () => {
+  it.each(["desktop", "thread"])("%s stop expires approvals and saves one partial", async (via) => {
     const grant = await start();
     await sync(grant, [
       { sequence: 1, event: { type: "text", text: "Acknowledged partial result" } },
@@ -433,7 +433,11 @@ integration("desktop-originated runs through the authenticated API", () => {
         },
       },
     ]);
-    await rpc("threads/stop", { botId });
+    if (via === "desktop") {
+      await sync(grant, [{ sequence: 3, event: { type: "cancelled" } }]);
+    } else {
+      await rpc("threads/stop", { botId });
+    }
     expect((await sync(grant, [])).stopped).toBe(true);
     await sync(grant, []);
     expect(

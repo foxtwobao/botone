@@ -19,17 +19,16 @@ import {
   windowForServer,
 } from "../windows/server-windows.js";
 import { setupWindowOptions } from "../windows/window-options.js";
+import { packagedTarget } from "./packaged-startup.js";
 import {
   isLoopbackAliasOfManagedStack,
   managedLocalOpenUrl,
-  normalizeServerUrl,
   parseSetupInput,
   RAKAZO_CLOUD_URL,
-  refusePlainHttpHeaders,
-  resolvePackagedStartupTarget,
   serversAfterSwitch,
 } from "./setup-config.js";
 import { clearSetup, readSavedSetup, writeSetup } from "./setup-store.js";
+import { tunnelProbeError } from "./tunnel-headers.js";
 
 let setupSaveInProgress = false;
 let pendingOpen: () => Promise<unknown> | null = () => null;
@@ -278,7 +277,7 @@ export function registerSetupIpc({
     messages: desktopMessages(),
   }));
   handleIpc("desktop.setup.state", () => {
-    const packaged = resolvePackagedStartupTarget(app.getAppPath(), {});
+    const packaged = packagedTarget(app.getAppPath());
     const context = desktop.setupWindow && setupContexts.get(desktop.setupWindow);
     const resuming = context?.owner && localStarts.has(context.owner);
     return {
@@ -293,17 +292,8 @@ export function registerSetupIpc({
     if (typeof url !== "string") return { ok: false, error: t("Enter a server address.") };
     const parsedHeaders = parseServerHeaders(headers ?? {});
     if (parsedHeaders === null) return { ok: false, error: t("Invalid custom headers") };
-    // The probe must honor the same rule the save applies: no proxy credentials
-    // over a cleartext tunnel host. Its answer matches the save error for it.
-    const normalized = normalizeServerUrl(url);
-    if (normalized !== null && refusePlainHttpHeaders(new URL(normalized), parsedHeaders)) {
-      return {
-        ok: false,
-        error: t(
-          "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.",
-        ),
-      };
-    }
+    const error = tunnelProbeError(url, parsedHeaders);
+    if (error !== undefined) return { ok: false, error };
     return probeServer(url, undefined, parsedHeaders);
   });
 

@@ -1,13 +1,9 @@
 export const TH_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "อนุญาตให้ {bot} เรียกใช้คำสั่ง เข้าถึงไฟล์ของคุณ และใช้เครือข่ายด้วยสิทธิ์ของคุณบนคอมพิวเตอร์เครื่องนี้หรือไม่",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "เกี่ยวกับ {name}",
   "Check for Updates…": "ตรวจสอบการอัปเดต…",
   "Computer Access…": "การเข้าถึงคอมพิวเตอร์…",
   "Revoke Local Computer Access": "ยกเลิกการเข้าถึงคอมพิวเตอร์ในเครื่อง",
-  "Change Rakazo Server…": "เปลี่ยนเซิร์ฟเวอร์ BotONE…",
+  "Change Rakazo Server…": "เปลี่ยนเซิร์ฟเวอร์ Rakazo…",
   "Switch Server": "สลับเซิร์ฟเวอร์",
   "Open Server in New Window": "เปิดเซิร์ฟเวอร์ในหน้าต่างใหม่",
   "Add Server…": "เพิ่มเซิร์ฟเวอร์…",
@@ -15,7 +11,7 @@ export const TH_MESSAGES: Record<string, string> = {
   "Hide Others": "ซ่อนอื่น ๆ",
   "Show All": "แสดงทั้งหมด",
   "Quick Ask": "ถามด่วน",
-  "Open Rakazo": "เปิด BotONE",
+  "Open Rakazo": "เปิด Rakazo",
   "Recent Bots": "บอทล่าสุด",
   "{name}, unread": "{name} ยังไม่ได้อ่าน",
   "1 unread chat": "แชทที่ยังไม่ได้อ่าน 1 รายการ",
@@ -52,22 +48,22 @@ export const TH_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "กำลังตรวจสอบการอัปเดต…",
   "Downloading Update…": "กำลังดาวน์โหลดการอัปเดต…",
   "Restart to Update…": "เริ่มใหม่เพื่ออัปเดต…",
-  "Downloading Rakazo {version}…": "กำลังดาวน์โหลด BotONE {version}…",
-  "Rakazo {version} is ready to install.": "BotONE {version} พร้อมติดตั้งแล้ว",
+  "Downloading Rakazo {version}…": "กำลังดาวน์โหลด Rakazo {version}…",
+  "Rakazo {version} is ready to install.": "Rakazo {version} พร้อมติดตั้งแล้ว",
   Restart: "เริ่มใหม่",
   Later: "ภายหลัง",
   "Could not install the update.": "ติดตั้งการอัปเดตไม่สำเร็จ",
   "Could not check for updates.": "ตรวจสอบการอัปเดตไม่สำเร็จ",
-  "Rakazo is up to date.": "BotONE เป็นเวอร์ชันล่าสุดแล้ว",
+  "Rakazo is up to date.": "Rakazo เป็นเวอร์ชันล่าสุดแล้ว",
   "Version {version}": "เวอร์ชัน {version}",
   "Automatic updates are turned off for this install.": "การอัปเดตอัตโนมัติปิดอยู่สำหรับการติดตั้งนี้",
   "Automatic updates only run in an installed build.": "การอัปเดตอัตโนมัติทำงานเฉพาะในบิลด์ที่ติดตั้งแล้ว",
   "No desktop releases are published for this build yet.": "ยังไม่มีรุ่นเดสก์ท็อปเผยแพร่สำหรับบิลด์นี้",
   "Move Rakazo to Applications to install updates.":
-    "ย้าย BotONE ไปที่โฟลเดอร์ Applications เพื่อติดตั้งการอัปเดต",
+    "ย้าย Rakazo ไปที่โฟลเดอร์ Applications เพื่อติดตั้งการอัปเดต",
   "Free up disk space to install updates.": "เพิ่มพื้นที่ว่างในดิสก์เพื่อติดตั้งการอัปเดต",
   "This update could not be verified. Reinstall Rakazo from a trusted download.":
-    "ตรวจสอบการอัปเดตนี้ไม่สำเร็จ โปรดติดตั้ง BotONE ใหม่จากแหล่งดาวน์โหลดที่เชื่อถือได้",
+    "ตรวจสอบการอัปเดตนี้ไม่สำเร็จ โปรดติดตั้ง Rakazo ใหม่จากแหล่งดาวน์โหลดที่เชื่อถือได้",
   "The update could not be completed. Try again later.": "ทำการอัปเดตไม่สำเร็จ โปรดลองอีกครั้งภายหลัง",
   "Could not reach the update server.": "เข้าถึงเซิร์ฟเวอร์อัปเดตไม่สำเร็จ",
   "Let your voice provider read and control {app} while you talk?":
@@ -93,12 +89,12 @@ export const TH_MESSAGES: Record<string, string> = {
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "เปิดการเข้าสู่ระบบผ่านเบราว์เซอร์ไม่สำเร็จ ปิดการเข้าสู่ระบบอื่นแล้วลองอีกครั้ง",
   "Sign-in callback rejected. Return to Rakazo to retry.":
-    "คำตอบกลับของการเข้าสู่ระบบถูกปฏิเสธ กลับไปที่ BotONE เพื่อลองอีกครั้ง",
-  "You can close this tab and return to Rakazo.": "ปิดแท็บนี้และกลับไปที่ BotONE ได้เลย",
-  "Set up Rakazo": "ตั้งค่า BotONE",
-  "Quit Rakazo": "ออกจาก BotONE",
-  "Welcome to Rakazo": "ยินดีต้อนรับสู่ BotONE",
-  "Choose where Rakazo runs.": "เลือกว่าจะให้ BotONE ทำงานที่ใด",
+    "คำตอบกลับของการเข้าสู่ระบบถูกปฏิเสธ กลับไปที่ Rakazo เพื่อลองอีกครั้ง",
+  "You can close this tab and return to Rakazo.": "ปิดแท็บนี้และกลับไปที่ Rakazo ได้เลย",
+  "Set up Rakazo": "ตั้งค่า Rakazo",
+  "Quit Rakazo": "ออกจาก Rakazo",
+  "Welcome to Rakazo": "ยินดีต้อนรับสู่ Rakazo",
+  "Choose where Rakazo runs.": "เลือกว่าจะให้ Rakazo ทำงานที่ใด",
   Instance: "อินสแตนซ์",
   "This computer": "คอมพิวเตอร์เครื่องนี้",
   "Existing instance": "อินสแตนซ์ที่มีอยู่",
@@ -111,15 +107,15 @@ export const TH_MESSAGES: Record<string, string> = {
   Continue: "ดำเนินการต่อ",
   Retry: "ลองอีกครั้ง",
   "Getting ready…": "กำลังเตรียมพร้อม…",
-  "Downloading Rakazo…": "กำลังดาวน์โหลด BotONE…",
-  "Starting Rakazo…": "กำลังเริ่ม BotONE…",
+  "Downloading Rakazo…": "กำลังดาวน์โหลด Rakazo…",
+  "Starting Rakazo…": "กำลังเริ่ม Rakazo…",
   "Almost ready…": "เกือบเสร็จแล้ว…",
-  "Rakazo is ready.": "BotONE พร้อมใช้งานแล้ว",
+  "Rakazo is ready.": "Rakazo พร้อมใช้งานแล้ว",
   "{size} downloaded": "ดาวน์โหลดแล้ว {size}",
   "{done} of {total}": "{done} จาก {total}",
   "Connecting…": "กำลังเชื่อมต่อ…",
   "Checking…": "กำลังตรวจสอบ…",
-  "Rakazo answered at {url}.": "BotONE ตอบกลับที่ {url}",
+  "Rakazo answered at {url}.": "Rakazo ตอบกลับที่ {url}",
   "Enter a server address first.": "กรอกที่อยู่เซิร์ฟเวอร์ก่อน",
   "Could not save that address.": "บันทึกที่อยู่นั้นไม่สำเร็จ",
   "Could not save that address. Try again.": "บันทึกที่อยู่นั้นไม่สำเร็จ ลองอีกครั้ง",
@@ -128,15 +124,15 @@ export const TH_MESSAGES: Record<string, string> = {
   "Could not run the connection check. Try again.": "ตรวจสอบการเชื่อมต่อไม่สำเร็จ ลองอีกครั้ง",
   "Setup bridge unavailable.": "ใช้งานบริดจ์สำหรับการตั้งค่าไม่ได้",
   "Setup could not start. Quit Rakazo and try again.":
-    "เริ่มการตั้งค่าไม่สำเร็จ ออกจาก BotONE แล้วลองอีกครั้ง",
+    "เริ่มการตั้งค่าไม่สำเร็จ ออกจาก Rakazo แล้วลองอีกครั้ง",
   "Enter a server address.": "กรอกที่อยู่เซิร์ฟเวอร์",
   "Enter a valid http:// or https:// address.": "กรอกที่อยู่ http:// หรือ https:// ที่ถูกต้อง",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "กรอกที่อยู่เซิร์ฟเวอร์ที่ถูกต้อง เซิร์ฟเวอร์สาธารณะต้องใช้ HTTPS ส่วนอินสแตนซ์ในเครื่องใหม่ต้องใช้ localhost",
   "Invalid custom headers": "ส่วนหัวแบบกำหนดเองไม่ถูกต้อง",
   "That address redirects elsewhere. Enter the final Rakazo server address.":
-    "ที่อยู่นี้เปลี่ยนเส้นทางไปที่อื่น ให้กรอกที่อยู่เซิร์ฟเวอร์ BotONE ปลายทาง",
-  "That address did not respond like a Rakazo server.": "ที่อยู่นี้ไม่ตอบกลับเหมือนเซิร์ฟเวอร์ BotONE",
+    "ที่อยู่นี้เปลี่ยนเส้นทางไปที่อื่น ให้กรอกที่อยู่เซิร์ฟเวอร์ Rakazo ปลายทาง",
+  "That address did not respond like a Rakazo server.": "ที่อยู่นี้ไม่ตอบกลับเหมือนเซิร์ฟเวอร์ Rakazo",
   "The server answered with HTTP {status}.": "เซิร์ฟเวอร์ตอบกลับด้วย HTTP {status}",
   "Timed out reaching that address.": "หมดเวลาการเชื่อมต่อไปยังที่อยู่นั้น",
   "Nothing is listening at that address yet.": "ยังไม่มีบริการรอการเชื่อมต่อที่ที่อยู่นั้น",
@@ -159,7 +155,7 @@ export const TH_MESSAGES: Record<string, string> = {
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "เชื่อมต่อสำเร็จ แต่บันทึกการตั้งค่าสำหรับการเปิดครั้งถัดไปไม่สำเร็จ ลองกดดำเนินการต่ออีกครั้ง",
   "The app-managed Rakazo services are not ready. Retry setup.":
-    "บริการ BotONE ที่แอปจัดการยังไม่พร้อม ลองตั้งค่าอีกครั้ง",
+    "บริการ Rakazo ที่แอปจัดการยังไม่พร้อม ลองตั้งค่าอีกครั้ง",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "ติดตั้ง Docker แล้ว แต่ไม่มี Docker Compose ให้ติดตั้ง Docker Desktop หรือ docker-compose-plugin",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -179,9 +175,9 @@ export const TH_MESSAGES: Record<string, string> = {
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "ไม่มี Docker Compose ให้ติดตั้ง Docker Desktop หรือ docker-compose-plugin แล้วลองอีกครั้ง",
   "Downloading Rakazo images failed. Check the output below, then retry.":
-    "ดาวน์โหลดอิมเมจของ BotONE ไม่สำเร็จ ดูผลลัพธ์ด้านล่างแล้วลองอีกครั้ง",
+    "ดาวน์โหลดอิมเมจของ Rakazo ไม่สำเร็จ ดูผลลัพธ์ด้านล่างแล้วลองอีกครั้ง",
   "Rakazo services did not start. Check the output below, then retry.":
-    "บริการของ BotONE ไม่เริ่มทำงาน ดูผลลัพธ์ด้านล่างแล้วลองอีกครั้ง",
+    "บริการของ Rakazo ไม่เริ่มทำงาน ดูผลลัพธ์ด้านล่างแล้วลองอีกครั้ง",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "สแตกเริ่มทำงานแต่เว็บแอปไม่ตอบกลับ ลองอีกครั้งและดูผลลัพธ์ด้านล่าง",
   "Check that the desktop stack’s .env file is readable and no larger than 4 MiB, then retry.":
@@ -207,14 +203,14 @@ export const TH_MESSAGES: Record<string, string> = {
   Help: "ช่วยเหลือ",
   "Keyboard Shortcuts": "แป้นพิมพ์ลัด",
   "Downloading Rakazo failed. Check the internet connection, then retry.":
-    "ดาวน์โหลด BotONE ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
+    "ดาวน์โหลด Rakazo ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
   "Could not move your data from Docker. Check the output below, then retry.":
     "ย้ายข้อมูลของคุณจาก Docker ไม่สำเร็จ ดูผลลัพธ์ด้านล่างแล้วลองอีกครั้ง",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "รันไทม์ของคอมพิวเตอร์ที่ทำงานอยู่เก่าเกินไป ให้อัปเดตหรือออกจากตัวนั้นแล้วลองอีกครั้ง",
   "Your Rakazo data is in a different computer runtime. Quit the one running, then retry.":
-    "ข้อมูล BotONE ของคุณอยู่ในรันไทม์ของคอมพิวเตอร์อื่น ให้ออกจากตัวที่ทำงานอยู่แล้วลองอีกครั้ง",
-  "Run Rakazo without Docker?": "จะรัน BotONE โดยไม่ใช้ Docker ไหม",
+    "ข้อมูล Rakazo ของคุณอยู่ในรันไทม์ของคอมพิวเตอร์อื่น ให้ออกจากตัวที่ทำงานอยู่แล้วลองอีกครั้ง",
+  "Run Rakazo without Docker?": "จะรัน Rakazo โดยไม่ใช้ Docker ไหม",
   "Your bots and data move over. Docker is stopped, not removed.":
     "บอทและข้อมูลของคุณจะย้ายมาด้วย โดย Docker จะถูกหยุด ไม่ได้ลบออก",
   Move: "ย้าย",
@@ -223,10 +219,10 @@ export const TH_MESSAGES: Record<string, string> = {
   "Your data stays on this computer.": "ข้อมูลของคุณอยู่บนคอมพิวเตอร์เครื่องนี้",
   "Connect to a server you or your team already run.": "เชื่อมต่อกับเซิร์ฟเวอร์ที่คุณหรือทีมของคุณเปิดใช้อยู่แล้ว",
   "Rakazo needs Docker Desktop to run on this computer.":
-    "BotONE ต้องมี Docker Desktop จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
-  "Rakazo needs Docker to run on this computer.": "BotONE ต้องมี Docker จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
+    "Rakazo ต้องมี Docker Desktop จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
+  "Rakazo needs Docker to run on this computer.": "Rakazo ต้องมี Docker จึงจะทำงานบนคอมพิวเตอร์เครื่องนี้ได้",
   "Docker Desktop is a free app that runs Rakazo in the background. Install it and open it once.":
-    "Docker Desktop เป็นแอปฟรีที่รัน BotONE อยู่เบื้องหลัง ให้ติดตั้งแล้วเปิดสักครั้ง",
+    "Docker Desktop เป็นแอปฟรีที่รัน Rakazo อยู่เบื้องหลัง ให้ติดตั้งแล้วเปิดสักครั้ง",
   "Install Docker Engine and start it.": "ติดตั้ง Docker Engine แล้วเริ่มทำงาน",
   "Download Docker Desktop": "ดาวน์โหลด Docker Desktop",
   "Install Docker": "ติดตั้ง Docker",
@@ -235,19 +231,19 @@ export const TH_MESSAGES: Record<string, string> = {
   "Starting {app}…": "กำลังเริ่ม {app}…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "ติดตั้ง Docker แล้วแต่ยังไม่ทำงาน ให้เริ่มบริการ Docker เพื่อดำเนินการต่อ",
-  "Rakazo stopped unexpectedly.": "BotONE หยุดทำงานโดยไม่คาดหมาย",
+  "Rakazo stopped unexpectedly.": "Rakazo หยุดทำงานโดยไม่คาดหมาย",
   Reload: "โหลดใหม่",
   "Mac app control": "การควบคุมแอปบน Mac",
   "Set up Mac app control": "ตั้งค่าการควบคุมแอปบน Mac",
   "Commands already work. To use apps, allow Accessibility and Screen Recording for Rakazo in System Settings, then restart Rakazo.":
-    "คำสั่งใช้งานได้แล้ว หากจะใช้แอป ให้อนุญาต Accessibility และการบันทึกหน้าจอให้ BotONE ในการตั้งค่าระบบ แล้วเริ่ม BotONE ใหม่",
+    "คำสั่งใช้งานได้แล้ว หากจะใช้แอป ให้อนุญาต Accessibility และการบันทึกหน้าจอให้ Rakazo ในการตั้งค่าระบบ แล้วเริ่ม Rakazo ใหม่",
   "Open System Settings": "เปิดการตั้งค่าระบบ",
-  "Restart Rakazo": "เริ่ม BotONE ใหม่",
+  "Restart Rakazo": "เริ่ม Rakazo ใหม่",
   "Not Now": "ไว้ก่อน",
-  "Restart Rakazo to finish setup": "เริ่ม BotONE ใหม่เพื่อตั้งค่าให้เสร็จ",
+  "Restart Rakazo to finish setup": "เริ่ม Rakazo ใหม่เพื่อตั้งค่าให้เสร็จ",
   // Page apps
   "Keep on Top": "อยู่ด้านบนเสมอ",
-  "Open in Rakazo": "เปิดใน BotONE",
+  "Open in Rakazo": "เปิดใน Rakazo",
   "Uninstall…": "ถอนการติดตั้ง…",
   "Uninstall {name}?": "ถอนการติดตั้ง {name} หรือไม่",
   Uninstall: "ถอนการติดตั้ง",
@@ -267,11 +263,11 @@ export const TH_MESSAGES: Record<string, string> = {
   "This looks like a password or key, so it can't be picked.": "ดูเหมือนเป็นรหัสผ่านหรือคีย์ จึงเลือกไม่ได้",
   "This window is private, so it can't be picked.": "หน้าต่างนี้เป็นแบบส่วนตัว จึงเลือกไม่ได้",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "หากต้องการเลือกพื้นที่ ให้อนุญาต BotONE ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การบันทึกหน้าจอ",
+    "หากต้องการเลือกพื้นที่ ให้อนุญาต Rakazo ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การบันทึกหน้าจอ",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "หากต้องการเลือก ให้อนุญาต BotONE ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การช่วยการเข้าถึง",
+    "หากต้องการเลือก ให้อนุญาต Rakazo ใน การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การช่วยการเข้าถึง",
   "Turn on accessibility support to pick.": "เปิดการรองรับการช่วยการเข้าถึงเพื่อเลือก",
-  "Can’t reach Rakazo Cloud": "ไม่สามารถเชื่อมต่อกับ BotONE Cloud ได้",
+  "Can’t reach Rakazo Cloud": "ไม่สามารถเชื่อมต่อกับ Rakazo Cloud ได้",
   "Can’t reach {host}": "ไม่สามารถเชื่อมต่อกับ {host} ได้",
   "Reconnecting…": "กำลังเชื่อมต่อใหม่…",
   "Switch server": "เปลี่ยนเซิร์ฟเวอร์",

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { desktopCatalogTags } from "./locale-catalogs.js";
 
 const packageJson = JSON.parse(
   readFileSync(path.resolve(import.meta.dirname, "../../package.json"), "utf8"),
@@ -10,7 +11,7 @@ const packageJson = JSON.parse(
     productName?: string;
     protocols?: { name: string; schemes: string[] }[];
     mac?: {
-      extendInfo?: Record<string, string>;
+      extendInfo?: Record<string, string | string[]>;
       extraResources?: { from: string; to: string }[];
     };
   };
@@ -35,6 +36,19 @@ describe("desktop package metadata", () => {
       from: "build/server-bundle.json",
       to: "server-bundle.json",
     });
+  });
+
+  it("lets macOS match every desktop language even when only some have permission prompts", () => {
+    const info = packageJson.build?.mac?.extendInfo;
+    expect(info?.CFBundleDevelopmentRegion).toBe("en");
+    expect(info?.CFBundleLocalizations).toEqual(
+      expect.arrayContaining([
+        "en",
+        ...desktopCatalogTags.map((tag) =>
+          tag === "zh-CN" ? "zh-Hans" : tag === "zh-TW" ? "zh-Hant" : tag,
+        ),
+      ]),
+    );
   });
 
   it.each(["es", "pl"])("ships a %s version of every macOS permission prompt", (locale) => {

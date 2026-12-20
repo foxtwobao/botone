@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LOCAL_WEB_URL,
@@ -17,7 +14,6 @@ import {
   probeFailureMessage,
   RAKAZO_CLOUD_URL,
   readProbeJson,
-  resolvePackagedStartupTarget,
   resolveStartupTarget,
   safeExternalUrl,
   serializeSetup,
@@ -260,62 +256,6 @@ describe("startup target", () => {
     });
   });
 
-  it("opens a packaged default on first launch and preserves explicit choices", () => {
-    const defaultUrl = "https://app.example.com/";
-    expect(resolveStartupTarget({ defaultUrl })).toEqual({
-      kind: "app",
-      url: "https://app.example.com",
-      source: "default",
-    });
-    expect(resolveStartupTarget({ defaultUrl, saved })).toMatchObject({ source: "saved" });
-    expect(
-      resolveStartupTarget({ defaultUrl, saved, envUrl: "http://127.0.0.1:4321" }),
-    ).toMatchObject({
-      source: "env",
-    });
-    expect(resolveStartupTarget({ defaultUrl, forceSetup: true })).toEqual({ kind: "setup" });
-  });
-
-  it.each(["", "ftp://example.com", "https://user:secret@example.com", "http://example.com", 123])(
-    "opens setup for an invalid packaged default instead of another server (%s)",
-    (defaultUrl) => {
-      expect(resolveStartupTarget({ defaultUrl })).toEqual({ kind: "setup" });
-    },
-  );
-
-  it("reads the packaged default from the app's package.json", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "packaged-default-"));
-    const write = (packageJson: Record<string, unknown>) =>
-      writeFileSync(path.join(dir, "package.json"), JSON.stringify(packageJson));
-    try {
-      write({ defaultServerUrl: "https://app.example.com/" });
-      expect(resolvePackagedStartupTarget(dir, { saved })).toMatchObject({ source: "saved" });
-      expect(resolvePackagedStartupTarget(dir, {})).toEqual({
-        kind: "app",
-        url: "https://app.example.com",
-        source: "default",
-      });
-      write({ defaultServerUrl: "https://app.example.com/", startAtDefaultServer: true });
-      const releaseTarget = {
-        kind: "app",
-        url: "https://app.example.com",
-        source: "fixed",
-      };
-      expect(resolvePackagedStartupTarget(dir, {})).toEqual(releaseTarget);
-      expect(resolvePackagedStartupTarget(dir, { saved })).toEqual(releaseTarget);
-      expect(
-        resolvePackagedStartupTarget(dir, {
-          saved,
-          envUrl: "http://127.0.0.1:4321",
-        }),
-      ).toMatchObject({ source: "env" });
-      write({ defaultServerUrl: "" });
-      expect(resolvePackagedStartupTarget(dir, {})).toEqual({ kind: "setup" });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it("lets RAKAZO_WEB_URL point the shell anywhere without touching saved setup", () => {
     expect(resolveStartupTarget({ envUrl: "http://127.0.0.1:4321", saved })).toEqual({
       kind: "app",
@@ -342,37 +282,6 @@ describe("startup target", () => {
         saved: { mode: "new", serverUrl: "http://192.168.1.20:3100" },
       }),
     ).toEqual({ kind: "setup" });
-  });
-
-  it("re-runs setup for an unreadable saved file before any packaged default", () => {
-    const defaultUrl = "https://app.example.com/";
-    expect(resolveStartupTarget({ saved: null, hasSetupFile: true, defaultUrl })).toEqual({
-      kind: "setup",
-    });
-    expect(resolveStartupTarget({ saved, hasSetupFile: true, defaultUrl })).toMatchObject({
-      source: "saved",
-    });
-    expect(
-      resolveStartupTarget({ saved: null, hasSetupFile: true, envUrl: "http://127.0.0.1:4321" }),
-    ).toMatchObject({ source: "env" });
-    // Nothing saved at all is still a first launch: Cloud without a packaged default.
-    expect(resolveStartupTarget({ saved: null, hasSetupFile: false })).toEqual({
-      kind: "app",
-      url: RAKAZO_CLOUD_URL,
-      source: "cloud",
-    });
-  });
-
-  it("starts at the packaged release server before an unreadable saved file", () => {
-    const defaultUrl = "https://app.example.com/";
-    expect(
-      resolveStartupTarget({
-        saved: null,
-        hasSetupFile: true,
-        defaultUrl,
-        startAtDefaultServer: true,
-      }),
-    ).toEqual({ kind: "app", url: "https://app.example.com", source: "fixed" });
   });
 });
 
@@ -462,64 +371,6 @@ describe("managed stack response", () => {
 
     await expect(readProbeJson(response)).resolves.toBeNull();
     expect(cancel).toHaveBeenCalledOnce();
-  });
-});
-
-describe("desktop plain-HTTP tunnel hosts", () => {
-  const tunnel = "http://app.example-tunnel.net:8080";
-  const savedTunnel = { mode: "existing", serverUrl: tunnel } as const;
-
-  it("accepts a listed explicit-HTTP host and round-trips through the stored setup", () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    expect(normalizeServerUrl("http://app.example-tunnel.net:8080")).toBe(tunnel);
-    expect(parseSetupInput(savedTunnel)).toEqual(savedTunnel);
-    expect(parseStoredSetup(serializeSetup(savedTunnel))).toEqual(savedTunnel);
-    expect(normalizeServerUrl("http://x.example-tunnel.net.evil.com")).toBeNull();
-    vi.unstubAllEnvs();
-  });
-
-  it("keeps the explicit port on a listed host", () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    expect(normalizeServerUrl(tunnel)).toBe(tunnel);
-    vi.unstubAllEnvs();
-  });
-
-  it("still rejects unlisted and bare-host addresses without the list", () => {
-    expect(normalizeServerUrl(tunnel)).toBeNull();
-    expect(normalizeServerUrl("http://notexample-tunnel.net")).toBeNull();
-    expect(normalizeServerUrl("example-tunnel.net")).toBe("https://example-tunnel.net");
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    expect(normalizeServerUrl("http://notexample-tunnel.net")).toBeNull();
-    expect(normalizeServerUrl("example-tunnel.net")).toBe("https://example-tunnel.net");
-    vi.unstubAllEnvs();
-  });
-
-  it("rejects the address when the list is empty, as before", () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", "");
-    expect(normalizeServerUrl(tunnel)).toBeNull();
-    vi.unstubAllEnvs();
-  });
-
-  it("resolves a saved listed host to the app and an unlisted one to setup", () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    expect(resolveStartupTarget({ saved: savedTunnel })).toEqual({
-      kind: "app",
-      url: tunnel,
-      source: "saved",
-    });
-    vi.unstubAllEnvs();
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", "");
-    expect(resolveStartupTarget({ saved: savedTunnel })).toEqual({ kind: "setup" });
-    vi.unstubAllEnvs();
-  });
-
-  it("refuses non-empty custom headers for a listed plain-HTTP host", () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    const headers = { "CF-Access-Client-Id": "id.access", "CF-Access-Client-Secret": "secret" };
-    expect(parseSetupInput({ ...savedTunnel, headers })).toBeNull();
-    expect(parseSetupInput({ ...savedTunnel, headers: {} })).toEqual(savedTunnel);
-    expect(parseSetupInput({ ...savedTunnel, headers: "x: y" })).toBeNull();
-    vi.unstubAllEnvs();
   });
 });
 

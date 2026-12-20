@@ -82,24 +82,23 @@ async function fixture(
       };
     },
   };
-  const runtime = createComputerExecutionRuntime({
-    root,
-    resolve: async () => ({
-      container,
-      user: "1000:1000",
-      env: { HOME: "/home/computer", PATH: "/usr/local/bin:/usr/bin:/bin" },
-      workspace: "/home/computer/shared",
-      revision: "fixture-image",
-      running: options.running !== false,
-    }),
+  const runtime = createComputerExecutionRuntime(root);
+  const resolve = () => ({
+    homeKey: "home",
+    container,
+    user: "1000:1000",
+    env: { HOME: "/home/computer", PATH: "/usr/local/bin:/usr/bin:/bin" },
+    workspace: "/home/computer/shared",
+    revision: "fixture-image",
+    running: options.running !== false,
   });
   cleanup.push(() => runtime.close());
-  return { runtime, commands };
+  return { runtime, commands, resolve };
 }
 
 it("discovers installed protocol engines and exposes authorized models independently of protocol defaults", async () => {
-  const { runtime, commands } = await fixture();
-  const result = await runtime.handle("describe", undefined, owner, "home");
+  const { runtime, commands, resolve } = await fixture();
+  const result = await runtime.handle("describe", undefined, owner, resolve);
   expect(result).toMatchObject({
     profiles: expect.arrayContaining([
       expect.objectContaining({ label: "Codex", status: "ready", defaultModel: "response-model" }),
@@ -119,7 +118,7 @@ it("discovers installed protocol engines and exposes authorized models independe
     ]),
   });
   expect(commands).toHaveLength(4);
-  const repeated = await runtime.handle("describe", undefined, owner, "home");
+  const repeated = await runtime.handle("describe", undefined, owner, resolve);
   expect(repeated).toEqual(result);
 });
 
@@ -128,20 +127,20 @@ it.each([
   [{ authorized: false }, "unauthenticated", 1],
   [{ supported: false }, "unsupported", 4],
 ] as const)("reports live readiness for %o", async (options, status, probes) => {
-  const { runtime, commands } = await fixture(options);
-  const result = await runtime.handle("describe", undefined, owner, "home");
+  const { runtime, commands, resolve } = await fixture(options);
+  const result = await runtime.handle("describe", undefined, owner, resolve);
   expect(JSON.stringify(result)).toContain(`"status":"${status}"`);
   expect(commands).toHaveLength(probes);
   expect(JSON.stringify(result)).not.toContain("fixture-grant");
 });
 
 it("rejects a changed service identity and foreign owner before launching a protocol", async () => {
-  const { runtime, commands } = await fixture();
-  const description = (await runtime.handle("describe", undefined, owner, "home")) as {
+  const { runtime, commands, resolve } = await fixture();
+  const description = (await runtime.handle("describe", undefined, owner, resolve)) as {
     id: string;
   };
   const count = commands.length;
-  await expect(runtime.handle("start", startRequest(), owner, "home", "foreign")).rejects.toThrow(
+  await expect(runtime.handle("start", startRequest(), owner, resolve, "foreign")).rejects.toThrow(
     "execution_identity_changed",
   );
   await expect(
@@ -149,7 +148,7 @@ it("rejects a changed service identity and foreign owner before launching a prot
       "start",
       startRequest({ scope: { ...scope, userId: "foreign" } }),
       owner,
-      "home",
+      resolve,
       description.id,
     ),
   ).rejects.toThrow("execution_scope_mismatch");
@@ -157,12 +156,12 @@ it("rejects a changed service identity and foreign owner before launching a prot
 });
 
 it("rejects discovery and dispatch after closing", async () => {
-  const { runtime, commands } = await fixture();
+  const { runtime, commands, resolve } = await fixture();
   await runtime.close();
-  await expect(runtime.handle("describe", undefined, owner, "home")).rejects.toThrow(
+  await expect(runtime.handle("describe", undefined, owner, resolve)).rejects.toThrow(
     "execution_service_stopped",
   );
-  await expect(runtime.handle("start", startRequest(), owner, "home")).rejects.toThrow(
+  await expect(runtime.handle("start", startRequest(), owner, resolve)).rejects.toThrow(
     "execution_service_stopped",
   );
   expect(commands).toHaveLength(0);
@@ -171,8 +170,8 @@ it("rejects discovery and dispatch after closing", async () => {
 it.each<Record<string, string>>([{}, { responses: "removed-model" }])(
   "keeps model selection available with defaults %o",
   async (defaults) => {
-    const { runtime } = await fixture({ defaults });
-    const result = (await runtime.handle("describe", undefined, owner, "home")) as {
+    const { runtime, resolve } = await fixture({ defaults });
+    const result = (await runtime.handle("describe", undefined, owner, resolve)) as {
       profiles: Array<{ status: string; defaultModel?: string; models: Array<{ id: string }> }>;
     };
     expect(result.profiles).toHaveLength(3);
@@ -184,8 +183,8 @@ it.each<Record<string, string>>([{}, { responses: "removed-model" }])(
   },
 );
 it("keeps an empty authorized catalog unavailable", async () => {
-  const { runtime } = await fixture({ modelIds: [] });
-  const result = (await runtime.handle("describe", undefined, owner, "home")) as {
+  const { runtime, resolve } = await fixture({ modelIds: [] });
+  const result = (await runtime.handle("describe", undefined, owner, resolve)) as {
     profiles: Array<{ status: string; models: unknown[] }>;
   };
   for (const profile of result.profiles)

@@ -1,6 +1,8 @@
 import { ORPCError } from "@orpc/server";
+import { executionProfilesFor, readyExecutionProfile } from "@rakazo/adapter-kit";
 import { executionConnectionClient } from "@rakazo/adapters";
 import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
+import type { ExecutionConnection } from "@rakazo/db";
 import { ensureAutomaticExecution } from "../automatic-execution.js";
 import { stopBotExecutionRuns } from "../execution-stop.js";
 import type { RouterContext } from "./context.js";
@@ -13,6 +15,8 @@ const owner = (actor: { spaceId: string; userId: string }) => ({
 
 export function executionRoutes(ctx: RouterContext) {
   const { deps, authed } = ctx;
+  const describe = async (connection: ExecutionConnection) =>
+    (await executionConnectionClient(deps, connection)).describe();
   const ownedBot = async (actor: { spaceId: string; userId: string }, botId: string) => {
     const bot = await deps.prisma.bot.findFirst({ where: { id: botId, ...owner(actor) } });
     if (!bot) throw new ORPCError("NOT_FOUND");
@@ -23,7 +27,7 @@ export function executionRoutes(ctx: RouterContext) {
       host: hostExecutionRoutes(ctx),
       list: authed.executions.list.handler(async ({ context: { actor }, input }) => {
         const bot = input.botId ? await ownedBot(actor, input.botId) : null;
-        const pending = bot
+        const discovery = bot
           ? await ensureAutomaticExecution(deps, actor, bot.computerId)
           : undefined;
         const connections = await deps.prisma.executionConnection.findMany({
@@ -35,39 +39,28 @@ export function executionRoutes(ctx: RouterContext) {
         });
         const views = await Promise.all(
           connections.map(async (connection) => {
-            const base = {
-              id: connection.id,
-              computerId: connection.computerId,
-              label: connection.label,
-            };
+            const { id, computerId, label } = connection;
+            const base = { id, computerId, label };
             try {
-              const client = await executionConnectionClient(
-                deps.secrets,
-                connection,
-                deps.sandbox,
-                deps.prisma,
-              );
-              const description = await client.describe();
-              if (description.id !== connection.identity)
-                throw new Error("execution_identity_changed");
-              return {
-                ...base,
-                online: true,
-                profiles: description.profiles.filter(
-                  (p) =>
-                    p.spaceId === actor.spaceId &&
-                    p.computerId === connection.computerId &&
-                    p.userIds.includes(actor.userId),
-                ),
-              };
+              // Reuse this request's probe only if the active row still has the same binding.
+              const description =
+                discovery?.id === id &&
+                "secretRef" in discovery &&
+                discovery.secretRef === connection.secretRef
+                  ? discovery.description
+                  : await describe(connection);
+              const profiles = description
+                ? executionProfilesFor(description, connection, actor)
+                : undefined;
+              return { ...base, online: profiles !== undefined, profiles: profiles ?? [] };
             } catch {
               return { ...base, online: false, profiles: [] };
             }
           }),
         );
-        return pending && !views.some((view) => view.id === pending.id)
-          ? [...views, pending]
-          : views;
+        if (discovery && "online" in discovery && !views.some((view) => view.id === discovery.id))
+          views.push(discovery);
+        return views;
       }),
       revoke: authed.executions.revoke.handler(async ({ context: { actor }, input }) => {
         const changed = await deps.prisma.executionConnection.updateMany({
@@ -108,21 +101,8 @@ export function executionRoutes(ctx: RouterContext) {
             },
           });
           if (!connection) throw new ORPCError("NOT_FOUND");
-          const description = await (
-            await executionConnectionClient(deps.secrets, connection, deps.sandbox, deps.prisma)
-          ).describe();
-          if (
-            description.id !== connection.identity ||
-            !description.profiles.some(
-              (p) =>
-                p.status === "ready" &&
-                p.id === configuration.profileId &&
-                p.revision === configuration.revision &&
-                p.spaceId === actor.spaceId &&
-                p.computerId === connection.computerId &&
-                p.userIds.includes(actor.userId),
-            )
-          )
+          const description = await describe(connection);
+          if (!readyExecutionProfile(description, connection, actor, configuration))
             throw new ORPCError("FORBIDDEN");
           validatedIdentity = connection.identity;
         }

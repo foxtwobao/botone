@@ -2,12 +2,17 @@ import { modelAccountAuthorizationReason } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { authClient } from "../../lib/auth/auth";
+import type { ShellOverlay } from "../shell/shell-overlay-url";
 import { modelAccountConfigQuery, modelAccountStatusQuery } from "./queries";
 
 const prompted = new Set<string>();
 
 /** Show required setup once per session and state, preserving the current conversation. */
-export function useAccountAuthorizationPrompt(open: () => void, visible = false) {
+export function useAccountAuthorizationPrompt(
+  openSettings: (section: "models") => void,
+  overlay: ShellOverlay,
+) {
+  const visible = overlay?.kind === "settings" && overlay.section === "models";
   const session = authClient.useSession().data;
   const userId = session?.user.id;
   const sessionId = session?.session?.id;
@@ -30,6 +35,6 @@ export function useAccountAuthorizationPrompt(open: () => void, visible = false)
     const attempt = `${key}:${reason}`;
     if (prompted.has(attempt)) return;
     prompted.add(attempt);
-    if (!visible) open();
-  }, [key, open, reason, sessionId, state, userId, visible]);
+    if (!visible) openSettings("models");
+  }, [key, openSettings, reason, sessionId, state, userId, visible]);
 }

@@ -15,13 +15,9 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { NativeExecutionControl, NativeExecutionScope } from "@rakazo/adapter-kit";
-import type {
-  AppContract,
-  DesktopHostBridge,
-  DesktopHostSelection,
-  HostFrame,
-} from "@rakazo/contracts";
+import type { AppContract, DesktopHostSelection, HostFrame, HostIpcInput } from "@rakazo/contracts";
 import { HostComputerCallSchema, hostComputerTools } from "@rakazo/contracts";
+import { deadlineSignal } from "@rakazo/core";
 import { NativeHarnessExecutionService } from "@rakazo/native-runtime/service";
 import { z } from "zod";
 import type { HostHarnessAdapter } from "./host-adapter.js";
@@ -249,12 +245,7 @@ export class DesktopHarness {
                         return (
                           await run.rpc.executions.host.tool(
                             { runId: run.meta.runId, token: run.token, id, call },
-                            {
-                              signal: AbortSignal.any([
-                                run.abort.signal,
-                                AbortSignal.timeout(60_000),
-                              ]),
-                            },
+                            { signal: deadlineSignal(60_000, run.abort.signal) },
                           )
                         ).result;
                       },
@@ -326,28 +317,19 @@ export class DesktopHarness {
       finished: false,
     };
   }
-  async profiles(origin: string, input: { spaceId: string }) {
+  async profiles(origin: string, input: HostIpcInput<"profiles">) {
     const { userId } = await this.owner(origin, input.spaceId);
     await this.restore(origin, userId, input.spaceId);
     return [(await (this.options.inspect ?? inspectHostHarness)(true)).profile];
   }
-  async selection(origin: string, input: { spaceId: string; botId: string }) {
+  async selection(origin: string, input: HostIpcInput<"selection">) {
     const { userId } = await this.owner(origin, input.spaceId);
     await this.restore(origin, userId, input.spaceId);
     return (
       this.state.selections[this.selectionKey(origin, userId, input.spaceId, input.botId)] ?? null
     );
   }
-  async configure(
-    origin: string,
-    input: {
-      botId: string;
-      spaceId: string;
-      profileId: string | null;
-      target?: "workspace" | "computer";
-      model?: string | null;
-    },
-  ) {
+  async configure(origin: string, input: HostIpcInput<"configure">) {
     this.revoke(origin, input);
     const intent = this.intent(origin, input);
     try {
@@ -423,10 +405,7 @@ export class DesktopHarness {
       this.pending.delete(intent);
     }
   }
-  async send(
-    origin: string,
-    input: { botId: string; spaceId: string; text: string; clientNonce: string },
-  ) {
+  async send(origin: string, input: HostIpcInput<"send">) {
     const intent = this.intent(origin, input);
     try {
       const { rpc, userId } = await this.owner(origin, input.spaceId);
@@ -443,12 +422,7 @@ export class DesktopHarness {
       this.pending.delete(intent);
     }
   }
-  private async dispatch(
-    intent: Intent,
-    rpc: Client,
-    userId: string,
-    input: { botId: string; spaceId: string; text: string; clientNonce: string },
-  ) {
+  private async dispatch(intent: Intent, rpc: Client, userId: string, input: HostIpcInput<"send">) {
     const { origin } = intent;
     const scope = this.selectionKey(origin, userId, input.spaceId, input.botId);
     const selection = this.state.selections[scope];
@@ -498,7 +472,7 @@ export class DesktopHarness {
         target: selection.target,
         ...(selection.model ? { model: selection.model } : {}),
       },
-      { signal: AbortSignal.any([intent.abort.signal, AbortSignal.timeout(20_000)]) },
+      { signal: deadlineSignal(20_000, intent.abort.signal) },
     );
     if (grant.userId !== userId || grant.spaceId !== input.spaceId)
       throw new Error("Local execution scope changed");
@@ -610,9 +584,7 @@ export class DesktopHarness {
         });
         const result = await run.rpc.executions.host.sync(
           { runId: run.meta.runId, token: run.token, frames: page.frames as HostFrame[] },
-          {
-            signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(shutdown ? [shutdown] : [])]),
-          },
+          { signal: deadlineSignal(15_000, shutdown) },
         );
         shutdown?.throwIfAborted();
         if (result.after < run.meta.after || result.after > page.nextSequence)
@@ -689,7 +661,7 @@ export class DesktopHarness {
     run.abort.abort();
     rmSync(this.metaFile(run.meta.runId), { force: true });
   }
-  async answer(origin: string, input: { runId: string; messageId: string; answer: string }) {
+  async answer(origin: string, input: HostIpcInput<"answer">) {
     const run = this.runs.get(input.runId);
     if (!run || run.meta.origin !== origin || run.finished) return false;
     const { userId } = await this.owner(origin, run.meta.spaceId);
@@ -705,7 +677,7 @@ export class DesktopHarness {
     await this.pump(run);
     return true;
   }
-  async stop(origin: string, input: { botId: string; spaceId: string }) {
+  async stop(origin: string, input: HostIpcInput<"stop">) {
     if (origin !== this.options.currentOrigin() || this.closed)
       throw new Error("Local agent unavailable");
     this.revoke(origin, input);
@@ -791,34 +763,5 @@ export class DesktopHarness {
   }
 }
 
-const scopeInput = { botId: z.string().min(1).max(256), spaceId: z.string().min(1).max(256) };
-export const hostIpcSchemas = {
-  profiles: z.object({ spaceId: scopeInput.spaceId }).strict(),
-  selection: z.object(scopeInput).strict(),
-  configure: z
-    .object({
-      ...scopeInput,
-      profileId: z.string().max(256).nullable(),
-      target: z.enum(["workspace", "computer"]).optional(),
-      model: z.string().trim().min(1).max(256).nullable().optional(),
-    })
-    .strict(),
-  send: z
-    .object({
-      ...scopeInput,
-      text: z.string().trim().min(1).max(100_000),
-      clientNonce: z.string().min(1).max(256),
-    })
-    .strict(),
-  answer: z
-    .object({
-      runId: z.string().min(1).max(256),
-      messageId: z.string().min(1).max(256),
-      answer: z.string().min(1).max(16_384),
-    })
-    .strict(),
-  stop: z.object(scopeInput).strict(),
-  disconnect: z.object({}).strict(),
-} satisfies { [Key in keyof DesktopHostBridge]: z.ZodType };
-
+export { hostIpcSchemas } from "@rakazo/contracts";
 export * from "./host-adapter.js";

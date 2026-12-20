@@ -8,6 +8,8 @@ import type { MobileSnapshot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
 import { computerHoursOutCopy, runErrorActionLabel } from "../../lib/cards/run-error-presentation";
+import { modelAccountConfigQuery } from "../../lib/model-account-client";
+import { useI18n } from "../../lib/model-account-i18n";
 import { openModelSettings } from "../../lib/models/model-settings";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useRunError } from "../cards/run-error-sheet";
@@ -29,6 +31,9 @@ export function useThreadRunError(
   const [retriedRunId, setRetriedRunId] = useState<string | null>(null);
   const runError = run?.status === "failed" && retriedRunId !== run.id ? (run.error ?? null) : null;
   const classified = useRunError(runError, false);
+  const { t } = useI18n();
+  const { data: policy } = useQuery({ ...modelAccountConfigQuery(), enabled: false }, queryClient);
+  const accountAuth = classified?.kind === "auth" && policy?.enabled && policy.modelAccountOnly;
   const failedRunId = runError ? run?.id : null;
   const failedRunIdRef = useRef(failedRunId);
   failedRunIdRef.current = failedRunId;
@@ -46,14 +51,16 @@ export function useThreadRunError(
   }, [asksBilling, failedRunId, refetch]);
   const billing = billingQuery.data ?? null;
   const hoursOut = needsPlan && billing ? computerHoursOutCopy(computerHoursOut(billing)) : null;
-  const normalizedRunError =
-    classified && hoursOut ? { ...classified, summary: hoursOut.summary } : classified;
+  const summary = accountAuth ? t("Authorize the model account to continue.") : hoursOut?.summary;
+  const normalizedRunError = classified && summary ? { ...classified, summary } : classified;
   const label = needsPlan
     ? IN_APP_PAYMENTS && billing?.canManage
       ? (hoursOut?.action ?? null)
       : null
     : normalizedRunError
-      ? runErrorActionLabel(normalizedRunError)
+      ? accountAuth
+        ? t("Authorize again")
+        : runErrorActionLabel(normalizedRunError)
       : null;
   const runBotId = run?.botId ?? botId;
   const runErrorAction = label
@@ -61,7 +68,12 @@ export function useThreadRunError(
         label,
         onPress: () => {
           setDetailsOpen(false);
-          if (needsPlan) router.push("/billing");
+          if (accountAuth)
+            router.push({
+              pathname: "/(settings)/model-account",
+              params: { modelAccountError: "authorization_required" },
+            });
+          else if (needsPlan) router.push("/billing");
           else if (normalizedRunError?.recovery === "model" && runBotId)
             router.push({ pathname: "/bot-settings", params: { botId: runBotId, focus: "model" } });
           // Without a bot to change, the model settings pick the default model instead.

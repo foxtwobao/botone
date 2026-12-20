@@ -4,9 +4,9 @@ import type {
   ModelAccountStatus,
 } from "@rakazo/contracts";
 import { modelAccountErrorCodeSchema } from "@rakazo/contracts";
-import { ModelAccountClientError } from "@rakazo/core";
+import { ModelAccountClientError, modelAccountSetupStatus } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { errorText } from "./api/user-error";
 import { continueWithSso } from "./auth/sso";
@@ -17,6 +17,8 @@ import { subscribeAppState } from "./platform/app-foreground";
 /** The model account's live state and actions, without the native rows that present them. */
 export function useModelAccount(onChanged?: () => void | Promise<void>) {
   const { t } = useI18n();
+  const { modelAccountError } = useLocalSearchParams<{ modelAccountError?: string }>();
+  const [rejected, setRejected] = useState(modelAccountError === "authorization_required");
   const [config, setConfig] = useState<ModelAccountConfig>();
   const [status, setStatus] = useState<ModelAccountStatus>();
   const [balance, setBalance] = useState<string>();
@@ -88,6 +90,7 @@ export function useModelAccount(onChanged?: () => void | Promise<void>) {
     const abort = new AbortController();
     actionAbort.current = abort;
     setBusy(true);
+    if (kind === "connect") setRejected(true);
     setError(undefined);
     setIdentityError(undefined);
     const api = client();
@@ -107,16 +110,19 @@ export function useModelAccount(onChanged?: () => void | Promise<void>) {
             result.url,
             "rakazo://model-authorization",
           );
-          if (authorization.type === "success") {
-            const code = modelAccountErrorCodeSchema.safeParse(
-              new URL(authorization.url).searchParams.get("error"),
-            );
-            if (code.success) throw new ModelAccountClientError(code.data);
+          if (authorization.type !== "success") {
+            setError("authorization_required");
+            return;
           }
+          const code = modelAccountErrorCodeSchema.safeParse(
+            new URL(authorization.url).searchParams.get("error"),
+          );
+          if (code.success) throw new ModelAccountClientError(code.data);
         }
       }
       abort.signal.throwIfAborted();
       await refresh(api, abort.signal, kind === "refresh");
+      if (kind === "connect" || kind === "refresh") setRejected(false);
       await onChanged?.();
     } catch (cause) {
       if (abort.signal.aborted) return;
@@ -133,7 +139,7 @@ export function useModelAccount(onChanged?: () => void | Promise<void>) {
   };
   return {
     config,
-    status,
+    status: modelAccountSetupStatus(status, rejected),
     balance,
     error,
     identityError,

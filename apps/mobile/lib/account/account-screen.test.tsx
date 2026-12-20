@@ -1219,6 +1219,18 @@ it("shows the spending limit only once its read says so, and leaves it out when 
   vi.mocked(rpc).mockImplementation(fallback);
 });
 
+it("keeps Labs but hides payment links when a store client connects to a billing server", async () => {
+  account.me = {
+    ...account.me,
+    billingEnabled: true,
+    paymentWalletProvider: { id: "link", name: "Link" },
+  };
+  const view = await renderAccount();
+  expect(view.button("Labs")).toBeTruthy();
+  expect(view.button("Billing")).toBeUndefined();
+  expect(view.button("Wallet")).toBeUndefined();
+});
+
 it("shows the Board shortcut only to accounts that turned it on in Labs", async () => {
   const titles = (view: Awaited<ReturnType<typeof renderAccount>>) =>
     Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);

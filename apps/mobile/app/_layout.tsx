@@ -71,6 +71,7 @@ import { loadAppearancePreference, mobileTokens } from "../lib/appearance/appear
 import { capTextScaling } from "../lib/appearance/text-scale";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import { useReferral } from "../lib/billing/referral";
+import { IN_APP_PAYMENTS } from "../lib/billing/store-payments";
 import { AvatarScreenFocus } from "../lib/bots/avatar-life";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useCallActive } from "../lib/calls/call-session";
@@ -579,14 +580,16 @@ function LayoutContent() {
                       />
                       <Stack.Screen name="share" options={{ headerShown: false }} />
                       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-                      <Stack.Screen
-                        name="paywall"
-                        options={{
-                          headerShown: false,
-                          presentation: "fullScreenModal",
-                          gestureEnabled: false,
-                        }}
-                      />
+                      <Stack.Protected guard={IN_APP_PAYMENTS} redirectTo="/">
+                        <Stack.Screen
+                          name="paywall"
+                          options={{
+                            headerShown: false,
+                            presentation: "fullScreenModal",
+                            gestureEnabled: false,
+                          }}
+                        />
+                      </Stack.Protected>
                       <Stack.Screen
                         name="(settings)"
                         options={{

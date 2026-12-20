@@ -157,15 +157,15 @@ export class NativeHarnessExecutionService implements NativeExecutionProvider {
   }
 
   private profile(scope: NativeExecutionScope) {
-    const profile = this.profiles.find((p) => p.id === scope.profileId);
-    if (
-      !profile ||
-      profile.revision !== scope.revision ||
-      profile.spaceId !== scope.spaceId ||
-      profile.computerId !== scope.computerId ||
-      !profile.userIds.includes(scope.userId)
-    )
-      throw new Error("execution_not_authorized");
+    const profile = this.profiles.find(
+      (p) =>
+        p.id === scope.profileId &&
+        p.revision === scope.revision &&
+        p.spaceId === scope.spaceId &&
+        p.computerId === scope.computerId &&
+        p.userIds.includes(scope.userId),
+    );
+    if (!profile) throw new Error("execution_not_authorized");
     return profile;
   }
 

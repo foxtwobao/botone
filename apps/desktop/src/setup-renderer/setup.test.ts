@@ -13,17 +13,18 @@ import type {
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EN_MESSAGES } from "../main/locales/en.js";
-import { ES_MESSAGES } from "../main/locales/es.js";
-import { HE_MESSAGES } from "../main/locales/he.js";
-import { PL_MESSAGES } from "../main/locales/pl.js";
+import { CATALOGS } from "../main/locale-catalogs.js";
+import { desktopCatalog, ENGLISH_MESSAGES } from "../main/product-messages.js";
 
+const ES_MESSAGES = desktopCatalog("es", CATALOGS.es);
+const HE_MESSAGES = desktopCatalog("he", CATALOGS.he);
+const PL_MESSAGES = desktopCatalog("pl", CATALOGS.pl);
 type DesktopSetupResult = Awaited<ReturnType<RakazoSetup["save"]>>;
 
 const DEFAULT_LOCAL_URL = "http://127.0.0.1:6130";
 const CLOUD_URL = "https://cloud.rakazo.example";
 
-const ENGLISH: RakazoSetup["locale"] = { lang: "en", dir: "ltr", messages: EN_MESSAGES };
+const ENGLISH: RakazoSetup["locale"] = { lang: "en", dir: "ltr", messages: ENGLISH_MESSAGES };
 
 // The jsdom environment replaces the global URL, so resolve the sibling files via Node's.
 const srcDir = path.dirname(fileURLToPath(import.meta.url));

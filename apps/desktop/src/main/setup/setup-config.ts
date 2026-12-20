@@ -1,14 +1,10 @@
 import { createHash } from "node:crypto";
 import type { DesktopSetup, DesktopStackProbeResponse } from "@rakazo/contracts";
 import { parseServerHeaders } from "@rakazo/contracts";
-import {
-  isDesktopPlainHttpHost,
-  isLoopbackHost,
-  normalizeServerUrl,
-} from "@rakazo/contracts/network-host";
+import { isLoopbackHost, normalizeServerUrl } from "@rakazo/contracts/network-host";
 import { isAbortError, isTimeoutError } from "@rakazo/core";
 import { t } from "../i18n.js";
-import { readPackagedServer } from "./packaged-server.js";
+import { refusePlainHttpHeaders } from "./tunnel-headers.js";
 
 /** Managed desktop origin; development keeps its usual web/API ports. */
 export const DEFAULT_LOCAL_WEB_URL = "http://127.0.0.1:45173";
@@ -21,7 +17,7 @@ export { normalizeServerUrl } from "@rakazo/contracts/network-host";
 export const SETUP_FILE_NAME = "setup.json";
 
 export type StartupTarget =
-  | { kind: "app"; url: string; source: "env" | "saved" | "default" | "cloud" | "fixed" }
+  | { kind: "app"; url: string; source: "env" | "saved" | "cloud" }
   | { kind: "setup" };
 
 /**
@@ -77,18 +73,6 @@ export function maySendDesktopStackToken(serverUrl: string): boolean {
   }
 }
 
-/**
- * Custom headers are proxy credentials: they must never reach a cleartext tunnel
- * host from the build-time list. Save and probe paths share this one rule.
- */
-export function refusePlainHttpHeaders(url: URL, headers: Record<string, string>): boolean {
-  return (
-    Object.keys(headers).length > 0 &&
-    url.protocol === "http:" &&
-    isDesktopPlainHttpHost(url.hostname)
-  );
-}
-
 /** Validates an untrusted value (saved file or IPC payload) into a usable setup. */
 export function parseSetupInput(value: unknown): DesktopSetup | null {
   if (typeof value !== "object" || value === null) return null;
@@ -99,12 +83,11 @@ export function parseSetupInput(value: unknown): DesktopSetup | null {
 
   const normalized = normalizeServerUrl(serverUrl);
   if (normalized === null) return null;
-  const url = new URL(normalized);
-  if (mode === "new" && !isLoopbackHost(url.hostname)) return null;
+  if (mode === "new" && !isLoopbackHost(new URL(normalized).hostname)) return null;
   if (headers === undefined) return { mode, serverUrl: normalized };
   const parsed = parseServerHeaders(headers);
   if (parsed === null || (mode === "new" && Object.keys(parsed).length > 0)) return null;
-  if (refusePlainHttpHeaders(url, parsed)) return null;
+  if (refusePlainHttpHeaders(normalized, parsed)) return null;
   return Object.keys(parsed).length > 0
     ? { mode, serverUrl: normalized, headers: parsed }
     : { mode, serverUrl: normalized };
@@ -178,32 +161,14 @@ export function serializeSetup(setup: DesktopSetup, servers: readonly DesktopSet
 }
 
 /**
- * {@link resolveStartupTarget} for a packaged app: its `package.json` names the default server
- * when a build wrote one.
- */
-export function resolvePackagedStartupTarget(
-  appPath: string,
-  input: Omit<Parameters<typeof resolveStartupTarget>[0], "defaultUrl" | "startAtDefaultServer">,
-): StartupTarget {
-  const { defaultServerUrl, startAtDefaultServer } = readPackagedServer(appPath);
-  return resolveStartupTarget({
-    ...input,
-    defaultUrl: defaultServerUrl,
-    startAtDefaultServer,
-  });
-}
-
-/**
- * Decides between the setup window and the app window. A first launch opens the packaged
- * default server, or Rakazo Cloud when none is configured. Releases can use
- * the packaged origin on every launch. Test and performance harnesses can
- * still point the shell elsewhere with `RAKAZO_WEB_URL`.
+ * Decides between the setup window and the app window. A first launch opens Rakazo
+ * Cloud; other servers are a choice made from setup later. An explicit
+ * `RAKAZO_WEB_URL` still wins over saved configuration so test and performance
+ * harnesses can point the shell anywhere without touching a user's real setup.
  */
 export function resolveStartupTarget(input: {
   envUrl?: string;
   saved?: DesktopSetup | null;
-  defaultUrl?: unknown;
-  startAtDefaultServer?: boolean;
   /** A setup file exists, whether or not it could be read into `saved`. */
   hasSetupFile?: boolean;
   forceSetup?: boolean;
@@ -213,26 +178,13 @@ export function resolveStartupTarget(input: {
   const envUrl = input.envUrl?.trim();
   if (envUrl !== undefined && envUrl !== "") return { kind: "app", url: envUrl, source: "env" };
 
-  if (input.startAtDefaultServer === true) {
-    const url = typeof input.defaultUrl === "string" ? normalizeServerUrl(input.defaultUrl) : null;
-    if (url === null || !url.startsWith("https://")) {
-      throw new Error("The desktop release requires a packaged HTTPS server.");
-    }
-    return { kind: "app", url, source: "fixed" };
-  }
-
-  // An earlier choice that cannot be read must be made again, never replaced by a default.
-  if (input.saved == null && input.hasSetupFile === true) return { kind: "setup" };
-
   if (input.saved != null) {
     const saved = parseSetupInput(input.saved);
     if (saved !== null) return { kind: "app", url: saved.serverUrl, source: "saved" };
     return { kind: "setup" };
   }
-  if (input.defaultUrl !== undefined) {
-    const url = typeof input.defaultUrl === "string" ? normalizeServerUrl(input.defaultUrl) : null;
-    return url === null ? { kind: "setup" } : { kind: "app", url, source: "default" };
-  }
+  // An earlier choice that cannot be read must be made again, never replaced by Cloud.
+  if (input.hasSetupFile === true) return { kind: "setup" };
   return { kind: "app", url: RAKAZO_CLOUD_URL, source: "cloud" };
 }
 

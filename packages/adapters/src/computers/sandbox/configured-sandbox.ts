@@ -21,7 +21,7 @@ import type {
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
 } from "@rakazo/adapter-kit";
-import { supportsComputerExecution } from "@rakazo/adapter-kit";
+import { routeComputerExecution } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import { runAsSystem } from "@rakazo/db";
 import { credentialDigest } from "../../secrets/credential-digest.js";
@@ -224,6 +224,7 @@ export async function refreshComputerProvider(sandbox: SandboxProvider) {
 
 /** Resolve settings per operation; retain only the adapter for each current ciphertext. */
 export class ConfiguredSandbox implements SandboxProvider {
+  readonly execution = routeComputerExecution((computer) => this.route(computer));
   readonly pageBrowser?: SandboxProvider["pageBrowser"];
   readonly configureBrowserEgress: NonNullable<SandboxProvider["configureBrowserEgress"]> = async (
     computer,
@@ -438,13 +439,6 @@ export class ConfiguredSandbox implements SandboxProvider {
     return (
       this.selection.provider !== "default" && this.selected ? this.selected : this.primary
     ).describe();
-  }
-
-  async execution(computer: ComputerRef, context: AdapterContext, identity?: string) {
-    const provider = await this.route(computer);
-    return supportsComputerExecution(provider)
-      ? provider.execution(computer, context, identity)
-      : undefined;
   }
 
   async ownConnection(homeKey: string): Promise<boolean> {

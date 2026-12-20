@@ -210,6 +210,21 @@ describe("sentFrom", () => {
     pointAskWindow.current = panel.win;
     appWindowTargets.set(panel.win, APP_URL);
     expect(sentFrom("pointAsk", panel.event)).toBe(true);
+    const allowed = names.filter(
+      (name) =>
+        name.startsWith("desktop.harness.") && sentFrom(ipcChannels[name].from, panel.event),
+    );
+    expect(allowed).toEqual(["desktop.harness.selection", "desktop.harness.send"]);
+    for (const name of allowed) {
+      const handler = vi.fn(() => "accepted");
+      register(name, handler);
+      expect(mocks.invoke.get(name)?.(panel.event, { botId: "bot" })).toBe("accepted");
+      expect(handler).toHaveBeenCalledWith(panel.event, { botId: "bot" });
+    }
+    const profiles = vi.fn();
+    handleIpc("desktop.harness.profiles", profiles);
+    expect(mocks.invoke.get("desktop.harness.profiles")?.(panel.event, {})).toEqual([]);
+    expect(profiles).not.toHaveBeenCalled();
     expect(sentFrom("backgroundOrPoint", panel.event)).toBe(true);
     expect(sentFrom("appOrBackground", panel.event)).toBe(false);
     expect(sentFrom("pointAsk", app.event)).toBe(false);
@@ -221,40 +236,6 @@ describe("sentFrom", () => {
     expect(sentFrom("pointAsk", panel.event)).toBe(false);
     expect(sentFrom("appOrPoint", panel.event)).toBe(false);
     expect(sentFrom("backgroundOrPoint", panel.event)).toBe(false);
-  });
-
-  it("lets the committed Point and Ask page use the local agent selection and send only", async () => {
-    open();
-    const panel = fakeWindow(`${APP_URL}/app/bot`);
-    desktop.currentTargetUrl = APP_URL;
-    pointAskWindow.current = panel.win;
-    appWindowTargets.set(panel.win, APP_URL);
-    const selection = vi.fn(() => ({
-      profileId: "device",
-      target: "workspace" as const,
-      workspace: "fixture-workspace",
-    }));
-    const send = vi.fn(() => ({ runId: "run", taskId: "task", seq: 1 }));
-    const profiles = vi.fn(() => []);
-    handleIpc("desktop.harness.selection", selection);
-    handleIpc("desktop.harness.send", send);
-    handleIpc("desktop.harness.profiles", profiles);
-
-    expect(await mocks.invoke.get("desktop.harness.selection")?.(panel.event, {})).toEqual({
-      profileId: "device",
-      target: "workspace",
-      workspace: "fixture-workspace",
-    });
-    expect(await mocks.invoke.get("desktop.harness.send")?.(panel.event, { text: "hi" })).toEqual({
-      runId: "run",
-      taskId: "task",
-      seq: 1,
-    });
-    expect(selection).toHaveBeenCalledWith(panel.event, {});
-    expect(send).toHaveBeenCalledWith(panel.event, { text: "hi" });
-    expect(mocks.invoke.get("desktop.harness.profiles")?.(panel.event, {})).toEqual([]);
-    expect(profiles).not.toHaveBeenCalled();
-    expect(sentFrom("app", panel.event)).toBe(false);
   });
 
   it("accepts a page app's shell only, never its frame or another window", () => {

@@ -74,9 +74,11 @@ const INSTALL = "install-level setting";
 const TRANSIENT = "short-lived state of a flow in progress";
 const SIGN_IN = "sign-in state bound to the source's domain and secrets; members sign in again";
 const DEVICE = "a device registers again with the destination";
-// Fork: native execution setups bind this install's secret store and its local agent
-// (secretRef, bindingKey, host dispatch), so they cannot move to another install.
 const EXECUTION = "an execution setup binds this install's secrets and local agent";
+const executionByRun = {
+  skip: EXECUTION,
+  ...leftWith(`"runId" IN (SELECT r.id FROM runs r WHERE r."spaceId" = ANY($1))`),
+};
 const QUEUED = "queued delivery; the destination does not carry over work in flight";
 
 export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
@@ -367,18 +369,11 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   deployment_settings: { skip: INSTALL },
   integration_provider_configs: { skip: INSTALL },
   plugin_submissions: { skip: INSTALL },
-  // Fork: the native execution feature's rows stay with the install that runs them.
   execution_connections: { skip: EXECUTION, ...leftWith(IN_SPACES) },
   bot_executions: { skip: EXECUTION, ...leftWith(`"botId" IN (${SPACE_BOTS})`) },
-  native_executions: {
-    skip: EXECUTION,
-    ...leftWith(`"runId" IN (SELECT r.id FROM runs r WHERE r."spaceId" = ANY($1))`),
-  },
+  native_executions: executionByRun,
   native_interactions: { skip: EXECUTION, ...leftWith(IN_SPACES) },
-  host_executions: {
-    skip: EXECUTION,
-    ...leftWith(`"runId" IN (SELECT r.id FROM runs r WHERE r."spaceId" = ANY($1))`),
-  },
+  host_executions: executionByRun,
   marketplace_bots: { skip: "a listing belongs to the install that serves it" },
   bot_template_shares: {
     skip: "a shared template is listed by the admins who reviewed it; share again on the destination",

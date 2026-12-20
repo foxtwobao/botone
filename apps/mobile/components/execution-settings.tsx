@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { BotExecutionConfiguration, ExecutionConnectionView } from "@rakazo/contracts";
 import { BotExecutionSchema, ExecutionConnectionSchema } from "@rakazo/contracts";
+import { executionModelChoices, executionProfileChoices } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
@@ -48,29 +49,10 @@ export function ExecutionSettings({
       active = false;
     };
   }, [botId, retry]);
-  const options = connections.flatMap((c) =>
-    c.profiles
-      .filter((profile) => profile.status === "ready")
-      .map((p) => ({
-        key: JSON.stringify([c.id, p.id, p.revision]),
-        label:
-          connections
-            .flatMap((item) => item.profiles)
-            .filter((item) => item.status === "ready" && item.label === p.label).length > 1
-            ? `${c.label} / ${p.label}`
-            : p.label,
-        profile: p,
-        configuration: { connectionId: c.id, profileId: p.id, revision: p.revision, model: null },
-      })),
+  const { options, value, profile, needsRetry } = executionProfileChoices(
+    connections,
+    configuration,
   );
-  const value = configuration
-    ? JSON.stringify([configuration.connectionId, configuration.profileId, configuration.revision])
-    : "";
-  const profile = options.find((option) => option.key === value)?.profile;
-  const models = new Map((profile?.models ?? []).map((model) => [model.id, model.label]));
-  for (const model of [profile?.defaultModel, configuration?.model]) {
-    if (model && !models.has(model)) models.set(model, model);
-  }
   async function save(next: BotExecutionConfiguration | null, stopActiveRuns = false) {
     if (busy || !requestContext) return;
     setBusy(true);
@@ -117,9 +99,7 @@ export function ExecutionSettings({
             choices={[
               { key: "", label: t`Built-in` },
               ...options,
-              ...(configuration && !options.some((o) => o.key === value)
-                ? [{ key: value, label: t`Unavailable` }]
-                : []),
+              ...(configuration && !profile ? [{ key: value, label: t`Unavailable` }] : []),
             ]}
             onChange={(key) => {
               const option = options.find((option) => option.key === key);
@@ -152,11 +132,7 @@ export function ExecutionSettings({
                   ))
               : [<SettingsRow key={connection.id} title={connection.label} value={t`Offline`} />],
           )}
-          {connections.some(
-            (connection) =>
-              !connection.online ||
-              connection.profiles.some((profile) => profile.status !== "ready"),
-          ) ? (
+          {needsRetry ? (
             <SettingsRow
               title={t`Retry`}
               disabled={busy || refreshing}
@@ -171,15 +147,7 @@ export function ExecutionSettings({
             showLabel={false}
             label={t`Model`}
             value={configuration.model ?? ""}
-            choices={[
-              {
-                key: "",
-                label: profile?.defaultModel
-                  ? `${t`Default`} (${models.get(profile.defaultModel) ?? profile.defaultModel})`
-                  : t`Default`,
-              },
-              ...[...models].map(([id, label]) => ({ key: id, label })),
-            ]}
+            choices={executionModelChoices(profile, configuration.model, t`Default`)}
             onChange={(model) => void save({ ...configuration, model: model || null })}
           />
         ) : (
