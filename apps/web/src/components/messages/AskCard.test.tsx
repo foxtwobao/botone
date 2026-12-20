@@ -247,6 +247,7 @@ function dialogButton(name: string) {
 
 async function openEditor() {
   await act(async () => button("Continue")!.click());
+  await act(() => vi.dynamicImportSettled());
   expect(dialog()).not.toBeNull();
 }
 

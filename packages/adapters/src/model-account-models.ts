@@ -10,7 +10,9 @@ export async function probeModelAccountModels(
   parent?: AbortSignal,
 ) {
   const signal = deadlineSignal(5_000, parent);
-  const response = await transport(`${baseUrl.replace(/\/+$/, "")}/models`, {
+  let end = baseUrl.length;
+  while (end > 0 && baseUrl[end - 1] === "/") end--;
+  const response = await transport(`${baseUrl.slice(0, end)}/models`, {
     headers: { authorization: `Bearer ${apiKey}` },
     redirect: "error",
     signal,

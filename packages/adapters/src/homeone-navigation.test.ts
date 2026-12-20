@@ -40,7 +40,7 @@ it("discovers models with a transient user key and validates catalog shape", asy
     Response.json({ data: [{ id: "model-a" }, { id: "model-a" }, { id: "model-b" }] }),
   );
   expect(
-    await discoverModelAccountModels("https://models.example.test/v1/", "fixture-key", transport),
+    await discoverModelAccountModels("https://models.example.test/v1///", "fixture-key", transport),
   ).toEqual(["model-a", "model-b"]);
   expect(transport.mock.calls[0]).toMatchObject([
     "https://models.example.test/v1/models",
