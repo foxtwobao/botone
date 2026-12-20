@@ -2,7 +2,6 @@ import type { Space } from "@rakazo/contracts";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import { desktopBridge } from "../../lib/platform/desktop";
-import { useAccountAuthorizationPrompt } from "../model-account/use-account-authorization-prompt";
 import type { ImportSetupTarget } from "./bots/import-setup-card";
 import type { SettingsSection, ShellOverlay } from "./shell-overlay-url";
 
@@ -51,10 +50,6 @@ export function useShellSettings({
       ...(provider ? { provider } : {}),
     });
   }
-  useAccountAuthorizationPrompt(
-    () => openSettings("models"),
-    overlay?.kind === "settings" && overlay.section === "models",
-  );
   // Space-scoped sections bind their own rpc client to this space, so another
   // space's settings open in place without switching the app or reloading.
   function openSpaceSettings(spaceId: string) {

@@ -230,6 +230,7 @@ export default function Account() {
       value={cost(usage?.costUsd)}
     />
   );
+  const showBilling = IN_APP_PAYMENTS && me?.billingEnabled;
   const planReset = planUsage ? formatResetWait(planUsage.resetsAt) : "";
   const creditsRow = planUsage ? (
     <SettingsRow
@@ -524,13 +525,6 @@ export default function Account() {
             href: "/spaces",
             icon: { ios: "square.stack", android: "layers-outline" },
           })}
-          {IN_APP_PAYMENTS && me?.billingEnabled
-            ? settingsLink({
-                title: t`Billing`,
-                href: "/billing",
-                icon: { ios: "creditcard", android: "card-outline" },
-              })
-            : null}
           {showsServerRow(current, servers) ? (
             <ServerRowMenu
               key="server"
@@ -595,9 +589,9 @@ export default function Account() {
           </>
         ) : null}
 
-        {me?.billingEnabled || parseLabs(me?.labsAvailable).length ? (
+        {showBilling || parseLabs(me?.labsAvailable).length ? (
           <SettingsGroup>
-            {me?.billingEnabled
+            {showBilling
               ? settingsLink({
                   title: t`Billing`,
                   href: "/billing",

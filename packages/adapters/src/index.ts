@@ -1,5 +1,4 @@
 export { botMemoryMaxBytes } from "@rakazo/core/node/bot-memory-limit";
-export { executionOwnerSchema } from "@rakazo/native-runtime/managed-configuration";
 export * from "./analytics/experiments.js";
 export * from "./analytics/product-analytics.js";
 export * from "./approvals/auto-review.js";
@@ -217,7 +216,6 @@ export { MODEL_CANNOT_SEE_MESSAGE } from "./models/model-vision.prompt.js";
 export { answerNativeInteraction } from "./native-harness/answers.js";
 export { personalComputerWhere } from "./native-harness/computer-access.js";
 export { executionConnectionClient } from "./native-harness/connection.js";
-export { HttpNativeExecutionProvider } from "./native-harness/http-client.js";
 export * from "./native-harness/initialization-auth.js";
 export { createInitializedRunSandbox } from "./native-harness/sandbox.js";
 export { stopNativeThreadRuns } from "./native-harness/stop.js";

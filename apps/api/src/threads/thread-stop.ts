@@ -42,6 +42,7 @@ export function stoppedRoutineNote(routineName: string) {
 
 /** A helper card's message, or the specific run selected in the routines list. */
 type StopScope = string | { routineId: string; runId: string };
+type SingleBotStop = { kind: "bot"; botId: string; threadId: string; onlyBot: true };
 
 const stopRunSelect = {
   id: true,
@@ -63,7 +64,7 @@ export async function stopThreadRuns(
     events: ThreadEvents;
   },
   actor: Actor,
-  target: ThreadTarget,
+  target: ThreadTarget | SingleBotStop,
   scope?: StopScope,
 ) {
   const stop = await deps.prisma.$transaction(
@@ -82,12 +83,11 @@ export async function stopThreadRuns(
 export function cancelThreadRuns(
   actor: Pick<Actor, "spaceId">,
   target:
+    | SingleBotStop
     | { kind: "bot"; botId: string; threadId: string }
     | { kind: "group"; memberBotIds: string[]; threadId: string },
   note?: { botId: string },
   scope?: StopScope,
-  /** Limit configuration changes to this bot, including in shared group threads. */
-  onlyBotId?: string,
 ) {
   // Background helpers this chat started work in threads of their own.
   const helpers = {
@@ -108,11 +108,8 @@ export function cancelThreadRuns(
       : conversationRunsWhere(target.threadId);
   return async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
-    const where = {
-      ...work,
-      status: runStatusSources("cancelled"),
-      ...(onlyBotId ? { botId: onlyBotId } : {}),
-    };
+    const where: Prisma.RunWhereInput = { ...work, status: runStatusSources("cancelled") };
+    if ("onlyBot" in target) where.botId = target.botId;
     const stoppedAt = new Date();
     const cancelled = routineRun
       ? await cancelRunsInTransaction(

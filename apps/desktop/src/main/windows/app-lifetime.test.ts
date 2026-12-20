@@ -27,6 +27,5 @@ describe("closesApp", () => {
     expect(closesApp(main, [main], { ...linux, liveProbeWindows: 1 })).toBe(false);
     expect(closesApp(main, [main], { ...linux, platform: "darwin" })).toBe(false);
     expect(closesApp(main, [main], { ...linux, quitting: true })).toBe(false);
-    expect(closesApp(main, [main], { ...linux, starting: true })).toBe(false);
   });
 });

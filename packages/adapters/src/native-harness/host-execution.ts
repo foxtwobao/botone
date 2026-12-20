@@ -3,12 +3,13 @@ import type { JobPublisher, SandboxProvider } from "@rakazo/adapter-kit";
 import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
 import type { Actor, HostFrame, HostGrant, HostStart, MessageBlock } from "@rakazo/contracts";
 import { HostDispatchSchema } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
+import { ACTIVE_RUN_STATUSES, ClientError } from "@rakazo/core";
 import type { HostExecution, Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   appendEventInTransaction,
   cancelRunsInTransaction,
   createThreadMessageInTransaction,
+  expireComputerExecutionLeases,
   partialReplyClientNonce,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
@@ -16,16 +17,22 @@ import { wrapJobPayload } from "@rakazo/logging";
 import { cancelComputerRunWork, scheduleComputerSleep } from "./../computers/computer-idle.js";
 import { toComputerRef } from "./../computers/screens/computer-support.js";
 import { persistMessageInTransaction } from "./../runs/assembly/run-messages.js";
-import { answerNativeInteraction, updateNativeInteraction } from "./answers.js";
+import {
+  answerNativeInteraction,
+  expireNativeInteractions,
+  submittedNativeAnswers,
+} from "./answers.js";
+import { recordNativeEvent } from "./events.js";
+import { nativeContext } from "./history.js";
 
 const LEASE_MS = 90_000;
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-export class HostExecutionError extends Error {
+export class HostExecutionError extends ClientError {
   constructor(
-    readonly code: "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "BAD_REQUEST",
+    code: "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "BAD_REQUEST",
     message = "Local execution unavailable",
   ) {
-    super(message);
+    super(code, message);
   }
 }
 export interface HostExecutionDeps {
@@ -191,30 +198,15 @@ export async function startHostExecution(
           select: { seq: true },
         })
       : null;
-    const history = await tx.message.findMany({
-      where: {
+    const context = await nativeContext(
+      tx,
+      {
         threadId: thread.id,
         role: { in: ["user", "bot"] },
         ...(lastMessage ? { seq: { gt: lastMessage.seq } } : {}),
       },
-      orderBy: { seq: "desc" },
-      take: 100,
-    });
-    let remaining = 200_000;
-    const context = history
-      .flatMap((message) => {
-        if (remaining <= 0) return [];
-        const content = (message.blocks as MessageBlock[])
-          .filter((b) => b.kind === "text")
-          .map((b) => b.text)
-          .join("\n")
-          .slice(-Math.max(0, remaining));
-        remaining -= content.length;
-        return content && remaining >= 0
-          ? [{ role: message.role === "bot" ? ("assistant" as const) : ("user" as const), content }]
-          : [];
-      })
-      .reverse();
+      100,
+    );
     const dispatch = HostDispatchSchema.parse({
       instructions: bot.instructions,
       context,
@@ -355,13 +347,7 @@ export async function syncHostExecution(
     let terminal = saved.terminal;
     let sequence = saved.lastSequence;
     let seq: number | undefined;
-    const base = {
-      spaceId: run.spaceId,
-      threadId: run.threadId,
-      botId: run.botId,
-      runId: run.id,
-      lease: { owner: saved.installationId, fence: run.leaseFence },
-    };
+    const lease = { owner: saved.installationId, fence: run.leaseFence };
     for (const frame of input.frames) {
       if (frame.sequence <= saved.lastSequence) continue;
       if (terminal) throw new HostExecutionError("CONFLICT");
@@ -370,82 +356,28 @@ export async function syncHostExecution(
         assembled += event.text;
         if (Buffer.byteLength(assembled) > 2 * 1024 * 1024)
           throw new HostExecutionError("BAD_REQUEST", "Execution output too large");
-        seq = (
-          await appendEventInTransaction(tx, {
-            ...base,
-            type: "thread.progress",
-            payload: { delta: event.text, streaming: true },
-          })
-        ).seq;
-      } else if (event.type === "operation") {
-        seq = (
-          await appendEventInTransaction(tx, {
-            ...base,
-            type: "thread.progress",
-            payload: { text: event.detail || event.name, activity: true },
-          })
-        ).seq;
-      } else if (event.type === "usage") {
-        seq = (
-          await appendEventInTransaction(tx, {
-            ...base,
-            type: "usage.recorded",
-            payload: {
-              scope: event.scope ?? "run",
-              inputTokens: event.inputTokens,
-              outputTokens: event.outputTokens,
-              costUsd: event.costUsd,
-            },
-          })
-        ).seq;
-      } else if (event.type === "session") {
+      }
+      if (event.type === "session") {
         if (event.session.engineVersion !== saved.engineVersion)
           throw new HostExecutionError("BAD_REQUEST");
         await tx.hostExecution.update({
           where: { runId: run.id },
           data: { sessionRef: event.session.id },
         });
-      } else if (event.type === "interaction") {
-        const message = await persistMessageInTransaction(
-          tx,
-          run,
-          "bot",
-          [
-            {
-              kind: "ask",
-              text: event.request.title,
-              detail: event.request.detail,
-              input: "text",
-              actions: event.request.actions,
-              nativeRequestId: event.request.id,
-              nativeKind: event.request.kind,
-              nativeDelivery: "pending",
-              status: "pending",
-            },
-          ],
-          true,
-          `host:${run.id}:${frame.sequence}`,
-          false,
-          base.lease,
-        );
-        await tx.nativeInteraction.create({
-          data: {
-            id: digest([run.id, event.request.id]),
-            spaceId: run.spaceId,
-            userId: run.userId,
-            runId: run.id,
-            requestId: event.request.id,
+      } else if (
+        event.type === "completed" ||
+        event.type === "cancelled" ||
+        event.type === "failed"
+      ) {
+        terminal = event.type;
+      } else {
+        seq =
+          (await recordNativeEvent(tx, run, frame, {
+            source: "host",
             generation: saved.generation,
-            messageId: message.message.id,
-          },
-        });
-        seq = message.eventSeq;
-      } else if (event.type === "interaction_closed") {
-        const interaction = await tx.nativeInteraction.findUnique({
-          where: { runId_requestId: { runId: run.id, requestId: event.id } },
-        });
-        if (interaction) seq = (await updateNativeInteraction(tx, interaction, event.status)).seq;
-      } else terminal = event.type;
+            lease,
+          })) ?? seq;
+      }
       sequence = frame.sequence;
     }
     const expires = new Date(now.getTime() + LEASE_MS);
@@ -460,20 +392,7 @@ export async function syncHostExecution(
         data: { expiresAt: expires },
       });
     await scheduleHostBackup(tx, run.id, expires);
-    const submitted = terminal
-      ? []
-      : await tx.nativeInteraction.findMany({
-          where: { runId: run.id, generation: saved.generation, status: "submitted" },
-          include: { message: { select: { blocks: true } } },
-        });
-    const answers = submitted.flatMap((item) => {
-      const block = (item.message.blocks as MessageBlock[]).find(
-        (b) => b.kind === "ask" && b.nativeRequestId === item.requestId,
-      );
-      return block?.kind === "ask" && block.answer !== undefined
-        ? [{ requestId: item.requestId, answer: block.answer }]
-        : [];
-    });
+    const answers = terminal ? [] : await submittedNativeAnswers(tx, run.id, saved.generation);
     return {
       after: sequence,
       leaseExpiresAt: expires.toISOString(),
@@ -500,52 +419,12 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
   });
   const saved = run?.hostExecution;
   if (!run || !saved) return;
-  if (run.status !== "running") {
-    const events = await deps.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${run.threadId} FOR UPDATE`;
-      await tx.$queryRaw`SELECT id FROM runs WHERE id = ${run.id} FOR UPDATE`;
-      const current = await tx.run.findUniqueOrThrow({ where: { id: run.id } });
-      const pending = await tx.nativeInteraction.findMany({
-        where: { runId, status: { in: ["pending", "submitted"] } },
-      });
-      const events = [];
-      if (
-        current.status === "cancelled" &&
-        // Clear deletes the source message. Stop alone preserves it and its partial reply.
-        current.sourceMessageId &&
-        saved.resultText &&
-        !(await tx.message.findUnique({
-          where: {
-            threadId_clientNonce: {
-              threadId: run.threadId,
-              clientNonce: partialReplyClientNonce(run.id),
-            },
-          },
-        }))
-      ) {
-        const message = await persistMessageInTransaction(
-          tx,
-          current,
-          "bot",
-          [{ kind: "text", text: saved.resultText }],
-          true,
-          partialReplyClientNonce(run.id),
-          true,
-        );
-        events.push({ seq: message.eventSeq });
-      }
-      for (const interaction of pending)
-        events.push(await updateNativeInteraction(tx, interaction, "expired"));
-      return events;
-    });
-    for (const event of events) await deps.events.notify(run.threadId, event.seq);
-    return;
-  }
-  if (!saved.terminal && run.leaseExpiresAt && run.leaseExpiresAt > new Date()) {
+  const running = run.status === "running";
+  if (running && !saved.terminal && run.leaseExpiresAt && run.leaseExpiresAt > new Date()) {
     await deps.prisma.$transaction((tx) => scheduleHostBackup(tx, runId, run.leaseExpiresAt!));
     return;
   }
-  if (saved.targetComputerId && deps.sandbox && saved.terminal !== "completed") {
+  if (running && saved.targetComputerId && deps.sandbox && saved.terminal !== "completed") {
     const computer = await deps.prisma.computer.findUnique({
       where: { id: saved.targetComputerId },
     });
@@ -559,30 +438,38 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
   const closed = await deps.prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${run.threadId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM runs WHERE id = ${run.id} FOR UPDATE`;
-    if (
-      (await tx.run.findUnique({ where: { id: run.id }, select: { status: true } }))?.status !==
-      "running"
-    )
-      return [];
-    const pending = await tx.nativeInteraction.findMany({
-      where: { runId, status: { in: ["pending", "submitted"] } },
+    const current = await tx.run.findUnique({
+      where: { id: runId },
+      select: { status: true, sourceMessageId: true },
     });
-    const events = [];
-    for (const interaction of pending)
-      events.push(await updateNativeInteraction(tx, interaction, "expired"));
-    if (saved.terminal === "cancelled") {
-      if (saved.resultText) {
+    if (!current || (running && current.status !== "running")) return [];
+    const events = await expireNativeInteractions(tx, runId);
+    const cancelling = running && saved.terminal === "cancelled";
+    // Clear removes the source. A repeated Stop must not recreate a reply or add it twice.
+    if (
+      (cancelling || current.status === "cancelled") &&
+      current.sourceMessageId &&
+      saved.resultText
+    ) {
+      const clientNonce = partialReplyClientNonce(runId);
+      const existing = await tx.message.findUnique({
+        where: { threadId_clientNonce: { threadId: run.threadId, clientNonce } },
+        select: { id: true },
+      });
+      if (!existing) {
         const message = await persistMessageInTransaction(
           tx,
           run,
           "bot",
           [{ kind: "text", text: saved.resultText }],
           true,
-          partialReplyClientNonce(run.id),
+          clientNonce,
           true,
         );
         events.push({ seq: message.eventSeq });
       }
+    }
+    if (cancelling) {
       if ((await cancelRunsInTransaction(tx, [run], new Date())).length)
         events.push(
           await appendEventInTransaction(tx, {
@@ -599,6 +486,7 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
     return events;
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   for (const event of closed) await deps.events.notify(run.threadId, event.seq);
+  if (!running) return;
   if (saved.terminal !== "cancelled" && run.attempts[0] && run.leaseOwner) {
     const blocks: MessageBlock[] = saved.resultText
       ? [{ kind: "text", text: saved.resultText }]
@@ -624,10 +512,7 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
     });
   }
   if (saved.targetComputerId) {
-    await deps.prisma.computerExecutionLease.updateMany({
-      where: { runId: run.id, computerId: saved.targetComputerId },
-      data: { expiresAt: new Date(0) },
-    });
+    await expireComputerExecutionLeases(deps.prisma, { runId, computerId: saved.targetComputerId });
     if (deps.jobs) scheduleComputerSleep(deps.jobs, saved.targetComputerId);
   }
   const key = runJobKey(runId);

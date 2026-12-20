@@ -1,13 +1,9 @@
 export const TR_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "{bot} bu bilgisayarda hesabınızın yetkileriyle komut çalıştırabilsin, dosyalarınıza erişebilsin ve ağı kullanabilsin mi?",
-  Rakazo: "BotONE",
-  "Rakazo Cloud": "BotONE Cloud",
   "About {name}": "{name} Hakkında",
   "Check for Updates…": "Güncellemeleri Denetle…",
   "Computer Access…": "Bilgisayar Erişimi…",
   "Revoke Local Computer Access": "Yerel Bilgisayar Erişimini İptal Et",
-  "Change Rakazo Server…": "BotONE Sunucusunu Değiştir…",
+  "Change Rakazo Server…": "Rakazo Sunucusunu Değiştir…",
   "Switch Server": "Sunucu Değiştir",
   "Open Server in New Window": "Sunucuyu yeni pencerede aç",
   "Add Server…": "Sunucu Ekle…",
@@ -15,7 +11,7 @@ export const TR_MESSAGES: Record<string, string> = {
   "Hide Others": "Diğerlerini Gizle",
   "Show All": "Tümünü Göster",
   "Quick Ask": "Hızlı soru",
-  "Open Rakazo": "BotONE’yu aç",
+  "Open Rakazo": "Rakazo’yu aç",
   "Recent Bots": "Son Botlar",
   "{name}, unread": "{name}, okunmadı",
   "1 unread chat": "Okunmamış 1 sohbet",
@@ -52,13 +48,13 @@ export const TR_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "Güncellemeler Denetleniyor…",
   "Downloading Update…": "Güncelleme İndiriliyor…",
   "Restart to Update…": "Güncellemek İçin Yeniden Başlat…",
-  "Downloading Rakazo {version}…": "BotONE {version} indiriliyor…",
-  "Rakazo {version} is ready to install.": "BotONE {version} yüklenmeye hazır.",
+  "Downloading Rakazo {version}…": "Rakazo {version} indiriliyor…",
+  "Rakazo {version} is ready to install.": "Rakazo {version} yüklenmeye hazır.",
   Restart: "Yeniden Başlat",
   Later: "Daha Sonra",
   "Could not install the update.": "Güncelleme yüklenemedi.",
   "Could not check for updates.": "Güncellemeler denetlenemedi.",
-  "Rakazo is up to date.": "BotONE güncel.",
+  "Rakazo is up to date.": "Rakazo güncel.",
   "Version {version}": "Sürüm {version}",
   "Automatic updates are turned off for this install.":
     "Bu kurulumda otomatik güncellemeler kapalı.",
@@ -67,10 +63,10 @@ export const TR_MESSAGES: Record<string, string> = {
   "No desktop releases are published for this build yet.":
     "Bu derleme için henüz yayımlanmış masaüstü sürümü yok.",
   "Move Rakazo to Applications to install updates.":
-    "Güncellemeleri yüklemek için BotONE’yu Uygulamalar klasörüne taşıyın.",
+    "Güncellemeleri yüklemek için Rakazo’yu Uygulamalar klasörüne taşıyın.",
   "Free up disk space to install updates.": "Güncellemeleri yüklemek için diskte yer açın.",
   "This update could not be verified. Reinstall Rakazo from a trusted download.":
-    "Bu güncelleme doğrulanamadı. BotONE’yu güvenilir bir indirmeden yeniden yükleyin.",
+    "Bu güncelleme doğrulanamadı. Rakazo’yu güvenilir bir indirmeden yeniden yükleyin.",
   "The update could not be completed. Try again later.":
     "Güncelleme tamamlanamadı. Daha sonra yeniden deneyin.",
   "Could not reach the update server.": "Güncelleme sunucusuna ulaşılamadı.",
@@ -98,12 +94,12 @@ export const TR_MESSAGES: Record<string, string> = {
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "Tarayıcıda oturum açma başlatılamadı. Diğer oturum açma denemelerini kapatıp yeniden deneyin.",
   "Sign-in callback rejected. Return to Rakazo to retry.":
-    "Oturum açma yanıtı reddedildi. Yeniden denemek için BotONE’ya dönün.",
-  "You can close this tab and return to Rakazo.": "Bu sekmeyi kapatıp BotONE’ya dönebilirsiniz.",
-  "Set up Rakazo": "BotONE’yu Kur",
-  "Quit Rakazo": "BotONE’dan Çık",
-  "Welcome to Rakazo": "BotONE’ya hoş geldiniz",
-  "Choose where Rakazo runs.": "BotONE'nun nerede çalışacağını seçin.",
+    "Oturum açma yanıtı reddedildi. Yeniden denemek için Rakazo’ya dönün.",
+  "You can close this tab and return to Rakazo.": "Bu sekmeyi kapatıp Rakazo’ya dönebilirsiniz.",
+  "Set up Rakazo": "Rakazo’yu Kur",
+  "Quit Rakazo": "Rakazo’dan Çık",
+  "Welcome to Rakazo": "Rakazo’ya hoş geldiniz",
+  "Choose where Rakazo runs.": "Rakazo'nun nerede çalışacağını seçin.",
   Instance: "Örnek",
   "This computer": "Bu bilgisayar",
   "Existing instance": "Mevcut örnek",
@@ -116,15 +112,15 @@ export const TR_MESSAGES: Record<string, string> = {
   Continue: "Devam",
   Retry: "Yeniden dene",
   "Getting ready…": "Hazırlanıyor…",
-  "Downloading Rakazo…": "BotONE indiriliyor…",
-  "Starting Rakazo…": "BotONE başlatılıyor…",
+  "Downloading Rakazo…": "Rakazo indiriliyor…",
+  "Starting Rakazo…": "Rakazo başlatılıyor…",
   "Almost ready…": "Neredeyse hazır…",
-  "Rakazo is ready.": "BotONE hazır.",
+  "Rakazo is ready.": "Rakazo hazır.",
   "{size} downloaded": "{size} indirildi",
   "{done} of {total}": "{total} içinden {done}",
   "Connecting…": "Bağlanıyor…",
   "Checking…": "Denetleniyor…",
-  "Rakazo answered at {url}.": "BotONE {url} adresinde yanıt verdi.",
+  "Rakazo answered at {url}.": "Rakazo {url} adresinde yanıt verdi.",
   "Enter a server address first.": "Önce bir sunucu adresi girin.",
   "Could not save that address.": "Bu adres kaydedilemedi.",
   "Could not save that address. Try again.": "Bu adres kaydedilemedi. Yeniden deneyin.",
@@ -134,16 +130,16 @@ export const TR_MESSAGES: Record<string, string> = {
     "Bağlantı denetimi çalıştırılamadı. Yeniden deneyin.",
   "Setup bridge unavailable.": "Kurulum köprüsü kullanılamıyor.",
   "Setup could not start. Quit Rakazo and try again.":
-    "Kurulum başlatılamadı. BotONE’dan çıkıp yeniden deneyin.",
+    "Kurulum başlatılamadı. Rakazo’dan çıkıp yeniden deneyin.",
   "Enter a server address.": "Bir sunucu adresi girin.",
   "Enter a valid http:// or https:// address.": "Geçerli bir http:// veya https:// adresi girin.",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "Geçerli bir sunucu adresi girin. Herkese açık sunucular HTTPS gerektirir; yeni bir yerel örnek localhost kullanmalıdır.",
   "Invalid custom headers": "Geçersiz özel üst bilgiler",
   "That address redirects elsewhere. Enter the final Rakazo server address.":
-    "Bu adres başka bir yere yönlendiriyor. BotONE sunucusunun son adresini girin.",
+    "Bu adres başka bir yere yönlendiriyor. Rakazo sunucusunun son adresini girin.",
   "That address did not respond like a Rakazo server.":
-    "Bu adres bir BotONE sunucusu gibi yanıt vermedi.",
+    "Bu adres bir Rakazo sunucusu gibi yanıt vermedi.",
   "The server answered with HTTP {status}.": "Sunucu HTTP {status} ile yanıt verdi.",
   "Timed out reaching that address.": "Bu adrese ulaşırken zaman aşımı oluştu.",
   "Nothing is listening at that address yet.": "Bu adreste henüz dinleyen bir şey yok.",
@@ -166,7 +162,7 @@ export const TR_MESSAGES: Record<string, string> = {
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "Bağlanıldı ancak kurulum bir sonraki açılış için kaydedilemedi. Devam’a yeniden tıklayın.",
   "The app-managed Rakazo services are not ready. Retry setup.":
-    "Uygulamanın yönettiği BotONE hizmetleri hazır değil. Kurulumu yeniden deneyin.",
+    "Uygulamanın yönettiği Rakazo hizmetleri hazır değil. Kurulumu yeniden deneyin.",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "Docker yüklü ancak Docker Compose eksik. Docker Desktop’ı veya docker-compose-plugin’i yükleyin.",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -188,9 +184,9 @@ export const TR_MESSAGES: Record<string, string> = {
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "Docker Compose eksik. Docker Desktop’ı veya docker-compose-plugin’i yükleyip yeniden deneyin.",
   "Downloading Rakazo images failed. Check the output below, then retry.":
-    "BotONE görüntüleri indirilemedi. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
+    "Rakazo görüntüleri indirilemedi. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
   "Rakazo services did not start. Check the output below, then retry.":
-    "BotONE hizmetleri başlamadı. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
+    "Rakazo hizmetleri başlamadı. Aşağıdaki çıktıyı inceleyip yeniden deneyin.",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "Yığın başladı ancak web uygulaması yanıt vermedi. Yeniden deneyin ve aşağıdaki çıktıyı inceleyin.",
   "Check that the desktop stack’s .env file is readable and no larger than 4 MiB, then retry.":
@@ -216,14 +212,14 @@ export const TR_MESSAGES: Record<string, string> = {
   Help: "Yardım",
   "Keyboard Shortcuts": "Klavye Kısayolları",
   "Downloading Rakazo failed. Check the internet connection, then retry.":
-    "BotONE indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin.",
+    "Rakazo indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin.",
   "Could not move your data from Docker. Check the output below, then retry.":
     "Verileriniz Docker'dan taşınamadı. Aşağıdaki çıktıyı kontrol edip yeniden deneyin.",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "Zaten çalışan bilgisayar çalışma ortamı çok eski. Güncelleyin veya kapatın, ardından yeniden deneyin.",
   "Your Rakazo data is in a different computer runtime. Quit the one running, then retry.":
-    "BotONE verileriniz farklı bir bilgisayar çalışma ortamında. Çalışanı kapatın, ardından yeniden deneyin.",
-  "Run Rakazo without Docker?": "BotONE Docker olmadan çalıştırılsın mı?",
+    "Rakazo verileriniz farklı bir bilgisayar çalışma ortamında. Çalışanı kapatın, ardından yeniden deneyin.",
+  "Run Rakazo without Docker?": "Rakazo Docker olmadan çalıştırılsın mı?",
   "Your bots and data move over. Docker is stopped, not removed.":
     "Botlarınız ve verileriniz taşınır. Docker durdurulur, kaldırılmaz.",
   Move: "Taşı",
@@ -233,11 +229,11 @@ export const TR_MESSAGES: Record<string, string> = {
   "Connect to a server you or your team already run.":
     "Sizin veya ekibinizin zaten çalıştırdığı bir sunucuya bağlanın.",
   "Rakazo needs Docker Desktop to run on this computer.":
-    "BotONE'nun bu bilgisayarda çalışması için Docker Desktop gerekir.",
+    "Rakazo'nun bu bilgisayarda çalışması için Docker Desktop gerekir.",
   "Rakazo needs Docker to run on this computer.":
-    "BotONE'nun bu bilgisayarda çalışması için Docker gerekir.",
+    "Rakazo'nun bu bilgisayarda çalışması için Docker gerekir.",
   "Docker Desktop is a free app that runs Rakazo in the background. Install it and open it once.":
-    "Docker Desktop, BotONE'yu arka planda çalıştıran ücretsiz bir uygulamadır. Yükleyip bir kez açın.",
+    "Docker Desktop, Rakazo'yu arka planda çalıştıran ücretsiz bir uygulamadır. Yükleyip bir kez açın.",
   "Install Docker Engine and start it.": "Docker Engine'i yükleyip başlatın.",
   "Download Docker Desktop": "Docker Desktop'ı indir",
   "Install Docker": "Docker'ı yükle",
@@ -246,19 +242,19 @@ export const TR_MESSAGES: Record<string, string> = {
   "Starting {app}…": "{app} başlatılıyor…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker yüklü ama çalışmıyor. Devam etmek için Docker hizmetini başlatın.",
-  "Rakazo stopped unexpectedly.": "BotONE beklenmedik şekilde durdu.",
+  "Rakazo stopped unexpectedly.": "Rakazo beklenmedik şekilde durdu.",
   Reload: "Yeniden yükle",
   "Mac app control": "Mac uygulama kontrolü",
   "Set up Mac app control": "Mac uygulama kontrolünü ayarla",
   "Commands already work. To use apps, allow Accessibility and Screen Recording for Rakazo in System Settings, then restart Rakazo.":
-    "Komutlar zaten çalışıyor. Uygulamaları kullanmak için Sistem Ayarları’nda BotONE için Erişilebilirlik ve Ekran Kaydı izinlerini verin, ardından BotONE’yu yeniden başlatın.",
+    "Komutlar zaten çalışıyor. Uygulamaları kullanmak için Sistem Ayarları’nda Rakazo için Erişilebilirlik ve Ekran Kaydı izinlerini verin, ardından Rakazo’yu yeniden başlatın.",
   "Open System Settings": "Sistem Ayarları’nı aç",
-  "Restart Rakazo": "BotONE’yu yeniden başlat",
+  "Restart Rakazo": "Rakazo’yu yeniden başlat",
   "Not Now": "Şimdi değil",
-  "Restart Rakazo to finish setup": "Kurulumu tamamlamak için BotONE’yu yeniden başlatın",
+  "Restart Rakazo to finish setup": "Kurulumu tamamlamak için Rakazo’yu yeniden başlatın",
   // Page apps
   "Keep on Top": "Hep Üstte",
-  "Open in Rakazo": "BotONE'da Aç",
+  "Open in Rakazo": "Rakazo'da Aç",
   "Uninstall…": "Kaldır…",
   "Uninstall {name}?": "{name} kaldırılsın mı?",
   Uninstall: "Kaldır",
@@ -280,11 +276,11 @@ export const TR_MESSAGES: Record<string, string> = {
     "Bu bir parola veya anahtar gibi görünüyor, bu yüzden seçilemez.",
   "This window is private, so it can't be picked.": "Bu pencere özel, bu yüzden seçilemez.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "Bir bölge seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Ekran Kaydı'nda BotONE'ya izin verin.",
+    "Bir bölge seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Ekran Kaydı'nda Rakazo'ya izin verin.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "Seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te BotONE'ya izin verin.",
+    "Seçmek için Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Rakazo'ya izin verin.",
   "Turn on accessibility support to pick.": "Seçmek için erişilebilirlik desteğini açın.",
-  "Can’t reach Rakazo Cloud": "BotONE Cloud adresine ulaşılamıyor",
+  "Can’t reach Rakazo Cloud": "Rakazo Cloud adresine ulaşılamıyor",
   "Can’t reach {host}": "{host} adresine ulaşılamıyor",
   "Reconnecting…": "Yeniden bağlanılıyor…",
   "Switch server": "Sunucuyu değiştir",

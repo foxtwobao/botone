@@ -1,8 +1,4 @@
 export const AR_MESSAGES: Record<string, string> = {
-  "Allow {bot} to run commands, access your files and use the network as you on this computer?":
-    "Allow {bot} to run commands, access your files and use the network as you on this computer?",
-  Rakazo: "Rakazo",
-  "Rakazo Cloud": "Rakazo Cloud",
   // Menus
   "About {name}": "حول {name}",
   "Check for Updates…": "التحقق من وجود تحديثات…",
@@ -285,11 +281,11 @@ export const AR_MESSAGES: Record<string, string> = {
     "يبدو هذا ككلمة سر أو مفتاح، لذا لا يمكن اختياره.",
   "This window is private, so it can't be picked.": "هذه النافذة خاصة، لذا لا يمكن اختيارها.",
   "To pick a region, allow Rakazo in System Settings > Privacy & Security > Screen Recording.":
-    "لاختيار منطقة، اسمح لـ BotONE في إعدادات النظام > الخصوصية والأمن > تسجيل الشاشة.",
+    "لاختيار منطقة، اسمح لـ Rakazo في إعدادات النظام > الخصوصية والأمن > تسجيل الشاشة.",
   "To pick, allow Rakazo in System Settings > Privacy & Security > Accessibility.":
-    "للاختيار، اسمح لـ BotONE في إعدادات النظام > الخصوصية والأمن > تسهيلات الاستخدام.",
+    "للاختيار، اسمح لـ Rakazo في إعدادات النظام > الخصوصية والأمن > تسهيلات الاستخدام.",
   "Turn on accessibility support to pick.": "شغّل دعم تسهيلات الاستخدام للاختيار.",
-  "Can’t reach Rakazo Cloud": "تعذّر الوصول إلى BotONE Cloud",
+  "Can’t reach Rakazo Cloud": "تعذّر الوصول إلى Rakazo Cloud",
   "Can’t reach {host}": "تعذّر الوصول إلى {host}",
   "Reconnecting…": "جارٍ إعادة الاتصال…",
   "Switch server": "تبديل الخادم",

@@ -3,7 +3,7 @@
   "apps/web/src/pages/space/Artifacts.tsx": 124,
   "apps/www/src/components/ProductDemo.tsx": 422,
   "apps/www/src/styles/global.css": 5052,
-  "infra/sandboxes/supervisor/src/routes.ts": 257,
+  "infra/sandboxes/supervisor/src/routes.ts": 254,
   "packages/adapters/src/bots/child-bots.ts": 60,
   "packages/adapters/src/computers/computer-idle.ts": 232,
   "packages/adapters/src/integrations/installed-connectors.ts": 220,
@@ -14,7 +14,7 @@
   "packages/adapters/src/runtime/pi/models/pi-oauth.ts": 261,
   "packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts": 107,
   "packages/adapters/src/runtime/scripted-runtime.ts": 68,
-  "packages/auth/src/index.ts": 293,
+  "packages/auth/src/index.ts": 275,
   "packages/core/src/node/desktop-runtime.ts": 253,
   "packages/db/src/threads/events.ts": 151
 }

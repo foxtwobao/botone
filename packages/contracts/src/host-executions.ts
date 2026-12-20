@@ -40,7 +40,6 @@ const HostEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cancelled") }),
   z.object({ type: z.literal("failed"), code: Key }),
 ]);
-type HostEvent = z.infer<typeof HostEventSchema>;
 const HostFrameSchema = z.object({
   sequence: z.number().int().positive(),
   event: HostEventSchema,
@@ -111,23 +110,32 @@ export interface DesktopHostSelection {
   workspace: string;
   model?: string;
 }
+
+const hostBot = z.strictObject({ botId: Key, spaceId: Key });
+export const hostIpcSchemas = {
+  profiles: hostBot.pick({ spaceId: true }),
+  selection: hostBot,
+  configure: hostBot.extend({
+    profileId: z.string().max(256).nullable(),
+    target: HostStartSchema.shape.target.optional(),
+    model: z.string().trim().min(1).max(256).nullable().optional(),
+  }),
+  send: hostBot.extend({ text: HostStartSchema.shape.text, clientNonce: Key }),
+  answer: z.strictObject({ runId: Key, messageId: Key, answer: z.string().min(1).max(16_384) }),
+  stop: hostBot,
+  disconnect: z.strictObject({}),
+} satisfies Record<keyof DesktopHostBridge, z.ZodType>;
+
+export type HostIpcInput<Method extends keyof typeof hostIpcSchemas> = z.infer<
+  (typeof hostIpcSchemas)[Method]
+>;
+
 export interface DesktopHostBridge {
-  profiles(input: { spaceId: string }): Promise<DesktopHostProfile[]>;
-  selection(input: { botId: string; spaceId: string }): Promise<DesktopHostSelection | null>;
-  configure(input: {
-    botId: string;
-    spaceId: string;
-    profileId: string | null;
-    target?: "workspace" | "computer";
-    model?: string | null;
-  }): Promise<DesktopHostSelection | null>;
-  send(input: {
-    botId: string;
-    spaceId: string;
-    text: string;
-    clientNonce: string;
-  }): Promise<{ runId: string; taskId: string; seq: number }>;
-  answer(input: { runId: string; messageId: string; answer: string }): Promise<boolean>;
-  stop(input: { botId: string; spaceId: string }): Promise<void>;
+  profiles(input: HostIpcInput<"profiles">): Promise<DesktopHostProfile[]>;
+  selection(input: HostIpcInput<"selection">): Promise<DesktopHostSelection | null>;
+  configure(input: HostIpcInput<"configure">): Promise<DesktopHostSelection | null>;
+  send(input: HostIpcInput<"send">): Promise<{ runId: string; taskId: string; seq: number }>;
+  answer(input: HostIpcInput<"answer">): Promise<boolean>;
+  stop(input: HostIpcInput<"stop">): Promise<void>;
   disconnect(input?: Record<string, never>): Promise<void>;
 }

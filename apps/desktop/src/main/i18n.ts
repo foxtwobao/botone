@@ -3,12 +3,10 @@ import { textDirectionForLocale } from "@rakazo/core/text-direction";
 import { translate } from "@rakazo/core/translate";
 import { matchUiLocale } from "@rakazo/core/ui-locale";
 import type { DesktopCatalogTag, DesktopMessages } from "./locale-catalogs.js";
-import { desktopCatalogTags, loadDesktopCatalog } from "./locale-catalogs.js";
-import { EN_MESSAGES } from "./locales/en.js";
+import { desktopCatalogTags } from "./locale-catalogs.js";
+import { ENGLISH_MESSAGES, loadProductCatalog } from "./product-messages.js";
 
 export type DesktopLocale = "en" | DesktopCatalogTag;
-// English keeps the brand-replacement table; the other catalogs stay lazily loaded.
-const ENGLISH_MESSAGES: DesktopMessages = EN_MESSAGES;
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
 
 let activeLocale: DesktopLocale = "en";
@@ -26,13 +24,13 @@ export function desktopLocale(): DesktopLocale {
   return activeLocale;
 }
 
-/** The active translations, keyed by the English text; empty for English. */
+/** The active translations, keyed by the English text. */
 export function desktopMessages(): DesktopMessages {
   return activeMessages;
 }
 
 function activateLocale(locale: DesktopLocale): void {
-  const messages = locale === "en" ? ENGLISH_MESSAGES : loadDesktopCatalog(locale);
+  const messages = locale === "en" ? ENGLISH_MESSAGES : loadProductCatalog(locale);
   activeLocale = messages === undefined ? "en" : locale;
   activeMessages = messages ?? ENGLISH_MESSAGES;
 }

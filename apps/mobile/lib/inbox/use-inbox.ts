@@ -144,7 +144,6 @@ export function useInbox(
               setBillingReady(Boolean(billing.access));
             }
             if (
-              IN_APP_PAYMENTS &&
               current &&
               visibleRef.current &&
               billing.funding !== undefined &&

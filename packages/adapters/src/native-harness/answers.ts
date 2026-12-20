@@ -1,6 +1,24 @@
-import type { MessageBlock } from "@rakazo/contracts";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { appendEventInTransaction } from "@rakazo/db";
+import { appendEventInTransaction, changeMessageBlocks, storedMessageBlocks } from "@rakazo/db";
+
+export async function submittedNativeAnswers(
+  tx: Prisma.TransactionClient,
+  runId: string,
+  generation: string,
+) {
+  const submitted = await tx.nativeInteraction.findMany({
+    where: { runId, generation, status: "submitted" },
+    select: { requestId: true, message: { select: { id: true, blocks: true } } },
+  });
+  return submitted.flatMap((item) => {
+    const block = storedMessageBlocks(item.message).find(
+      (b) => b.kind === "ask" && b.nativeRequestId === item.requestId,
+    );
+    return block?.kind === "ask" && block.answer !== undefined
+      ? [{ requestId: item.requestId, answer: block.answer }]
+      : [];
+  });
+}
 
 export async function updateNativeInteraction(
   tx: Prisma.TransactionClient,
@@ -9,27 +27,39 @@ export async function updateNativeInteraction(
   answer?: string,
 ) {
   const message = await tx.message.findUniqueOrThrow({ where: { id: interaction.messageId } });
-  const blocks = (message.blocks as MessageBlock[]).map((block) =>
+  const change = changeMessageBlocks(message, (block) =>
     block.kind === "ask" && block.nativeRequestId
       ? {
           ...block,
           nativeDelivery: status,
           ...(answer === undefined ? {} : { answer }),
-          status: status === "submitted" ? ("pending" as const) : ("answered" as const),
+          status: status === "submitted" ? "pending" : "answered",
         }
       : block,
   );
   await tx.nativeInteraction.update({ where: { id: interaction.id }, data: { status } });
-  await tx.message.update({ where: { id: message.id }, data: { blocks } });
+  if (change)
+    await tx.message.update({ where: { id: message.id }, data: { blocks: change.stored } });
   return appendEventInTransaction(tx, {
     spaceId: interaction.spaceId,
     threadId: message.threadId,
     botId: message.botId!,
     runId: interaction.runId,
     type: "thread.message.updated",
-    payload: { messageId: message.id, blocks },
+    payload: { messageId: message.id, blocks: change?.blocks ?? storedMessageBlocks(message) },
     ...(status === "expired" ? { allowCancelledRun: true } : {}),
   });
+}
+
+/** Call while holding the run lock, before notifying the thread after commit. */
+export async function expireNativeInteractions(tx: Prisma.TransactionClient, runId: string) {
+  const pending = await tx.nativeInteraction.findMany({
+    where: { runId, status: { in: ["pending", "submitted"] } },
+  });
+  const events: { seq: number }[] = [];
+  for (const interaction of pending)
+    events.push(await updateNativeInteraction(tx, interaction, "expired"));
+  return events;
 }
 
 /** Submission is durable first. Only the live original process can report delivery. */
@@ -65,7 +95,7 @@ export async function answerNativeInteraction(
     const execution = run.hostExecution ?? run.nativeExecution;
     if (current.generation !== execution?.generation) return false;
     const message = await tx.message.findUniqueOrThrow({ where: { id: input.messageId } });
-    const block = (message.blocks as MessageBlock[]).find(
+    const block = storedMessageBlocks(message).find(
       (block) => block.kind === "ask" && block.nativeRequestId === current.requestId,
     );
     if (

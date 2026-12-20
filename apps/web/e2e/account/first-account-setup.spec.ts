@@ -21,7 +21,7 @@ test("a fresh deployment explains where to get its first-account link", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Set up Rakazo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set up BotONE" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Get a setup link" })).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "first-account-locked");

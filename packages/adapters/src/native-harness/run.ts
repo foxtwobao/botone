@@ -1,53 +1,45 @@
 import { createHash } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
-import type {
-  NativeExecutionControl,
-  NativeExecutionEvent,
-  NativeExecutionSnapshot,
-  NativeExecutionStart,
-} from "@rakazo/adapter-kit";
-import { createAdapterContext } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, messageBlockForArtifact, redactSecrets } from "@rakazo/core";
-import type { BotExecution, NativeExecution, Run } from "@rakazo/db";
+import type { NativeExecutionSnapshot, NativeExecutionStart } from "@rakazo/adapter-kit";
+import { createAdapterContext, readyExecutionProfile } from "@rakazo/adapter-kit";
+import {
+  abortableDelay,
+  BACKGROUND_HELPER_TRIGGER,
+  isRecord,
+  messageBlockForArtifact,
+  redactSecrets,
+} from "@rakazo/core";
 import {
   appendEventInTransaction,
   assertRunCanWriteHistory,
   RunHistoryWriteError,
+  readMessageBlocks,
 } from "@rakazo/db";
 import { executionStartSchema } from "@rakazo/native-runtime/wire";
-import { provisionComputer } from "./../computers/computer-lifecycle.js";
-import { returnBotMessageOutcome } from "./../messaging/bot-messages.js";
-import { persistMessageInTransaction } from "./../runs/assembly/run-messages.js";
-import type { ExecutorDeps } from "./../runs/executor/executor-deps.js";
-import {
-  enqueueSteeringContinuation,
-  failRunBeforeTurn,
-} from "./../runs/lifecycle/run-lifecycle.js";
-import { attachWorkspaceFileToThread } from "./../storage/thread-artifacts.js";
-import { updateNativeInteraction } from "./answers.js";
+import { provisionComputer } from "../computers/computer-lifecycle.js";
+import { returnBotMessageOutcome } from "../messaging/bot-messages.js";
+import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
+import type { RunHold } from "../runs/lifecycle/run-attempt.js";
+import { enqueueSteeringContinuation, failRunBeforeTurn } from "../runs/lifecycle/run-lifecycle.js";
+import { attachWorkspaceFileToThread } from "../storage/thread-artifacts.js";
+import { expireNativeInteractions, submittedNativeAnswers } from "./answers.js";
 import { executeNativeBridgeTool } from "./bridge.js";
 import { executionConnectionClient } from "./connection.js";
+import { recordNativeEvent } from "./events.js";
+import { nativeContext } from "./history.js";
+import { configuredExecutionScope } from "./run-state.js";
 
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const leaseExpiry = () => new Date(Date.now() + 240_000).toISOString();
 
 /** Entered before any built-in model or checkpoint resolution. Every trigger uses this route. */
-export async function continueNativeRun(
-  deps: ExecutorDeps,
-  run: Run & {
-    nativeExecution: NativeExecution | null;
-    bot: { executionConfiguration: BotExecution | null };
-  },
-  attempt: { id: string; workerId: string; fence: number },
-  valid: () => boolean,
-): Promise<boolean> {
+export async function continueNativeRun(hold: RunHold) {
+  const { deps, run, workerId, fence, attempt } = hold;
+  const lease = { owner: workerId, fence };
   let saved = run.nativeExecution;
   const configuration = run.bot.executionConfiguration;
-  if (!saved && !configuration) return false;
   const bot = await deps.prisma.bot.findUniqueOrThrow({ where: { id: run.botId } });
   const fail = (message: string) =>
-    failRunBeforeTurn(deps, run, bot.name, { attemptId: attempt.id, ...attempt }, message);
+    failRunBeforeTurn(deps, run, bot.name, { attemptId: attempt.id, workerId, fence }, message);
   const connection = await deps.prisma.executionConnection.findFirst({
     where: {
       id: saved?.connectionId ?? configuration?.connectionId,
@@ -57,14 +49,14 @@ export async function continueNativeRun(
   });
   if (!connection || connection.revokedAt || (!saved && configuration?.userId !== run.userId)) {
     await fail("The selected execution is unavailable for this account.");
-    return true;
+    return;
   }
-  let client = await executionConnectionClient(
-    deps.secretStore,
-    connection,
-    deps.sandbox,
-    deps.prisma,
-  );
+  const connect = () =>
+    executionConnectionClient(
+      { secrets: deps.secretStore, sandbox: deps.sandbox, prisma: deps.prisma },
+      connection,
+    );
+  let client = await connect();
   let request: NativeExecutionStart;
   if (saved) {
     // The encrypted dispatch remains immutable through retries, settings edits, and worker takeover.
@@ -72,17 +64,26 @@ export async function continueNativeRun(
       JSON.parse(await deps.secretStore.load(saved.requestRef, run.id)),
     );
   } else {
-    const task = await deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } });
-    const source = run.sourceMessageId
-      ? await deps.prisma.message.findUnique({ where: { id: run.sourceMessageId } })
-      : null;
+    const {
+      task,
+      thread,
+      sourceMessage: source,
+    } = await deps.prisma.run.findUniqueOrThrow({
+      where: { id: run.id },
+      select: {
+        task: { select: { prompt: true } },
+        thread: { select: { historyCompactionGeneration: true } },
+        sourceMessage: { select: { id: true, seq: true, blocks: true } },
+      },
+    });
+    const input = source && readMessageBlocks(source);
     if (
-      (source?.blocks as MessageBlock[] | undefined)?.some((block) =>
-        ["image", "audio", "file", "video"].includes(block.kind),
-      )
+      input &&
+      (!input.intact ||
+        input.blocks.some((block) => ["image", "audio", "file", "video"].includes(block.kind)))
     ) {
       await fail("This execution does not accept attachments.");
-      return true;
+      return;
     }
     if (
       run.trigger === BACKGROUND_HELPER_TRIGGER ||
@@ -90,100 +91,66 @@ export async function continueNativeRun(
       run.modelPinned
     ) {
       await fail("This entry point requires the built-in execution.");
-      return true;
+      return;
     }
-    const scope = {
-      spaceId: run.spaceId,
-      userId: run.userId,
-      botId: run.botId,
-      threadId: run.threadId,
-      computerId: connection.computerId,
-      profileId: configuration!.profileId,
-      revision: configuration!.revision,
-    };
+    const scope = configuredExecutionScope(run, connection.computerId, configuration!);
     if (bot.computerId !== scope.computerId) {
       await fail("Choose an execution on this bot's computer.");
-      return true;
+      return;
     }
     await provisionComputer(deps, scope.computerId, createAdapterContext(run, run.botId, run.id));
-    client = await executionConnectionClient(
-      deps.secretStore,
-      connection,
-      deps.sandbox,
-      deps.prisma,
-    );
+    client = await connect();
     const description = await client.describe().catch(() => null);
-    if (
-      !description ||
-      description.id !== connection.identity ||
-      !description.profiles.some(
-        (profile) =>
-          profile.status === "ready" &&
-          profile.id === scope.profileId &&
-          profile.revision === scope.revision &&
-          profile.spaceId === scope.spaceId &&
-          profile.computerId === scope.computerId &&
-          profile.userIds.includes(scope.userId),
-      )
-    ) {
+    const profile = description && readyExecutionProfile(description, connection, run, scope);
+    if (!profile) {
       await fail("The selected execution has not passed its readiness checks.");
-      return true;
+      return;
     }
-    const model =
-      configuration!.model ??
-      description.profiles.find((profile) => profile.id === scope.profileId)!.defaultModel;
+    const model = configuration!.model ?? profile.defaultModel;
     const bindingKey = digest({
       scope,
       identity: connection.identity,
       connectionId: connection.id,
       model,
       instructions: bot.instructions,
+      // Keep existing bindings for threads whose history has never been reset.
+      historyGeneration: thread.historyCompactionGeneration || undefined,
     });
     const previous = await deps.prisma.nativeExecution.findFirst({
       where: { bindingKey, completed: true, run: { status: "completed" } },
       orderBy: { createdAt: "desc" },
+      select: {
+        sessionId: true,
+        engineVersion: true,
+        run: { select: { sourceMessage: { select: { seq: true } } } },
+      },
     });
-    const previousRequest = previous
-      ? executionStartSchema.parse(
-          JSON.parse(await deps.secretStore.load(previous.requestRef, previous.runId)),
-        )
-      : undefined;
-    const previousSource = previous
-      ? await deps.prisma.run.findUnique({
-          where: { id: previous.runId },
-          select: { sourceMessage: { select: { seq: true } } },
-        })
-      : null;
-    const messages = await deps.prisma.message.findMany({
-      where: {
+    const session =
+      previous?.sessionId && previous.engineVersion
+        ? { id: previous.sessionId, engineVersion: previous.engineVersion }
+        : undefined;
+    const previousSource = session && previous?.run.sourceMessage;
+    const context = await nativeContext(
+      deps.prisma,
+      {
         threadId: run.threadId,
         seq: {
           ...(source ? { lt: source.seq } : {}),
-          ...(previousSource?.sourceMessage ? { gt: previousSource.sourceMessage.seq } : {}),
+          ...(previousSource ? { gt: previousSource.seq } : {}),
         },
+        ...(session ? { NOT: { role: "bot", botId: run.botId } } : {}),
       },
-      orderBy: { seq: "asc" },
-      take: 200,
-    });
+      200,
+    );
     request = executionStartSchema.parse({
       runId: run.id,
       scope,
-      fence: attempt.fence,
+      fence,
       leaseExpiresAt: leaseExpiry(),
       prompt: task.prompt,
       instructions: bot.instructions,
-      context: messages
-        .filter((m) => !(m.role === "bot" && m.botId === run.botId && previousRequest))
-        .map((m) => ({
-          role: m.role === "bot" ? "assistant" : m.role,
-          content: (m.blocks as MessageBlock[])
-            .filter((b) => b.kind === "text")
-            .map((b) => b.text)
-            .join("\n"),
-        })),
-      ...(previous?.sessionId && previous.engineVersion
-        ? { session: { id: previous.sessionId, engineVersion: previous.engineVersion } }
-        : {}),
+      context,
+      ...(session ? { session } : {}),
       ...(model ? { model } : {}),
     });
     const secret = await deps.secretStore.put(
@@ -193,9 +160,7 @@ export async function continueNativeRun(
     );
     // A lease check and durable dispatch precede the first remote call.
     saved = await deps.prisma.$transaction(async (tx) => {
-      await assertRunCanWriteHistory(tx, run.id, {
-        lease: { owner: attempt.workerId, fence: attempt.fence },
-      });
+      await assertRunCanWriteHistory(tx, run.id, { lease });
       return tx.nativeExecution.create({
         data: {
           runId: run.id,
@@ -208,7 +173,7 @@ export async function continueNativeRun(
       });
     });
   }
-  let control: NativeExecutionControl | undefined;
+  const target = { runId: run.id, scope: request.scope, fence };
   let after = 0;
   let assembled = "";
   let snapshot: NativeExecutionSnapshot;
@@ -217,46 +182,35 @@ export async function continueNativeRun(
   for (const event of await deps.prisma.event.findMany({
     where: { runId: run.id, type: "effect.recorded" },
   })) {
-    const payload = event.payload as Record<string, unknown>;
+    const { payload } = event;
+    if (!isRecord(payload)) continue;
     if (typeof payload.nativeToolRequestId === "string" && typeof payload.result === "string")
       toolResults.set(payload.nativeToolRequestId, payload.result);
   }
   const deliveredTools = new Set<string>();
   try {
-    while (valid() && !deps.shutdownSignal?.aborted) {
+    while (hold.lease.valid && !deps.shutdownSignal?.aborted) {
       const current = await deps.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
-      if (current.leaseFence !== attempt.fence) return true;
+      if (current.leaseFence !== fence) return;
       if (current.status === "cancelled") {
-        await client.stop({ runId: run.id, scope: request.scope, fence: attempt.fence });
-        return true;
+        await client.stop(target);
+        return;
       }
-      if (current.leaseOwner !== attempt.workerId) return true;
+      if (current.leaseOwner !== workerId) return;
       const authorized = await deps.prisma.executionConnection.findFirst({
         where: { id: connection.id, revokedAt: null, spaceId: run.spaceId, userId: run.userId },
       });
       if (!authorized) {
-        await client.stop({ runId: run.id, scope: request.scope, fence: attempt.fence });
-        await expireRequests(deps, run.id, attempt);
+        await client.stop(target);
+        await expireRequests(hold);
         await fail("The execution connection was revoked.");
-        return true;
+        return;
       }
       try {
-        snapshot = control
-          ? await client.attach({ ...control, after, leaseExpiresAt: leaseExpiry() })
-          : saved.generation
-            ? await client.attach({
-                runId: run.id,
-                scope: request.scope,
-                generation: saved.generation,
-                fence: attempt.fence,
-                after,
-                leaseExpiresAt: leaseExpiry(),
-              })
-            : await client.start({
-                ...request,
-                fence: attempt.fence,
-                leaseExpiresAt: leaseExpiry(),
-              });
+        const leaseExpiresAt = leaseExpiry();
+        snapshot = saved.generation
+          ? await client.attach({ ...target, generation: saved.generation, after, leaseExpiresAt })
+          : await client.start({ ...request, fence, leaseExpiresAt });
         unknownSince = undefined;
       } catch {
         // A lost response is unknown. Repeat only the same durable start or attach, never a new run.
@@ -265,27 +219,20 @@ export async function continueNativeRun(
           await fail(
             "The execution could not be reached. Its result is unknown; the request was not restarted.",
           );
-          return true;
+          return;
         }
-        await delay(1000, undefined, { signal: deps.shutdownSignal }).catch(() => undefined);
+        await abortableDelay(1000, deps.shutdownSignal);
         continue;
       }
-      control = {
-        runId: run.id,
-        scope: request.scope,
-        generation: snapshot.generation,
-        fence: attempt.fence,
-      };
+      const control = { ...target, generation: snapshot.generation };
       if (saved.generation && saved.generation !== control.generation)
         throw new Error("execution_generation_changed");
       if (!saved.generation)
         saved = await deps.prisma.$transaction(async (tx) => {
-          await assertRunCanWriteHistory(tx, run.id, {
-            lease: { owner: attempt.workerId, fence: attempt.fence },
-          });
+          await assertRunCanWriteHistory(tx, run.id, { lease });
           return tx.nativeExecution.update({
             where: { runId: run.id },
-            data: { generation: control!.generation },
+            data: { generation: control.generation },
           });
         });
       for (const frame of snapshot.frames) {
@@ -294,7 +241,7 @@ export async function continueNativeRun(
         const event = frame.event;
         if (event.type === "text") assembled += event.text;
         if (["completed", "cancelled", "failed"].includes(event.type)) {
-          await expireRequests(deps, run.id, attempt);
+          await expireRequests(hold);
           const result =
             event.type === "completed"
               ? await deps.events.finalizeRun({
@@ -304,8 +251,8 @@ export async function continueNativeRun(
                   runId: run.id,
                   taskId: run.taskId,
                   attemptId: attempt.id,
-                  leaseOwner: attempt.workerId,
-                  leaseFence: attempt.fence,
+                  leaseOwner: workerId,
+                  leaseFence: fence,
                   outcome: "completed",
                   blocks: assembled
                     ? [{ kind: "text", text: redactSecrets(assembled, deps.secrets) }]
@@ -326,7 +273,7 @@ export async function continueNativeRun(
             if (run.trigger === "bot_message")
               await returnBotMessageOutcome(deps, run, bot, assembled, "result");
           }
-          return true;
+          return;
         }
         if (frame.sequence <= saved.lastSequence) continue;
         if (event.type === "file") {
@@ -338,6 +285,7 @@ export async function continueNativeRun(
             where: { id: run.threadId },
             select: { groupId: true },
           });
+          let eventSeq: number | undefined;
           await attachWorkspaceFileToThread(
             { ...deps, artifacts: deps.artifacts },
             {
@@ -350,10 +298,8 @@ export async function continueNativeRun(
               bytes: Buffer.from(event.content, "base64"),
               operationId: `native:${run.id}:${frame.sequence}`,
               onAttached: async (tx, artifact) => {
-                await assertRunCanWriteHistory(tx, run.id, {
-                  lease: { owner: attempt.workerId, fence: attempt.fence },
-                });
-                await persistMessageInTransaction(
+                await assertRunCanWriteHistory(tx, run.id, { lease });
+                const message = await persistMessageInTransaction(
                   tx,
                   run,
                   "bot",
@@ -361,8 +307,9 @@ export async function continueNativeRun(
                   true,
                   `native:${run.id}:${frame.sequence}`,
                   false,
-                  { owner: attempt.workerId, fence: attempt.fence },
+                  lease,
                 );
+                eventSeq = message.eventSeq;
                 await tx.nativeExecution.update({
                   where: { runId: run.id },
                   data: { lastSequence: frame.sequence },
@@ -370,14 +317,7 @@ export async function continueNativeRun(
               },
             },
           );
-          const message = await deps.prisma.message.findFirstOrThrow({
-            where: { threadId: run.threadId, clientNonce: `native:${run.id}:${frame.sequence}` },
-          });
-          const latest = await deps.prisma.event.findFirst({
-            where: { threadId: run.threadId, runId: run.id },
-            orderBy: { seq: "desc" },
-          });
-          if (latest) await deps.events.notify(message.threadId, latest.seq);
+          if (eventSeq !== undefined) await deps.events.notify(run.threadId, eventSeq);
           continue;
         }
         let toolResult: string | undefined;
@@ -387,79 +327,35 @@ export async function continueNativeRun(
             toolResult = JSON.stringify({ error: "Tool result exceeds the execution limit" });
         }
         const seq = await deps.prisma.$transaction(async (tx) => {
-          await assertRunCanWriteHistory(tx, run.id, {
-            lease: { owner: attempt.workerId, fence: attempt.fence },
-          });
+          await assertRunCanWriteHistory(tx, run.id, { lease });
           let notification: number | undefined;
-          const base = {
-            spaceId: run.spaceId,
-            threadId: run.threadId,
-            botId: run.botId,
-            runId: run.id,
-            lease: { owner: attempt.workerId, fence: attempt.fence },
-          };
           if (event.type === "tool_requested") {
             notification = (
               await appendEventInTransaction(tx, {
-                ...base,
+                spaceId: run.spaceId,
+                threadId: run.threadId,
+                botId: run.botId,
+                runId: run.id,
+                lease,
                 type: "effect.recorded",
                 payload: { nativeToolRequestId: event.id, result: toolResult! },
               })
             ).seq;
-          } else if (event.type === "interaction") {
-            const message = await persistMessageInTransaction(
-              tx,
-              run,
-              "bot",
-              [
-                {
-                  kind: "ask",
-                  text: event.request.title,
-                  detail: event.request.detail,
-                  input: "text",
-                  actions: event.request.actions,
-                  nativeRequestId: event.request.id,
-                  nativeKind: event.request.kind,
-                  nativeDelivery: "pending",
-                  status: "pending",
-                },
-              ],
-              true,
-              `native:${run.id}:${frame.sequence}`,
-              false,
-              base.lease,
-            );
-            await tx.nativeInteraction.create({
-              data: {
-                id: digest([run.id, event.request.id]),
-                spaceId: run.spaceId,
-                userId: run.userId,
-                runId: run.id,
-                requestId: event.request.id,
-                generation: control!.generation,
-                messageId: message.message.id,
-              },
+          } else if (event.type !== "session") {
+            notification = await recordNativeEvent(tx, run, frame, {
+              source: "native",
+              generation: control.generation,
+              lease,
             });
-            notification = message.eventSeq;
-          } else if (event.type === "interaction_closed") {
-            const interaction = await tx.nativeInteraction.findUnique({
-              where: { runId_requestId: { runId: run.id, requestId: event.id } },
-            });
-            if (interaction)
-              notification = (await updateNativeInteraction(tx, interaction, event.status)).seq;
-          } else if (event.type === "session") {
-            await tx.nativeExecution.update({
-              where: { runId: run.id },
-              data: { sessionId: event.session.id, engineVersion: event.session.engineVersion },
-            });
-          } else {
-            const mapped = activity(event);
-            if (mapped)
-              notification = (await appendEventInTransaction(tx, { ...base, ...mapped })).seq;
           }
           await tx.nativeExecution.update({
             where: { runId: run.id },
-            data: { lastSequence: frame.sequence },
+            data: {
+              lastSequence: frame.sequence,
+              ...(event.type === "session"
+                ? { sessionId: event.session.id, engineVersion: event.session.engineVersion }
+                : {}),
+            },
           });
           return notification;
         });
@@ -475,78 +371,28 @@ export async function continueNativeRun(
           );
         }
       }
-      const submitted = await deps.prisma.nativeInteraction.findMany({
-        where: { runId: run.id, generation: control.generation, status: "submitted" },
-        include: { message: true },
-      });
-      for (const interaction of submitted) {
-        const answer = (interaction.message.blocks as MessageBlock[]).find(
-          (b) => b.kind === "ask" && b.nativeRequestId === interaction.requestId,
-        );
-        if (answer?.kind !== "ask" || !answer.answer) continue;
+      const submitted = await submittedNativeAnswers(deps.prisma, run.id, control.generation);
+      for (const { requestId, answer } of submitted) {
+        if (!answer) continue;
         // Receipt events drive the card. A failed HTTP response does not mark it approved.
-        await client
-          .respond({ ...control, requestId: interaction.requestId, answer: answer.answer })
-          .catch(() => undefined);
+        await client.respond({ ...control, requestId, answer }).catch(() => undefined);
       }
-      if (snapshot.frames.length < 128)
-        await delay(500, undefined, { signal: deps.shutdownSignal }).catch(() => undefined);
+      if (snapshot.frames.length < 128) await abortableDelay(500, deps.shutdownSignal);
     }
   } catch (error) {
-    if (error instanceof RunHistoryWriteError || !valid() || deps.shutdownSignal?.aborted)
-      return true;
+    if (error instanceof RunHistoryWriteError || !hold.lease.valid || deps.shutdownSignal?.aborted)
+      return;
     // No fresh dispatch after an event/protocol failure. Stop first, then report the failure.
-    await client.stop({ runId: run.id, scope: request.scope, fence: attempt.fence });
-    await expireRequests(deps, run.id, attempt);
+    await client.stop(target);
+    await expireRequests(hold);
     await fail("The execution could not continue safely.");
   }
-  return true;
 }
 
-function activity(event: NativeExecutionEvent) {
-  if (event.type === "text")
-    return { type: "thread.progress" as const, payload: { delta: event.text, streaming: true } };
-  if (event.type === "operation")
-    return {
-      type: "thread.progress" as const,
-      payload: { text: event.detail || event.name, activity: true },
-    };
-  if (event.type === "usage")
-    return {
-      type: "usage.recorded" as const,
-      payload: {
-        scope: event.scope ?? "run",
-        inputTokens: event.inputTokens,
-        outputTokens: event.outputTokens,
-        costUsd: event.costUsd,
-      },
-    };
-  return undefined;
-}
-
-async function expireRequests(
-  deps: ExecutorDeps,
-  runId: string,
-  attempt: { workerId: string; fence: number },
-) {
-  const pending = await deps.prisma.nativeInteraction.findMany({
-    where: { runId, status: { in: ["pending", "submitted"] } },
+async function expireRequests({ deps, run, workerId, fence }: RunHold) {
+  const events = await deps.prisma.$transaction(async (tx) => {
+    await assertRunCanWriteHistory(tx, run.id, { lease: { owner: workerId, fence } });
+    return expireNativeInteractions(tx, run.id);
   });
-  for (const interaction of pending) {
-    const event = await deps.prisma.$transaction(async (tx) => {
-      await assertRunCanWriteHistory(tx, runId, {
-        lease: { owner: attempt.workerId, fence: attempt.fence },
-      });
-      const current = await tx.nativeInteraction.findUniqueOrThrow({
-        where: { id: interaction.id },
-      });
-      if (!["pending", "submitted"].includes(current.status)) return null;
-      return updateNativeInteraction(tx, current, "expired");
-    });
-    if (!event) continue;
-    const message = await deps.prisma.message.findUniqueOrThrow({
-      where: { id: interaction.messageId },
-    });
-    await deps.events.notify(message.threadId, event.seq);
-  }
+  for (const event of events) await deps.events.notify(run.threadId, event.seq);
 }

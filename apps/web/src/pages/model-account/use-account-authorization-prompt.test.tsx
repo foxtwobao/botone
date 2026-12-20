@@ -33,12 +33,16 @@ it("opens authorization directly, allows dismissal, and reopens after a new auth
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   function Page({ visible = false }: { visible?: boolean }) {
-    useAccountAuthorizationPrompt(open, visible);
+    useAccountAuthorizationPrompt(
+      open,
+      visible ? { kind: "settings", section: "models", spaceId: null } : null,
+    );
     return <p>Saved conversation and draft</p>;
   }
   const render = (visible = false) => act(() => root.render(<Page visible={visible} />));
   try {
     render();
+    expect(open).toHaveBeenCalledWith("models");
     expect(open).toHaveBeenCalledOnce();
     render();
     expect(open).toHaveBeenCalledOnce();

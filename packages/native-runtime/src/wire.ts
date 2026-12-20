@@ -15,6 +15,7 @@ const executionScopeSchema = z
 const session = z.object({ id, engineVersion: z.string().min(1).max(100) }).strict();
 const fence = z.number().int().nonnegative().max(2_147_483_647);
 const leaseExpiresAt = z.iso.datetime();
+export const MAX_CONTEXT_MESSAGE_LENGTH = 128 * 1024;
 export const executionStartSchema = z
   .object({
     runId: id,
@@ -31,7 +32,7 @@ export const executionStartSchema = z
         z
           .object({
             role: z.enum(["user", "assistant", "system"]),
-            content: z.string().max(128 * 1024),
+            content: z.string().max(MAX_CONTEXT_MESSAGE_LENGTH),
           })
           .strict(),
       )

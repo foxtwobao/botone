@@ -205,7 +205,14 @@ export async function modelSetup(deps: RouterDeps, actor: Actor) {
 /** Whether every bot runs its own model on one of the member's connections, as a run selects it. */
 export async function botsRunOwnModels(deps: RouterDeps, actor: Actor, botIds: string[]) {
   const bots = await deps.prisma.bot.findMany({
-    where: { id: { in: botIds }, spaceId: actor.spaceId },
+    where: {
+      id: { in: botIds },
+      spaceId: actor.spaceId,
+      // An active native execution connection resolves its own model on the computer.
+      executionConfiguration: {
+        isNot: { spaceId: actor.spaceId, userId: actor.userId, connection: { revokedAt: null } },
+      },
+    },
     select: { modelProvider: true, modelId: true, modelCredentialId: true, thinkingLevel: true },
   });
   const choices = new Map(

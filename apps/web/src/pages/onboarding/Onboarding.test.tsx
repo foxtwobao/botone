@@ -11,9 +11,6 @@ import type { NavigateFunction } from "react-router-dom";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const client = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-});
 let account = deferred<unknown>();
 const billing = vi.hoisted(() => ({ showPlans: vi.fn() }));
 
@@ -58,9 +55,10 @@ function mountRoot(host = document.body.appendChild(document.createElement("div"
   const root = createRoot(host);
   roots.add(root);
   const client = new QueryClient();
-  // No account-mode onboarding in these tests: the fork's gate reads this config and falls
-  // back to the ordinary model form without it.
-  client.setQueryData(["model-account-config"], { enabled: false });
+  client.setQueryDefaults(["model-account-config"], {
+    enabled: false,
+    initialData: { enabled: false },
+  });
   return {
     render: (node: ReactNode) =>
       root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>),
@@ -83,8 +81,6 @@ beforeEach(() => {
     "fetch",
     vi.fn(async () => Response.json(null)),
   );
-  client.clear();
-  client.setQueryData(["model-account-config"], { enabled: false });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -112,13 +108,11 @@ it("marks onboarding as usable for the desktop only once a step shows", async ()
   const root = mountRoot(host);
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+        </Routes>
+      </MemoryRouter>,
     ),
   );
   const marked = () => host.querySelector('[data-rakazo-surface="onboarding"]');
@@ -138,13 +132,11 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
   const root = mountRoot();
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+        </Routes>
+      </MemoryRouter>,
     ),
   );
   await act(async () =>
@@ -264,13 +256,11 @@ it("offers the plans when included AI is chosen with no credits on the account",
   const root = mountRoot();
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+        </Routes>
+      </MemoryRouter>,
     ),
   );
   await act(async () =>
@@ -307,15 +297,13 @@ it.each([
   const root = mountRoot();
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Router />
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-            <Route path="/sign-in" element={null} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Router />
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          <Route path="/sign-in" element={null} />
+        </Routes>
+      </MemoryRouter>,
     ),
   );
   await act(async () => router.navigate("/sign-in"));
@@ -339,15 +327,13 @@ it.each([
   }
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-            <Route path="/app/*" element={null} />
-          </Routes>
-          <Location />
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          <Route path="/app/*" element={null} />
+        </Routes>
+        <Location />
+      </MemoryRouter>,
     ),
   );
   await act(async () =>
@@ -370,15 +356,13 @@ it("keeps the linked pricing plan when onboarding takes a user with access to th
   const search = "?plans=pro&interval=month";
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/onboarding${search}`]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-            <Route path="/app/*" element={null} />
-          </Routes>
-          <Location />
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={[`/onboarding${search}`]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          <Route path="/app/*" element={null} />
+        </Routes>
+        <Location />
+      </MemoryRouter>,
     ),
   );
   await act(async () =>
@@ -395,13 +379,11 @@ it("cleans up the account session before the browser globals are torn down", asy
   const root = mountRoot();
   await act(async () =>
     root.render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/onboarding"]}>
-          <Routes>
-            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      <MemoryRouter initialEntries={["/onboarding"]}>
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+        </Routes>
+      </MemoryRouter>,
     ),
   );
   await act(async () =>

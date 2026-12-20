@@ -6,8 +6,11 @@ import { createRootLogger } from "@rakazo/logging/axiom";
 import { computerResourceLimits } from "./computer-spec.js";
 import { computerEgressSetting, screenNetworkMode } from "./context.js";
 import { ensureComputerEgress } from "./egress.js";
+import { registerNativeExecution } from "./native-execution.js";
 import { reclaimIdleComputerNetworks, watchWebPeerStarts } from "./networks.js";
-import { closeNativeExecution, supervisorApp } from "./routes.js";
+import { supervisorApp } from "./routes.js";
+
+const closeNativeExecution = registerNativeExecution(supervisorApp);
 
 export { supervisorApp };
 

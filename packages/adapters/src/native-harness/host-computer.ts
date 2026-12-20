@@ -8,7 +8,7 @@ import type {
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import type { Actor, HostComputerCall, HostGrant } from "@rakazo/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
-import { messageBlockForArtifact } from "@rakazo/core";
+import { deadlineSignal, isRecord, messageBlockForArtifact } from "@rakazo/core";
 import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { ExternalEffect } from "@rakazo/db";
 import { assertRunCanWriteHistory, isUniqueViolation, parseComputerMode } from "@rakazo/db";
@@ -88,20 +88,15 @@ export async function executeHostComputerTool(
       where: { idempotencyKey },
     });
     if (stableJsonValue(previous.request) !== fingerprint) throw new HostExecutionError("CONFLICT");
-    const result = previous.result as { text?: string } | null;
+    const { result } = previous;
+    if (isRecord(result) && typeof result.text === "string") return { result: result.text };
     return {
-      result:
-        result?.text ??
-        JSON.stringify({
-          error:
-            "The previous operation's result is unknown. Inspect the computer before retrying.",
-        }),
+      result: JSON.stringify({
+        error: "The previous operation's result is unknown. Inspect the computer before retrying.",
+      }),
     };
   }
-  const signal = AbortSignal.any([
-    who.signal ?? new AbortController().signal,
-    AbortSignal.timeout(45_000),
-  ]);
+  const signal = deadlineSignal(45_000, who.signal);
   const context = {
     ...createAdapterContext(who.actor, run.botId, input.id),
     runId: run.id,

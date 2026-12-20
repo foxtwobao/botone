@@ -16,11 +16,7 @@ import {
   withDetail,
 } from "./i18n.js";
 import { CATALOGS } from "./locale-catalogs.js";
-import { ES_MESSAGES } from "./locales/es.js";
-import { HE_MESSAGES } from "./locales/he.js";
-import { PL_MESSAGES } from "./locales/pl.js";
-import { TH_MESSAGES } from "./locales/th.js";
-import { VI_MESSAGES } from "./locales/vi.js";
+import { desktopCatalog, ENGLISH_MESSAGES } from "./product-messages.js";
 import { readUiLocale, writeUiLocale } from "./setup/setup-store.js";
 
 const srcDir = path.resolve(import.meta.dirname, "..");
@@ -88,16 +84,19 @@ describe("desktop language", () => {
     expect(t("Rakazo {version} is ready to install.", { version: "1.2.0" })).toBe(
       "BotONE 1.2.0 está listo para instalarse.",
     );
-    expect(desktopMessages()).toBe(ES_MESSAGES);
+    expect(desktopMessages()).toEqual(desktopCatalog("es", CATALOGS.es));
 
     expect(startDesktopLocale("es; rm -rf /", "en-US")).toBe("en");
     expect(t("Check for Updates…")).toBe("Check for Updates…");
     expect(desktopMessages()["Welcome to Rakazo"]).toBe("Welcome to BotONE");
+    expect(t("Rakazo answered at {url}.", { url: "https://example.test/Rakazo" })).toBe(
+      "BotONE answered at https://example.test/Rakazo.",
+    );
   });
 
   it("uses the Polish catalog at startup and interpolates native messages", () => {
     expect(startDesktopLocale("pl-PL", "en-US")).toBe("pl");
-    expect(desktopMessages()).toBe(PL_MESSAGES);
+    expect(desktopMessages()).toEqual(desktopCatalog("pl", CATALOGS.pl));
     expect(t("Check for Updates…")).toBe("Sprawdź aktualizacje…");
     expect(t("Rakazo {version} is ready to install.", { version: "1.2.0" })).toBe(
       "BotONE 1.2.0 jest gotowe do zainstalowania.",
@@ -106,7 +105,7 @@ describe("desktop language", () => {
 
   it("uses the Thai catalog at startup and interpolates native messages", () => {
     expect(startDesktopLocale("th-TH", "en-US")).toBe("th");
-    expect(desktopMessages()).toBe(TH_MESSAGES);
+    expect(desktopMessages()).toEqual(desktopCatalog("th", CATALOGS.th));
     expect(t("Check for Updates…")).toBe("ตรวจสอบการอัปเดต…");
     expect(t("Rakazo {version} is ready to install.", { version: "1.2.0" })).toBe(
       "BotONE 1.2.0 พร้อมติดตั้งแล้ว",
@@ -115,7 +114,7 @@ describe("desktop language", () => {
 
   it("uses the Vietnamese catalog at startup and interpolates native messages", () => {
     expect(startDesktopLocale("vi-VN", "en-US")).toBe("vi");
-    expect(desktopMessages()).toBe(VI_MESSAGES);
+    expect(desktopMessages()).toEqual(desktopCatalog("vi", CATALOGS.vi));
     expect(t("Check for Updates…")).toBe("Kiểm tra cập nhật…");
     expect(t("Rakazo {version} is ready to install.", { version: "1.2.0" })).toBe(
       "BotONE 1.2.0 đã sẵn sàng để cài.",
@@ -125,7 +124,7 @@ describe("desktop language", () => {
   it("uses Hebrew text and rtl when that catalog loads", () => {
     expect(startDesktopLocale("he", "en-US")).toBe("he");
     expect(desktopDirection()).toBe("rtl");
-    expect(desktopMessages()).toBe(HE_MESSAGES);
+    expect(desktopMessages()).toEqual(desktopCatalog("he", CATALOGS.he));
     expect(t("Check for Updates…")).toBe("בדיקת עדכונים…");
   });
 
@@ -173,7 +172,7 @@ describe("desktop language", () => {
     startDesktopLocale("es", undefined);
     const error = withDetail(new Error("Page failed to load."), t("Page failed to load."));
     expect(error.message).toBe("Page failed to load.");
-    expect(errorDetail(error)).toBe(ES_MESSAGES["Page failed to load."]);
+    expect(errorDetail(error)).toBe(CATALOGS.es["Page failed to load."]);
     expect(errorDetail(new Error("plain"))).toBeUndefined();
     expect(errorDetail(null)).toBeUndefined();
   });
@@ -246,7 +245,12 @@ describe("desktop language", () => {
   );
 });
 
-describe.each(Object.entries(CATALOGS))(
+const productCatalogs = Object.entries(CATALOGS).map(
+  ([locale, messages]) =>
+    [locale, desktopCatalog(locale as keyof typeof CATALOGS, messages)] as const,
+);
+
+describe.each(productCatalogs)(
   "%s catalog",
   (_locale, catalog: Readonly<Record<string, string>>) => {
     it("keeps every placeholder and leaves no entry empty", () => {
@@ -264,6 +268,12 @@ describe.each(Object.entries(CATALOGS))(
         if (!/\.(ts|js|cjs)$/.test(file) || file.endsWith(".test.ts")) continue;
         if (file.includes("locales")) continue;
         for (const id of translationIds(readFileSync(path.join(srcDir, file), "utf8"))) ids.add(id);
+      }
+      for (const id of ids) {
+        if (id.includes("Rakazo")) {
+          expect(ENGLISH_MESSAGES[id], id).toBe(id.replaceAll("Rakazo", "BotONE"));
+          expect(catalog[id], id).not.toContain("Rakazo");
+        }
       }
       const missing = [...ids].filter((id) => !catalog[id]?.trim()).sort();
       const unused = Object.keys(catalog)

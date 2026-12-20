@@ -100,17 +100,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         // integration and computer setup must not occupy a queue dispatch slot.
         onRunStarted?.();
         hold.dispatchHandedOff = Boolean(onRunStarted);
+        if (hold.setupFailure) throw hold.setupFailure.error;
         if (run.nativeExecution || run.bot?.executionConfiguration) {
           const { continueNativeRun } = await import("../../native-harness/run.js");
-          await continueNativeRun(
-            hold.deps,
-            run,
-            { id: hold.attempt.id, workerId, fence: hold.fence },
-            () => hold.lease.valid,
-          );
-          return;
+          return await continueNativeRun(hold);
         }
-        if (hold.setupFailure) throw hold.setupFailure.error;
         const turn = await assembleRunTurn(services, hold);
         if (!turn) return;
         await runModelTurn(services, hold, turn);

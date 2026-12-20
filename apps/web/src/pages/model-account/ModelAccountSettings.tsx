@@ -67,7 +67,7 @@ function ModelAccountSettingsContent({
       {embedded && needsAuthorization ? (
         <SectionHeading className="mb-3">{authorizationTitle}</SectionHeading>
       ) : null}
-      {scope === "account" || !status.data?.connected || status.data.recovery ? (
+      {scope === "account" || needsAuthorization ? (
         <ModelAccount required onChanged={refresh} />
       ) : null}
       {failure ? <Notice tone="error">{errorText(failure)}</Notice> : null}

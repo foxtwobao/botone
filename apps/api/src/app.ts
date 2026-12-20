@@ -131,7 +131,6 @@ import { mountEmailInboundRoute } from "./email/email-inbound.js";
 import { lifecycleEmailScheduler } from "./email/lifecycle-email.js";
 import { marketingEmailRoutes, sendWelcomeEmail } from "./email/marketing-email.js";
 import { sendReferralEmails } from "./email/referral-email.js";
-import type { AppEnv } from "./env.js";
 import { withEnvOverrides } from "./env.js";
 import { createAccountModelSandbox, loadForkEnv, startForkFeatures } from "./fork-features.js";
 import { mountAppAssociation } from "./http/app-association.js";
@@ -162,7 +161,6 @@ import { createMeetingAnswers } from "./meetings/meeting-answers.js";
 import { mountMeetingWebhook } from "./meetings/meeting-routes.js";
 import { messagingRouterStatus, startMessagingRuntime } from "./messaging/messaging-runtime.js";
 import { mountSlackInstallCallback } from "./messaging/messaging-webhook.js";
-import type { ModelAccountEnv } from "./model-account-env.js";
 import { recordSignInEnded } from "./models/model-connect-analytics.js";
 import { apiPhoneCalls } from "./phone-calls/app-phone-calls.js";
 import type { RouterDeps } from "./router.js";
@@ -194,11 +192,14 @@ export interface AppHandles extends AppLifecycle {
   warmPluginMarketplace: () => Promise<void>;
 }
 
+// Startup and everything it schedules (pollers, team chat, the in-memory job
+// queue, retries) runs across tenants. Requests start without a context and get
+// one per route: tenant for signed-in procedures, system for auth and webhooks.
 export function createApp(overrides: CreateAppOverrides = {}): Promise<AppHandles> {
   return runAsSystem("api startup and background work", () => buildApp(overrides));
 }
 
-type CreateAppOverrides = Partial<AppEnv & ModelAccountEnv> & {
+type CreateAppOverrides = Partial<ReturnType<typeof loadForkEnv>> & {
   prisma?: PrismaClient;
   realtime?: RealtimeFanout;
   sandbox?: SandboxProvider;

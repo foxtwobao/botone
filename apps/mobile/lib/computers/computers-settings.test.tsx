@@ -332,7 +332,7 @@ it("keeps a confirmed size selected when refreshing it fails", async () => {
   expect(mocks.setSize).toHaveBeenCalledOnce();
 });
 
-it("points a size above the plan to Billing without saving it", async () => {
+it("explains a size above the plan without saving it or selling an upgrade in the store app", async () => {
   vi.mocked(listUserDevices).mockResolvedValue([]);
   mocks.cloud.mockResolvedValue(cloud);
   await render();
@@ -342,12 +342,8 @@ it("points a size above the plan to Billing without saving it", async () => {
   expect(vi.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe(
     "Your plan does not include this size.",
   );
-  await act(async () =>
-    lastAlertButtons()
-      .find((b) => b.text === "Upgrade")
-      ?.onPress?.(),
-  );
-  expect(mocks.push).toHaveBeenCalledWith("/billing");
+  expect(lastAlertButtons().some((button) => button.text === "Upgrade")).toBe(false);
+  expect(mocks.push).not.toHaveBeenCalled();
 });
 
 it("alerts when a size change fails", async () => {

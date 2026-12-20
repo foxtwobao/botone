@@ -29,6 +29,7 @@
     "./model-provider": "./src/model-provider.ts",
     "./page-review": "./src/page-review.ts",
     "./phone-call": "./src/phone-call.ts",
+    "./product-messages": "./src/locale/product-messages.ts",
     "./plugin-catalog": "./src/plugin-catalog.ts",
     "./plugin-category-messages": "./src/plugin-category-messages.ts",
     "./organization-policy": "./src/organization-policy.ts",

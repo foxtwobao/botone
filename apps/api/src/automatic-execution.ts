@@ -16,25 +16,25 @@ export async function ensureAutomaticExecution(
   });
   if (!computer) return;
   const scope = { spaceId: actor.spaceId, userId: actor.userId, computerId };
-  const id = `managed-${createHash("sha256").update(JSON.stringify(scope)).digest("hex")}`;
+  const plaintext = JSON.stringify(scope);
+  const id = `managed-${createHash("sha256").update(plaintext).digest("hex")}`;
   const existing = await deps.prisma.executionConnection.findUnique({ where: { id } });
   if (existing?.revokedAt) return;
-  if (!computer.providerRef)
-    return { id, computerId, label: "Computer", online: false, profiles: [] };
-  if (computer.state === "running" && deps.sandbox)
-    await deps.sandbox.prepare(
-      toComputerRef(computer),
-      createAdapterContext(actor, "", "execution-initialization"),
-    );
+  const offline = { id, computerId, label: "Computer", online: false as const, profiles: [] };
+  if (!computer.providerRef) return offline;
+  const ref = toComputerRef(computer);
+  if (computer.state === "running")
+    await deps.sandbox.prepare(ref, createAdapterContext(actor, "", "execution-initialization"));
+  const bound = existing && (await deps.secrets.load(existing.secretRef, id)) === plaintext;
   const client = await deps.sandbox.execution(
-    { ...toComputerRef(computer), id: computer.id },
+    { ...ref, id: computerId },
     createAdapterContext(actor, "", "execution-discovery"),
+    existing?.identity,
   );
   if (!client) return;
-  const plaintext = JSON.stringify(scope);
-  if (existing && (await deps.secrets.load(existing.secretRef, id)) === plaintext) return;
   const description = await client.describe().catch(() => null);
-  if (!description) return { id, computerId, label: "Computer", online: false, profiles: [] };
+  if (bound) return { id, secretRef: existing.secretRef, description };
+  if (!description) return offline;
   // A lost journal is a different service, not permission to revive old dispatches.
   if (existing && existing.identity !== description.id) return;
   const secret = await deps.secrets.put(plaintext, createAdapterContext(actor, "", id), {
@@ -52,4 +52,5 @@ export async function ensureAutomaticExecution(
       update: {},
     });
   }
+  return { id, secretRef: secret.ref, description };
 }

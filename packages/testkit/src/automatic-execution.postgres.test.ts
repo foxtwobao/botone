@@ -13,13 +13,16 @@ integration("automatic execution application composition", () => {
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
   let root: string | undefined;
   const scopes: unknown[] = [];
-  const server = createServer((request, response) => {
+  let identity = "00000000-0000-4000-8000-000000000001";
+  let beforeReply: (() => Promise<unknown>) | undefined;
+  const server = createServer(async (request, response) => {
     expect(request.url).toBe("/computers/fixture-container/execution/describe");
     expect(request.headers.authorization).toBe(`Bearer ${"a".repeat(64)}`);
     scopes.push(
       JSON.parse(Buffer.from(String(request.headers["x-execution-scope"]), "base64url").toString()),
     );
-    response.end(JSON.stringify({ id: "00000000-0000-4000-8000-000000000001", profiles: [] }));
+    await beforeReply?.();
+    response.end(JSON.stringify({ id: identity, profiles: [] }));
   });
   afterAll(async () => {
     await app?.stop();
@@ -110,23 +113,40 @@ integration("automatic execution application composition", () => {
         computerId: computer.id,
       },
     });
-    const response = await app.app.request("/rpc/executions/list", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ json: { botId: bot.id } }),
-    });
-    expect(response.status).toBe(200);
-    const { json: connections } = await response.json();
+    const list = async () => {
+      const response = await app!.app.request("/rpc/executions/list", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ json: { botId: bot.id } }),
+      });
+      expect(response.status).toBe(200);
+      const { json: connections } = await response.json();
+      return connections;
+    };
+    const connections = await list();
     expect(connections).toHaveLength(1);
     expect(connections[0]).toMatchObject({ computerId: computer.id, online: true });
-    expect(scopes).toContainEqual({
-      userId: actor.userId,
-      spaceId: actor.spaceId,
-      computerId: computer.id,
-    });
+    expect(scopes).toEqual([
+      {
+        userId: actor.userId,
+        spaceId: actor.spaceId,
+        computerId: computer.id,
+      },
+    ]);
     expect((await db.computer.findUniqueOrThrow({ where: { id: computer.id } })).state).toBe(
       "stopped",
     );
     expect(await db.executionConnection.count({ where: { userId: actor.userId } })).toBe(1);
+    const id = connections[0].id;
+    identity = randomUUID();
+    expect(await list()).toMatchObject([{ id, online: false, profiles: [] }]);
+    expect(scopes).toHaveLength(2);
+    identity = "00000000-0000-4000-8000-000000000001";
+    beforeReply = () =>
+      db.executionConnection.update({ where: { id }, data: { revokedAt: new Date() } });
+    expect(await list()).toEqual([]);
+    expect(scopes).toHaveLength(3);
+    expect(await list()).toEqual([]);
+    expect(scopes).toHaveLength(3);
   });
 });

@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { pollUntil } from "@rakazo/core";
 import type { HarnessProcess } from "@rakazo/native-runtime/driver";
 import type { HostProcessMarker } from "./host-process-macos.js";
 import { assertHostMarkerWorkspace, discardHostProcessMarker } from "./host-process-macos.js";
@@ -114,9 +114,13 @@ export async function launchHostProcess(options: {
     stopping ??= (async () => {
       try {
         tree.kill();
-        const deadline = Date.now() + (process.platform === "win32" ? 3000 : 12_000);
-        while ((!closed || tree.alive()) && Date.now() < deadline) await delay(10);
-        if (!closed || tree.alive()) throw new Error("host_stop_unconfirmed");
+        await pollUntil(() => closed && !tree.alive(), {
+          intervalMs: 10,
+          timeoutMs: process.platform === "win32" ? 3000 : 12_000,
+          onTimeout: () => {
+            throw new Error("host_stop_unconfirmed");
+          },
+        });
       } finally {
         tree.close();
       }

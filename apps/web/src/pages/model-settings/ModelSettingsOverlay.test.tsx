@@ -8,27 +8,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 type UiWebModule = typeof UiWeb;
 
 /** Provider rows end with their "Connect" action; models show their name alone. */
 const optionName = (entry: Element) => entry.textContent?.replace(/Connect$/, "");
-const accountPolicy = vi.hoisted(() => ({ enabled: false }));
-vi.mock("../model-account/queries", () => ({
-  modelAccountConfigQuery: {
-    queryKey: ["fixture-account-config"],
-    queryFn: async () => ({
-      enabled: accountPolicy.enabled,
-      modelAccountOnly: accountPolicy.enabled,
-    }),
-  },
-  modelAccountStatusQuery: () => ({
-    queryKey: ["fixture-account-status"],
-    queryFn: async () => ({ connected: true, credentialId: "external-fixture" }),
-  }),
-}));
 const models = vi.hoisted(() => ({
   list: vi.fn(),
   role: vi.fn(),
@@ -55,10 +40,6 @@ const models = vi.hoisted(() => ({
   submitOAuthCode: vi.fn(),
 }));
 
-// These settings tests own the account fixture; no real session refresh or browser listeners.
-vi.mock("../../lib/auth/auth", () => ({
-  authClient: { useSession: () => ({ data: { user: { id: "user-1" } } }) },
-}));
 const autoReview = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock("../../lib/query/rpc", () => {
@@ -324,35 +305,31 @@ async function renderSettings(
   scope: "account" | "space" = "account",
   initialProvider?: string | null,
   onClearInitialProvider?: () => void,
-  accountOnly = false,
 ) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  accountPolicy.enabled = accountOnly;
-  queryClient.setQueryData(["fixture-account-config"], {
-    enabled: accountOnly,
-    modelAccountOnly: accountOnly,
+  queryClient.setQueryDefaults(["model-account-config"], {
+    enabled: false,
+    initialData: { enabled: false },
   });
   const render = () =>
     root.render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <ModelSettingsOverlay
-            embedded={embedded}
-            scope={scope}
-            initialProvider={initialProvider}
-            onClearInitialProvider={onClearInitialProvider}
-            onClose={() => undefined}
-          />
-        </MemoryRouter>
+        <ModelSettingsOverlay
+          embedded={embedded}
+          scope={scope}
+          initialProvider={initialProvider}
+          onClearInitialProvider={onClearInitialProvider}
+          onClose={() => undefined}
+        />
       </QueryClientProvider>,
     );
   await act(async () => {
     render();
   });
   await act(async () => {
-    await flush();
+    await Promise.resolve();
   });
   return {
     container,
@@ -371,7 +348,6 @@ async function renderSettings(
 }
 
 beforeEach(() => {
-  accountPolicy.enabled = false;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -2059,57 +2035,6 @@ it("shows what a disconnect left, not a read sent before it", async () => {
     await act(async () => releaseStale());
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(providerNames()).not.toContain("DeepSeek (Work)");
-  } finally {
-    await view.unmount();
-  }
-});
-
-it("offers only account credentials even when the server lists ordinary connections", async () => {
-  vi.mocked(rpc.me).mockResolvedValue({
-    ...account("openai-compatible", "account-model"),
-  });
-  models.list.mockResolvedValue([
-    {
-      provider: "openai-compatible",
-      providerName: "Model account",
-      id: "account-model",
-      label: "Account model",
-      credentialIds: ["external-fixture"],
-    },
-    {
-      provider: "openai-compatible",
-      id: "account-backup",
-      label: "Account backup",
-      credentialIds: ["external-fixture"],
-    },
-    { provider: "openrouter", id: "hosted-fixture", label: "Hosted fixture", managed: true },
-  ]);
-  models.credentials.mockResolvedValue([
-    {
-      id: "external-fixture",
-      label: "Model account",
-      provider: "openai-compatible",
-      enabledModelIds: ["account-model", "account-backup"],
-    },
-    {
-      id: "personal-fixture",
-      provider: "openai-compatible",
-      label: "Personal fixture",
-      enabledModelIds: ["personal-only"],
-    },
-  ]);
-  const view = await renderSettings(true, testQueryClient(), "account", undefined, undefined, true);
-  try {
-    expect(view.container.textContent).not.toContain("Add provider");
-    expect(view.container.textContent).not.toContain("Providers");
-    expect(view.container.querySelector('input[placeholder*="key"]')).toBeNull();
-    await openPicker("Add fallback");
-    expect(pickerOptions()).toContain("Account backup");
-    expect(pickerOptions()).not.toContain("Hosted fixture");
-    expect(pickerOptions()).not.toContain("personal-only");
-    expect(pickerOptions().some((name) => name?.includes("Connect"))).toBe(false);
-    await choose("Account backup");
-    expect(models.setRole).toHaveBeenCalled();
   } finally {
     await view.unmount();
   }

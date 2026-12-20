@@ -40,7 +40,6 @@ import { bestEffort } from "@rakazo/logging";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import { assertTeachingSendAllowed, teachingHoldsChat } from "../bots/taught-skills.js";
 import { answerExecutionInput } from "../execution-answer.js";
-import { botsCanRunWithoutDefaultModel } from "../execution-model.js";
 import { stopThreadExecutionRuns } from "../execution-stop.js";
 import {
   createRoutineTestRun,
@@ -77,7 +76,13 @@ import { takeoverReleaser } from "../threads/thread-takeover.js";
 import type { ThreadTarget } from "../threads/thread-target.js";
 import { resolveThreadTarget, threadHead } from "../threads/thread-target.js";
 import type { RouterContext } from "./context.js";
-import { HEARTBEAT, modelSetup, THREAD_MESSAGE_PAGE_SIZE, withHeartbeats } from "./shared.js";
+import {
+  botsRunOwnModels,
+  HEARTBEAT,
+  modelSetup,
+  THREAD_MESSAGE_PAGE_SIZE,
+  withHeartbeats,
+} from "./shared.js";
 
 /** Deterministic nonce for a call's marker message. The unique (threadId, clientNonce)
  * index makes it the hang-up idempotency key, and the "call:" prefix lets clients derive
@@ -414,7 +419,7 @@ export function threadsRoutes(ctx: RouterContext) {
         // Without a model or while teaching, the reaction is still saved; it just starts no turn.
         const mayStartTurn =
           (!(await modelSetup(deps, context.actor)).needsModel ||
-            (await botsCanRunWithoutDefaultModel(deps, context.actor, [
+            (await botsRunOwnModels(deps, context.actor, [
               await reactedBotId(target, input.messageId),
             ]))) &&
           (target.kind !== "bot" ||

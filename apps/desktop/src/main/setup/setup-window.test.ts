@@ -1,9 +1,6 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { deferred } from "@rakazo/core/test-async";
-import { app, BrowserWindow } from "electron";
+import { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appWindowTargets, desktop } from "../desktop-state.js";
 import type { IpcCaller } from "../ipc/ipc.js";
@@ -17,6 +14,7 @@ import {
   showSetupWindow,
   switchToSavedServer,
 } from "./setup-window.js";
+import { testPackagedSetup } from "./setup-window.test-support.js";
 
 type Listener = (event: IpcCaller, ...args: unknown[]) => unknown;
 const mocks = vi.hoisted(() => ({ invoke: new Map<string, Listener>() }));
@@ -58,6 +56,7 @@ function fakeWindow() {
   };
 }
 
+const probeServer = vi.fn(async () => ({ ok: true }));
 let page: ReturnType<typeof fakeWindow>;
 let opening: ReturnType<typeof deferred<boolean>>;
 const settleLocalStack = vi.fn<() => Promise<void>>();
@@ -67,6 +66,7 @@ const stopStackLeftBehind = vi.fn();
 const recoverFromCrashedSave = vi.fn<() => Promise<string>>();
 
 beforeEach(() => {
+  probeServer.mockClear();
   page = fakeWindow();
   opening = deferred<boolean>();
   settleLocalStack.mockReset().mockResolvedValue(undefined);
@@ -82,7 +82,7 @@ beforeEach(() => {
   registerSetupIpc({
     userDataDir: "unused",
     appOpener: { busy: () => false, pending: () => null, open: () => opening.promise },
-    probeServer: async () => ({ ok: true }),
+    probeServer,
     reconcileServerWindows: selectServerWindow,
     syncHostComputerAccess: vi.fn(),
     commitPendingAppSwitch: vi.fn(),
@@ -99,21 +99,6 @@ afterEach(() => {
   desktop.setupError = null;
   desktop.mainWindow = null;
   desktop.currentTargetUrl = null;
-});
-
-it("offers the packaged default in setup after a launch failure", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "setup-default-"));
-  const previousStack = desktop.localStack;
-  try {
-    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ defaultServerUrl: SERVER }));
-    vi.mocked(app.getAppPath).mockReturnValue(dir);
-    desktop.localStack = { ...previousStack, webUrl: () => "http://localhost:45173" };
-    const state = mocks.invoke.get("desktop.setup.state")?.(page.event);
-    expect(state).toMatchObject({ cloudUrl: SERVER });
-  } finally {
-    desktop.localStack = previousStack;
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 it.each(["closed", "crashed"])(
@@ -239,45 +224,6 @@ it("checks the selected stack before saving a local connection", async () => {
   } finally {
     desktop.localStack = previousStack;
   }
-});
-
-describe("desktop.setup.test", () => {
-  const tunnel = "http://app.example-tunnel.net:8080";
-  const headers = { "CF-Access-Client-Id": "id.access", "CF-Access-Client-Secret": "secret" };
-
-  it("refuses to probe a listed plain-HTTP host with credentials", async () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    try {
-      const result = await mocks.invoke.get("desktop.setup.test")?.(page.event, tunnel, headers);
-      expect(result).toMatchObject({ ok: false });
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("probes a listed plain-HTTP host with empty headers", async () => {
-    vi.stubEnv("RAKAZO_DESKTOP_PLAIN_HTTP_HOSTS", ".example-tunnel.net");
-    const probeServer = vi.fn().mockResolvedValue({ ok: true });
-    registerSetupIpc({
-      userDataDir: "unused",
-      appOpener: { busy: () => false, open: () => Promise.resolve(true) },
-      probeServer,
-      configureHeaderSession: vi.fn(),
-      syncHostComputerAccess: vi.fn(),
-      commitPendingAppSwitch: vi.fn(),
-      abandonPendingAppSwitch: vi.fn(),
-      recoverFromCrashedSave,
-      stopStackLeftBehind: vi.fn(),
-      settleLocalStack,
-    } as unknown as Parameters<typeof registerSetupIpc>[0]);
-    try {
-      const result = await mocks.invoke.get("desktop.setup.test")?.(page.event, tunnel, {});
-      expect(result).toEqual({ ok: true });
-      expect(probeServer).toHaveBeenCalledExactlyOnceWith(tunnel, undefined, {});
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
 });
 
 describe("showSetupWindow", () => {
@@ -537,3 +483,8 @@ describe("app readiness after setup", () => {
     expect(applyPendingLinks).toHaveBeenCalledOnce();
   });
 });
+
+testPackagedSetup(
+  (channel, ...args) => mocks.invoke.get(channel)!(page.event, ...args),
+  probeServer,
+);

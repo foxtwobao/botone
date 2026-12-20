@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useLocalSearchParams } from "expo-router";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -140,4 +141,27 @@ it("keeps first authorization focused and shows pending feedback without fetchin
   await act(async () => finish({ connected: true }));
   expect(changed).toHaveBeenCalledOnce();
   expect(mocks.balance).not.toHaveBeenCalled();
+});
+
+it("keeps reauthorization available after a failure or cancellation until it succeeds", async () => {
+  vi.mocked(useLocalSearchParams).mockReturnValue({ modelAccountError: "authorization_required" });
+  mocks.status.mockResolvedValue({ enabled: true, linked: true, connected: true });
+  mocks.connect.mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue({
+    connected: false,
+    url: "https://gateway.example.test/authorize",
+  });
+  const changed = vi.fn();
+  await act(async () => root.render(<Probe onChanged={changed} />));
+  expect(account.status?.recovery).toBe("authorization_required");
+  await act(async () => account.act("connect"));
+  expect(account.error).toBe("unavailable");
+  expect(account.status?.recovery).toBe("authorization_required");
+  await act(async () => account.act("connect"));
+  expect(changed).not.toHaveBeenCalled();
+  expect(account.error).toBe("authorization_required");
+  mocks.connect.mockResolvedValue({ connected: true });
+  await act(async () => account.act("connect"));
+  expect(account.error).toBeUndefined();
+  expect(account.status?.recovery).toBeUndefined();
+  expect(changed).toHaveBeenCalledOnce();
 });

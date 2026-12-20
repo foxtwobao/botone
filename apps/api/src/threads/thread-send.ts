@@ -5,9 +5,8 @@ import type { Actor } from "@rakazo/contracts";
 import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
-import { botsCanRunWithoutDefaultModel } from "../execution-model.js";
 import type { RouterDeps } from "../router.js";
-import { modelSetup } from "../routes/shared.js";
+import { botsRunOwnModels, modelSetup } from "../routes/shared.js";
 import { assertShownThread } from "./chat-moved.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { isStopMessage } from "./thread-stop.js";
@@ -40,7 +39,7 @@ export async function sendAsUser(
     target.kind === "group" ? await replyParentBotId(deps.prisma, target, input) : undefined;
   const noModel =
     setup.needsModel &&
-    !(await botsCanRunWithoutDefaultModel(deps, actor, sendTargetBotIds(target, input, replied)));
+    !(await botsRunOwnModels(deps, actor, sendTargetBotIds(target, input, replied)));
   if (noModel && !isStopMessage(input)) {
     throw new ORPCError("BAD_REQUEST", { message: MODEL_REQUIRED_SEND_ERROR });
   }

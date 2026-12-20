@@ -152,7 +152,6 @@ describe("computer boot", () => {
         });
       }
       const response = await boot(prisma, undefined, {
-        prepare: vi.fn(async () => undefined),
         isStopped: probe,
       } as unknown as RouterDeps["sandbox"]).finally(() => timeout.mockRestore());
       if (!starts) expect(response?.status).toBe(200);

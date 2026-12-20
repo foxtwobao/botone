@@ -114,7 +114,7 @@ export function modelAccountRoutes(deps: {
     apiKey: string,
     transaction?: { id: string; ciphertext: string },
     requireCatalog = false,
-    expectedSecretId?: string,
+    recovery?: { expectedSecretId: string; models: string[] },
   ) => {
     if (!connection) throw new Error("Disabled");
     const current = await identity(owner.userId);
@@ -124,7 +124,7 @@ export function modelAccountRoutes(deps: {
     const priorCredential = await prisma.userModelCredential.findFirst({
       where: { id: `external-${current.accountId}`, userId: owner.userId },
     });
-    if (expectedSecretId && priorCredential?.secretId !== expectedSecretId)
+    if (recovery && priorCredential?.secretId !== recovery.expectedSecretId)
       throw new HTTPException(409, { message: "unavailable" });
     if (requireCatalog && !priorCredential)
       throw new HTTPException(403, { message: "authorization_required" });
@@ -138,7 +138,9 @@ export function modelAccountRoutes(deps: {
       previousConfig?.kind === "openai_compatible" ? previousConfig : connection.model;
     let models = configured.enabledModelIds;
     try {
-      models = await discoverModelAccountModels(connection.model.baseUrl, apiKey, deps.modelFetch);
+      models =
+        recovery?.models ??
+        (await discoverModelAccountModels(connection.model.baseUrl, apiKey, deps.modelFetch));
     } catch (error) {
       if (requireCatalog) throw error;
       /* Authorization remains valid when model discovery is temporarily unavailable. */
@@ -231,13 +233,12 @@ export function modelAccountRoutes(deps: {
   };
   mountComputerModelInitialization(app, {
     key: deps.initializationKey,
-    authUrl: deps.authUrl,
     connection,
     prisma,
     secrets,
     identity,
-    save: (owner, current, apiKey, expectedSecretId) =>
-      save(owner, current, apiKey, undefined, true, expectedSecretId),
+    save: (owner, current, apiKey, recovery) =>
+      save(owner, current, apiKey, undefined, true, recovery),
     fetch: deps.modelFetch,
   });
   app.get("/oidc", async (c) => {

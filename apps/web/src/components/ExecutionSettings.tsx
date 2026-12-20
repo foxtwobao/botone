@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { BotExecutionConfiguration, ExecutionConnectionView } from "@rakazo/contracts";
 import type { ChatModelChoice } from "@rakazo/core";
+import { executionModelChoices, executionProfileChoices } from "@rakazo/core";
 import { Button, NativeSelect, NativeSelectOption } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -37,14 +38,11 @@ export function ExecutionSettings({
   const list = useQuery(queries.executions.list.queryOptions({ input: { botId } }));
   const saved = useQuery(queries.executions.get.queryOptions({ input: { botId } }));
   const [pending, setPending] = useState<{ configuration: BotExecutionConfiguration | null }>();
+  const server = executionProfileChoices(list.data ?? [], saved.data);
   const needsRetry =
     local.error ||
     local.profiles.some((profile) => profile.status !== "ready" || profile.modelsUnavailable) ||
-    (!local.selected &&
-      (list.data ?? []).some(
-        (connection) =>
-          !connection.online || connection.profiles.some((profile) => profile.status !== "ready"),
-      ));
+    (!local.selected && server.needsRetry);
   const profileStatus = (status: ExecutionConnectionView["profiles"][number]["status"]) =>
     status === "missing"
       ? t`Not installed`
@@ -55,40 +53,11 @@ export function ExecutionSettings({
           : status === "stopped"
             ? t`Computer stopped`
             : t`Model unavailable`;
-  const options = (list.data ?? []).flatMap((connection) =>
-    connection.profiles
-      .filter((profile) => profile.status === "ready")
-      .map((profile) => ({
-        key: JSON.stringify([connection.id, profile.id, profile.revision]),
-        label:
-          (list.data ?? [])
-            .flatMap((item) => item.profiles)
-            .filter((item) => item.status === "ready" && item.label === profile.label).length > 1
-            ? `${connection.label} / ${profile.label}`
-            : profile.label,
-        profile,
-        configuration: {
-          connectionId: connection.id,
-          profileId: profile.id,
-          revision: profile.revision,
-          model: null,
-        },
-      })),
-  );
-  const value = local.selected
-    ? `device:${local.selected.profileId}`
-    : saved.data
-      ? JSON.stringify([saved.data.connectionId, saved.data.profileId, saved.data.revision])
-      : "";
+  const { options } = server;
+  const value = local.selected ? `device:${local.selected.profileId}` : server.value;
   const deviceProfile = local.profiles.find(({ id }) => id === local.selected?.profileId);
-  const serverProfile = options.find((option) => option.key === value)?.profile;
   const active = local.selected ?? saved.data;
-  const defaultModel = local.selected ? undefined : serverProfile?.defaultModel;
-  const catalog = local.selected ? deviceProfile?.models : serverProfile?.models;
-  const models = new Map((catalog ?? []).map((model) => [model.id, model.label]));
-  for (const model of [defaultModel, active?.model]) {
-    if (model && !models.has(model)) models.set(model, local.selected ? t`Unavailable` : model);
-  }
+  const profile = local.selected ? deviceProfile : server.profile;
   const change = useSave<AgentChange>({
     save: async (input, rpc) => {
       if ("profileId" in input) return local.select(input.profileId, input.target, input.model);
@@ -152,7 +121,7 @@ export function ExecutionSettings({
             <NativeSelectOption value="">
               <Trans>Built-in</Trans>
             </NativeSelectOption>
-            {saved.data && !local.selected && !options.some((o) => o.key === value) ? (
+            {saved.data && !local.selected && !server.profile ? (
               <NativeSelectOption value={value}>
                 <Trans>Unavailable</Trans>
               </NativeSelectOption>
@@ -205,20 +174,17 @@ export function ExecutionSettings({
           ) : null}
         </div>
       ) : null}
-      {!local.selected || catalog ? (
+      {!local.selected || profile?.models ? (
         <fieldset disabled={busy || local.loading} className="min-w-0">
           {children(
             active
               ? {
-                  choices: [
-                    {
-                      key: "",
-                      label: defaultModel
-                        ? `${t`Default`} (${models.get(defaultModel) ?? defaultModel})`
-                        : t`Default`,
-                    },
-                    ...[...models].map(([key, label]) => ({ key, label })),
-                  ],
+                  choices: executionModelChoices(
+                    profile,
+                    active.model,
+                    t`Default`,
+                    local.selected ? t`Unavailable` : undefined,
+                  ),
                   value: active.model ?? "",
                   onChange: (model) =>
                     local.selected

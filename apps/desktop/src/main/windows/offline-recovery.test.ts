@@ -11,7 +11,6 @@ import {
   OFFLINE_RETRY_BASE_MS,
   OFFLINE_RETRY_MAX_MS,
   offlinePageUrl,
-  offlineRecoveryWindow,
   offlineStateFor,
   retryOfflineWindow,
 } from "./offline-recovery.js";
@@ -156,15 +155,5 @@ describe("offline recovery", () => {
 
     cancelOfflineRecovery(win);
     expect(fromOfflineFrame({ sender: webContents, senderFrame: mainFrame as never })).toBe(false);
-  });
-
-  it("keeps a fixed-server launch failure out of offline recovery", () => {
-    const { win } = createFakeWindow();
-    expect(offlineRecoveryWindow(false, win, false)).toBe(win);
-    expect(offlineRecoveryWindow(false, win, true)).toBeNull();
-    expect(offlineRecoveryWindow(true, win, false)).toBeNull();
-    expect(offlineRecoveryWindow(false, null, false)).toBeNull();
-    win.destroy();
-    expect(offlineRecoveryWindow(false, win, false)).toBeNull();
   });
 });

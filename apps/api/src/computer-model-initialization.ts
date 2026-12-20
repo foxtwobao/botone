@@ -2,8 +2,8 @@ import type { SandboxProvider, SecretStore } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import type { configuredModelAccount, ExternalAccountIdentity } from "@rakazo/adapters";
 import {
-  discoverModelAccountModels,
   personalComputerWhere,
+  probeModelAccountModels,
   readComputerInitializationGrant,
   toComputerRef,
 } from "@rakazo/adapters";
@@ -43,12 +43,16 @@ export function mountComputerModelInitialization(
   app: Hono,
   deps: {
     key?: string;
-    authUrl?: string;
     connection: ReturnType<typeof configuredModelAccount>;
     prisma: PrismaClient;
     secrets: SecretStore;
     identity(userId: string): Promise<Identity>;
-    save(owner: Actor, identity: Identity, apiKey: string, expectedSecretId: string): Promise<void>;
+    save(
+      owner: Actor,
+      identity: Identity,
+      apiKey: string,
+      recovery: { expectedSecretId: string; models: string[] },
+    ): Promise<void>;
     fetch?: typeof fetch;
   },
 ) {
@@ -66,15 +70,15 @@ export function mountComputerModelInitialization(
       select: { id: true, email: true },
     });
     const owner = await requireMembership(deps.prisma, grantUser, grant.spaceId);
-    const scope = { userId: grant.userId, spaceId: grant.spaceId, homeKey: grant.homeKey };
-    const computer = await deps.prisma.computer.findFirst({
-      where: {
-        ...personalComputerWhere(scope),
-        homeKey: scope.homeKey,
-        state: { in: ["running", "booting"] },
-      },
-    });
-    if (!computer) throw new HTTPException(403, { message: "computer_unavailable" });
+    const findComputer = () =>
+      deps.prisma.computer.findFirst({
+        where: {
+          ...personalComputerWhere(grant),
+          homeKey: grant.homeKey,
+          state: { in: ["running", "booting"] },
+        },
+      });
+    if (!(await findComputer())) throw new HTTPException(403, { message: "computer_unavailable" });
     const identity = await deps.identity(owner.userId);
     const credential = async () => {
       const row = await deps.prisma.userModelCredential.findFirst({
@@ -106,19 +110,8 @@ export function mountComputerModelInitialization(
     };
     const original = await credential();
     let secret = original.secret;
-    const probe = async (apiKey: string) => {
-      const response = await (deps.fetch ?? fetch)(`${secret.baseUrl.replace(/\/+$/, "")}/models`, {
-        headers: { authorization: `Bearer ${apiKey}` },
-        redirect: "error",
-        signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(5000)]),
-      });
-      if (!response.ok) {
-        await response.body?.cancel();
-        return { status: response.status, models: [] as string[] };
-      }
-      const models = await discoverModelAccountModels(secret.baseUrl, apiKey, async () => response);
-      return { status: response.status, models };
-    };
+    const probe = (apiKey: string) =>
+      probeModelAccountModels(secret.baseUrl, apiKey, deps.fetch, c.req.raw.signal);
     let response = await probe(secret.apiKey!);
     if (response.status === 401) {
       // Ensure may recover a remotely replaced key. It is not a force-rotation API.
@@ -130,7 +123,10 @@ export function mountComputerModelInitialization(
         throw new HTTPException(response.status === 401 ? 401 : 503, {
           message: "model_connection_unavailable",
         });
-      await deps.save(owner, identity, recovered.apiKey, original.secretId);
+      await deps.save(owner, identity, recovered.apiKey, {
+        expectedSecretId: original.secretId,
+        models: response.models,
+      });
       secret = { ...secret, apiKey: recovered.apiKey };
     } else if (response.status !== 200) {
       // Quota, permissions, rate limits and outages never trigger key recovery.
@@ -140,16 +136,7 @@ export function mountComputerModelInitialization(
     if (current.accountId !== identity.accountId || current.binding !== identity.binding)
       throw new HTTPException(401, { message: "authorization_required" });
     await requireMembership(deps.prisma, { id: owner.userId, email: owner.email }, grant.spaceId);
-    if (
-      (await accountDeactivated(deps.prisma, grant.userId)) ||
-      !(await deps.prisma.computer.findFirst({
-        where: {
-          ...personalComputerWhere(scope),
-          homeKey: scope.homeKey,
-          state: { in: ["running", "booting"] },
-        },
-      }))
-    )
+    if ((await accountDeactivated(deps.prisma, grant.userId)) || !(await findComputer()))
       throw new HTTPException(403, { message: "computer_unavailable" });
     // Re-read after network work: a disconnect or concurrent reauthorization wins.
     const latest = (await credential()).secret;

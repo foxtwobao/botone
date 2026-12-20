@@ -1,18 +1,21 @@
 import { stopNativeThreadRuns } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
-import { THREAD_LOCK_TRANSACTION_OPTIONS } from "@rakazo/db";
 import type { RouterDeps } from "./router.js";
-import { cancelThreadRuns, finishThreadStop, stopThreadRuns } from "./threads/thread-stop.js";
-import type { ThreadTarget } from "./threads/thread-target.js";
+import { stopThreadRuns } from "./threads/thread-stop.js";
 
 /** The authorized thread must stop its remote processes before publishing cancellation. */
 export async function stopThreadExecutionRuns(
-  deps: RouterDeps,
+  deps: Pick<RouterDeps, "prisma" | "secrets" | "events" | "sandbox">,
   actor: Actor,
-  target: ThreadTarget,
+  target: Parameters<typeof stopThreadRuns>[2],
 ) {
-  await stopNativeThreadRuns(deps, actor.spaceId, target.threadId);
+  await stopNativeThreadRuns(
+    deps,
+    actor.spaceId,
+    target.threadId,
+    "onlyBot" in target ? target.botId : undefined,
+  );
   await stopThreadRuns(deps, actor, target);
 }
 
@@ -24,14 +27,8 @@ export async function stopBotExecutionRuns(deps: RouterDeps, actor: Actor, botId
     select: { threadId: true },
   });
   await Promise.all(
-    threads.map(async ({ threadId }) => {
-      await stopNativeThreadRuns(deps, actor.spaceId, threadId, botId);
-      const target = { kind: "bot" as const, botId, threadId };
-      const cancelled = await deps.prisma.$transaction(
-        cancelThreadRuns(actor, target, undefined, undefined, botId),
-        THREAD_LOCK_TRANSACTION_OPTIONS,
-      );
-      await finishThreadStop(deps, actor, target, cancelled);
-    }),
+    threads.map(({ threadId }) =>
+      stopThreadExecutionRuns(deps, actor, { kind: "bot", botId, threadId, onlyBot: true }),
+    ),
   );
 }

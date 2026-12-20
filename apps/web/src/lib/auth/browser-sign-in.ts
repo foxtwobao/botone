@@ -5,6 +5,8 @@ import { newClientId } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { CLIENT_BUILD_HEADERS } from "../platform/client-build";
 import { desktopBridge } from "../platform/desktop";
+import type { SsoOptions } from "./sso-authorization";
+import { finishSso } from "./sso-authorization";
 import type { Begin, SsoResult } from "./sso-flow";
 import {
   authorizationTarget,
@@ -26,7 +28,7 @@ const IPC_WRAPPER = /^Error invoking remote method '[^']+': (?:Error: )?/;
 export async function runSsoFlow(
   begin: Begin,
   callbackURLs: readonly string[],
-  options: Parameters<typeof runSessionSsoFlow>[2] = {},
+  options: SsoOptions = {},
 ): Promise<SsoResult> {
   if (options.signal?.aborted) return { data: null, error: null };
   const sso = desktopBridge()?.sso;
@@ -65,7 +67,7 @@ async function signInThroughBrowser(
   sso: NonNullable<RakazoDesktop["sso"]>,
   begin: Begin,
   callbacks: readonly URL[],
-  options: Parameters<typeof runSessionSsoFlow>[2] = {},
+  options: SsoOptions,
 ): Promise<SsoResult> {
   const measurementId = newClientId();
   // Keep the observed order even when keepalive requests arrive out of order.
@@ -114,11 +116,7 @@ async function signInThroughBrowser(
     });
     // Subscribe before the browser opens, as the return can arrive at any time.
     const destinations = new Set<string>();
-    const returned = new Promise<{
-      page: URL;
-      outcome: DesktopSsoEvent;
-      error?: string;
-    }>((resolve) => {
+    const returned = new Promise<{ page: URL; outcome: DesktopSsoEvent }>((resolve) => {
       release = sso.onComplete((result) => {
         if (result.nonce !== attempt.nonce) return;
         const page = returnedTarget(result.url, callbacks);
@@ -139,7 +137,6 @@ async function signInThroughBrowser(
             : error === "INVALID_SIGN_IN_CODE"
               ? "desktop_sso_invalid_code"
               : "desktop_sso_return_failed",
-          error: error ?? "unavailable",
         });
       });
     });
@@ -166,18 +163,14 @@ async function signInThroughBrowser(
     );
     const failure = await Promise.race([notOpened, cancellation, timeout]);
     if (failure !== null) return { data: null, error: failure };
-    const {
-      page,
-      outcome: returnedOutcome,
-      error: callbackError,
-    } = await Promise.race([returned, cancellation, timeout]);
+    const { page, outcome: returnedOutcome } = await Promise.race([
+      returned,
+      cancellation,
+      timeout,
+    ]);
     if (!sso.onCallback) void report("desktop_sso_callback_received");
     finish(returnedOutcome);
-    if (options.navigate === false) {
-      return callbackError === undefined ? result : { data: null, error: { code: callbackError } };
-    }
-    window.location.assign(page.href);
-    return result;
+    return finishSso(result, page, returnedOutcome !== "desktop_sso_completed", options);
   } catch (error) {
     if (cancelled) return { data: null, error: null };
     throw error;

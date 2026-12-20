@@ -1185,7 +1185,7 @@ msgstr "Eine gemeinsame Aufgabenliste und ein Kanban-Board, an denen deine Bots 
 
 #: apps/mobile/app/paywall.tsx
 msgid "A subscription is required to use Rakazo."
-msgstr "Für die Nutzung von BotONE ist ein Abonnement erforderlich."
+msgstr "Für die Nutzung von Rakazo ist ein Abonnement erforderlich."
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -1860,7 +1860,7 @@ msgstr "Verbindungen von Telefonen erlauben"
 
 #: apps/web/src/lib/calls/dictation.ts
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "Erlaube BotONE in den Systemeinstellungen, die Spracherkennung und das Mikrofon zu verwenden."
+msgstr "Erlaube Rakazo in den Systemeinstellungen, die Spracherkennung und das Mikrofon zu verwenden."
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -3532,7 +3532,7 @@ msgstr "Ordner wählen"
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
-msgstr "Wähle, wie du BotONE nutzen möchtest"
+msgstr "Wähle, wie du Rakazo nutzen möchtest"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
@@ -4133,7 +4133,7 @@ msgstr "Deine KI verbinden"
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "Verbinde deinen eigenen API-Schlüssel unter Modelle oder wähle BotONE-Guthaben unter Abrechnung."
+msgstr "Verbinde deinen eigenen API-Schlüssel unter Modelle oder wähle Rakazo-Guthaben unter Abrechnung."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -7421,7 +7421,7 @@ msgstr "Endet in {reset}"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
-msgstr "Gefällt dir BotONE?"
+msgstr "Gefällt dir Rakazo?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -8476,7 +8476,7 @@ msgstr "Upgrade-Anleitung"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "How will you use Rakazo?"
-msgstr "Wie wirst du BotONE nutzen?"
+msgstr "Wie wirst du Rakazo nutzen?"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -10926,7 +10926,7 @@ msgstr "Nicht in {organizationName}. Sieht nur diesen Space."
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not in Rakazo's catalog"
-msgstr "Nicht im Katalog von BotONE"
+msgstr "Nicht im Katalog von Rakazo"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
@@ -10987,11 +10987,11 @@ msgstr "Nicht gesendet. Zum Wiederholen tippen"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not supported in Rakazo"
-msgstr "In BotONE nicht unterstützt"
+msgstr "In Rakazo nicht unterstützt"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not used by Rakazo"
-msgstr "Wird von BotONE nicht verwendet"
+msgstr "Wird von Rakazo nicht verwendet"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -11367,7 +11367,7 @@ msgstr "Foto {0} von {1} öffnen"
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Open Rakazo"
-msgstr "BotONE öffnen"
+msgstr "Rakazo öffnen"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -12355,11 +12355,11 @@ msgstr "Regenhut"
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Rakazo"
-msgstr "BotONE"
+msgstr "Rakazo"
 
 #: apps/mobile/app/(settings)/billing.tsx
 msgid "Rakazo credits"
-msgstr "BotONE-Guthaben"
+msgstr "Rakazo-Guthaben"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
@@ -12367,7 +12367,7 @@ msgstr "Rakazo kann kostenlos selbst gehostet werden. Wenn du es unterstützen m
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared und IDs, die mit bot- beginnen, sind für BotONE reserviert."
+msgstr "rakazo-shared und IDs, die mit bot- beginnen, sind für Rakazo reserviert."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -12456,7 +12456,7 @@ msgstr "Aus Speichern abrufen"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "Aus diesem Peer abrufen; in BotONEs eigenen Peers speichern."
+msgstr "Aus diesem Peer abrufen; in Rakazos eigenen Peers speichern."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -13299,7 +13299,7 @@ msgstr "Zurück zur Übersicht"
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 msgid "Return to Rakazo"
-msgstr "Zurück zu BotONE"
+msgstr "Zurück zu Rakazo"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: row.name
@@ -14560,7 +14560,7 @@ msgstr "Erneut bei {0} anmelden"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
-msgstr "Bei BotONE anmelden"
+msgstr "Bei Rakazo anmelden"
 
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Sign in to the desktop app on a computer to let your bots use it."
@@ -14600,7 +14600,7 @@ msgstr "Registrieren"
 
 #: apps/mobile/app/sign-in.tsx
 msgid "Sign up for Rakazo"
-msgstr "Bei BotONE registrieren"
+msgstr "Bei Rakazo registrieren"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -15015,7 +15015,7 @@ msgstr "Starte die Verbindung über deinen MCP-Client."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Start using Rakazo"
-msgstr "Mit BotONE loslegen"
+msgstr "Mit Rakazo loslegen"
 
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Start voice chat"
@@ -15428,7 +15428,7 @@ msgstr "Das sieht nicht nach einer URL aus"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a bot export from Rakazo."
-msgstr "Das ist kein Bot-Export aus BotONE."
+msgstr "Das ist kein Bot-Export aus Rakazo."
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 msgid "That isn't a Grok Bot export. Choose the .zip or paste the Bot's whole reply."
@@ -15440,7 +15440,7 @@ msgstr "Das ist kein Grok-Bot-Export. Füge die vollständige Antwort des Bots e
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
-msgstr "Diese URL sieht nicht nach einem BotONE-Server aus"
+msgstr "Diese URL sieht nicht nach einem Rakazo-Server aus"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -15621,7 +15621,7 @@ msgstr "Das Anmeldetoken ist abgelaufen oder wurde widerrufen. Verbinde diesen M
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "The transcript will be removed from Rakazo."
-msgstr "Das Transkript wird aus BotONE entfernt."
+msgstr "Das Transkript wird aus Rakazo entfernt."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -15842,7 +15842,7 @@ msgstr "Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich so an wi
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "Dieser Export ist neuer, als BotONE lesen kann. Aktualisiere BotONE und versuche es erneut."
+msgstr "Dieser Export ist neuer, als Rakazo lesen kann. Aktualisiere Rakazo und versuche es erneut."
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -16054,7 +16054,7 @@ msgstr "Dieser Server hat keine Browserautorisierung angefordert."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "This server has no events Rakazo can watch"
-msgstr "Dieser Server hat keine Ereignisse, die BotONE beobachten kann"
+msgstr "Dieser Server hat keine Ereignisse, die Rakazo beobachten kann"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -16086,7 +16086,7 @@ msgstr "Dieser Space hat einen eigenen Tresor. Seine Bots speichern und nutzen E
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "Diese Abonnementanmeldung ist in BotONE noch nicht verfügbar. Verwende Zugangsdaten der Bereitstellung oder wähle einen anderen Anbieter."
+msgstr "Diese Abonnementanmeldung ist in Rakazo noch nicht verfügbar. Verwende Zugangsdaten der Bereitstellung oder wähle einen anderen Anbieter."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -16656,7 +16656,7 @@ msgstr "Update-Fortschritt"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
 msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "Aktualisiere BotONE, um deinen Kalender über die Desktop-App zu verbinden."
+msgstr "Aktualisiere Rakazo, um deinen Kalender über die Desktop-App zu verbinden."
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -16859,7 +16859,7 @@ msgstr "Verwende „Geschützte Eingabe“ für Passwörter."
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Use Rakazo credits"
-msgstr "BotONE-Guthaben verwenden"
+msgstr "Rakazo-Guthaben verwenden"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
@@ -17208,7 +17208,7 @@ msgstr "Willkommen zurück"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "Welcome to Rakazo"
-msgstr "Willkommen bei BotONE"
+msgstr "Willkommen bei Rakazo"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -17221,7 +17221,7 @@ msgstr "Was darf dieser Space nutzen?"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "What do you most want Rakazo to help with?"
-msgstr "Wobei soll BotONE dir am meisten helfen?"
+msgstr "Wobei soll Rakazo dir am meisten helfen?"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"

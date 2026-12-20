@@ -56,6 +56,7 @@ import {
 import { accountSwitching } from "./account-switching.js";
 import { API_KEY_RATE_LIMIT, apiKeyMethods, apiKeys, syncApiKeyRateLimit } from "./api-keys.js";
 import { createAppleClientSecretCache } from "./apple-client-secret.js";
+import { authCallbackRouting } from "./auth-callbacks.js";
 import { breachedPasswordCheck } from "./breached-password.js";
 import type { DirectoryEnrollment } from "./directory.js";
 import { DEACTIVATED_AT_FIELD, directoryAdmission } from "./directory.js";
@@ -303,27 +304,12 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     input: false,
     returned: false,
   } as const;
-  // Local development may serve the same install under extra origins (a tunnel domain),
-  // where the callback must follow the request's host, not the fixed one.
-  const devDynamicBaseURL =
-    process.env.NODE_ENV === "development" && env.extraOrigins?.length
-      ? {
-          allowedHosts: [
-            new URL(env.baseURL).host,
-            new URL(env.webOrigin).host,
-            // A native client may name the API's own address as its server, so its callback
-            // carries that host too (the dynamic baseURL resolves from the request's host).
-            new URL(env.apiUrl).host,
-            ...env.extraOrigins.map((origin) => new URL(origin).host),
-          ],
-          fallback: env.baseURL,
-        }
-      : env.baseURL;
+  const { baseURL, trustedProxyHeaders } = authCallbackRouting(env);
   const auth = betterAuth({
     appName: "BotONE",
     logger: env.logger,
     secret: env.secret,
-    baseURL: devDynamicBaseURL,
+    baseURL,
     disabledPaths: ["/token"],
     trustedOrigins: (request) => [
       ...buildTrustedOrigins({
@@ -355,11 +341,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       },
     },
     rateLimit: authRateLimitOptions(),
-    advanced: {
-      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
-      // Dynamic baseURL resolves from x-forwarded-host behind the dev proxy.
-      trustedProxyHeaders: devDynamicBaseURL !== env.baseURL,
-    },
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }, trustedProxyHeaders },
     socialProviders: {
       ...(google
         ? {

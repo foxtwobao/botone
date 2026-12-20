@@ -39,6 +39,7 @@ export type ShellOverlay =
 
 const OVERLAY_KEYS = [
   "settings",
+  "modelAccountError",
   "space",
   "provider",
   "integrations",

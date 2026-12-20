@@ -1,8 +1,9 @@
 import { app, dialog } from "electron";
 import { desktop } from "../desktop-state.js";
 import { t } from "../i18n.js";
+import type { PackagedTarget } from "./packaged-startup.js";
+import { resolvePackagedStartupTarget } from "./packaged-startup.js";
 import { probeServer } from "./probe-server.js";
-import type { StartupTarget } from "./setup-config.js";
 
 /** A release retries the same server without opening the instance chooser. */
 export function createFixedServerStartup(connect: (url: string) => Promise<string | null>) {
@@ -61,7 +62,12 @@ export function fixedServerStartup(deps: {
   return {
     busy: startup.busy,
     /** The packaged server is not one of the saved servers, so an earlier setup does not apply to it. */
-    async resolve(target: StartupTarget) {
+    async resolve(userDataDir: string) {
+      const target = await resolvePackagedStartupTarget(app.getAppPath(), userDataDir, {
+        envUrl: process.env.RAKAZO_WEB_URL,
+        saved: desktop.currentSetup,
+        forceSetup: process.env.RAKAZO_FORCE_SETUP === "1",
+      });
       if (target.kind === "app" && target.source === "fixed") {
         url = target.url;
         if (
@@ -78,7 +84,16 @@ export function fixedServerStartup(deps: {
       void startup.open(url).then(deps.applyPendingLinks);
       return true;
     },
-    start: (target: StartupTarget) =>
+    start: (target: PackagedTarget) =>
       target.kind === "app" && target.source === "fixed" ? startup.open(target.url) : null,
   };
+}
+
+/** Fixed launches retry through the dialog. Other launches use the offline page. */
+export function offlineRecoveryWindow<T extends { isDestroyed(): boolean }>(
+  switching: boolean,
+  win: T | null,
+  fixedStartup: boolean,
+): T | null {
+  return !switching && !fixedStartup && win !== null && !win.isDestroyed() ? win : null;
 }

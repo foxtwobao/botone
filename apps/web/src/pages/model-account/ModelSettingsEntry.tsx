@@ -1,22 +1,14 @@
-import type { SettingsScope } from "@rakazo/contracts";
-import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { PageLoading } from "../../components/PageLoading";
-import { errorText } from "../../lib/query/user-error";
+import type { ComponentProps, ReactNode } from "react";
+import { ModelAccountGate } from "./ModelAccountGate";
 import { ModelAccountSettings } from "./ModelAccountSettings";
-import { modelAccountConfigQuery } from "./queries";
 
 export function ModelSettingsEntry({
   fallback,
   ...props
-}: {
-  fallback: ReactNode;
-  onClose: () => void;
-  embedded?: boolean;
-  scope: SettingsScope;
-}) {
-  const config = useQuery(modelAccountConfigQuery);
-  if (!config.data)
-    return config.error ? <p role="alert">{errorText(config.error)}</p> : <PageLoading />;
-  return config.data.modelAccountOnly ? <ModelAccountSettings {...props} /> : fallback;
+}: ComponentProps<typeof ModelAccountSettings> & { fallback: ReactNode }) {
+  return (
+    <ModelAccountGate fallback={fallback}>
+      <ModelAccountSettings {...props} />
+    </ModelAccountGate>
+  );
 }

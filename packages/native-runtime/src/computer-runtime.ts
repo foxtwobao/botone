@@ -29,6 +29,7 @@ type ExecutionServiceProfile = Awaited<
 >["profiles"][number];
 
 interface ExecutionComputer {
+  homeKey: string;
   container: ComputerExec;
   env: Record<string, string>;
   user: string;
@@ -91,21 +92,21 @@ async function output(process: HarnessProcess, limit = 256 * 1024) {
 }
 
 /** Composed into the existing supervisor. This module opens no port and reads no deployment env. */
-export function createComputerExecutionRuntime(options: {
-  root: string;
-  resolve(computerId: string, homeKey: string, spaceId: string): Promise<ExecutionComputer>;
-}) {
-  mkdirSync(options.root, { recursive: true, mode: 0o700 });
-  const identityFile = path.join(options.root, "identity");
+export function createComputerExecutionRuntime(root: string) {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const identityFile = path.join(root, "identity");
   try {
     writeFileSync(identityFile, randomUUID(), { mode: 0o600, flag: "wx" });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
   const identity = readFileSync(identityFile, "utf8").trim();
-  const service = new NativeHarnessExecutionService(options.root, []);
-  async function discover(owner: z.infer<typeof executionOwnerSchema>, homeKey: string) {
-    const computer = await options.resolve(owner.computerId, homeKey, owner.spaceId);
+  const service = new NativeHarnessExecutionService(root, []);
+  async function discover(
+    owner: z.infer<typeof executionOwnerSchema>,
+    computer: ExecutionComputer,
+  ) {
+    const { homeKey } = computer;
     const admissions: ExecutionProfileAdmission[] = [];
     let account: z.infer<typeof accountSchema> | undefined;
     if (computer.running) {
@@ -257,12 +258,12 @@ export function createComputerExecutionRuntime(options: {
       route: string,
       input: unknown,
       owner: unknown,
-      homeKey: string,
+      resolve: () => ExecutionComputer,
       serviceId?: string,
     ) {
       if (closing) throw new Error("execution_service_stopped");
       const scope = executionOwnerSchema.parse(owner);
-      if (route === "describe") return { id: identity, profiles: await discover(scope, homeKey) };
+      if (route === "describe") return { id: identity, profiles: await discover(scope, resolve()) };
       if (serviceId !== identity) throw new Error("execution_identity_changed");
       const scoped = z.object({ scope: executionOwnerSchema.passthrough() }).parse(input).scope;
       if (
@@ -274,7 +275,7 @@ export function createComputerExecutionRuntime(options: {
       switch (route) {
         case "start": {
           const request: NativeExecutionStart = executionStartSchema.parse(input);
-          await discover(scope, homeKey);
+          await discover(scope, resolve());
           if (closing) throw new Error("execution_service_stopped");
           return service.start(request);
         }

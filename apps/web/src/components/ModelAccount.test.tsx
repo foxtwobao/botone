@@ -189,3 +189,25 @@ it("connects the model account through the same-origin session callback and acce
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(host.textContent).toContain("Connected");
 });
+
+it("keeps authorization available after a failed attempt with a stale connected binding", async () => {
+  vi.stubGlobal("location", {
+    ...location,
+    href: `${location.href}?settings=models&modelAccountError=authorization_required`,
+  });
+  client.status.mockResolvedValue({ enabled: true, connected: true, linked: true });
+  client.connect
+    .mockRejectedValueOnce(new Error("unavailable"))
+    .mockResolvedValue({ connected: true });
+  await render();
+  expect(button("Refresh models")).toBeUndefined();
+  expect(client.connect).not.toHaveBeenCalled();
+  await act(async () => button("Authorize again")!.click());
+  expect(client.connect).toHaveBeenCalledOnce();
+  expect(host.textContent).toContain("Model account unavailable");
+  expect(button("Refresh models")).toBeUndefined();
+  await act(async () => button("Authorize again")!.click());
+  expect(client.connect).toHaveBeenCalledTimes(2);
+  expect(button("Authorize again")).toBeUndefined();
+  expect(host.textContent).toContain("Connected");
+});

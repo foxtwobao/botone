@@ -1,7 +1,19 @@
 import { createServer } from "node:http";
+import { createAdapterContext } from "@rakazo/adapter-kit";
+import { ResponseBodyTooLargeError } from "@rakazo/core";
 import { startRequest } from "@rakazo/native-runtime/testing";
 import { expect, it } from "vitest";
-import { HttpNativeExecutionProvider } from "./http-client.js";
+import { DockerSandboxProvider } from "../providers/computer/docker/docker-sandbox.js";
+
+async function executionClient(port: number) {
+  const provider = new DockerSandboxProvider(`http://127.0.0.1:${port}`, "fixture-provider-token");
+  const client = await provider.execution(
+    { kind: "docker", id: "computer", providerRef: "container", botId: "home" },
+    createAdapterContext({ spaceId: "fixture-space", userId: "owner" }, "", "test"),
+  );
+  if (!client) throw new Error("missing_docker_execution");
+  return client;
+}
 
 it("uses the existing provider path, credentials and scope, and binds the discovered service identity", async () => {
   const identity = "00000000-0000-4000-8000-000000000001";
@@ -10,6 +22,16 @@ it("uses the existing provider path, credentials and scope, and binds the discov
     calls.push(req.url!);
     expect(req.headers.authorization).toBe("Bearer fixture-provider-token");
     expect(req.headers["x-rakazo-space-id"]).toBe("fixture-space");
+    expect(req.headers["x-rakazo-bot-id"]).toBe("home");
+    expect(req.headers["x-execution-scope"]).toBe(
+      Buffer.from(
+        JSON.stringify({
+          spaceId: "fixture-space",
+          userId: "owner",
+          computerId: "computer",
+        }),
+      ).toString("base64url"),
+    );
     if (req.url?.endsWith("/describe")) res.end(JSON.stringify({ id: identity, profiles: [] }));
     else {
       expect(req.headers["x-execution-service-id"]).toBe(identity);
@@ -35,12 +57,7 @@ it("uses the existing provider path, credentials and scope, and binds the discov
   try {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("test_server");
-    const client = new HttpNativeExecutionProvider({
-      url: `http://127.0.0.1:${address.port}`,
-      token: "fixture-provider-token",
-      path: "/computers/container/execution",
-      headers: { "x-rakazo-space-id": "fixture-space" },
-    });
+    const client = await executionClient(address.port);
     expect((await client.describe()).id).toBe(identity);
     expect((await client.start(startRequest())).state).toBe("running");
     expect(calls).toEqual([
@@ -64,15 +81,11 @@ it("rejects redirects, oversized responses and cancellation on the trusted provi
   try {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("test_server");
-    const client = new HttpNativeExecutionProvider({
-      url: `http://127.0.0.1:${address.port}`,
-      token: "fixture-provider-token",
-      path: "/computers/container/execution",
-    });
+    const client = await executionClient(address.port);
     await expect(client.describe()).rejects.toThrow();
     expect(calls).toEqual(["/computers/container/execution/describe"]);
     mode = "large";
-    await expect(client.describe()).rejects.toThrow("Response is too large");
+    await expect(client.describe()).rejects.toThrow(ResponseBodyTooLargeError);
     const abort = new AbortController();
     abort.abort(new Error("fixture-cancelled"));
     await expect(client.describe(abort.signal)).rejects.toThrow("fixture-cancelled");

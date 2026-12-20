@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 import type { TransactionalEmail } from "@rakazo/adapter-kit";
 import { displayName, matchUiLocale, textDirectionForLocale, translate } from "@rakazo/core";
+import { brandCatalog, brandTemplate } from "@rakazo/core/product-messages";
 import { webLightTokens as lightTokens, webDarkTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
@@ -20,7 +21,6 @@ import {
 } from "react-email";
 import { AR_MESSAGES } from "./locales/ar.js";
 import { DE_MESSAGES } from "./locales/de.js";
-import { EN_MESSAGES } from "./locales/en.js";
 import { ES_MESSAGES } from "./locales/es.js";
 import { FR_MESSAGES } from "./locales/fr.js";
 import { HE_MESSAGES } from "./locales/he.js";
@@ -39,7 +39,7 @@ import { ZH_CN_MESSAGES } from "./locales/zh-CN.js";
 import { ZH_TW_MESSAGES } from "./locales/zh-TW.js";
 
 /** Email copy by app language, keyed by the English text. Any other language reads English. */
-export const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+const translations = {
   ar: AR_MESSAGES,
   de: DE_MESSAGES,
   es: ES_MESSAGES,
@@ -59,6 +59,10 @@ export const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>
   "zh-CN": ZH_CN_MESSAGES,
   "zh-TW": ZH_TW_MESSAGES,
 };
+export const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>> =
+  Object.fromEntries(
+    Object.entries(translations).map(([locale, messages]) => [locale, brandCatalog(messages)]),
+  );
 const LOCALES = Object.keys(CATALOGS);
 
 /**
@@ -98,9 +102,11 @@ export type EmailLocaleOf = (
 
 /** Translates email copy into `locale`, filling `{name}` placeholders. */
 export function emailText(locale: string) {
-  const catalog = CATALOGS[locale] ?? EN_MESSAGES;
+  const catalog = CATALOGS[locale];
   return (text: string, values?: Record<string, string | number>) =>
-    translate(catalog, text, values);
+    catalog && Object.hasOwn(catalog, text)
+      ? translate(catalog, text, values)
+      : translate(undefined, brandTemplate(text), values);
 }
 
 export function greeting(say: ReturnType<typeof emailText>, name: string): string {

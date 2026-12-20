@@ -8,6 +8,7 @@ import { modelAccountErrorCodeSchema } from "@rakazo/contracts";
 import {
   createModelAccountClient,
   ModelAccountClientError,
+  modelAccountSetupStatus,
   resolveAccountNavigation,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
@@ -47,7 +48,9 @@ function ModelAccountContent({
   const userId = authClient.useSession().data?.user.id;
   const queries = useQueryClient();
   const [config, setConfig] = useState<ModelAccountConfig>();
-  const [status, setStatus] = useState<ModelAccountStatus>();
+  const [savedStatus, setStatus] = useState<ModelAccountStatus>();
+  const [rejected, setRejected] = useState(false);
+  const status = modelAccountSetupStatus(savedStatus, rejected);
   const [balance, setBalance] = useState<string>();
   const [error, setError] = useState<ModelAccountErrorCode>();
   const [identityError, setIdentityError] = useState<string>();
@@ -89,11 +92,11 @@ function ModelAccountContent({
     setStatus(undefined);
     setBalance(undefined);
     setIdentityError(undefined);
-    setError(
-      modelAccountErrorCodeSchema.safeParse(
-        new URL(window.location.href).searchParams.get("modelAccountError"),
-      ).data,
-    );
+    const initialError = modelAccountErrorCodeSchema.safeParse(
+      new URL(window.location.href).searchParams.get("modelAccountError"),
+    ).data;
+    setRejected(initialError === "authorization_required");
+    setError(initialError === "authorization_required" ? undefined : initialError);
     const update = () => {
       if (document.visibilityState === "hidden") return;
       void client
@@ -153,6 +156,7 @@ function ModelAccountContent({
     const abort = new AbortController();
     actionAbort.current = abort;
     setBusy(true);
+    if (kind === "connect") setRejected(true);
     setError(undefined);
     setIdentityError(undefined);
     try {
@@ -206,10 +210,15 @@ function ModelAccountContent({
             const code = modelAccountErrorCodeSchema.safeParse(result.error.code);
             throw new ModelAccountClientError(code.success ? code.data : "unavailable");
           }
+          if (!result.data) {
+            setError("authorization_required");
+            return;
+          }
         }
       }
       abort.signal.throwIfAborted();
       await refresh(abort.signal, kind === "refresh");
+      if (kind === "connect" || kind === "refresh") setRejected(false);
       await queries.invalidateQueries();
       await onChanged?.();
     } catch (cause) {
@@ -340,12 +349,7 @@ function ModelAccountContent({
             <Trans>Continue with {name}</Trans>
           </Button>
         ) : null}
-        {!identityUnavailable &&
-        status?.recovery !== "revocation_unknown" &&
-        (!status?.connected ||
-          error === "authorization_required" ||
-          status?.recovery === "authorization_required" ||
-          status?.recovery) ? (
+        {setup && !identityUnavailable && status.recovery !== "revocation_unknown" ? (
           <Button
             size="sm"
             className="min-h-11 w-full sm:w-auto"

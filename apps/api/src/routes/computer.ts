@@ -201,7 +201,6 @@ export function computerRoutes(ctx: RouterContext) {
         if (bot.computer.state === "running" && bot.computer.providerRef) {
           const ref = await wakeableComputerRef(deps.prisma, bot.computer);
           try {
-            await deps.sandbox.prepare(toComputerRef(bot.computer), ctx);
             const mode = parseComputerMode(bot.computer.scope);
             // Dedicated computers skip the team directory check, so nothing contacts the guest.
             if (mode === "dedicated" && (await checkPause(ref, ctx)))
