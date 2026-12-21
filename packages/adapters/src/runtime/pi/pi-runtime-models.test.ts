@@ -293,7 +293,10 @@ describe("reasoning efforts an endpoint refuses", () => {
     expect(clampThinkingLevel(narrowed, "minimal")).toBe("low");
     // Unrelated "valid levels" errors without a rejected effort level never clamp thinking.
     expect(
-      acceptedReasoningEfforts(model({}), "400: level urgent not supported, valid levels: low, high"),
+      acceptedReasoningEfforts(
+        model({}),
+        "400: level urgent not supported, valid levels: low, high",
+      ),
     ).toBeUndefined();
   });
 

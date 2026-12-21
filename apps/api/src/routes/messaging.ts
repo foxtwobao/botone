@@ -4,7 +4,6 @@ import { deploymentMessagingDescriptor } from "@rakazo/adapters";
 import { ClientError, displayName } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
-  assertCanChangeBot,
   canViewBot,
   crossSpaceCommunicationAllowed,
   formatMessagingLinkCode,
@@ -22,7 +21,7 @@ import { isAdmin, requireAdmin } from "../auth/admins.js";
 import type { RouterContext } from "./context.js";
 
 export function messagingRoutes(ctx: RouterContext) {
-  const { deps, repos, authed } = ctx;
+  const { deps, authed } = ctx;
   return {
     messaging: {
       installations: {

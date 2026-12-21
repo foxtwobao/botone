@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionSetupError } from "@rakazo/contracts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertHttpsForKeyedOpenAiCompatibleUrl } from "./openai-compatible-url.js";
 import {
   isAllowedPlainHttpTunnelHost,
   openAiCompatPlainHttpHostSuffixes,
 } from "./plain-http-tunnel-hosts.js";
-import { assertHttpsForKeyedOpenAiCompatibleUrl } from "./openai-compatible-url.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
