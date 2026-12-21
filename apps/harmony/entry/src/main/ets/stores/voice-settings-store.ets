@@ -4,14 +4,15 @@
 // offers, and the writes that connect, disconnect, pick a voice, pick a speech model and play a
 // sample. Fields typed into since the last load are kept when a refresh lands. Reads go through
 // the QueryCache (paint first, scope-guarded); writes invalidate their reads and re-read. The
-// pure decisions (pickProvider, voiceConnectionForm) are ports the layer-2 voice fixture replays.
+// pure decisions (selectVoiceProvider, voiceConnectionForm) are ports the layer-2 voice fixture
+// replays.
 import { rpc } from '../net/rpc';
 import type { RpcContext } from '../net/rpc';
 import { RpcError, errorText } from '../net/errors';
 import { decodeVoiceCatalog, decodeVoiceCredential, decodeVoiceCredentials, decodeVoiceStatus, decodeVoiceVoices } from '../contract/decode-voice';
 import type { VoiceCatalogView, VoiceCredentialView, VoiceInfoView, VoiceStatusView } from '../contract/decode-voice';
 import { queryCache } from '../query/query-cache';
-import { pickProvider, voiceConnectionForm, SELF_HOSTED_PROTOCOL } from '../voice/voice-settings-model';
+import { selectVoiceProvider, voiceConnectionForm, SELF_HOSTED_PROTOCOL } from '../voice/voice-settings-model';
 import type { VoiceConnectionForm } from '../voice/voice-settings-model';
 import { loadDeviceVoiceEnabled, saveDeviceVoiceEnabled } from '../voice/device-voice';
 import { speakText } from '../voice/speech';
@@ -89,7 +90,7 @@ export class VoiceSettingsStore {
       this.catalog = catalog;
       this.credentials = credentials;
       this.status = status;
-      this.provider = pickProvider(catalog, status ?? noStatus(), preferred);
+      this.provider = selectVoiceProvider(catalog, status ?? noStatus(), credentials, preferred);
       this.applyCredential();
       if (this.credential !== undefined) {
         const input: Record<string, Object> = {};

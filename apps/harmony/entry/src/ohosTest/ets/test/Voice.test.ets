@@ -22,7 +22,7 @@ import * as deviceVoicePort from '../../../main/ets/voice/device-voice';
 import * as speechPort from '../../../main/ets/voice/speech';
 import type { SpeechOptions, SpeechQueueItem } from '../../../main/ets/voice/speech';
 import { DraftDictation } from '../../../main/ets/voice/draft-dictation';
-import { pickProvider, voiceConnectionForm } from '../../../main/ets/voice/voice-settings-model';
+import { selectVoiceProvider, voiceConnectionForm } from '../../../main/ets/voice/voice-settings-model';
 import { StopSignal } from '../../../main/ets/voice/stop-signal';
 import { prepareSpeech, renderSpeech, transcribeRecording } from '../../../main/ets/voice/hosted-voice';
 import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
@@ -529,6 +529,9 @@ async function runSpeechScenario(scenario: SpeechScenarioInput): Promise<SpeechR
       hit('saveChoice', value);
       choice = value;
     },
+    delete: async (_key: string): Promise<void> => {
+      // The scripted store holds one slot, like the fixture's secure store: nothing to clear.
+    },
   });
   deviceVoicePort.setVoiceStatusReader(async (): Promise<boolean> => {
     hit('status');
@@ -856,17 +859,22 @@ export default function voiceTest() {
         });
         expect(stableJson(form)).assertEqual(stableJson(record['expected']));
       }
-      for (const row of section('pickProvider')) {
+      for (const row of section('selectVoiceProvider')) {
         const record = row as Record<string, Object>;
         const input = record['input'] as Record<string, Object>;
         const catalog = JSON.parse(JSON.stringify(input['catalog'])) as VoiceCatalogView[];
+        const credentials = JSON.parse(JSON.stringify(input['credentials'])) as VoiceCredentialView[];
         const status: VoiceStatusView = {
           configured: false, ready: false, transcribe: false, voiceId: '',
           provider: input['inUse'] === null ? null : input['inUse'] as string,
         };
+        if (input['included'] !== null && input['included'] !== undefined) {
+          status.included = input['included'] as string;
+        }
         const asked = input['asked'] === null || input['asked'] === undefined
           ? undefined : input['asked'] as string;
-        expect(pickProvider(catalog, status, asked)).assertEqual(record['expected'] as string);
+        expect(selectVoiceProvider(catalog, status, credentials, asked))
+          .assertEqual(record['expected'] as string);
       }
     });
 

@@ -50,6 +50,18 @@ export const voiceChoiceStore: VoiceChoiceStore = {
       throw new Error('Could not save the voice choice');
     }
   },
+  async delete(key: string): Promise<void> {
+    if (store === null) {
+      throw new Error('Voice preferences are unavailable');
+    }
+    try {
+      await store.delete(key);
+      await store.flush();
+    } catch (err) {
+      // A failed delete is a failure the caller sees, not a silent no-op.
+      throw new Error('Could not clear the voice choice');
+    }
+  },
 };
 
 /** The bots' assigned voices; an unreadable or empty file reads as none. */

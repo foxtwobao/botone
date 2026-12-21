@@ -1,12 +1,14 @@
 // The voice plan (M7): a port of mobile's lib/calls/voice-call-entry.ts, the part that chooses
 // where speech goes before anything listens or speaks. The device's own voice is used when it is
-// on and the recognizer can run; otherwise the server's voice provider, when one is set up;
-// otherwise nothing, and the caller is sent to the voice settings. A device-voice read failure
-// counts as on, like mobile: a local-only reply must never take the hosted path by accident.
-// Pure (every read is injected); pinned by the layer-2 voice fixture.
+// on and the recognizer can run, unless the call wants the server's language handling; otherwise
+// the server's voice provider, when one is set up; otherwise nothing, and the caller is sent to
+// the voice settings. A device-voice read failure counts as on, like mobile: a local-only reply
+// must never take the hosted path by accident. Pure (every read is injected); pinned by the
+// layer-2 voice fixture.
 export interface VoiceStatusView {
   ready: boolean;
   transcribe: boolean;
+  realtime?: boolean;
 }
 
 export interface VoicePlanDeps {
@@ -24,6 +26,7 @@ interface DevicePlan {
 interface ProviderPlan {
   kind: string;
   transcribe: boolean;
+  realtime?: boolean;
 }
 
 /** `settings` when no voice is set up, `dictation` when there is none that can hear. */
@@ -43,52 +46,48 @@ export async function resolveVoiceCallPlan(deps: VoicePlanDeps, purpose: string 
   }
 
   const autoLanguage = purpose === 'call' && deps.autoLanguage === true;
-  const deviceDictationAvailable =
-    deviceVoiceEnabled && !autoLanguage && (await deps.dictationAvailable());
-  if (deviceVoiceEnabled && deviceDictationAvailable) {
+  if (deviceVoiceEnabled && !autoLanguage && (await deps.dictationAvailable())) {
     const device: DevicePlan = { kind: 'device', transcribe: false };
     return device;
   }
 
   const status = await deps.loadVoiceStatus();
-  if (autoLanguage && !status.transcribe) {
-    const missing: MissingPlan = { kind: 'dictation' };
-    return missing;
-  }
-  if (deviceVoiceEnabled && autoLanguage) {
-    const device: DevicePlan = { kind: 'device', transcribe: status.transcribe };
-    return device;
-  }
   if (purpose === 'dictation') {
     if (status.transcribe) {
       const provider: ProviderPlan = { kind: 'provider', transcribe: true };
       return provider;
     }
-    const canDictate = deviceVoiceEnabled
-      ? deviceDictationAvailable
-      : await deps.dictationAvailable();
-    if (canDictate) {
+    if (!deviceVoiceEnabled && (await deps.dictationAvailable())) {
       const device: DevicePlan = { kind: 'device', transcribe: false };
       return device;
     }
     const missing: MissingPlan = { kind: 'dictation' };
     return missing;
   }
+  if (deviceVoiceEnabled) {
+    if (status.transcribe) {
+      const device: DevicePlan = { kind: 'device', transcribe: true };
+      return device;
+    }
+    const missing: MissingPlan = { kind: 'dictation' };
+    return missing;
+  }
+  if (autoLanguage && !status.transcribe) {
+    const missing: MissingPlan = { kind: 'dictation' };
+    return missing;
+  }
   if (!status.ready) {
-    const missing: MissingPlan = { kind: deviceVoiceEnabled ? 'dictation' : 'settings' };
+    const missing: MissingPlan = { kind: 'settings' };
+    return missing;
+  }
+  if (!status.transcribe && !(await deps.dictationAvailable())) {
+    const missing: MissingPlan = { kind: 'dictation' };
     return missing;
   }
 
-  if (!status.transcribe) {
-    const canDictate = deviceVoiceEnabled
-      ? deviceDictationAvailable
-      : await deps.dictationAvailable();
-    if (!canDictate) {
-      const missing: MissingPlan = { kind: 'dictation' };
-      return missing;
-    }
-  }
-
   const provider: ProviderPlan = { kind: 'provider', transcribe: status.transcribe };
+  if (status.realtime === true) {
+    provider.realtime = true;
+  }
   return provider;
 }

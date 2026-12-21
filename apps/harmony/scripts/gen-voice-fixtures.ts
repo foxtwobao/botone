@@ -9,7 +9,12 @@
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
-import { OPENAI_COMPATIBLE_PROVIDER_ID, voiceConnectionForm } from "@rakazo/contracts";
+import {
+  INCLUDED_VOICE,
+  OPENAI_COMPATIBLE_PROVIDER_ID,
+  selectVoiceProvider,
+  voiceConnectionForm,
+} from "@rakazo/contracts";
 import * as core from "@rakazo/core";
 import { randomDocuments } from "./markdown-fixture-corpus.ts";
 import {
@@ -228,10 +233,9 @@ function mobileDictationSubject(
 type Lifted = (...args: never[]) => unknown;
 
 /**
- * Runs one function of a screen file as it is written there. The draft's merge rule and the
- * connection choice live inside the screen files, where no import reaches them: the function's
- * own source is cut from its file, stripped of types the way Node runs any .ts, and evaluated
- * over the values it closes over.
+ * Runs one function of a screen file as it is written there. The draft's merge rule lives inside
+ * the screen file, where no import reaches it: the function's own source is cut from its file,
+ * stripped of types the way Node runs any .ts, and evaluated over the values it closes over.
  */
 function liftFunction(file: string, name: string, bindings: Record<string, unknown>): Lifted {
   const lines = readFileSync(new URL(file, import.meta.url), "utf8").split("\n");
@@ -422,34 +426,109 @@ function connectionFormCases() {
   }));
 }
 
-function pickProviderCases(pickProvider: Lifted) {
+// The settings screen's choice of connection: the shared rule from contracts.
+function selectVoiceProviderCases() {
   const catalog = [
     { id: "fake-voice", name: "Fake Voice", transcribe: true },
     { id: "fake-second", name: "Second Voice", transcribe: false },
     { id: "fake-third", name: "Third Voice", transcribe: true },
   ];
+  // selectVoiceProvider only reads provider and voiceId off a credential.
+  const credentials = [
+    { provider: "fake-second", voiceId: "" },
+    { provider: "fake-third", voiceId: "kept-third" },
+  ];
   const cases = [
-    { name: "the connection in use", catalog, inUse: "fake-second", asked: null },
-    { name: "the one asked for comes first", catalog, inUse: "fake-second", asked: "fake-third" },
+    {
+      name: "the connection in use",
+      catalog,
+      credentials,
+      inUse: "fake-second",
+      included: null,
+      asked: null,
+    },
+    {
+      name: "the one asked for comes first",
+      catalog,
+      credentials,
+      inUse: "fake-second",
+      included: null,
+      asked: "fake-third",
+    },
     {
       name: "one asked for that the catalog no longer has",
       catalog,
+      credentials,
       inUse: "fake-voice",
+      included: null,
       asked: "fake-gone",
     },
-    { name: "the catalog's first when none is in use", catalog, inUse: null, asked: null },
+    {
+      name: "the catalog's first when none is in use",
+      catalog,
+      credentials,
+      inUse: null,
+      included: null,
+      asked: null,
+    },
     {
       name: "a connection in use that the catalog no longer lists",
       catalog,
+      credentials,
       inUse: "fake-gone",
+      included: null,
       asked: null,
     },
-    { name: "nothing, with an empty catalog", catalog: [], inUse: null, asked: "fake-voice" },
+    {
+      name: "nothing, with an empty catalog",
+      catalog: [],
+      credentials: [],
+      inUse: null,
+      included: null,
+      asked: "fake-voice",
+    },
+    {
+      name: "the included connection when it is asked for",
+      catalog,
+      credentials,
+      inUse: null,
+      included: "available",
+      asked: INCLUDED_VOICE,
+    },
+    {
+      name: "the included connection in use",
+      catalog,
+      credentials,
+      inUse: null,
+      included: "active",
+      asked: null,
+    },
+    {
+      name: "the included connection only available falls back to the catalog's first",
+      catalog,
+      credentials,
+      inUse: null,
+      included: "available",
+      asked: null,
+    },
+    {
+      name: "an empty answer while the catalog's first holds a saved voice",
+      catalog,
+      credentials: [{ provider: "fake-voice", voiceId: "kept-voice" }],
+      inUse: "fake-gone",
+      included: null,
+      asked: null,
+    },
   ];
   return cases.map(({ name, ...input }) => ({
     name,
     input,
-    expected: pickProvider(input.catalog, { provider: input.inUse }, input.asked ?? undefined),
+    expected: selectVoiceProvider(
+      input.catalog as never,
+      { provider: input.inUse, ...(input.included ? { included: input.included } : {}) } as never,
+      input.credentials as never,
+      input.asked ?? undefined,
+    ),
   }));
 }
 
@@ -741,8 +820,6 @@ export async function generateVoiceFixture(
     [["bot-e", "bot-f", "bot-g"], fourVoices, ["en-us-x-iog-local"]],
   ];
   const blocks = blockSpeechCases();
-  // The settings screen's choice of connection, from its own file.
-  const pickProvider = liftFunction("../../mobile/app/(settings)/voice.tsx", "pickProvider", {});
   return {
     constants: {
       deviceVoiceKey: deviceVoice.DEVICE_VOICE_KEY,
@@ -830,6 +907,6 @@ export async function generateVoiceFixture(
       expected: runDraftCase(entry.steps, mobileDraftSubject()),
     })),
     settingsForm: connectionFormCases(),
-    pickProvider: pickProviderCases(pickProvider),
+    selectVoiceProvider: selectVoiceProviderCases(),
   };
 }
