@@ -13,7 +13,7 @@ const LEGACY_DEVICE_VOICE_KEY = 'rakazo.device-voice';
 export interface VoiceChoiceStore {
   get: (key: string) => Promise<string | null>;
   put: (key: string, value: string) => Promise<void>;
-  delete: (key: string) => Promise<void>;
+  'delete': (key: string) => Promise<void>;
 }
 
 let store: VoiceChoiceStore | null = null;

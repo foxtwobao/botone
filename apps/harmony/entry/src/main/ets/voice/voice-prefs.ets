@@ -50,7 +50,7 @@ export const voiceChoiceStore: VoiceChoiceStore = {
       throw new Error('Could not save the voice choice');
     }
   },
-  async delete(key: string): Promise<void> {
+  async 'delete'(key: string): Promise<void> {
     if (store === null) {
       throw new Error('Voice preferences are unavailable');
     }

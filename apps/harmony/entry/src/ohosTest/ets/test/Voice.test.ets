@@ -529,7 +529,7 @@ async function runSpeechScenario(scenario: SpeechScenarioInput): Promise<SpeechR
       hit('saveChoice', value);
       choice = value;
     },
-    delete: async (_key: string): Promise<void> => {
+    'delete': async (_key: string): Promise<void> => {
       // The scripted store holds one slot, like the fixture's secure store: nothing to clear.
     },
   });
