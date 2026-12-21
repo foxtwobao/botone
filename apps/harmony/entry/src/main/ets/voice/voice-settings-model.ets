@@ -13,17 +13,41 @@ import type {
 /** The protocol whose connection names its own server (contracts model-connections). */
 export const SELF_HOSTED_PROTOCOL = 'openai-compatible';
 
-/** The connection to show: the one asked for, the one in use, else the catalog's first. */
-export function pickProvider(catalog: VoiceCatalogView[], status: VoiceStatusView, preferred?: string): string {
-  const asked = preferred !== undefined && catalog.some((entry: VoiceCatalogView): boolean => entry.id === preferred)
-    ? preferred : '';
-  const inUse = status.provider !== null
-    && catalog.some((entry: VoiceCatalogView): boolean => entry.id === status.provider) ? status.provider : '';
-  const chosen = asked !== '' ? asked : inUse;
-  if (chosen !== '') {
-    return chosen;
+/** The catalog id of the server's own included connection (contracts voice-connection-ui). */
+export const INCLUDED_VOICE = 'included';
+
+/** The active connection can differ from the provider whose setup form is open. */
+function activeVoiceProvider(status: VoiceStatusView): string {
+  return status.included === 'active'
+    ? INCLUDED_VOICE
+    : (status.provider === null ? '' : status.provider);
+}
+
+/** The connection to show: the one asked for, the active one, else the catalog's first — empty
+ *  when that first connection already holds a saved voice, which needs an explicit selection to
+ *  activate. */
+export function selectVoiceProvider(
+  catalog: VoiceCatalogView[],
+  status: VoiceStatusView,
+  credentials: VoiceCredentialView[],
+  preferred?: string,
+): string {
+  if (preferred === INCLUDED_VOICE && (status.included ?? '') !== '') {
+    return INCLUDED_VOICE;
   }
-  return catalog.length > 0 ? catalog[0]!.id : '';
+  if (preferred !== undefined
+    && catalog.some((entry: VoiceCatalogView): boolean => entry.id === preferred)) {
+    return preferred;
+  }
+  const active = activeVoiceProvider(status);
+  if (active === INCLUDED_VOICE
+    || catalog.some((entry: VoiceCatalogView): boolean => entry.id === active)) {
+    return active;
+  }
+  const first = catalog.length > 0 ? catalog[0]!.id : '';
+  const held = credentials.some((entry: VoiceCredentialView): boolean =>
+    entry.provider === first && entry.voiceId !== '');
+  return held ? '' : first;
 }
 
 export interface VoiceConnectionInput {

@@ -855,6 +855,10 @@
               "blocks": [
                 {
                   "kind": "progress",
+                  "text": "Thinking about it"
+                },
+                {
+                  "kind": "progress",
                   "text": "Searching the web: cats",
                   "activity": true
                 }
@@ -880,7 +884,7 @@
               "blocks": [
                 {
                   "kind": "progress",
-                  "text": "Searching the web: cats answer."
+                  "text": "Thinking about it answer."
                 }
               ],
               "botId": "bot-1",
@@ -3478,21 +3482,7 @@
           "cursor": 4,
           "olderCursor": null,
           "messages": [],
-          "run": {
-            "id": "run-1",
-            "botId": "bot-1",
-            "threadId": "thread-1",
-            "taskId": "run-1",
-            "status": "failed",
-            "trigger": "user",
-            "routineId": null,
-            "modelProvider": null,
-            "modelId": null,
-            "error": "member blew up",
-            "startedAt": "2026-11-21T12:00:00.000Z",
-            "completedAt": null,
-            "createdAt": "2026-11-21T12:00:00.000Z"
-          },
+          "run": null,
           "activeRuns": []
         }
       ]
@@ -4129,11 +4119,11 @@
           "olderCursor": null,
           "messages": [],
           "run": {
-            "id": "run-2",
-            "botId": "bot-2",
+            "id": "run-1",
+            "botId": "bot-1",
             "threadId": "thread-1",
-            "taskId": "run-2",
-            "status": "running",
+            "taskId": "run-1",
+            "status": "waiting_input",
             "trigger": "user",
             "routineId": null,
             "modelProvider": null,
@@ -7600,16 +7590,32 @@
         [
           {
             "kind": "progress",
+            "text": "Let me look."
+          },
+          {
+            "kind": "progress",
             "text": "Reading: notes.txt",
             "activity": true
           }
         ],
         [
           {
+            "kind": "text",
+            "text": "Let me look."
+          },
+          {
+            "kind": "steps",
+            "steps": [
+              {
+                "label": "Read file",
+                "count": 1
+              }
+            ]
+          },
+          {
             "kind": "progress",
             "text": "Reading: notes.txt",
-            "activity": true,
-            "pendingToolNames": ["read_file"]
+            "activity": true
           }
         ]
       ]

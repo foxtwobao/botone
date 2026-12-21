@@ -53,6 +53,9 @@ export interface VoiceStatusView {
   transcribe: boolean;
   provider: string | null;
   voiceId: string;
+  /** The server's included connection: "active" while it carries the call, "available" to switch
+   *  to it (contracts voice-connection-ui). */
+  included?: string;
 }
 
 /** One voice a connection offers (voice/voices). */
@@ -201,12 +204,17 @@ export function decodeVoiceStatus(json: Object | null): VoiceStatusView | null {
   const voiceId = readString(record, 'voiceId');
   const rawProvider = record['provider'];
   const provider = rawProvider === null ? null : typeof rawProvider === 'string' ? rawProvider as string : undefined;
-  if (configured === null || ready === null || transcribe === null || voiceId === null || provider === undefined) {
+  const included = readOptionalText(record, 'included');
+  if (configured === null || ready === null || transcribe === null || voiceId === null || provider === undefined
+    || included === undefined) {
     return null;
   }
   const view: VoiceStatusView = {
     configured: configured, ready: ready, transcribe: transcribe, provider: provider, voiceId: voiceId,
   };
+  if (included !== null) {
+    view.included = included;
+  }
   return view;
 }
 

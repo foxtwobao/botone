@@ -4581,7 +4581,7 @@
     {
       "name": "call, device on, recognizer false, transcribes",
       "expected": {
-        "kind": "provider",
+        "kind": "device",
         "transcribe": true
       }
     },
@@ -4594,7 +4594,8 @@
     {
       "name": "call, device on, recognizer false, transcribe only",
       "expected": {
-        "kind": "dictation"
+        "kind": "device",
+        "transcribe": true
       }
     },
     {
@@ -4685,7 +4686,7 @@
     {
       "name": "call, device throws, recognizer false, transcribes",
       "expected": {
-        "kind": "provider",
+        "kind": "device",
         "transcribe": true
       }
     },
@@ -4698,7 +4699,8 @@
     {
       "name": "call, device throws, recognizer false, transcribe only",
       "expected": {
-        "kind": "dictation"
+        "kind": "device",
+        "transcribe": true
       }
     },
     {
@@ -5177,7 +5179,7 @@
     },
     {
       "name": "persists on and off",
-      "expected": ["ok", true, "ok", false, "0"]
+      "expected": ["ok", true, "ok", false, "cloud"]
     },
     {
       "name": "never overwrites a choice saved while the default was being worked out",
@@ -8144,7 +8146,7 @@
       }
     }
   ],
-  "pickProvider": [
+  "selectVoiceProvider": [
     {
       "name": "the connection in use",
       "input": {
@@ -8165,7 +8167,18 @@
             "transcribe": true
           }
         ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
         "inUse": "fake-second",
+        "included": null,
         "asked": null
       },
       "expected": "fake-second"
@@ -8190,7 +8203,18 @@
             "transcribe": true
           }
         ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
         "inUse": "fake-second",
+        "included": null,
         "asked": "fake-third"
       },
       "expected": "fake-third"
@@ -8215,7 +8239,18 @@
             "transcribe": true
           }
         ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
         "inUse": "fake-voice",
+        "included": null,
         "asked": "fake-gone"
       },
       "expected": "fake-voice"
@@ -8240,7 +8275,18 @@
             "transcribe": true
           }
         ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
         "inUse": null,
+        "included": null,
         "asked": null
       },
       "expected": "fake-voice"
@@ -8265,7 +8311,18 @@
             "transcribe": true
           }
         ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
         "inUse": "fake-gone",
+        "included": null,
         "asked": null
       },
       "expected": "fake-voice"
@@ -8274,8 +8331,150 @@
       "name": "nothing, with an empty catalog",
       "input": {
         "catalog": [],
+        "credentials": [],
         "inUse": null,
+        "included": null,
         "asked": "fake-voice"
+      },
+      "expected": ""
+    },
+    {
+      "name": "the included connection when it is asked for",
+      "input": {
+        "catalog": [
+          {
+            "id": "fake-voice",
+            "name": "Fake Voice",
+            "transcribe": true
+          },
+          {
+            "id": "fake-second",
+            "name": "Second Voice",
+            "transcribe": false
+          },
+          {
+            "id": "fake-third",
+            "name": "Third Voice",
+            "transcribe": true
+          }
+        ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
+        "inUse": null,
+        "included": "available",
+        "asked": "included"
+      },
+      "expected": "included"
+    },
+    {
+      "name": "the included connection in use",
+      "input": {
+        "catalog": [
+          {
+            "id": "fake-voice",
+            "name": "Fake Voice",
+            "transcribe": true
+          },
+          {
+            "id": "fake-second",
+            "name": "Second Voice",
+            "transcribe": false
+          },
+          {
+            "id": "fake-third",
+            "name": "Third Voice",
+            "transcribe": true
+          }
+        ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
+        "inUse": null,
+        "included": "active",
+        "asked": null
+      },
+      "expected": "included"
+    },
+    {
+      "name": "the included connection only available falls back to the catalog's first",
+      "input": {
+        "catalog": [
+          {
+            "id": "fake-voice",
+            "name": "Fake Voice",
+            "transcribe": true
+          },
+          {
+            "id": "fake-second",
+            "name": "Second Voice",
+            "transcribe": false
+          },
+          {
+            "id": "fake-third",
+            "name": "Third Voice",
+            "transcribe": true
+          }
+        ],
+        "credentials": [
+          {
+            "provider": "fake-second",
+            "voiceId": ""
+          },
+          {
+            "provider": "fake-third",
+            "voiceId": "kept-third"
+          }
+        ],
+        "inUse": null,
+        "included": "available",
+        "asked": null
+      },
+      "expected": "fake-voice"
+    },
+    {
+      "name": "an empty answer while the catalog's first holds a saved voice",
+      "input": {
+        "catalog": [
+          {
+            "id": "fake-voice",
+            "name": "Fake Voice",
+            "transcribe": true
+          },
+          {
+            "id": "fake-second",
+            "name": "Second Voice",
+            "transcribe": false
+          },
+          {
+            "id": "fake-third",
+            "name": "Third Voice",
+            "transcribe": true
+          }
+        ],
+        "credentials": [
+          {
+            "provider": "fake-voice",
+            "voiceId": "kept-voice"
+          }
+        ],
+        "inUse": "fake-gone",
+        "included": null,
+        "asked": null
       },
       "expected": ""
     }

@@ -13,6 +13,7 @@ import {
 } from "@rakazo/contracts";
 import { parseEnvFlag } from "@rakazo/core";
 import { modelProviderAllowlist } from "../model-provider-allowlist.js";
+import { isAllowedPlainHttpTunnelHost } from "./plain-http-tunnel-hosts.js";
 
 export { normalizeOpenAiCompatibleBaseUrl, OPENAI_COMPATIBLE_PROVIDER_ID };
 
@@ -140,6 +141,8 @@ export function assertHttpsForKeyedOpenAiCompatibleUrl(
   if (url.protocol === "https:") return;
   const hostname = normalizeHost(url.hostname);
   if (isPrivateOpenAiCompatibleHostname(hostname)) return;
+  // The operator's own tunnel host: keyed plain HTTP stays inside their deployment boundary.
+  if (isAllowedPlainHttpTunnelHost(hostname)) return;
   throw new ConnectionSetupError(
     hasHeaders
       ? "OpenAI-compatible endpoints that send an API key or custom headers must use HTTPS. Use an https:// URL, or omit the API key and custom headers on a private HTTP endpoint."

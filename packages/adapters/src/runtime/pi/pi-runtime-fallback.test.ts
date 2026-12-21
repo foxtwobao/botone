@@ -3909,6 +3909,11 @@ describe("Pi runtime reasoning efforts an endpoint refuses", () => {
       "medium",
       ["medium", "high", "high"],
     ],
+    [
+      '400: {"message":"level \\"medium\\" not supported, valid levels: low, high, max","type":"invalid_request_error","param":"","code":null}',
+      "medium",
+      ["medium", "high", "high"],
+    ],
   ] as const)(
     "retries %s at %s with an accepted effort for the rest of the run",
     async (errorMessage, thinkingLevel, sentLevels) => {

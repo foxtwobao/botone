@@ -129,9 +129,15 @@ interface VoiceFixture {
   choice: { name: string; expected: unknown[] }[];
   draft: { name: string; steps: unknown[]; expected: string[] }[];
   settingsForm: { name: string; input: unknown; expected: unknown }[];
-  pickProvider: {
+  selectVoiceProvider: {
     name: string;
-    input: { catalog: unknown[]; inUse: string | null; asked: string | null };
+    input: {
+      catalog: unknown[];
+      credentials: unknown[];
+      inUse: string | null;
+      included: string | null;
+      asked: string | null;
+    };
     expected: unknown;
   }[];
   botVoices: {
@@ -518,18 +524,20 @@ describe("voice ports replay the recorded mobile behavior", () => {
         canonical(voiceConnectionForm(form)),
       );
     }
-    for (const entry of fixture.pickProvider) {
+    for (const entry of fixture.selectVoiceProvider) {
       const status = {
         configured: false,
         ready: false,
         transcribe: false,
         voiceId: "",
         provider: entry.input.inUse,
+        included: entry.input.included ?? undefined,
       };
       expect(
-        voiceSettings.pickProvider(
+        voiceSettings.selectVoiceProvider(
           entry.input.catalog as never,
           status as never,
+          entry.input.credentials,
           entry.input.asked ?? undefined,
         ),
         entry.name,
@@ -603,6 +611,8 @@ describe("voice ports replay the recorded mobile behavior", () => {
         }
         state.choice = value;
       },
+      // One slot, like the fixture's secure store mock: the legacy cleanup has nothing to clear.
+      delete: async (_key: string): Promise<void> => {},
     });
     let releaseStatus: (() => void) | null = null;
     let releaseWrite: (() => void) | null = null;
