@@ -284,10 +284,17 @@ const REASONING_EFFORT_CHOICES =
 const REASONING_EFFORT_PARAM = /"param"\s*:\s*"reasoning[._]effort"/;
 const EFFORT_CHOICES = /\b(?:one of|supported values)\b\s*(?:are|:)?\s*([^.}"]*)/i;
 
+/** Gateways that name neither the parameter nor effort wording: "level medium not supported,
+ * valid levels: low, high, max". The rejected name must be an effort level, so unrelated
+ * "valid levels" errors (priority levels, log levels) never clamp thinking. */
+const REJECTED_LEVEL_WITH_VALID_LEVELS =
+  /\blevels?\s+(?:\\?["'])?(?:minimal|low|medium|high|xhigh|max)(?:\\?["'])?\s+not\s+supported\b[\s\S]{0,120}?\bvalid\s+levels\s*:\s*([^.}"]*)/i;
+
 function reasoningEffortChoices(message: string): string | undefined {
   return (
     message.match(REASONING_EFFORT_CHOICES)?.[1] ||
-    (REASONING_EFFORT_PARAM.test(message) ? message.match(EFFORT_CHOICES)?.[1] : undefined)
+    (REASONING_EFFORT_PARAM.test(message) ? message.match(EFFORT_CHOICES)?.[1] : undefined) ||
+    message.match(REJECTED_LEVEL_WITH_VALID_LEVELS)?.[1]
   );
 }
 

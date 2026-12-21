@@ -280,6 +280,23 @@ describe("reasoning efforts an endpoint refuses", () => {
     });
   });
 
+  it("reads a level-not-supported error that names no parameter", () => {
+    const levels = acceptedReasoningEfforts(
+      model({ off: "none", xhigh: "xhigh", max: "max" }),
+      '400: {"message":"level \\"medium\\" not supported, valid levels: low, high, max","type":"invalid_request_error","param":"","code":null}',
+    );
+    const narrowed = model(levels);
+    expect(getSupportedThinkingLevels(narrowed)).toEqual(["off", "low", "high", "max"]);
+    expect(levels?.off).toBeUndefined();
+    expect(clampThinkingLevel(narrowed, "medium")).toBe("high");
+    expect(clampThinkingLevel(narrowed, "xhigh")).toBe("max");
+    expect(clampThinkingLevel(narrowed, "minimal")).toBe("low");
+    // Unrelated "valid levels" errors without a rejected effort level never clamp thinking.
+    expect(
+      acceptedReasoningEfforts(model({}), "400: level urgent not supported, valid levels: low, high"),
+    ).toBeUndefined();
+  });
+
   it("reads supported levels from a chat template error without a param field", () => {
     const levels = acceptedReasoningEfforts(
       model({ off: "none", xhigh: "xhigh", max: "max" }),
