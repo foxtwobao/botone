@@ -14,10 +14,13 @@ import { hasSignedInBefore } from "./returning-user";
 
 let inFlight = false;
 
+export type InAppSignIn = (proxyUrl: string, providerOrigin: string) => Promise<string | null>;
+
 /** Better Auth Expo proxy transfers the state cookie into the native auth browser. */
 export async function continueWithSso(
   action: "sign-in" | "link" | "reauthenticate" = "sign-in",
   provider = "oidc",
+  openInApp?: InAppSignIn,
 ): Promise<boolean> {
   if (inFlight) return false;
   inFlight = true;
@@ -28,7 +31,13 @@ export async function continueWithSso(
       if (apiBase !== currentApiBase() || generation !== currentSessionGeneration())
         throw new Error(t`Could not continue`);
     };
-    const callbackURL = action === "sign-in" ? "rakazo://sign-in" : "rakazo://account";
+    if (openInApp && (Platform.OS !== "android" || action !== "sign-in" || provider !== "oidc"))
+      throw new Error(t`Could not continue`);
+    // Only a redirect carrying this attempt's marker can finish the embedded login.
+    const attempt = openInApp ? (await import("expo-modules-core")).uuid.v4() : null;
+    const destination = new URL(action === "sign-in" ? "rakazo://sign-in" : "rakazo://account");
+    if (attempt) destination.searchParams.set("attempt", attempt);
+    const callbackURL = destination.href;
     const headers = action === "sign-in" ? {} : await authHeaders();
     requireCurrentSession();
     const previous = action === "reauthenticate" ? await sessionUser(apiBase, headers) : undefined;
@@ -77,19 +86,19 @@ export async function continueWithSso(
         throw new Error(t`Could not continue`);
       }
     }
-    // Defer the new native module so password auth still works in older binaries.
-    const { openAuthSessionAsync } = await import("expo-web-browser").catch(() => {
-      throw new Error(t`Could not continue`);
-    });
-    const result = await openAuthSessionAsync(
-      `${apiBase}/api/auth/expo-authorization-proxy?${params}`,
-      callbackURL,
-    );
-    if (result.type !== "success") return false;
-    const callback = new URL(result.url);
+    requireCurrentSession();
+    const proxyUrl = `${apiBase}/api/auth/expo-authorization-proxy?${params}`;
+    const returned = openInApp
+      ? await openInApp(proxyUrl, authorization.origin)
+      : await openSystemBrowser(proxyUrl, callbackURL);
+    if (!returned) return false;
+    const callback = new URL(returned);
     if (
       callback.protocol !== "rakazo:" ||
-      callback.host !== new URL(callbackURL).host ||
+      callback.host !== destination.host ||
+      callback.username ||
+      callback.password ||
+      (attempt && callback.searchParams.get("attempt") !== attempt) ||
       (callback.pathname && callback.pathname !== "/")
     )
       throw new Error(t`Could not continue`);
@@ -121,6 +130,14 @@ export async function continueWithSso(
   } finally {
     inFlight = false;
   }
+}
+
+async function openSystemBrowser(url: string, callbackURL: string) {
+  const { openAuthSessionAsync } = await import("expo-web-browser").catch(() => {
+    throw new Error(t`Could not continue`);
+  });
+  const result = await openAuthSessionAsync(url, callbackURL);
+  return result.type === "success" ? result.url : null;
 }
 
 async function sessionUser(apiBase: string, headers: Record<string, string>): Promise<string> {
