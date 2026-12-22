@@ -10,7 +10,19 @@ import {
 
 const link = z.url().refine((value) => {
   const url = new URL(value);
-  return url.protocol === "https:" && !url.username && !url.password;
+  if (url.protocol === "https:" && !url.username && !url.password) return true;
+  // Development installs run the whole stack over plain HTTP on a loopback or
+  // tunnel host (RAKAZO_DEV_PLAIN_HTTP_HOSTS on the server). The browser has no
+  // process.env, so accept http when the link points at the page's own origin
+  // (same host the user is already talking to) or a loopback address.
+  if (url.protocol !== "http:" || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1")
+    return true;
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    return host === window.location.hostname.toLowerCase();
+  }
+  return false;
 });
 export const accountNavigationSchema = z.object({
   cookieName: z.string(),
