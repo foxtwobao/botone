@@ -66,7 +66,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.restoreAllMocks());
-it("binds an embedded Android retry to this sign-in and checks its session", async () => {
+it("binds an embedded Android login to this sign-in and checks its session", async () => {
   vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
   await expect(
     continueWithSso("sign-in", "oidc", async (proxy, origin) => {

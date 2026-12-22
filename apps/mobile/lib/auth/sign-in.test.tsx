@@ -308,7 +308,7 @@ it.each(["in", "up"])(
   },
 );
 
-it("offers an Android retry after dismissal and consumes the callback inside the app", async () => {
+it("opens Android SSO in the app first and only uses the browser on request", async () => {
   vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
   vi.mocked(passwordResetCapabilities).mockResolvedValue({
     ...capabilities,
@@ -317,15 +317,15 @@ it("offers an Android retry after dismissal and consumes the callback inside the
   });
   let callback: string | null = null;
   vi.mocked(continueWithSso)
-    .mockResolvedValueOnce(false)
     .mockImplementationOnce(async (_, __, open) => {
       callback = await open!("https://example.invalid/proxy", "https://accounts.example.test");
       return false;
-    });
+    })
+    .mockResolvedValueOnce(false);
   await render();
-  expect(button("Open in Rakazo")).toBeUndefined();
+  expect(button("Open in browser")).toBeUndefined();
   await press("Continue with Example");
-  await press("Open in Rakazo");
+  expect(button("Cancel")).toBeDefined();
   const url = "rakazo://sign-in?attempt=example";
   expect(browser.navigate({ url: "https://accounts.example.test/login", isTopFrame: true })).toBe(
     true,
@@ -336,6 +336,9 @@ it("offers an Android retry after dismissal and consumes the callback inside the
   });
   expect(callback).toBe(url);
   expect(button("Cancel")).toBeUndefined();
+  expect(continueWithSso).toHaveBeenCalledOnce();
+  await press("Open in browser");
+  expect(continueWithSso).toHaveBeenLastCalledWith("sign-in", "oidc");
 });
 
 it("offers native provider controls and uses browser OAuth for sign-in", async () => {
