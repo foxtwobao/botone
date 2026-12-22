@@ -1,4 +1,5 @@
 import { openAuthSessionAsync, WebBrowserResultType } from "expo-web-browser";
+import { Platform } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { authHeaders, currentApiBase, fetchMobileJson } from "../api/api";
 import { clearSpace } from "../api/api-server";
@@ -11,7 +12,14 @@ import {
 import { hasSignedInBefore } from "./returning-user";
 import { continueWithSso } from "./sso";
 
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("react-native", () => ({
+  Platform: {
+    get OS() {
+      return "ios";
+    },
+  },
+}));
+vi.mock("expo-modules-core", () => ({ uuid: { v4: () => "current-attempt" } }));
 
 vi.mock("expo-web-browser", () => ({
   openAuthSessionAsync: vi.fn(),
@@ -58,6 +66,37 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.restoreAllMocks());
+it("binds an embedded Android login to this sign-in and checks its session", async () => {
+  vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  await expect(
+    continueWithSso("sign-in", "oidc", async (proxy, origin) => {
+      expect(origin).toBe("https://identity.example.test");
+      expect(new URL(proxy).searchParams.get("oauthState")).toBe("encrypted-state");
+      const body = JSON.parse(String(vi.mocked(fetchMobileJson).mock.calls[0]?.[1]?.body));
+      const url = new URL(body.callbackURL);
+      expect(url.searchParams.get("attempt")).toBe("current-attempt");
+      url.searchParams.set("cookie", "better-auth.session_token=embedded; HttpOnly");
+      return url.href;
+    }),
+  ).resolves.toBe(true);
+  expect(openAuthSessionAsync).not.toHaveBeenCalled();
+  expect(vi.mocked(fetchMobileJson).mock.calls[1]?.[1]?.headers).toMatchObject({
+    authorization: "Bearer embedded",
+  });
+  expect(replaceSessionTokenIfCurrent).toHaveBeenCalledWith(1, "embedded");
+});
+it("rejects a callback from a different embedded attempt before using its cookie", async () => {
+  vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  await expect(
+    continueWithSso(
+      "sign-in",
+      "oidc",
+      async () => "rakazo://sign-in?attempt=previous&cookie=better-auth.session_token%3Dother",
+    ),
+  ).rejects.toThrow("Could not continue");
+  expect(fetchMobileJson).toHaveBeenCalledOnce();
+  expect(replaceSessionTokenIfCurrent).not.toHaveBeenCalled();
+});
 it("uses the Expo proxy, validates the session, and saves the existing session store", async () => {
   await expect(continueWithSso()).resolves.toBe(true);
   expect(vi.mocked(fetchMobileJson).mock.calls[0]?.[1]?.headers).toMatchObject({

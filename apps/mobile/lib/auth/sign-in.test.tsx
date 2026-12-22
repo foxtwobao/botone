@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
+import { Platform } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SignIn from "../../app/sign-in";
 import { rpc } from "../api/api";
@@ -40,7 +41,13 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native", () => {
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>;
   return {
-    Platform: { OS: "ios" },
+    Platform: {
+      get OS() {
+        return "ios";
+      },
+    },
+    Modal: Container,
+    TurboModuleRegistry: { get: () => null },
     Keyboard: { dismiss: vi.fn() },
     AccessibilityInfo: { announceForAccessibility: vi.fn() },
     KeyboardAvoidingView: Container,
@@ -97,6 +104,19 @@ vi.mock("react-native", () => {
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 1, fontScale: 1 }),
   };
 });
+const browser = vi.hoisted(() => ({
+  navigate: (_request: { url: string; isTopFrame: boolean }) => false,
+}));
+vi.mock("react-native-webview", () => ({
+  WebView: ({
+    onShouldStartLoadWithRequest,
+  }: {
+    onShouldStartLoadWithRequest: typeof browser.navigate;
+  }) => {
+    browser.navigate = onShouldStartLoadWithRequest;
+    return null;
+  },
+}));
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -215,6 +235,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  vi.restoreAllMocks();
   host.remove();
   vi.unstubAllGlobals();
 });
@@ -286,6 +307,39 @@ it.each(["in", "up"])(
     expect(host.querySelector("input")).toBeNull();
   },
 );
+
+it("opens Android SSO in the app first and only uses the browser on request", async () => {
+  vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+  vi.mocked(passwordResetCapabilities).mockResolvedValue({
+    ...capabilities,
+    passwordAuth: false,
+    sso: exampleSso,
+  });
+  let callback: string | null = null;
+  vi.mocked(continueWithSso)
+    .mockImplementationOnce(async (_, __, open) => {
+      callback = await open!("https://example.invalid/proxy", "https://accounts.example.test");
+      return false;
+    })
+    .mockResolvedValueOnce(false);
+  await render();
+  expect(button("Open in browser")).toBeUndefined();
+  await press("Continue with Example");
+  expect(button("Cancel")).toBeDefined();
+  const url = "rakazo://sign-in?attempt=example";
+  expect(browser.navigate({ url: "https://accounts.example.test/login", isTopFrame: true })).toBe(
+    true,
+  );
+  expect(browser.navigate({ url, isTopFrame: false })).toBe(false);
+  await act(async () => {
+    expect(browser.navigate({ url, isTopFrame: true })).toBe(false);
+  });
+  expect(callback).toBe(url);
+  expect(button("Cancel")).toBeUndefined();
+  expect(continueWithSso).toHaveBeenCalledOnce();
+  await press("Open in browser");
+  expect(continueWithSso).toHaveBeenLastCalledWith("sign-in", "oidc");
+});
 
 it("offers native provider controls and uses browser OAuth for sign-in", async () => {
   vi.mocked(passwordResetCapabilities).mockResolvedValue({
