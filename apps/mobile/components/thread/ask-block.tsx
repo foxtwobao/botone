@@ -15,6 +15,7 @@ import { secretDestinationLabel } from "../../lib/vault/secret-destination";
 import { secretFieldTraits } from "../../lib/vault/secret-field-traits";
 import { vaultKindSymbol } from "../../lib/vault/vault";
 import { SecretAskSheet } from "../cards/secret-ask-sheet";
+import { ThreadCard } from "../cards/ThreadCard";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { VaultItemEditor } from "../vault/vault-item-editor";
@@ -235,16 +236,7 @@ export function AskBlock({
   }
 
   return (
-    <View
-      style={{
-        width: secretInput ? "100%" : "90%",
-        borderRadius: 18,
-        backgroundColor: tokens.card,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        gap: 10,
-      }}
-    >
+    <ThreadCard sizing={secretInput ? "fill" : "thread"} surface="card" gap={10}>
       <Text
         {...actionProps}
         style={{
@@ -338,7 +330,7 @@ export function AskBlock({
       {error ? (
         <Text style={{ color: tokens.destructive, ...typeScale.caption }}>{error}</Text>
       ) : null}
-    </View>
+    </ThreadCard>
   );
 }
 

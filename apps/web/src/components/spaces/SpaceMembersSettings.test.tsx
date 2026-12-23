@@ -606,6 +606,20 @@ it("drops a confirmation asked in one Space once another Space is open", async (
   expect(rpc.spaces.members.remove).not.toHaveBeenCalled();
 });
 
+it("ignores a copy that finishes after the members screen reopens", async () => {
+  const copying = deferred<undefined>();
+  const writeText = vi.fn(() => copying.promise);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await renderWith({ spaceName: "Home", members: [owner], canManage: true });
+  rpc.spaces.invites.create.mockResolvedValue({ ...invitation, url: "first" });
+  await act(async () => buttonNamed("Copy invite link")?.click());
+  await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("first"));
+
+  await reopen();
+  await act(async () => copying.resolve(undefined));
+  expect(toast).not.toHaveBeenCalled();
+});
+
 it("never brings back a link whose copy finishes after the invites were cancelled", async () => {
   const copying = deferred<undefined>();
   const writeText = vi.fn(() => copying.promise);
@@ -635,6 +649,18 @@ it("shows the latest failure, not an older one", async () => {
   rpc.spaces.invites.cancel.mockRejectedValueOnce(new Error("cancel failed"));
   await act(async () => buttonNamed("Cancel open invites")?.click());
   await vi.waitFor(() => expect(host.textContent).toContain("cancel failed"));
+  expect(host.textContent).not.toContain("link failed");
+});
+
+it("shows the last failure when link and email invitations overlap", async () => {
+  await renderWith({ spaceName: "Home", members: [owner], canManage: true, openInvites: 1 });
+  const sending = await sendEmailInvitation();
+  rpc.spaces.invites.create.mockRejectedValueOnce(new Error("link failed"));
+  await act(async () => buttonNamed("Copy invite link")?.click());
+  await vi.waitFor(() => expect(host.textContent).toContain("link failed"));
+
+  await act(async () => sending.reject(new Error("mailer down")));
+  await vi.waitFor(() => expect(host.textContent).toContain("mailer down"));
   expect(host.textContent).not.toContain("link failed");
 });
 

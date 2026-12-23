@@ -286,7 +286,7 @@ function portSpeechSubject(): SpeechSubject {
     pause: (): void => speech.pauseVoicePlayback(),
     resume: (): void => speech.resumeVoicePlayback(),
     sessionChange: (): void => speech.noteSessionChanged(),
-    state: (): unknown => speech.getVoicePlaybackState(),
+    state: (): unknown => canonical(speech.getVoicePlaybackState()),
     later: (callback: () => void): void => {
       queueMicrotask(callback);
     },

@@ -1,8 +1,7 @@
-import { stopNativeThreadRuns } from "@rakazo/adapters";
+import { stopNativeThreadRuns, stopThreadRuns } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
 import type { RouterDeps } from "./router.js";
-import { stopThreadRuns } from "./threads/thread-stop.js";
 
 /** The authorized thread must stop its remote processes before publishing cancellation. */
 export async function stopThreadExecutionRuns(
@@ -14,7 +13,7 @@ export async function stopThreadExecutionRuns(
     deps,
     actor.spaceId,
     target.threadId,
-    "onlyBot" in target ? target.botId : undefined,
+    target.kind === "bot" && target.onlyBot ? target.botId : undefined,
   );
   await stopThreadRuns(deps, actor, target);
 }

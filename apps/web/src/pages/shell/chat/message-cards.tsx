@@ -1,14 +1,17 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useAppConnectAccount } from "@rakazo/chat-ui/hooks";
+import { mcpApprovalSetup, useAppConnectAccount } from "@rakazo/chat-ui/hooks";
 import { useLinkPrompt } from "@rakazo/chat-ui/web";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { McpServer, MessageBlock } from "@rakazo/contracts";
 import {
   appConnectedInput,
   appConnectRequest,
   appConnectState,
+  mcpAppLogo,
   mcpPresetForBlock,
   mcpPresetFormState,
   mcpPresetInstallInput,
+  mcpPresetLogo,
+  mcpPresetSite,
   waitForDeviceFlow,
   waitForSignIn,
 } from "@rakazo/core";
@@ -154,6 +157,48 @@ function OnboardingFocusOptionLabel({
     default:
       return label;
   }
+}
+
+function ConnectionCard({
+  name,
+  title,
+  subtitle,
+  logo,
+  site,
+  action,
+  children,
+  testId,
+}: {
+  name: string;
+  title: string;
+  subtitle: React.ReactNode;
+  logo?: string | null;
+  site?: string | null;
+  action: React.ReactNode;
+  children: React.ReactNode;
+  testId?: string;
+}) {
+  const { t } = useLingui();
+  return (
+    <BuiCard
+      role="group"
+      data-testid={testId}
+      aria-label={t`${name} connection`}
+      className="w-[440px] min-w-0 max-w-full px-4 py-3.5"
+    >
+      <div className="flex items-center gap-3.5">
+        <AppLogo name={name} logo={logo} site={site} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body-lg font-medium text-foreground">{title}</span>
+          <span className="block text-body-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {subtitle}
+          </span>
+        </span>
+        {action}
+      </div>
+      {children}
+    </BuiCard>
+  );
 }
 
 export function AppConnectCard({
@@ -345,22 +390,14 @@ export function AppConnectCard({
     }
   }
   return (
-    <BuiCard
-      role="group"
-      aria-label={t`${block.name} connection`}
-      className="w-full max-w-[440px] px-4 py-3.5"
-    >
-      <div className="flex items-center gap-3.5">
-        <AppLogo name={block.name} logo={block.logo} site={preset?.site} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-body-lg font-medium text-foreground">
-            {accountTitle ?? block.name}
-          </span>
-          <span className="block truncate text-body-sm text-muted-foreground">
-            {block.organizationConnectionId ? <Trans>Organization</Trans> : block.description}
-          </span>
-        </span>
-        {status === "connected" ? (
+    <ConnectionCard
+      name={block.name}
+      logo={block.logo}
+      site={preset?.site}
+      title={accountTitle ?? block.name}
+      subtitle={block.organizationConnectionId ? <Trans>Organization</Trans> : block.description}
+      action={
+        status === "connected" ? (
           <SuccessPop label={t`Connected`} />
         ) : needsForm || oauthSetupServer || existing ? null : canAuthorize && retryParent ? (
           <Button onClick={retryParent}>
@@ -382,8 +419,9 @@ export function AppConnectCard({
           <span className="text-body-sm text-muted-foreground">
             <Trans>Needs sign-in</Trans>
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {status !== "connected" && !loadingParent && showAccountActions ? (
         <div className="mt-3 space-y-2">
           {connected.map((row) => (
@@ -542,7 +580,7 @@ export function AppConnectCard({
         </form>
       ) : null}
       {error ? <p className="mt-2 text-label text-destructive">{error}</p> : null}
-    </BuiCard>
+    </ConnectionCard>
   );
 }
 
@@ -656,7 +694,10 @@ export function McpApprovalCard({
   const state =
     savedStatus === "connected" || savedStatus === "dismissed" ? savedStatus : localStatus;
 
-  async function authorize() {
+  const [setup, setSetup] = useState<McpServer | null>(null);
+  const card = botId && threadId && messageId ? { botId, threadId, messageId } : undefined;
+
+  async function authorize(signedIn = false) {
     if (!botId || busy) {
       if (!botId) setError(errorDetails(t`This server cannot be assigned without a bot.`));
       return;
@@ -665,17 +706,20 @@ export function McpApprovalCard({
     setLocalStatus("connecting");
     setError(null);
     try {
-      if (needsOAuth) {
-        const result = await connectMcpOauth(
-          serverId,
-          spaceId,
-          threadId && messageId ? { botId, threadId, messageId } : undefined,
-        );
-        if (result === "cancelled") {
+      if (needsOAuth && !signedIn) {
+        try {
+          const result = await connectMcpOauth(serverId, spaceId, card);
+          if (result === "cancelled") {
+            setLocalStatus("pending");
+            return;
+          }
+        } catch (err) {
+          setSetup(await mcpApprovalSetup(err, block, () => client.mcp.servers.list()));
           setLocalStatus("pending");
           return;
         }
       }
+      setSetup(null);
       await client.mcp.assignments.approve({ botId, serverId, threadId, messageId });
       setLocalStatus("connected");
     } catch (err) {
@@ -704,46 +748,44 @@ export function McpApprovalCard({
   }
 
   const summary = endpoint ?? `stdio (${transport})`;
+  const logo = mcpAppLogo(endpoint ?? null) ?? mcpPresetLogo(endpoint) ?? null;
+  const site = mcpPresetSite(endpoint) ?? endpoint;
   return (
-    <BuiCard data-testid="mcp-approval-card" className="w-full min-w-0 max-w-xl p-4">
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted text-label text-foreground">
-          M
-        </span>
-        <span className="text-body-lg font-medium text-foreground">
-          <Trans>Connect MCP server “{name}”</Trans>
-        </span>
-      </div>
-      <p className="mt-1.5 truncate text-label text-muted-foreground">{summary}</p>
-      {state === "pending" || state === "connecting" ? (
-        <>
-          <p className="mt-2 text-body-sm leading-[1.5] text-foreground/75">
-            {needsOAuth
-              ? t`Authorize this server so agents can use its tools. A popup opens.`
-              : t`Approve this server to let your agent use its tools.`}
-          </p>
-          {error ? (
-            <div className="mt-2">
-              <ErrorNotice error={error} />
-            </div>
-          ) : null}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={state !== "pending" || busy} onClick={() => void authorize()}>
-              {state === "connecting" ? t`Connecting…` : needsOAuth ? t`Authorize` : t`Approve`}
+    <ConnectionCard
+      name={name}
+      title={name}
+      logo={logo}
+      site={site}
+      subtitle={summary}
+      testId="mcp-approval-card"
+      action={
+        state === "connected" ? (
+          <SuccessPop label={t`Connected`} />
+        ) : state === "dismissed" || setup ? null : (
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            <Button disabled={busy} onClick={() => void authorize()}>
+              {busy ? t`Waiting…` : t`Connect`}
             </Button>
-            <Button
-              variant="secondary"
-              disabled={state !== "pending" || busy}
-              onClick={() => void dismiss()}
-            >
+            <Button variant="ghost" size="xs" disabled={busy} onClick={() => void dismiss()}>
               <Trans>Not now</Trans>
             </Button>
           </div>
-        </>
+        )
+      }
+    >
+      {state === "pending" && setup ? (
+        <Suspense fallback={null}>
+          <LazyMcpOAuthClientSetup
+            server={setup}
+            card={card}
+            onSaved={() => authorize(true)}
+            onCancel={() => setSetup(null)}
+          />
+        </Suspense>
       ) : null}
-      {state === "connected" ? (
-        <div className="mt-3">
-          <SuccessPop label={t`Connected`} />
+      {error ? (
+        <div className="mt-2">
+          <ErrorNotice error={error} />
         </div>
       ) : null}
       {state === "dismissed" ? (
@@ -751,7 +793,7 @@ export function McpApprovalCard({
           <Trans>Dismissed. Reconnect anytime from MCP settings.</Trans>
         </p>
       ) : null}
-    </BuiCard>
+    </ConnectionCard>
   );
 }
 

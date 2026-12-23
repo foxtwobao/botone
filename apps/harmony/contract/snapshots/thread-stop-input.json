@@ -8,6 +8,10 @@
     "groupId": {
       "minLength": 1,
       "type": "string"
+    },
+    "sideThreadId": {
+      "minLength": 1,
+      "type": "string"
     }
   },
   "type": "object"

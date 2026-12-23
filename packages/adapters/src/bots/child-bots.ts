@@ -19,6 +19,7 @@ import {
   retry,
   stoppedComputer,
 } from "@rakazo/core";
+import { toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { Computer, Prisma, PrismaClient } from "@rakazo/db";
 import {
   assertCanChangeBot,
@@ -86,7 +87,6 @@ export async function spawnBot(
       userId: string;
     };
     runId: string;
-    spawnKey: string;
     name: string;
     description?: string;
     instructions?: string;
@@ -111,7 +111,10 @@ export async function spawnBot(
         })
       : null;
   const parentRestricted = parentRow?.access === "selected";
-  let duplicate = false;
+  // A retry can omit optional setup fields or use another tool call id.
+  // Keep approval tied to the full arguments, but create one child per name and run.
+  const spawnKey = toolEffectIdempotencyKey(input.runId, "spawn_bot", { name: name.toLowerCase() });
+  let insertedId: string | undefined;
   let created: Pick<Bot, "id" | "name" | "threadId">;
   try {
     created = await createRepos(deps.prisma).createBot(actor, {
@@ -121,8 +124,11 @@ export async function spawnBot(
       notifyOnFinish: true,
       // Creation provenance only; bots remain peers in the roster.
       parentBotId: input.spawnedBy.id,
-      spawnKey: input.spawnKey,
+      spawnKey,
       computerMode: input.computerMode,
+      seed: async (_tx, id) => {
+        insertedId = id;
+      },
       ...(parentRestricted
         ? {}
         : {
@@ -135,12 +141,7 @@ export async function spawnBot(
     });
   } catch (error) {
     const existing = await deps.prisma.bot.findUnique({
-      where: {
-        spaceId_spawnKey: {
-          spaceId: input.spawnedBy.spaceId,
-          spawnKey: input.spawnKey,
-        },
-      },
+      where: { spaceId_spawnKey: { spaceId: actor.spaceId, spawnKey } },
       include: { thread: true },
     });
     if (!existing) {
@@ -148,12 +149,7 @@ export async function spawnBot(
       throw error;
     }
     if (!existing.thread) throw new Error(`Spawned bot ${existing.id} is missing its thread`);
-    duplicate = true;
-    created = {
-      id: existing.id,
-      name: existing.name,
-      threadId: existing.thread.id,
-    };
+    created = { id: existing.id, name: existing.name, threadId: existing.thread.id };
   }
 
   const prompt = (input.prompt ?? "").trim();
@@ -164,7 +160,7 @@ export async function spawnBot(
       botId: created.id,
       threadId: created.threadId,
       sourceRunId: input.runId,
-      spawnKey: input.spawnKey,
+      spawnKey,
       prompt,
     });
     await wakeRun(deps.jobs, run.id);
@@ -172,7 +168,7 @@ export async function spawnBot(
 
   return {
     ok: true as const,
-    ...(duplicate ? { duplicate: true as const } : {}),
+    ...(insertedId !== created.id ? { duplicate: true as const } : {}),
     botId: created.id,
     name: created.name,
     threadId: created.threadId,
@@ -607,7 +603,7 @@ export async function destroyBot(
   ];
   await Promise.all(
     stoppedGroupBots.map(async (stoppedBot) => {
-      if (!stoppedBot.computer?.providerRef) return;
+      if (!stoppedBot.computer?.providerRef || screenIsAsleep(stoppedBot.computer.state)) return;
       await deps.sandbox
         .releaseScreen?.(toComputerRef(stoppedBot.computer), {
           ...context,
@@ -777,7 +773,7 @@ async function detachBotFromGroups(tx: Prisma.TransactionClient, botId: string) 
           botId: true,
           bot: {
             select: {
-              computer: { select: { homeKey: true, kind: true, providerRef: true } },
+              computer: { select: { homeKey: true, kind: true, providerRef: true, state: true } },
             },
           },
         },
@@ -838,6 +834,11 @@ function archivedMemoryDirectory(name: string, botId: string) {
   return `Archived bots/${safeName} (${botId})`;
 }
 
+// Releasing a screen runs a command that can resume a sleeping computer.
+function screenIsAsleep(state: string) {
+  return state === "stopped" || state === "suspended";
+}
+
 async function releaseTeamComputerScreen(
   deps: BotLifecycleDeps,
   bot: LifecycleBot,
@@ -846,13 +847,10 @@ async function releaseTeamComputerScreen(
   options?: { cancelRunWork?: boolean },
 ) {
   const computer = await sharedTeamComputer(deps, bot, dedicatedId);
-  if (!computer?.providerRef) return computer;
-  // archive_bot runs inside the parent bot, and hard delete can omit botId.
-  // Release this bot's screen; the caller's lease must not veto or redirect it.
-  // Profile removal waits on the browser stop. A timed-out or failed stop can
-  // return while Chromium is still exiting, and that process would recreate
-  // the profile. A stop that succeeds and then fails while reacquiring the
-  // screen lock or clearing the slot still removes the profile.
+  if (!computer?.providerRef || screenIsAsleep(computer.state)) return computer;
+  // Target this bot even when the caller holds a different screen lease.
+  // Chromium can recreate its profile until it exits. A confirmed stop permits
+  // profile removal even if clearing the slot or reacquiring the lock failed.
   try {
     await deps.sandbox.releaseScreen?.(toComputerRef(computer), {
       ...context,
@@ -973,10 +971,8 @@ async function removeTeamBotWorkspace(
   context: AdapterContext,
 ) {
   if (!isTeamBotFolderName(bot.id)) return;
-  // Look the Space's Team Computer up by scope: a bot moved to its own computer can still have
-  // a folder there. The space's Team Computer from before each person got their own still holds
-  // the folders and browser profiles of every member's bots from then. Any other team computer
-  // in the space drops them on boot (botDeletion).
+  // Bots can leave folders on their previous team and legacy computers.
+  // Other team computers clean up on boot using botDeletion.
   const teamUserId = await teamComputerUserId(deps.prisma, bot);
   const [own, legacy] = await Promise.all([
     deps.prisma.computer.findUnique({

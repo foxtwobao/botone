@@ -37,10 +37,10 @@ const section = (title: string, text: string): string =>
 /** The whole notices file. */
 export function renderNotices(): string {
   const mobile = path.resolve(here, "../../mobile/package.json");
-  const chatUi = path.resolve(here, "../../../packages/chat-ui/package.json");
+  const core = path.resolve(here, "../../../packages/core/package.json");
   const enriched = dependency(mobile, "react-native-enriched-markdown");
   const display = dependency(mobile, "@ronradtke/react-native-markdown-display");
-  const linkify = dependency(chatUi, "linkify-it");
+  const linkify = dependency(core, "linkify-it");
   // linkify-it builds its patterns from uc.micro's character classes.
   const ucMicro = dependency(path.join(linkify.dir, "package.json"), "uc.micro");
   const markdownIt = dependency(path.join(display.dir, "package.json"), "markdown-it");

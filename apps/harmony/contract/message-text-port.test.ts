@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import * as core from "@rakazo/core";
 import { blockText } from "@rakazo/mobile/lib/api/mobile-types.js";
-import * as mobileMentions from "@rakazo/mobile/lib/messages/message-mentions.js";
+import "@rakazo/mobile/lib/messages/message-mentions.js";
 import { hasQuotableText as mobileHasQuotableText } from "@rakazo/mobile/lib/messages/message-presentation.js";
 import * as mobileSelectable from "@rakazo/mobile/lib/messages/selectable-text.js";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -398,18 +398,30 @@ describe("harmony message-text port", () => {
       "[page](page:p1) @all",
       "[Home](page:p1) then https://x.com/a @Writer",
     ]) {
-      const targets = mobileMentions.userMentionTargets(MEMBERS, text);
+      const targets = core.userMentionTargets(MEMBERS, text);
       const asTarget = (
-        target: { kind: string; id: string; name: string; color?: string } | null,
+        target: {
+          kind: string;
+          id: string;
+          name: string;
+          color?: string;
+          ambiguous?: boolean;
+        } | null,
       ) =>
         target
-          ? { kind: target.kind, id: target.id, name: target.name, color: target.color ?? "" }
+          ? {
+              kind: target.kind,
+              id: target.id,
+              name: target.name,
+              color: target.color ?? "",
+              ambiguous: target.ambiguous ?? false,
+            }
           : null;
       check(
         "userMentionTargets",
         text,
         targets.map(asTarget),
-        port.userMentionTargets(MEMBERS, text),
+        port.userMentionTargets(MEMBERS, text).map(asTarget),
       );
       // The user bubble's runs: mobile lays its linkified text over splitMentionText, so the
       // expected runs come from those two real pieces. One difference is the port's own: a page
