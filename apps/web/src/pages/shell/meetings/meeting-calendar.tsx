@@ -30,10 +30,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { connectMeetingCalendar } from "../../../lib/integrations/meeting-calendar-connect";
-import { usePreloadRecoveryState } from "../../../lib/platform/preload-recovery";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorDetails } from "../../../lib/query/user-error";
 import { useEventListener } from "../../../lib/use-event-listener";
+import { MeetingSetup } from "./meeting-setup";
 
 type Selection = { eventId: string; action: MeetingCalendarAction };
 type Account = { serverUrl: string; username: string; password: string };
@@ -45,13 +45,14 @@ type Action =
 
 export function MeetingCalendar({
   botId,
-  initiallyOpen,
+  open,
+  onToggle,
 }: {
   botId: string;
-  initiallyOpen: boolean;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const { t, i18n } = useLingui();
-  const [open, setOpen] = usePreloadRecoveryState(`meeting-calendar:${botId}`, initiallyOpen);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const queries = useSpaceQueries();
   const read = queries.meetingCalendar.upcoming.queryOptions({ input: { botId } });
@@ -103,7 +104,8 @@ export function MeetingCalendar({
     },
   });
   const statusRetry = showCalendarStatusRetry(availability);
-  if (!available && !statusRetry) return null;
+  if (!available && !statusRetry)
+    return availability.data && !availability.error ? <MeetingSetup reason="calendar" /> : null;
 
   const formatter = new Intl.DateTimeFormat(i18n.locale, {
     dateStyle: "medium",
@@ -117,10 +119,10 @@ export function MeetingCalendar({
           variant="ghost"
           className="-ms-2 justify-start"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={onToggle}
         >
           <CalendarDays className="size-4" />
-          <Trans>Auto-join</Trans>
+          <Trans>Auto-join calendar meetings</Trans>
           <ChevronDown className={open ? "size-4 rotate-180" : "size-4"} />
         </Button>
       </SectionHeading>

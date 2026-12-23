@@ -22,6 +22,7 @@ import type {
   WorkspaceExportLimits,
 } from "@rakazo/adapter-kit";
 import { routeComputerExecution } from "@rakazo/adapter-kit";
+import { SandboxProviderAccountError } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import { runAsSystem } from "@rakazo/db";
 import { credentialDigest } from "../../secrets/credential-digest.js";
@@ -225,7 +226,21 @@ export async function refreshComputerProvider(sandbox: SandboxProvider) {
 /** Resolve settings per operation; retain only the adapter for each current ciphertext. */
 export class ConfiguredSandbox implements SandboxProvider {
   readonly execution = routeComputerExecution((computer) => this.route(computer));
-  readonly pageBrowser?: SandboxProvider["pageBrowser"];
+  readonly pageBrowser: NonNullable<SandboxProvider["pageBrowser"]> = async (
+    computer,
+    request,
+    context,
+  ) => {
+    const provider = await this.route(computer);
+    return provider.pageBrowser
+      ? provider.pageBrowser(computer, request, context)
+      : {
+          ok: false,
+          uncertain: false,
+          fallback: "computer_act",
+          error: "Page browser is unavailable on this computer.",
+        };
+  };
   readonly configureBrowserEgress: NonNullable<SandboxProvider["configureBrowserEgress"]> = async (
     computer,
     route,
@@ -274,19 +289,6 @@ export class ConfiguredSandbox implements SandboxProvider {
       // Evict cached owner settings so a revoked account connection stops immediately.
       this.owners.clear();
     });
-    // Bots are offered page tools only where the deployment's own computers have them.
-    if (primary.pageBrowser)
-      this.pageBrowser = async (computer, request, context) => {
-        const provider = await this.route(computer);
-        return provider.pageBrowser
-          ? provider.pageBrowser(computer, request, context)
-          : {
-              ok: false,
-              uncertain: false,
-              fallback: "computer_act",
-              error: "Page browser is unavailable on this computer.",
-            };
-      };
   }
   /** Rereads everything now; a save on this instance calls it so its change applies at once. */
   async refresh() {
@@ -445,6 +447,10 @@ export class ConfiguredSandbox implements SandboxProvider {
     return Boolean(await this.ownSettings(homeKey));
   }
 
+  async offersPageBrowser(homeKey: string): Promise<boolean> {
+    return Boolean((await this.target(homeKey)).pageBrowser);
+  }
+
   async provisionKind(homeKey?: string): Promise<ComputerRef["kind"]> {
     const target = await this.target(homeKey);
     if (target !== this.primary) return target.describe().id;
@@ -474,7 +480,13 @@ export class ConfiguredSandbox implements SandboxProvider {
       request.providerKind === expectedKind && (created ?? Boolean(own)) === Boolean(own)
         ? request.providerRef
         : undefined;
-    const ref = await target.provision({ ...request, providerRef }, context);
+    const ref = await target
+      .provision({ ...request, providerRef }, context)
+      .catch((error: unknown) => {
+        if (own && error instanceof SandboxProviderAccountError)
+          throw new SandboxProviderAccountError({ cause: error.cause, ownAccount: true });
+        throw error;
+      });
     this.rememberOwnConnection(`${request.botId}:${ref.kind}:${ref.providerRef}`, Boolean(own));
     return own ? { ...ref, ownConnection: true } : ref;
   }
@@ -489,6 +501,10 @@ export class ConfiguredSandbox implements SandboxProvider {
 
   async hasMountedHome(computer: ComputerRef, context: AdapterContext) {
     return (await this.route(computer)).hasMountedHome?.(computer, context) ?? false;
+  }
+
+  async storageCap(computer: ComputerRef, context: AdapterContext) {
+    return (await this.route(computer)).storageCap?.(computer, context);
   }
 
   async environment(computer: ComputerRef, context: AdapterContext) {

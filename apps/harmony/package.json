@@ -9,8 +9,8 @@
     "harmony:codegen": "node scripts/gen-tokens.ts && node scripts/gen-markdown-tables.ts && node scripts/gen-linkify-patterns.ts && tsx scripts/gen-notices.ts && node scripts/gen-i18n.ts && tsx scripts/gen-client-build.ts && tsx scripts/gen-voice-limits.ts && node scripts/embed-fixtures.ts && node scripts/gen-dev-hosts.ts"
   },
   "devDependencies": {
-    "@lingui/core": "6.12.0",
-    "@lingui/format-po": "6.12.0",
+    "@lingui/core": "6.13.0",
+    "@lingui/format-po": "6.13.0",
     "@orpc/contract": "1.16.2",
     "@rakazo/contracts": "workspace:*",
     "@rakazo/core": "workspace:*",

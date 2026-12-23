@@ -15,5 +15,5 @@ describeFast("compose installer smoke scripts", { timeout: 120_000 }, () => {
       cwd: repoRoot,
     });
     expect(output).toMatch(/==>/);
-  });
+  }, 120_000);
 });

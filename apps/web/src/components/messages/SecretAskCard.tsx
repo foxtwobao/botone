@@ -6,10 +6,9 @@ import { siteHost } from "@rakazo/core";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { Button, FormActions, Input } from "@rakazo/ui-web";
 import { Suspense, useState } from "react";
-import { lazyComponent } from "../../lib/platform/preload-recovery";
 import { useEventListener } from "../../lib/use-event-listener";
 import { BuiCard } from "../ai/primitives";
-import { ErrorBoundary, SectionLoadFailed } from "../ErrorBoundary";
+import { lazyOverlay } from "../ErrorBoundary";
 import { VaultTile } from "../vault/kinds";
 import { passwordManagerIgnore } from "../vault/password-manager-ignore";
 import { useVaultContacts } from "../vault/use-vault-contacts";
@@ -17,8 +16,8 @@ import type { VaultEditorResult } from "../vault/VaultItemEditor";
 import type { AskBlock, AskCardProps } from "./AskCard";
 import { ChatCardStatus } from "./ChatCardStatus";
 
-const VaultItemEditor = lazyComponent(() =>
-  import("../vault/VaultItemEditor").then((module) => module.VaultItemEditor),
+const VaultItemEditor = lazyOverlay(() =>
+  import("../vault/VaultItemEditor").then((mod) => mod.VaultItemEditor),
 );
 
 type FormKind = "login" | "card" | "contact";
@@ -144,8 +143,7 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
         : block.credential?.origin;
   const editorProps = form
     ? {
-        open: editorOpen,
-        onOpenChange: setEditorOpen,
+        onClose: () => setEditorOpen(false),
         kind: form,
         mode: "ask" as const,
         heading: block.text,
@@ -165,7 +163,7 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
     : undefined;
 
   return (
-    <BuiCard data-testid="secret-ask-card" className="w-full min-w-0 max-w-xl px-4 py-3">
+    <BuiCard data-testid="secret-ask-card" className="w-xl min-w-0 max-w-full px-4 py-3">
       <div className={form ? "flex items-start gap-2.5" : "flex items-center gap-3"}>
         {commandInput ? null : (
           <VaultTile
@@ -299,15 +297,9 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
         {error}
       </p>
       {editorProps && editorOpen ? (
-        <ErrorBoundary fallback={<SectionLoadFailed />}>
-          <Suspense fallback={null}>
-            {form === "card" ? (
-              <CardEditor {...editorProps} />
-            ) : (
-              <VaultItemEditor {...editorProps} />
-            )}
-          </Suspense>
-        </ErrorBoundary>
+        <Suspense fallback={null}>
+          {form === "card" ? <CardEditor {...editorProps} /> : <VaultItemEditor {...editorProps} />}
+        </Suspense>
       ) : null}
     </BuiCard>
   );

@@ -631,6 +631,8 @@ export default function SignIn() {
                         <TextInput
                           autoCapitalize="none"
                           autoComplete="email"
+                          autoCorrect={false}
+                          spellCheck={false}
                           keyboardType="email-address"
                           placeholder={t`Email`}
                           placeholderTextColor={tokens.mutedForeground}

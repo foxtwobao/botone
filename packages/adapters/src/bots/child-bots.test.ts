@@ -115,7 +115,6 @@ describe("spawned bot creation", () => {
           userId: "user-1",
         },
         runId: "run-retry",
-        spawnKey: "tool-call-1",
         name: " Scout ",
         description: "Ignored on a retry",
         prompt: "Do not enqueue this twice",
@@ -126,7 +125,7 @@ describe("spawned bot creation", () => {
       where: {
         spaceId_spawnKey: {
           spaceId: "workspace-1",
-          spawnKey: "tool-call-1",
+          spawnKey: expect.stringMatching(/^run-retry:spawn_bot:/),
         },
       },
       include: { thread: true },
@@ -142,10 +141,13 @@ describe("spawned bot creation", () => {
   });
 
   it("passes computerMode through to createBot", async () => {
-    const createBot = vi.fn().mockResolvedValue({
-      id: "child-2",
-      name: "Painter",
-      threadId: "thread-2",
+    const createBot = vi.fn(async (_actor, input) => {
+      await input.seed({}, "child-2");
+      return {
+        id: "child-2",
+        name: "Painter",
+        threadId: "thread-2",
+      };
     });
     const createReposSpy = vi.spyOn(await import("@rakazo/db"), "createRepos").mockReturnValue({
       createBot,
@@ -164,7 +166,6 @@ describe("spawned bot creation", () => {
           userId: "user-1",
         },
         runId: "run-1",
-        spawnKey: "tool-call-2",
         name: "Painter",
         description: " Paints murals. ",
         instructions: " Ask before using the shared screen. ",
@@ -829,9 +830,13 @@ describe("destroyBot", () => {
     });
   });
 
-  it.each([true, false])(
-    "dissolves groups and purges only their learned conversations (deleteMemories=%s)",
-    async (deleteMemories) => {
+  it.each([
+    [true, "running"],
+    [false, "running"],
+    [true, "suspended"],
+  ] as const)(
+    "dissolves groups and purges only their learned conversations (deleteMemories=%s, computer=%s)",
+    async (deleteMemories, state) => {
       const preservePersonal = vi.fn();
       const directThread = vi.fn(async () => ({
         id: "direct-thread",
@@ -869,7 +874,7 @@ describe("destroyBot", () => {
           taskId: "group-task",
           botId: "bot-2",
           bot: {
-            computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1" },
+            computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1", state },
           },
         },
         {
@@ -1030,15 +1035,18 @@ describe("destroyBot", () => {
       });
       expect(deleteExecutionLeases).toHaveBeenCalledWith({ where: { botId: "bot-1" } });
       expect(cancel.mock.calls).toEqual([["run:group-run"]]);
-      expect(releaseScreen).toHaveBeenCalledTimes(1);
-      expect(releaseScreen).toHaveBeenCalledWith(
-        { id: "screen-1", botId: "team-home", kind: "fake", providerRef: "screen-1" },
-        expect.objectContaining({
-          operationId: "destroy-group-run:bot-2",
-          botId: "bot-2",
-        }),
-      );
-
+      if (state === "running") {
+        expect(releaseScreen).toHaveBeenCalledTimes(1);
+        expect(releaseScreen).toHaveBeenCalledWith(
+          { id: "screen-1", botId: "team-home", kind: "fake", providerRef: "screen-1" },
+          expect.objectContaining({
+            operationId: "destroy-group-run:bot-2",
+            botId: "bot-2",
+          }),
+        );
+      } else {
+        expect(releaseScreen).not.toHaveBeenCalled();
+      }
       expect(purgeHistory.mock.calls.map(([request]) => request)).toEqual([
         { botId: "bot-1", threadId: "thread-1", generations: [2, 3] },
         { botId: "bot-2", threadId: "thread-1", generations: [2, 3] },
@@ -1765,52 +1773,60 @@ describe("destroyBot", () => {
       await rm(remote, { recursive: true, force: true });
     }
   });
-  it("does not wake a stopped remote Team Computer to remove the deleted bot's profile", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "rakazo-team-profile-stopped-"));
-    try {
-      const home = new LocalAgentHomeStore(root);
-      const teamHome = home.pathFor("team-workspace-1");
-      await seedProfile(teamHome, "bot-1", "stored-gone");
-      const execute = vi.fn();
-      const team = {
-        id: "team-computer",
-        homeKey: "team-workspace-1",
-        kind: "daytona",
-        providerRef: "sandbox-1",
-        scope: "team",
-        state: "stopped",
-      };
+  it.each([
+    ["daytona", "stopped"],
+    ["boat", "suspended"],
+  ])(
+    "does not wake a %s Team Computer (%s) to remove the deleted bot's profile",
+    async (kind, state) => {
+      const root = await mkdtemp(path.join(tmpdir(), "rakazo-team-profile-stopped-"));
+      try {
+        const home = new LocalAgentHomeStore(root);
+        const teamHome = home.pathFor("team-workspace-1");
+        await seedProfile(teamHome, "bot-1", "stored-gone");
+        const execute = vi.fn();
+        const releaseScreen = vi.fn();
+        const team = {
+          id: "team-computer",
+          homeKey: "team-workspace-1",
+          kind,
+          providerRef: "sandbox-1",
+          scope: "team",
+          state,
+        };
 
-      await destroyBot(
-        {
-          prisma: deletionPrisma(team),
-          sandbox: {
-            releaseScreen: vi.fn().mockResolvedValue(undefined),
-            execute,
-          } as unknown as SandboxProvider,
-          home,
-          jobs: { cancel: vi.fn() } as unknown as JobPublisher,
-        },
-        {
-          id: "bot-1",
-          spaceId: "workspace-1",
-          userId: "user-1",
-          name: "Researcher",
-          archivedAt: null,
-          computerId: team.id,
-        },
-        context,
-        { deleteMemories: true },
-      );
+        await destroyBot(
+          {
+            prisma: deletionPrisma(team),
+            sandbox: {
+              releaseScreen,
+              execute,
+            } as unknown as SandboxProvider,
+            home,
+            jobs: { cancel: vi.fn() } as unknown as JobPublisher,
+          },
+          {
+            id: "bot-1",
+            spaceId: "workspace-1",
+            userId: "user-1",
+            name: "Researcher",
+            archivedAt: null,
+            computerId: team.id,
+          },
+          context,
+          { deleteMemories: true },
+        );
 
-      expect(execute).not.toHaveBeenCalled();
-      await expect(
-        access(path.join(teamHome, ".browser-profiles", profileDirectory("bot-1"))),
-      ).rejects.toThrow();
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+        expect(releaseScreen).not.toHaveBeenCalled();
+        expect(execute).not.toHaveBeenCalled();
+        await expect(
+          access(path.join(teamHome, ".browser-profiles", profileDirectory("bot-1"))),
+        ).rejects.toThrow();
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("treats releasing the screen of a Team Computer whose sandbox is gone as done", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "rakazo-team-profile-gone-"));
@@ -2966,7 +2982,7 @@ describe("archiveBot", () => {
     expect(stop).toHaveBeenCalledOnce();
     expect(updateMany).toHaveBeenLastCalledWith({
       where: { id: "computer-1", state: "running", providerRef: "provider-1" },
-      data: { state: "stopped", runningSince: null },
+      data: { state: "stopped", awakeUntil: null, lastForegroundAt: null, runningSince: null },
     });
   });
 
@@ -3006,7 +3022,7 @@ describe("archiveBot", () => {
       expect(updates.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "c-1", state: { notIn: ["running", "quarantined"] } },
-          data: { state: "stopped", runningSince: null },
+          data: { state: "stopped", awakeUntil: null, lastForegroundAt: null, runningSince: null },
         }),
       );
 

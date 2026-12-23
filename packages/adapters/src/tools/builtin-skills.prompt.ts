@@ -34,6 +34,10 @@ const RAKAZO_DOCS: ReadonlyArray<readonly [topics: string, url: string]> = [
   ["Mobile app", "https://rakazo.com/docs/mobile-app.md"],
   ["Bots that create and manage bots", "https://rakazo.com/docs/fleet-management.md"],
   ["Building a plugin", "https://rakazo.com/docs/build-a-plugin.md"],
+  [
+    "Self-hosted computer providers and dev sandboxes",
+    "https://rakazo.com/docs/self-host-sandbox-providers.md",
+  ],
   ["Self-hosting", "https://rakazo.com/docs/self-host.md"],
   ["Self-hosted server configuration", "https://rakazo.com/docs/self-host-configuration.md"],
   ["Release notes, what changed in each version", "https://rakazo.com/changelog.md"],
@@ -62,9 +66,15 @@ If a question can be answered by exploring the codebase or available context, ex
   {
     name: "BotONE",
     description: "What BotONE is and how to use it: chat apps, computers, billing, hosting",
-    body: `Answer questions about BotONE itself from this index. Answer briefly in your own words from what the index says. The index lists topics only: when a question needs steps or menus the index does not give, say you are not certain rather than inventing menus, buttons, or steps. When the person wants the full documentation, link https://rakazo.com/docs. Account-specific facts (credit balance, plan, usage) aren't in the index: point to the screen that shows them.
+    body: `Answer questions about BotONE itself from its docs. Fetch the matching page with web_fetch before answering, then answer briefly in your own words and link the page. If fetching fails or is unavailable, use only this index and currentRun and link the page. Never invent menus, buttons, or steps the page doesn't show. Account-specific facts (credit balance, plan, usage) aren't in the docs: point to the screen that shows them.
 
-${RAKAZO_DOCS.map(([topics]) => `- ${topics}`).join("\n")}`,
+${RAKAZO_DOCS.map(([topics, url]) => `- ${topics}: ${url}`).join("\n")}
+
+Check currentRun and find_tool. Verify menus before suggesting them. Supported providers may be unconfigured. A working computer can lack dev sandboxes.
+
+In the release notes, entries under Unreleased are not in a release yet, and a self-hosted server may run an older release than the newest one listed.
+
+BotONE is open source; its code is at github.com/elie222/rakazo.`,
   },
 ];
 

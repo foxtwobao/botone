@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { selectedSpaceId } from "../../lib/api/api";
 import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
+import { useWebCheckout } from "../../lib/billing/store-billing";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsRow } from "../settings/settings-group";
@@ -35,6 +36,7 @@ export function ComputerSizeRow({
   const router = useRouter();
   const read = computerSizeRead(target);
   const [changed, setChanged] = useState(false);
+  const webCheckout = useWebCheckout();
   const resize = useSave({
     target,
     stale: [read.queryKey],
@@ -56,11 +58,12 @@ export function ComputerSizeRow({
     if (pick.kind === "unchanged") return;
     if (pick.kind === "upgrade") {
       // Billing opens on the selected Space, so another Space's plan is only named.
-      const billsHere = target.scope === "account" || target.spaceId === selectedSpaceId();
+      const canUpgrade =
+        webCheckout && (target.scope === "account" || target.spaceId === selectedSpaceId());
       Alert.alert(
         t`Your plan does not include this size.`,
         undefined,
-        IN_APP_PAYMENTS && billsHere
+        IN_APP_PAYMENTS && canUpgrade
           ? [
               { text: t`Cancel`, style: "cancel" },
               { text: t`Upgrade`, onPress: () => router.push("/billing") },

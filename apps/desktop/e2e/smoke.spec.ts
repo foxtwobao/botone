@@ -112,6 +112,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     "monitoring",
     "nativeWindowFrame",
     "oauth",
+    "openCheckout",
     "passkeys",
     "phoneAccess",
     "platform",
@@ -142,7 +143,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     "stop",
   ]);
   expect(renderer.windowKeys).toEqual(["close", "minimize", "state", "toggleMaximize"]);
-  expect(renderer.updateKeys).toEqual(["check", "download", "install", "state"]);
+  expect(renderer.updateKeys).toEqual(["check", "download", "install", "onChange", "state"]);
   expect(renderer.badgeKeys).toEqual(["set"]);
   expect(renderer.mcpBrowserKeys).toEqual(["clear", "onOAuthCallback"]);
   expect(renderer.speechKeys).toEqual(

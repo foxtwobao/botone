@@ -141,23 +141,6 @@ vi.mock("../../components/native/native-action-button", () => ({
 }));
 vi.mock("../native/native", () => ({
   useMobileTokens: () => tokensForAppearance("light"),
-  useResolvedAppearance: () => "light",
-}));
-vi.mock("expo-apple-authentication", () => ({
-  isAvailableAsync: vi.fn(async () => true),
-  AppleAuthenticationButton: ({
-    onPress,
-    accessibilityLabel,
-  }: {
-    onPress: () => void;
-    accessibilityLabel?: string;
-  }) => (
-    <button type="button" data-native-provider="true" onClick={onPress}>
-      {accessibilityLabel ?? "Continue with Apple"}
-    </button>
-  ),
-  AppleAuthenticationButtonType: { CONTINUE: 1, SIGN_IN: 0, SIGN_UP: 2 },
-  AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1, BLACK: 2 },
 }));
 vi.mock("react-native-svg", () => ({
   default: () => null,
@@ -356,7 +339,6 @@ it("offers native provider controls and uses browser OAuth for sign-in", async (
   expect(input("Email")).toBeNull();
   expect(button("Continue with Google")).toBeDefined();
   expect(button("Continue with Apple")).toBeDefined();
-  expect(host.querySelector("[data-native-provider]")).not.toBeNull();
   expect(button("Continue with email")).toBeDefined();
   expect(
     button("Continue with email")!.compareDocumentPosition(button("Continue with Company")!) &

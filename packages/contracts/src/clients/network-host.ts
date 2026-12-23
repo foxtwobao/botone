@@ -436,3 +436,9 @@ export function desktopDeviceOrigin(
     return null;
   }
 }
+
+export function isBlockedHostname(hostname: string): boolean {
+  const host = normalizeHost(hostname);
+  if (isInternalHostname(host) || isCloudMetadataHost(host)) return true;
+  return ipVersion(host) !== 0 && isNonPublicAddress(host);
+}
