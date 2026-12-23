@@ -1,4 +1,5 @@
 import { deferred } from "@rakazo/core/test-async";
+import type { Session } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
@@ -17,8 +18,9 @@ const sdk = vi.hoisted(() => ({
   flush: vi.fn(async () => true),
 }));
 const dialog = vi.hoisted(() => ({ showErrorBox: vi.fn() }));
+const app = vi.hoisted(() => ({ getVersion: vi.fn(() => "1.0.0"), isPackaged: false }));
 vi.mock("@sentry/electron/main", () => sdk);
-vi.mock("electron", () => ({ dialog }));
+vi.mock("electron", () => ({ dialog, app }));
 vi.mock("./native-crashes.js", () => ({
   configureNativeCrashReporting: vi.fn(),
   disableNativeCrashReporting: vi.fn(),
@@ -135,6 +137,45 @@ describe("desktop monitoring", () => {
     });
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.captureException).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the monitoring user only for cookies on the target host or its parent domains", async () => {
+    const { activateDesktopMonitoring } = await import("./monitoring-session.js");
+    const listeners = new Set<(_event: Electron.Event, cookie: Electron.Cookie) => void>();
+    const fetchConfig = vi.fn(config({ dsn: null }));
+    const targetSession = {
+      fetch: fetchConfig,
+      cookies: {
+        on: (
+          _event: string,
+          listener: (_event: Electron.Event, cookie: Electron.Cookie) => void,
+        ) => {
+          listeners.add(listener);
+        },
+        removeListener: (
+          _event: string,
+          listener: (_event: Electron.Event, cookie: Electron.Cookie) => void,
+        ) => {
+          listeners.delete(listener);
+        },
+      },
+    } as unknown as Session;
+    const changed = (domain: string) => {
+      for (const listener of listeners)
+        listener({} as Electron.Event, { domain } as Electron.Cookie);
+    };
+    activateDesktopMonitoring(options.base, targetSession);
+    try {
+      await vi.waitFor(() => expect(fetchConfig).toHaveBeenCalledTimes(1));
+      changed("unrelated.test");
+      expect(fetchConfig).toHaveBeenCalledTimes(1);
+      changed(".example.com");
+      await vi.waitFor(() => expect(fetchConfig).toHaveBeenCalledTimes(2));
+      changed("app.example.com");
+      await vi.waitFor(() => expect(fetchConfig).toHaveBeenCalledTimes(3));
+    } finally {
+      activateDesktopMonitoring(undefined);
+    }
   });
 
   it("accepts only the latest identity response when cookies change", async () => {

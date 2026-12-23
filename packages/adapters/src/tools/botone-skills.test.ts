@@ -1,19 +1,15 @@
 import { expandSkillReferencesInPrompt } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
-import {
-  BUILTIN_AGENT_SKILLS,
-  RAKAZO_DOCS_TOPICS,
-  RAKAZO_DOCS_URLS,
-} from "./builtin-skills.prompt.js";
+import { BUILTIN_AGENT_SKILLS, RAKAZO_DOCS_TOPICS } from "./builtin-skills.prompt.js";
 import { builtinAgentSkillRecords, mapLegacyBuiltinSkillMentions } from "./skill-tools.js";
 
 describe("BotONE skill", () => {
-  it("links every docs index topic to its page", () => {
+  it("lists the docs index's topics and links only the docs entry page", () => {
     const skill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "BotONE")!;
     const urls = [...skill.content.matchAll(/https?:\/\/\S+/g)].map((match) =>
       match[0].replace(/\.$/, ""),
     );
-    expect(urls).toEqual(RAKAZO_DOCS_URLS);
+    expect(urls).toEqual(["https://rakazo.com/docs"]);
     for (const topics of RAKAZO_DOCS_TOPICS) expect(skill.content, topics).toContain(topics);
   });
 });
@@ -38,9 +34,13 @@ describe("built-in skills", () => {
       "---\n\nInterview the user relentlessly about every aspect of their plan or design until you reach a shared understanding.",
     );
     expect(botone?.content).toContain(
-      "---\n\nAnswer questions about BotONE itself from its docs. Fetch the matching page with web_fetch before answering, then answer briefly in your own words and link the page.",
+      "---\n\nAnswer questions about BotONE itself from this index. Answer briefly in your own words from what the index says.",
     );
-    expect(botone?.content).toContain("Check currentRun and find_tool.");
+    // The model context holds topics only: no per-page upstream URLs or fetch instructions.
+    expect(botone?.content).not.toContain("https://rakazo.com/docs/");
+    expect(botone?.content).not.toContain("web_fetch");
+    expect(botone?.content).toContain("currentRun");
+    expect(botone?.content).toContain("find_tool");
   });
 });
 
