@@ -23,6 +23,7 @@ export const AnalyticsScreen = z.enum([
   "integrations",
   "skills",
   "templates",
+  "market",
   "import",
   "mcp",
   "artifacts",

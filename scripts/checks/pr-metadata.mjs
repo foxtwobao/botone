@@ -118,15 +118,6 @@ export function fileSizeProblems(before, after, files = []) {
       return ["File size exceptions must map paths to positive integer line counts."];
     }
   }
-  // compat-shim(after v0.31.0): fork main stored 1 per oversized file before this sync
-  // adopted upstream's excess-line counts. Drop once v0.31.0 is on main.
-  if (
-    Object.keys(before).length > 0 &&
-    Object.values(before).every((value) => value === 1) &&
-    Object.values(after).some((value) => value > 1)
-  ) {
-    before = Object.fromEntries(Object.keys(before).map((path) => [path, after[path] ?? 1]));
-  }
   const moves = new Map(
     files.filter((file) => file.previousPath).map((file) => [file.path, file.previousPath]),
   );

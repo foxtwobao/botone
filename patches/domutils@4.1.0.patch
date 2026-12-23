@@ -1,0 +1,33 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index c55fb099d336a6ce734af89296e6e9538ceafb7b..c1fdb58f4f9be8a3a95749a9b591896e5f9040b4 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -5,4 +5,5 @@ export * from "./manipulation.js";
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++export { isTag } from "domhandler";
+ //# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
+diff --git a/dist/index.js b/dist/index.js
+index 6ad123e0a01223041414bdc70c94fc6e0815e1c2..70b7809c04f9969ecdba57fbc345588295c104d7 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5,4 +5,6 @@ export * from "./manipulation.js";
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++// domutils 4 moved the node type guards to domhandler; cheerio-select 2 still reads isTag here.
++export { isTag } from "domhandler";
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file
+diff --git a/src/index.ts b/src/index.ts
+index 82058a3929b19aff74389bec7fca65be5344e9ac..bce1a7432c7eea204b45579a1db615c61ea0b2a5 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -5,3 +5,5 @@ export * from "./manipulation.js";
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++// Keep the domutils 3 guard for cheerio-select 2 consumers.
++export { isTag } from "domhandler";

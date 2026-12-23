@@ -54,7 +54,7 @@ import {
   withoutDeliveredSends,
   withPendingSends,
 } from "../../../lib/composer/pending-send";
-import { canPrepareImage, prepareImage } from "../../../lib/composer/prepare-image";
+import { canPrepareImage } from "../../../lib/composer/prepare-image";
 import {
   answerHostHarness,
   hostSelectionNeeded,
@@ -75,6 +75,7 @@ import { takeFocusPrompt } from "../bots/create-bot-in-space";
 import type { PendingAttachment } from "../chat/chat-shared";
 import type { usePointAsk } from "../point-ask/use-point-ask";
 import type { useShellNavigation } from "../use-shell-navigation";
+import { uploadSendArtifacts } from "./upload-send-artifacts";
 
 type ThreadRefresh = RefObject<(id: string) => Promise<ThreadSnapshot>>;
 
@@ -723,7 +724,6 @@ export function useComposerActions({
           const limit = new Intl.NumberFormat(i18n.locale).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
           throw new Error(t`Messages can be up to ${limit} characters.`);
         }
-        const artifactIds: string[] = [];
         // Uploads start without waiting; only the desktop app, which may name a device agent, is asked.
         const hostSend = hostSelectionNeeded({ botId: botTarget, groupId: groupTarget })
           ? await selectedHostSend({
@@ -740,39 +740,18 @@ export function useComposerActions({
               ),
             })
           : null;
+        const target = groupTarget ? { groupId: groupTarget } : { botId: botTarget! };
         const uploaded =
           uploadedSendArtifacts.current.get(clientNonce) ?? new WeakMap<File, string>();
         uploadedSendArtifacts.current.set(clientNonce, uploaded);
-        for (const pending of attachments) {
-          const existing = uploaded.get(pending.file);
-          if (existing) {
-            artifactIds.push(existing);
-            continue;
-          }
-          const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
-          if (!mimeType) {
-            throw new Error(t`Unsupported file type: ${pending.file.name}`);
-          }
-          const file = await prepareImage(pending.file);
-          // Stable per pending attachment, so a retry under a new send nonce
-          // (an edited draft) gets back the artifact this upload already made.
-          // Scoped to the target: a retry rerouted to a group uploads afresh
-          // rather than replaying another chat's artifact.
-          const uploadNonce = `attachment:${groupTarget ?? botTarget}:${pending.id}`;
-          const artifact = await uploadArtifactFile(
-            groupTarget ? { groupId: groupTarget } : { botId: botTarget! },
-            file,
-            {
-              name: pending.file.name,
-              mimeType,
-              clientNonce: uploadNonce,
-              ...(groupTarget || !expectedThreadId ? {} : { expectedThreadId }),
-            },
-            spaceId,
-          );
-          uploaded.set(pending.file, artifact.id);
-          artifactIds.push(artifact.id);
-        }
+        const artifactIds = await uploadSendArtifacts({
+          unsupportedFile: (name) => t`Unsupported file type: ${name}`,
+          target,
+          expectedThreadId,
+          spaceId,
+          attachments,
+          uploaded,
+        });
         const pointSources =
           pointPicks && botTarget && expectedThreadId
             ? await pointPicks.input(botTarget, expectedThreadId, spaceId, stillCurrent, {
@@ -785,7 +764,7 @@ export function useComposerActions({
           if (source.imageArtifactId) artifactIds.push(source.imageArtifactId);
         const payload = {
           sideThreadId,
-          ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
+          ...target,
           clientNonce,
           imageHandling: imageHandling ?? "confirm",
           text: trimmed || undefined,

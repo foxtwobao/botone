@@ -3,10 +3,10 @@ import { executionProfilesFor, readyExecutionProfile } from "@rakazo/adapter-kit
 import { executionConnectionClient } from "@rakazo/adapters";
 import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
 import type { ExecutionConnection } from "@rakazo/db";
-import { ensureAutomaticExecution } from "../automatic-execution.js";
-import { stopBotExecutionRuns } from "../execution-stop.js";
-import type { RouterContext } from "./context.js";
-import { hostExecutionRoutes } from "./host-executions.js";
+import { ensureAutomaticExecution } from "../../automatic-execution.js";
+import { stopBotExecutionRuns } from "../../execution-stop.js";
+import type { RouterContext } from "../context.js";
+import { hostExecutionRoutes } from "./host.js";
 
 const owner = (actor: { spaceId: string; userId: string }) => ({
   spaceId: actor.spaceId,

@@ -11,7 +11,7 @@
   "devDependencies": {
     "@lingui/core": "6.13.0",
     "@lingui/format-po": "6.13.0",
-    "@orpc/contract": "1.16.2",
+    "@orpc/contract": "1.17.4",
     "@rakazo/contracts": "workspace:*",
     "@rakazo/core": "workspace:*",
     "@rakazo/i18n": "workspace:*",

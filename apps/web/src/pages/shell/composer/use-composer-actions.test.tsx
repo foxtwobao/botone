@@ -1182,7 +1182,7 @@ describe("in the Point and Ask window", () => {
     const upload = deferred<{ id: string }>();
     vi.mocked(uploadArtifactFile).mockReturnValue(upload.promise);
     let pending!: Promise<boolean>;
-    act(() => {
+    await act(async () => {
       pending = latest.sendMessage("What?", [], "nonce");
     });
     expect(uploadArtifactFile).toHaveBeenCalledOnce();

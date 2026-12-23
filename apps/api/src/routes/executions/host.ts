@@ -4,7 +4,7 @@ import {
   startHostExecution,
   syncHostExecution,
 } from "@rakazo/adapters/host-execution";
-import type { RouterContext } from "./context.js";
+import type { RouterContext } from "../context.js";
 
 export function hostExecutionRoutes({ deps, authed }: RouterContext) {
   return {

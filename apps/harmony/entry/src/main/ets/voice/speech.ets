@@ -410,9 +410,6 @@ async function speakPrepared(text: string, opts: SpeechQueueItem, epoch: number)
           break;
         }
         const current = next;
-        next = index + 1 < utterances.length
-          ? renderClip(engine, utterances[index + 1] ?? '', opts, requestContext)
-          : null;
         if (current === null) {
           break;
         }
@@ -423,6 +420,9 @@ async function speakPrepared(text: string, opts: SpeechQueueItem, epoch: number)
         if (session.isStopped || !isCurrentSpeech(epoch)) {
           break;
         }
+        next = index + 1 < utterances.length
+          ? renderClip(engine, utterances[index + 1] ?? '', opts, requestContext)
+          : null;
         await engine.playClip(rendered.audio ?? new Uint8Array(0), session);
       }
       finished = !session.isStopped && isCurrentSpeech(epoch);

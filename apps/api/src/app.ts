@@ -586,7 +586,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       ...runDrain.signals,
       now,
     });
-
   if (inMemoryJobs) {
     await inMemoryJobs.start(jobHandlers);
   }

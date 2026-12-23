@@ -56,7 +56,6 @@ import {
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
 import { macAppsAvailable } from "../../personal-calendar/native-calendar.js";
-import { phoneCallToolAccess } from "../../phone-calls/phone-call-tool-access.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import { routineComputerFingerprint } from "../../routines/routine-owner-computer.js";
@@ -259,7 +258,6 @@ export async function startTurnModel(
 }
 
 export type StartedTurnModel = NonNullable<Awaited<ReturnType<typeof startTurnModel>>>;
-
 export async function prepareRunComputer(
   hold: RunHold,
   parts: {

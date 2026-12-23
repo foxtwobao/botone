@@ -78,7 +78,6 @@ export type MessageActionProps = Pick<
   TextProps,
   "onLongPress" | "accessibilityActions" | "onAccessibilityAction"
 >;
-
 export const MessageBubble = memo(function MessageBubble({
   mentions,
   ...props
@@ -104,7 +103,6 @@ export const MessageBubble = memo(function MessageBubble({
     body
   );
 });
-
 function MessageBubbleWithMentions({
   mentions,
   ...props
@@ -134,7 +132,6 @@ function MessageBubbleWithMentions({
     </MessageMentions>
   );
 }
-
 /** Blocks drawn as their own card between the message's text pieces. */
 function isOwnCardBlock(block: MessageBlock): boolean {
   return (

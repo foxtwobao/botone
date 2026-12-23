@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./voice-settings": "./src/settings/voice-settings.ts",
+    "./account-model-limits": "./src/use-account-model-limits.ts",
     "./model-fields": "./src/settings/model-fields.ts",
     "./scoped-save": "./src/use-scoped-save.ts",
     "./model-sign-in": "./src/use-model-sign-in.ts",
@@ -45,6 +46,7 @@
     "unified": "11.0.5"
   },
   "peerDependencies": {
+    "@tanstack/react-query": "5.108.7",
     "@ronradtke/react-native-markdown-display": "9.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -66,6 +68,7 @@
     }
   },
   "devDependencies": {
+    "@tanstack/react-query": "5.108.7",
     "@ronradtke/react-native-markdown-display": "9.0.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

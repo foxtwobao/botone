@@ -946,7 +946,6 @@ export function archiveBoatWorkspaceCommand(
     // The error greps below match English tar messages; pin the locale so a host running
     // under, say, zh_CN.UTF-8 still reports "Permission denied" and the tolerated set.
     "export LC_ALL=C",
-    // Archives an interrupted export left behind.
     `find /tmp -maxdepth 1 -name '${path.basename(BOAT_ARCHIVE_PREFIX)}*' -mmin +60 -delete 2>/dev/null`,
     ...(limits && !memory ? archiveSpace(false, options.diskOnly) : []),
     `cd ${shellQuote(workspace)} || exit 2`,
@@ -977,7 +976,6 @@ export function archiveBoatWorkspaceCommand(
     'exit "$status"',
   ].join("\n");
 }
-
 function parseBoatFileEntries(listing: Uint8Array, directory: string): ComputerFileEntry[] {
   return parseFindEntries(Buffer.from(listing).toString("utf8"))
     .filter((entry) => entry.type === "f" || entry.type === "d")
@@ -992,7 +990,6 @@ function parseBoatFileEntries(listing: Uint8Array, directory: string): ComputerF
     })
     .sort((a, b) => a.path.localeCompare(b.path));
 }
-
 /** The artifact route refuses files over its size cap with this error. */
 function isArtifactTooLarge(error: unknown): boolean {
   return (

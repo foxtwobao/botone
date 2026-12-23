@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { getEventIteratorSchemaDetails } from "@orpc/contract";
 import {
   appContract,
+  BotEmailRecipientSchema,
   MarketplaceBotCatalogEntrySchema,
   MarketplaceBotInstallInput,
   MarketplaceBotInstallOutput,
@@ -54,6 +55,17 @@ import { writeGenerated } from "./write-generated";
 
 const snapshotDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "snapshots");
 const update = process.env.HARMONY_UPDATE_SNAPSHOTS === "1";
+const emailRecipientTransform = BotEmailRecipientSchema._zod.def.out;
+
+/** The wire recipient keeps its email input shape; domain normalization still returns a string. */
+function contractJsonSchema(schema: z.ZodType) {
+  return z.toJSONSchema(schema, {
+    unrepresentable: ({ zodSchema }) =>
+      zodSchema === emailRecipientTransform
+        ? z.toJSONSchema(BotEmailRecipientSchema._zod.def.in)
+        : "throw",
+  });
+}
 
 /** Stable form: sorted keys, no prose metadata a zod release could reword. */
 function normalize(value: unknown): unknown {
@@ -276,7 +288,7 @@ describe("harmony layer-1 contract snapshots", () => {
 
   for (const [name, schema] of Object.entries(snapshotViews)) {
     it(`snapshot ${name} matches the committed schema`, () => {
-      const generated = normalize(z.toJSONSchema(schema));
+      const generated = normalize(contractJsonSchema(schema));
       const file = path.join(snapshotDir, `${name}.json`);
       if (update) {
         writeGenerated(file, generated);

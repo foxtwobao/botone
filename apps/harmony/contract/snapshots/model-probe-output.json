@@ -1,6 +1,15 @@
 {
   "additionalProperties": false,
   "properties": {
+    "modelLabels": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "type": "string"
+      },
+      "type": "object"
+    },
     "models": {
       "items": {
         "type": "string"

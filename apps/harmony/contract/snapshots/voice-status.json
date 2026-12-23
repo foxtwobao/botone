@@ -8,6 +8,9 @@
       "enum": ["active", "available"],
       "type": "string"
     },
+    "liveFallbacks": {
+      "type": "boolean"
+    },
     "provider": {
       "type": ["string", "null"]
     },
@@ -15,6 +18,9 @@
       "type": "boolean"
     },
     "realtime": {
+      "type": "boolean"
+    },
+    "realtimeOnly": {
       "type": "boolean"
     },
     "transcribe": {

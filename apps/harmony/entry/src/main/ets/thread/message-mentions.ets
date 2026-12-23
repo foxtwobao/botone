@@ -13,6 +13,8 @@ export interface UserMentionTarget {
   id: string;
   name: string;
   color: string;
+  /** Duplicate full names stay candidates here but remain plain text in splitMentionText. */
+  ambiguous?: boolean;
 }
 
 export interface MentionTextPart {
@@ -136,18 +138,18 @@ export function groupMentionNames(text: string, memberNames: string[]): string[]
 
 /**
  * The targets a sent message can name (mobile userMentionTargets): the group's members, plus
- * everyone with two or more. A name two members share, or a bot named everyone, stays plain text.
+ * everyone with two or more. Duplicate names carry `ambiguous`; splitMentionText leaves those runs plain.
  */
 export function userMentionTargets(members: MemberLike[], text: string): UserMentionTarget[] {
+  if (!text.includes('@')) {
+    return [];
+  }
   const names = members.map((member: MemberLike): string => displayName(member.name, 'Bot'));
   const written = groupMentionNames(text, names).map((name: string): string => name.toLowerCase());
   const everyone = members.length >= 2
     ? everyoneWords(names).filter((word: string): boolean => word === 'everyone' || written.includes(word))
     : [];
   const counts = new Map<string, number>();
-  for (const word of everyone) {
-    counts.set(word, 1);
-  }
   for (const name of names) {
     const key = name.toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -157,8 +159,11 @@ export function userMentionTargets(members: MemberLike[], text: string): UserMen
     targets.push({ kind: 'everyone', id: 'everyone', name: word, color: '' });
   }
   members.forEach((member: MemberLike, index: number): void => {
-    if (counts.get(names[index].toLowerCase()) === 1) {
-      targets.push({ kind: 'bot', id: member.botId, name: names[index], color: member.color });
+    const name = names[index];
+    const key = name.toLowerCase();
+    if (!everyone.includes(key)) {
+      targets.push({ kind: 'bot', id: member.botId, name: name, color: member.color,
+        ambiguous: counts.get(key) !== 1 });
     }
   });
   return targets;
@@ -200,7 +205,7 @@ export function splitMentionText(text: string, targets: UserMentionTarget[]): Me
   for (const span of spans) {
     const target = targets.find((candidate: UserMentionTarget): boolean =>
       candidate.name.trim().toLowerCase() === span.name);
-    if (target === undefined) {
+    if (target === undefined || target.ambiguous === true) {
       continue;
     }
     if (span.start > index) {

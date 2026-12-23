@@ -5,6 +5,9 @@
       "const": true,
       "type": "boolean"
     },
+    "unread": {
+      "type": "boolean"
+    },
     "unreadAfterSeq": {
       "anyOf": [
         {

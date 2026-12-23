@@ -5014,7 +5014,7 @@
         }
       ],
       "bots": ["bot-a"],
-      "listed": ["german"],
+      "listed": ["german", "english"],
       "picked": ["german"]
     },
     {
@@ -5033,7 +5033,7 @@
         }
       ],
       "bots": ["bot-a"],
-      "listed": [],
+      "listed": ["de-de-x-deb-local"],
       "picked": [null]
     },
     {
@@ -5141,7 +5141,7 @@
         }
       ],
       "bots": ["bot-a"],
-      "listed": [],
+      "listed": ["de-de-x-deb-local", "fr-fr-x-fra-local"],
       "picked": [null]
     },
     {
@@ -5856,8 +5856,7 @@
           ["capture"],
           ["prepare", "Read this", "bot-1"],
           ["render", "First."],
-          ["render", "Second."],
-          ["render", "Third."]
+          ["render", "Second."]
         ],
         "states": [
           {

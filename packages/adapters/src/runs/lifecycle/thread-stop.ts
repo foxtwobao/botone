@@ -19,7 +19,7 @@ import { toComputerRef } from "../../computers/screens/computer-support.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";
 
 type StopTarget =
-  | { kind: "bot"; botId: string; threadId: string }
+  | { kind: "bot"; botId: string; threadId: string; onlyBot?: true }
   | { kind: "group"; memberBotIds: string[]; threadId: string };
 
 /** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */
@@ -43,7 +43,6 @@ export function stoppedRoutineNote(routineName: string) {
 
 /** A helper card's message, or the specific run selected in the routines list. */
 type StopScope = string | { routineId: string; runId: string };
-type SingleBotStop = { kind: "bot"; botId: string; threadId: string; onlyBot: true };
 
 const stopRunSelect = {
   id: true,
@@ -107,7 +106,7 @@ export function cancelThreadRuns(
   return async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const where: Prisma.RunWhereInput = { ...work, status: runStatusSources("cancelled") };
-    if ("onlyBot" in target) where.botId = target.botId;
+    if (target.kind === "bot" && target.onlyBot) where.botId = target.botId;
     const stoppedAt = new Date();
     const cancelled = routineRun
       ? await cancelRunsInTransaction(

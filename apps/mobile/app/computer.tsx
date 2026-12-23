@@ -44,8 +44,8 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
 import { stacksAtTextScale } from "../lib/appearance/text-scale";
-import { IN_APP_PAYMENTS } from "../lib/billing/store-payments";
 import { useWebCheckout } from "../lib/billing/store-billing";
+import { IN_APP_PAYMENTS } from "../lib/billing/store-payments";
 import {
   COMPUTER_LIFECYCLE_TIMEOUT_MS,
   controlLabel,

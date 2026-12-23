@@ -1615,8 +1615,9 @@ it.each(["options", "connection"])(
       )!;
     await act(async () => row("More models").click());
     await act(async () => row("None").click());
-    const route = vi.mocked(router.push).mock.calls.at(-1)![0] as { params: { requestId: string } };
-    const { requestId } = route.params;
+    const route = vi.mocked(router.push).mock.calls.at(-1)![0];
+    const requestId = typeof route === "string" ? undefined : route.params?.requestId;
+    if (typeof requestId !== "string") throw new Error("Expected a model picker request id");
     expect(modelPickerRequest(requestId)?.choices).toHaveLength(1);
     focus.on = false;
     try {
