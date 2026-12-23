@@ -170,7 +170,7 @@ test("Included AI is chosen like a provider, with nothing else to fill in", asyn
   await expect(page.getByRole("heading", { name: "Connect a model" })).toBeVisible({
     timeout: 20_000,
   });
-  const creditsOption = page.getByRole("button", { name: "AI included with BotONE", exact: true });
+  const creditsOption = page.getByRole("button", { name: "BotONE credits", exact: true });
   await expect(creditsOption).toBeVisible();
   await captureScreenshot(page, testInfo, "onboarding-provider-choices");
   await creditsOption.click();

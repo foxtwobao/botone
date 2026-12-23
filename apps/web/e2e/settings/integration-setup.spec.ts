@@ -12,6 +12,20 @@ import { searchConsoleServer } from "./mcp-server-fixture";
 test("a self-hosted member can find the server admin command without receiving access", async ({
   page,
 }, testInfo) => {
+  // The fork's E2E harness configures an admin, so stub the fresh-server state this scenario exercises.
+  await page.route("**/rpc/me", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { json: Record<string, unknown> };
+    await route.fulfill({
+      response,
+      json: {
+        json: {
+          ...body.json,
+          serverAdminSetup: { role: "unconfigured", needsVerification: false, standalone: false },
+        },
+      },
+    });
+  });
   const email = `setup-${Date.now()}@rakazo.test`;
   await signup(page, email, "password12", "Server setup");
   await completeOnboarding(page);
