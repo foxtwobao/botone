@@ -19,3 +19,18 @@ it("uses each native protocol with the run's own MCP socket and no deployment cr
     "acp",
   ]);
 });
+
+it("delegates only platform-gated calls to the trusted Claude MCP server", () => {
+  const args = nativeLaunchArguments("claude", startRequest(), "/tmp/run.sock");
+  const option = (flag: string) => args[args.indexOf(flag) + 1]!;
+  expect(args).toContain("--strict-mcp-config");
+  expect(option("--permission-mode")).toBe("default");
+  expect(option("--permission-prompt-tool")).toBe("mcp__permissions__approve");
+  const { permissions } = JSON.parse(option("--settings"));
+  expect(permissions.allow.toSorted()).toEqual([
+    "mcp__platform__find_tool",
+    "mcp__platform__message_bot",
+    "mcp__platform__publish_file",
+    "mcp__platform__use_tool",
+  ]);
+});

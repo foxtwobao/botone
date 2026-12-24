@@ -16,7 +16,11 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { NativeExecutionControl, NativeExecutionScope } from "@rakazo/adapter-kit";
 import type { AppContract, DesktopHostSelection, HostFrame, HostIpcInput } from "@rakazo/contracts";
-import { HostComputerCallSchema, hostComputerTools } from "@rakazo/contracts";
+import {
+  HostComputerCallSchema,
+  HostPlatformCallSchema,
+  hostComputerTools,
+} from "@rakazo/contracts";
 import { deadlineSignal } from "@rakazo/core";
 import { NativeHarnessExecutionService } from "@rakazo/native-runtime/service";
 import { z } from "zod";
@@ -55,6 +59,7 @@ const metaSchema = z.object({
 });
 type Metadata = z.infer<typeof metaSchema>;
 interface Intent {
+  platformTools?: boolean;
   origin: string;
   spaceId: string;
   botId: string;
@@ -67,6 +72,7 @@ interface Active {
   control: NativeExecutionControl;
   token: string;
   abort: AbortController;
+  approvals: Map<string, () => void>;
   heartbeat?: NodeJS.Timeout;
   retry?: NodeJS.Timeout;
   pumping?: Promise<void>;
@@ -228,11 +234,11 @@ export class DesktopHarness {
             computerId: this.state.installationId,
             engineVersion: meta.version,
             driver: adapter.driver,
-            launch: (request) => {
+            launch: async (request) => {
               const intent = this.launching.get(request.runId);
               if (!intent) throw new Error("Local execution disconnected");
               this.assertIntent(intent);
-              return adapter.launch(
+              const process = await adapter.launch(
                 meta.selection.workspace,
                 meta.selection.target === "computer"
                   ? {
@@ -252,6 +258,10 @@ export class DesktopHarness {
                     }
                   : "this-device",
               );
+              if (intent.platformTools)
+                process.platformTool = (id, name, input) =>
+                  this.platformTool(request.runId, id, name, input);
+              return process;
             },
           },
         ],
@@ -312,6 +322,7 @@ export class DesktopHarness {
       rpc: this.client(meta.origin, meta.spaceId),
       control: { runId: meta.runId, scope: this.scope(meta), generation, fence: 1 },
       token: this.proof(meta),
+      approvals: new Map(),
       abort: new AbortController(),
       dirty: true,
       finished: false,
@@ -468,6 +479,7 @@ export class DesktopHarness {
         installationId: this.state.installationId,
         profileId: this.profileId(selection, adapter.identity),
         revision: 1,
+        platformTools: true,
         engineVersion: adapter.version,
         target: selection.target,
         ...(selection.model ? { model: selection.model } : {}),
@@ -515,6 +527,7 @@ export class DesktopHarness {
       if (!this.closing) await this.pump(run);
       throw error;
     }
+    intent.platformTools = grant.platformTools;
     this.launching.set(grant.runId, intent);
     const snapshot = await service
       .start({
@@ -568,6 +581,34 @@ export class DesktopHarness {
       if (!run.finished && !this.closing) await this.disconnected(run, error);
     }
   }
+  private async platformTool(runId: string, id: string, name: string, input: unknown) {
+    const run = this.runs.get(runId);
+    if (!run || run.finished || run.abort.signal.aborted)
+      throw new Error("Local execution stopped");
+    const call = HostPlatformCallSchema.parse({ name, input });
+    const invoke = (resumeApproval?: string) =>
+      run.rpc.executions.host.tool(
+        { runId, token: run.token, id, call: { ...call, resumeApproval } },
+        { signal: deadlineSignal(60_000, run.abort.signal) },
+      );
+    const { result, pendingApproval } = await invoke();
+    if (!pendingApproval) return result;
+    // The desktop keeps its lease and services Stop while the server waits for the owner.
+    const { signal } = run.abort;
+    signal.throwIfAborted();
+    if (run.approvals.has(pendingApproval)) throw new Error("Duplicate approval request");
+    await new Promise<void>((resolve, reject) => {
+      const stop = () => reject(signal.reason);
+      signal.addEventListener("abort", stop, { once: true });
+      run.approvals.set(pendingApproval, () => {
+        signal.removeEventListener("abort", stop);
+        resolve();
+      });
+      run.dirty = true;
+      void this.pump(run);
+    }).finally(() => run.approvals.delete(pendingApproval));
+    return (await invoke(pendingApproval)).result;
+  }
   private async pump(run: Active, shutdown?: AbortSignal): Promise<void> {
     if (run.pumping || run.finished || (this.closing && !shutdown)) return run.pumping;
     run.pumping = (async () => {
@@ -602,8 +643,12 @@ export class DesktopHarness {
           after: run.meta.after,
           leaseExpiresAt: result.leaseExpiresAt,
         });
-        for (const answer of this.closing ? [] : result.answers)
-          await run.service.respond({ ...run.control, ...answer });
+        for (const answer of this.closing ? [] : result.answers) {
+          const resume = run.approvals.get(answer.requestId);
+          if (resume) resume();
+          else if (!answer.requestId.startsWith("platform:"))
+            await run.service.respond({ ...run.control, ...answer });
+        }
         if (page.frames.length === 128 || frames.length === 128) run.dirty = true;
       }
     })()

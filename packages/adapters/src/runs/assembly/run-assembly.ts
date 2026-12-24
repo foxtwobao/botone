@@ -7,6 +7,7 @@ import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-defini
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { mayOpenModelStream, requeueComputerRun } from "../lifecycle/run-lifecycle.js";
 import { takeoverCheckpointOf } from "../turn/takeover-resume.js";
+import type { ToolModel } from "./run-assembly-capabilities.js";
 import {
   prepareRunComputer,
   resolveRunCapabilities,
@@ -20,14 +21,17 @@ import { connectRun, loadRunRecords, loadSavedTurn } from "./run-assembly-record
 import { loadComputerInstructions } from "./run-computer-instructions.js";
 import { loadModelFallbacks } from "./run-model-fallbacks.js";
 
-/** Undefined when setup ended the run or handed it back, so there is no turn to run. */
-export async function assembleRunTurn(services: RunExecutorServices, hold: RunHold) {
+export async function assembleRunTools<Model extends ToolModel>(
+  services: RunExecutorServices,
+  hold: RunHold,
+  start: (...args: Parameters<typeof startTurnModel>) => Promise<Model | undefined>,
+) {
   const saved = await loadSavedTurn(services, hold);
   const records = await loadRunRecords(services, hold, { saved });
   const connected = await connectRun(services, hold, { records });
   const thread = await readThreadHistory(hold, { records });
   const turnContext = await loadTurnContext(hold, { records, connected, thread });
-  const model = await startTurnModel(hold, { saved, records });
+  const model = await start(hold, { saved, records });
   if (!model) return;
   const computer = await prepareRunComputer(hold, { records, connected, turnContext, model });
   const capabilities = await resolveRunCapabilities(services, hold, {
@@ -46,7 +50,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
           recentChatMeetings(hold.deps.prisma, hold.run),
         ).then((rows) => rows ?? [])
       : Promise.resolve([]),
-    hold.deps.artifacts
+    !records.nativeTools && hold.deps.artifacts
       ? hostedMediaWithinAllowance(hold.deps.prisma, services.mediaGeneration).then(
           (mediaGeneration) => resolveRunMediaSources({ ...hold.deps, mediaGeneration }, hold.run),
         )
@@ -81,24 +85,6 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     meetingChat,
     media,
   });
-  const prompt = await buildTurnPrompt(hold, {
-    saved,
-    records,
-    connected,
-    thread,
-    turnContext,
-    model,
-    computer,
-    capabilities,
-    tools,
-    ctx,
-    meetingContext: recentMeetingContext(
-      meetings,
-      tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
-    ),
-  });
-  if (!(await turnMayStillStart(hold, { connected }))) return;
-  const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });
   return {
     saved,
     records,
@@ -111,9 +97,26 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     tools,
     computerInstructions,
     ctx,
-    prompt,
-    fallbacks,
+    meetings,
   };
+}
+
+/** Undefined when setup ended the run or handed it back, so there is no turn to run. */
+export async function assembleRunTurn(services: RunExecutorServices, hold: RunHold) {
+  const assembled = await assembleRunTools(services, hold, startTurnModel);
+  if (!assembled) return;
+  const { meetings, ...turn } = assembled;
+  const { connected, records, model, capabilities, tools } = turn;
+  const prompt = await buildTurnPrompt(hold, {
+    ...turn,
+    meetingContext: recentMeetingContext(
+      meetings,
+      tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
+    ),
+  });
+  if (!(await turnMayStillStart(hold, { connected }))) return;
+  const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });
+  return { ...turn, prompt, fallbacks };
 }
 
 export type AssembledTurn = NonNullable<Awaited<ReturnType<typeof assembleRunTurn>>>;

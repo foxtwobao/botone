@@ -185,12 +185,29 @@ it("runs the actual stdio MCP proxy and delivers platform tool results", async (
       method: "tools/call",
       params: { name: "recall_memory", arguments: { query: "task" } },
     });
-    await expect.poll(() => frames.length).toBe(3);
-    expect(calls).toEqual([{ name: "recall_memory", input: { query: "task" } }]);
+    const input = { name: "save_page", arguments: { help: true } };
+    await process.write({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "use_tool", arguments: input },
+    });
+    await expect.poll(() => frames.length).toBe(4);
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        { name: "recall_memory", input: { query: "task" } },
+        { name: "use_tool", input },
+      ]),
+    );
     expect(frames.find((frame) => frame.id === 3)?.result).toEqual({
       content: [{ type: "text", text: JSON.stringify({ content: "found" }) }],
     });
-    expect(JSON.stringify(frames.find((frame) => frame.id === 2))).toContain("publish_file");
+    const list = frames.find((frame) => frame.id === 2)?.result;
+    expect(list).toMatchObject({
+      tools: expect.arrayContaining(
+        ["publish_file", "find_tool", "use_tool"].map((name) => expect.objectContaining({ name })),
+      ),
+    });
   } finally {
     await process.stop();
   }

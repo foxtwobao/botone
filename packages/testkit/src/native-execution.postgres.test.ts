@@ -26,6 +26,7 @@ integration("native execution with real authorization, history and leases", () =
   let botId: string;
   let connectionId: string;
   let threadId: string;
+  let harness: FakeHarnessProcess;
   let nativeStarts = 0;
   let nativeAnswers = 0;
   let cancellations = 0;
@@ -85,7 +86,10 @@ integration("native execution with real authorization, history and leases", () =
     service = new NativeHarnessExecutionService(path.join(root, "service"), [
       {
         ...profile,
-        launch: async () => new FakeHarnessProcess(),
+        launch: async () => {
+          harness = new FakeHarnessProcess();
+          return harness;
+        },
         driver: (_process, _version, emit) => ({
           capabilities: {
             resume: true,
@@ -312,6 +316,98 @@ integration("native execution with real authorization, history and leases", () =
     );
     expect((await db.run.findUniqueOrThrow({ where: { id: current.id } })).status).toBe(
       "completed",
+    );
+  });
+
+  const use = (name: string, args: Record<string, unknown>) =>
+    harness.tool!({ name: "use_tool", input: { name, arguments: args } });
+
+  it("discovers platform tools, posts a native page and respects revocation within the turn", async () => {
+    const current = await run();
+    const work = execute(current.id, "page-worker");
+    const interaction = await pending(current.id);
+    const find = () =>
+      harness.tool!({
+        name: "find_tool",
+        input: { names: ["save_page", "scratchpad_list", "shell"] },
+      });
+    try {
+      expect(await harness.tool!({ name: "find_tool", input: {} })).toMatchObject({
+        names: expect.arrayContaining(["save_page"]),
+      });
+      expect(await find()).toMatchObject({
+        tools: expect.arrayContaining([
+          expect.objectContaining({ name: "save_page" }),
+          expect.objectContaining({ name: "scratchpad_list" }),
+        ]),
+        unknown: ["shell"],
+      });
+      expect(await use("shell", {})).toHaveProperty("error");
+      expect(await use("save_page", { help: "invalid" })).toHaveProperty("error");
+      expect(await use("save_page", { help: true })).toHaveProperty("guide");
+      const args = {
+        title: "Plan",
+        source: 'const App = () => <Page title="Plan"><Text>Hi</Text></Page>; export default App;',
+      };
+      const saved = await use("save_page", args);
+      const page = await db.page.findFirstOrThrow({ where: { ...actor, botId, title: "Plan" } });
+      expect(saved).toMatchObject({ pageId: page.id, version: 1 });
+      const messages = await db.message.findMany({ where: { runId: current.id } });
+      expect(messages.flatMap((m) => m.blocks)).toContainEqual(
+        expect.objectContaining({ kind: "page", pageId: page.id }),
+      );
+      await db.bot.update({ where: { id: botId }, data: { disabledBuiltinTools: ["save_page"] } });
+      expect(await find()).toMatchObject({ unknown: expect.arrayContaining(["save_page"]) });
+      expect(await use("save_page", args)).toHaveProperty("error");
+      expect(await db.page.count({ where: { ...actor, botId, title: "Plan" } })).toBe(1);
+    } finally {
+      await db.bot.update({ where: { id: botId }, data: { disabledBuiltinTools: [] } });
+      await rpc("threads/answer", {
+        botId,
+        runId: current.id,
+        messageId: interaction.messageId,
+        answer: "deny",
+      });
+      await work;
+    }
+  });
+
+  it("holds native edits of shared pages for approval and resumes the same call", async () => {
+    const current = await run();
+    const work = execute(current.id, "page-approval-worker");
+    const interaction = await pending(current.id);
+    const source =
+      'const App = () => <Page title="Board"><Text>Hi</Text></Page>; export default App;';
+    await use("save_page", { title: "Board", source });
+    const page = await db.page.findFirstOrThrow({ where: { ...actor, botId, title: "Board" } });
+    await db.page.update({ where: { id: page.id }, data: { visibility: "link" } });
+    const edit = use("save_page", { pageId: page.id, source: source.replace("Hi", "Updated") });
+    await work;
+    const paused = await db.run.findUniqueOrThrow({ where: { id: current.id } });
+    expect(paused.status).toBe("waiting_input");
+    expect((await db.page.findUniqueOrThrow({ where: { id: page.id } })).currentVersion).toBe(1);
+    const messages = await db.message.findMany({ where: { runId: current.id } });
+    const approval = messages.find((m) => JSON.stringify(m.blocks).includes("approvalEffectId"));
+    expect(approval).toBeDefined();
+    await rpc("threads/answer", {
+      botId,
+      runId: current.id,
+      messageId: approval!.id,
+      answer: "allow",
+    });
+    expect(await edit).toMatchObject({ pageId: page.id, version: 2 });
+    await rpc("threads/answer", {
+      botId,
+      runId: current.id,
+      messageId: interaction.messageId,
+      answer: "deny",
+    });
+    await vi.waitFor(
+      async () =>
+        expect((await db.run.findUniqueOrThrow({ where: { id: current.id } })).status).toBe(
+          "completed",
+        ),
+      { timeout: 10000 },
     );
   });
 

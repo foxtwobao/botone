@@ -37,6 +37,34 @@ it("records stop before dispatch and never launches the stopped run", async () =
   expect(processes).toHaveLength(0);
 });
 
+it("never reads an attachment when the platform permission is denied", async () => {
+  const { service, profiles, processes, control } = fixture();
+  const reads: string[] = [];
+  service.replaceComputerProfiles(scope.computerId, [
+    {
+      ...profiles[0]!,
+      async readWorkspaceFile(name) {
+        reads.push(name);
+        return { name, content: "dGVzdA==" };
+      },
+    },
+  ]);
+  const request = startRequest();
+  const run = control((await service.start(request)).generation);
+  await tick();
+  const result = processes[0]!.tool!({ name: "publish_file", input: { path: "plan.txt" } });
+  const { frames } = await service.attach({
+    ...run,
+    after: 0,
+    leaseExpiresAt: request.leaseExpiresAt,
+  });
+  const prompt = frames.find(({ event }) => event.type === "interaction")?.event;
+  if (prompt?.type !== "interaction") throw new Error("Missing attachment permission");
+  await service.respond({ ...run, requestId: prompt.request.id, answer: "deny" });
+  await expect(result).resolves.toHaveProperty("error");
+  expect(reads).toEqual([]);
+});
+
 it("requires a fresh approval before a bridged message and correlates the tool result", async () => {
   const { service, processes } = fixture();
   const started = await service.start(startRequest());

@@ -8,6 +8,8 @@ export interface HarnessProcess {
   workspace: string;
   /** A native tool-sandbox label used by a platform's descendant owner. */
   hostPermissions?: { id: string; directory: string; allow: string; deny: string };
+  /** Available independently of which computer the local Codex process can access. */
+  platformTool?: (id: string, name: string, input: unknown) => Promise<string>;
   /** A host-owned tool boundary. Engines translate it; they never receive server credentials. */
   externalTools?: {
     permissions: string;

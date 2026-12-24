@@ -177,6 +177,8 @@ export async function startHostExecution(
       input.target,
       input.target === "computer" ? bot.computerId : null,
       input.model ?? null,
+      // Codex persists dynamic tools at thread creation. Never resume a pre-bridge session.
+      ...(input.platformTools ? ["platform"] : []),
     ]);
     const latest = await tx.hostExecution.findFirst({
       where: {
@@ -208,6 +210,7 @@ export async function startHostExecution(
       100,
     );
     const dispatch = HostDispatchSchema.parse({
+      ...(input.platformTools ? { platformTools: true } : {}),
       instructions: bot.instructions,
       context,
       ...(previous?.sessionRef
@@ -314,6 +317,13 @@ function checkHostFrames(after: number, frames: HostFrame[]) {
   let sequence = after;
   for (const frame of frames) {
     if (frame.sequence <= after) continue;
+    const { event } = frame;
+    // Platform approvals are issued and acknowledged only by the server.
+    if (
+      (event.type === "interaction" && event.request.id.startsWith("platform:")) ||
+      (event.type === "interaction_closed" && event.id.startsWith("platform:"))
+    )
+      throw new HostExecutionError("FORBIDDEN");
     if (frame.sequence !== sequence + 1)
       throw new HostExecutionError("CONFLICT", "Execution event gap");
     sequence = frame.sequence;

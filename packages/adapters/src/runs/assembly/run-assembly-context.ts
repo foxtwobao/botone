@@ -81,7 +81,7 @@ export async function createRunContext(
     records: RunRecords;
     connected: ConnectedRun;
     turnContext: TurnContext;
-    model: StartedTurnModel;
+    model: Pick<StartedTurnModel, "scripted">;
     computer: PreparedRunComputer;
     capabilities: RunCapabilities;
     tools: SelectedRunTools;

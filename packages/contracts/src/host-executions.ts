@@ -55,22 +55,38 @@ const HostStartSchema = z.object({
   installationId: Key,
   profileId: Key,
   revision: z.number().int().positive(),
+  platformTools: z.literal(true).optional(),
   engineVersion: Key,
   target: z.enum(["workspace", "computer"]),
   model: Key.optional(),
 });
 export type HostStart = z.infer<typeof HostStartSchema>;
 export const HostDispatchSchema = z.object({
+  platformTools: z.literal(true).optional(),
   instructions: z.string(),
   context: z.array(
     z.object({ role: z.enum(["user", "assistant", "system"]), content: z.string() }),
   ),
   session: z.object({ id: Key, engineVersion: Key }).optional(),
 });
+const platformInput = z.object({
+  resumeApproval: Key.optional(),
+  input: z.record(z.string(), z.unknown()),
+});
+export const HostPlatformCallSchema = z.discriminatedUnion("name", [
+  platformInput.extend({ name: z.literal("find_tool") }),
+  platformInput.extend({ name: z.literal("use_tool") }),
+]);
+export type HostPlatformCall = z.infer<typeof HostPlatformCallSchema>;
 export const hostExecutionContract = {
   tool: oc
-    .input(HostGrantSchema.extend({ id: Key, call: HostComputerCallSchema }))
-    .output(z.object({ result: z.string() })),
+    .input(
+      HostGrantSchema.extend({
+        id: Key,
+        call: z.union([HostComputerCallSchema, HostPlatformCallSchema]),
+      }),
+    )
+    .output(z.object({ result: z.string(), pendingApproval: Key.optional() })),
   start: oc.input(HostStartSchema).output(
     HostGrantSchema.extend({
       taskId: Id,

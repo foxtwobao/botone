@@ -9,7 +9,11 @@ export async function recordNativeEvent(
   tx: Prisma.TransactionClient,
   run: Run,
   frame: NativeExecutionFrame,
-  { source, generation, lease }: { source: "host" | "native"; generation: string; lease: RunLease },
+  {
+    source,
+    generation,
+    lease,
+  }: { source: "host" | "native" | "platform"; generation: string; lease: RunLease },
 ) {
   const { event } = frame;
   if (event.type === "interaction") {
@@ -31,7 +35,7 @@ export async function recordNativeEvent(
         },
       ],
       true,
-      `${source}:${run.id}:${frame.sequence}`,
+      source === "platform" ? event.request.id : `${source}:${run.id}:${frame.sequence}`,
       false,
       lease,
     );
