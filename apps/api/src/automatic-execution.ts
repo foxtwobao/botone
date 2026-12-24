@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createAdapterContext, supportsComputerExecution } from "@rakazo/adapter-kit";
 import { personalComputerWhere, toComputerRef } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
+import { isUniqueViolation } from "@rakazo/db";
 import type { RouterDeps } from "./router.js";
 
 /** Provision only the selected, personally owned computer; never boot it to open settings. */
@@ -46,11 +47,26 @@ export async function ensureAutomaticExecution(
       data: { secretRef: secret.ref },
     });
   } else {
-    await deps.prisma.executionConnection.upsert({
-      where: { id },
-      create: { id, ...scope, label: "Computer", identity: description.id, secretRef: secret.ref },
-      update: {},
-    });
+    try {
+      const stored = await deps.prisma.executionConnection.upsert({
+        where: { id },
+        create: {
+          id,
+          ...scope,
+          label: "Computer",
+          identity: description.id,
+          secretRef: secret.ref,
+        },
+        update: {},
+      });
+      return { id, secretRef: stored.secretRef, description };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // A concurrent initializer inserted the same deterministic id first.
+      const inserted = await deps.prisma.executionConnection.findUnique({ where: { id } });
+      if (!inserted) throw error;
+      return { id, secretRef: inserted.secretRef, description };
+    }
   }
   return { id, secretRef: secret.ref, description };
 }
