@@ -34,7 +34,7 @@ jobs:
   build:
     name: Signed iOS IPA
     if: inputs.source_run_id == ''
-    runs-on: xcode-27
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 120
     env:
       CI: "1"
@@ -83,7 +83,7 @@ jobs:
     name: Upload to App Store Connect
     needs: build
     if: ${{ !cancelled() && ((inputs.source_run_id == '' && needs.build.result == 'success') || (inputs.source_run_id != '' && needs.build.result == 'skipped')) }}
-    runs-on: ${{ inputs.upload_runner || 'xcode-27' }}
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 30
     permissions:
       contents: read
