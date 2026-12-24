@@ -27,6 +27,7 @@ export function startRequest(overrides: Partial<NativeExecutionStart> = {}): Nat
 }
 
 export class FakeHarnessProcess implements HarnessProcess {
+  platformTool?: HarnessProcess["platformTool"];
   externalTools?: HarnessProcess["externalTools"];
   readonly workspace = "/workspace";
   readonly mcpServer = computerMcpServer("/tmp/fixture.sock");

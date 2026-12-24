@@ -3,12 +3,15 @@ import type { Run } from "@rakazo/db";
 import { bridgeInputSchemas } from "@rakazo/native-runtime/bridge-tools";
 import { messageBot } from "./../messaging/bot-messages.js";
 import type { ExecutorDeps } from "./../runs/executor/executor-deps.js";
+import type { nativePlatformTools } from "./platform-tools.js";
 
-/** Native observations never enter here. The process broker asks for each effect's approval. */
+/** Recheck access for every request, including calls made after a pause. */
 export async function executeNativeBridgeTool(
   deps: ExecutorDeps,
   run: Run,
   call: { id: string; name: string; input: Record<string, unknown> },
+  platform: ReturnType<typeof nativePlatformTools>,
+  sequence: number,
 ) {
   const member = await deps.prisma.spaceMember.findUnique({
     where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
@@ -23,7 +26,9 @@ export async function executeNativeBridgeTool(
       leaseFence: deps.runLease?.fence,
     },
   });
-  if (!member || !bot || !active) return { error: "Tool authorization expired" };
+  if (!member || !bot || bot.archivedAt || !active) return { error: "Tool authorization expired" };
+  if (call.name === "find_tool" || call.name === "use_tool")
+    return platform.call(call, bot.disabledBuiltinTools, sequence);
   if (bot.disabledBuiltinTools.includes(call.name)) return { error: "Tool unavailable" };
   if (call.name === "recall_memory") {
     const input = bridgeInputSchemas.recall_memory.safeParse(call.input);

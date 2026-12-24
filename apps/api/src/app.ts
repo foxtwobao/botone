@@ -638,7 +638,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         }
       : undefined,
   );
-
   const stopOrganizationDeletions = startPeriodicSweep(
     finishStalledOrganizationDeletions({
       ...spaceDeletionDeps,
@@ -671,6 +670,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     env.pluginRegistriesEnabled === false ? [] : undefined,
   );
   const routerDeps: RouterDeps = {
+    hostPlatformTool: executor.hostPlatformTool,
     realtime,
     phoneCalls: phoneCalls.service,
     organizationLoginBrowser: await organizationLoginBrowser(env.encryptionKey),

@@ -201,6 +201,9 @@ export async function loadRunRecords(
   const { contextStrategy, credentialProxy } = services;
   const { deps, run, secrets: runSecrets } = hold;
   const { pinnedTurnModels } = parts.saved;
+  const nativeTools = Boolean(
+    run.hostExecution || run.nativeExecution || run.bot?.executionConfiguration,
+  );
   const origin = await loadRunOrigin(deps.prisma, run);
   if (isDelegatedRun(run.trigger) && run.delegatedFromRunId && !origin)
     throw new RunOriginUnauthorizedError();
@@ -316,11 +319,11 @@ export async function loadRunRecords(
         },
       }),
     ),
-    pinnedTurnModels ? Promise.resolve(null) : resolveMemberMainModel(deps, run),
+    nativeTools || pinnedTurnModels ? Promise.resolve(null) : resolveMemberMainModel(deps, run),
     deps.prisma.deploymentSettings.findUnique({
       where: { id: "default" },
     }),
-    deps.memoryProviders.resolve(run.spaceId),
+    nativeTools ? null : deps.memoryProviders.resolve(run.spaceId),
     deps.prisma.taughtSkill.findMany({
       where: { botId: run.botId, spaceId: run.spaceId, status: "saved" },
     }),
@@ -450,7 +453,7 @@ export async function loadRunRecords(
     : ownChoice;
   const hasModelOverride = Boolean(modelChoice.modelProvider && modelChoice.modelId);
   const [overrideCredential, privateMemberUserId] = await Promise.all([
-    !pinnedTurnModels && hasModelOverride && modelChoice.modelProvider
+    !nativeTools && !pinnedTurnModels && hasModelOverride && modelChoice.modelProvider
       ? findConnectedModelCredential(
           deps.prisma,
           deps.secretStore,
@@ -466,10 +469,12 @@ export async function loadRunRecords(
     ? await privateChatComputer(deps.prisma, bot, privateMemberUserId)
     : undefined;
   return {
+    nativeTools,
     sourceMessage,
     privateMemberUserId,
     // A private bot's shared computer is off for every chat; a private chat's run gets its member's own.
-    computerOff: !memberComputer && (Boolean(privateMemberUserId) || isPrivateBot(bot)),
+    computerOff:
+      nativeTools || (!memberComputer && (Boolean(privateMemberUserId) || isPrivateBot(bot))),
     historyReach,
     ownerComputerRoutine,
     routineInstructions,
@@ -536,7 +541,7 @@ export async function connectRun(
   bindRunShutdown(hold, deps.shutdownSignal);
   const composioRows = personalComposioConnections(storedConnections);
   let liveSlugs: string[] = [];
-  if (needsLivePluginSync(composioRows)) {
+  if (!parts.records.nativeTools && needsLivePluginSync(composioRows)) {
     const listing = await loadLivePlugins(deps.listConnectedPlugins, run.userId);
     if (listing.ok) {
       liveSlugs = listing.slugs;
@@ -570,33 +575,36 @@ export async function connectRun(
     ? null
     : (configuredMemory?.provider ?? null);
 
-  await deps.events.append({
-    spaceId: run.spaceId,
-    threadId: thread.id,
-    botId: bot.id,
-    type: "run.started",
-    runId,
-    payload: {
-      trigger: run.trigger,
-      runCreatedAt: run.createdAt?.toISOString(),
-      // Whose cards a viewer may answer while the run runs, before the next snapshot.
-      userId: run.userId,
-      routineId: run.routineId,
-      ...(run.routine ? { routineName: run.routine.name } : {}),
-    },
-  });
+  // A desktop tool borrows the live attempt. Its start and interactions belong to host sync.
+  if (!run.hostExecution) {
+    await deps.events.append({
+      spaceId: run.spaceId,
+      threadId: thread.id,
+      botId: bot.id,
+      type: "run.started",
+      runId,
+      payload: {
+        trigger: run.trigger,
+        runCreatedAt: run.createdAt?.toISOString(),
+        // Whose cards a viewer may answer while the run runs, before the next snapshot.
+        userId: run.userId,
+        routineId: run.routineId,
+        ...(run.routine ? { routineName: run.routine.name } : {}),
+      },
+    });
 
-  // A question a tool asked in an earlier attempt lost its call with that attempt's process.
-  await bestEffort(
-    "tool questions",
-    expireRunToolQuestions(deps.prisma, { id: runId, spaceId: run.spaceId }, (threadId, seq) =>
-      deps.events.notify(threadId, seq),
-    ),
-  );
-
-  const discoveredPromise = deps.connector
-    ? deps.connector.discoverTools(context)
-    : Promise.resolve([]);
+    // A question a tool asked in an earlier attempt lost its call with that attempt's process.
+    await bestEffort(
+      "tool questions",
+      expireRunToolQuestions(deps.prisma, { id: runId, spaceId: run.spaceId }, (threadId, seq) =>
+        deps.events.notify(threadId, seq),
+      ),
+    );
+  }
+  const discoveredPromise =
+    !parts.records.nativeTools && deps.connector
+      ? deps.connector.discoverTools(context)
+      : Promise.resolve([]);
   // Awaited steps later: if one before it throws, a rejection here would stop the process.
   void bestEffort("tool discovery", discoveredPromise);
   // A connection that cannot be read now leaves the cloud-agent tools out of this turn only.

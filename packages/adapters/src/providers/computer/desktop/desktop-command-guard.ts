@@ -32,7 +32,7 @@ export function protectedComputerLifecycleRefusal(command: string): string | und
   }
   const sharedPath = words.some((word) => SHARED_PATH.test(word));
   const redirected =
-    />\s*[^\s;&|]*(?:\.browser-profiles|\/tmp\/\.x11-unix|\/tmp\/\.x\d+-lock)/.test(text);
+    />\s*[^\s;&|>]*(?:\.browser-profiles|\/tmp\/\.x11-unix|\/tmp\/\.x\d+-lock)/.test(text);
   if (redirected || (sharedPath && names.some((name) => CHANGE.test(name)))) {
     return "change to a shared file";
   }

@@ -5,6 +5,10 @@ import { bestEffort } from "@rakazo/logging";
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createCredentialProxyProvider } from "../../credential-proxy/credential-proxy-factory.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
+import type {
+  HostPlatformCaller,
+  HostPlatformRequest,
+} from "../../native-harness/host-platform.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
@@ -86,6 +90,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
     ),
     retryRoutineRun: retryRoutineRun.bind(undefined, baseDeps),
 
+    async hostPlatformTool(who: HostPlatformCaller, input: HostPlatformRequest) {
+      const { executeHostPlatformTool } = await import("../../native-harness/host-platform.js");
+      return executeHostPlatformTool(services, who, input);
+    },
+
     async continueRun(runId: string, workerId: string, onRunStarted?: () => void) {
       const run = await findContinuableRun(baseDeps, endRunConnectorState, runId);
       if (!run) return;
@@ -105,7 +114,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         if (hold.setupFailure) throw hold.setupFailure.error;
         if (run.nativeExecution || run.bot?.executionConfiguration) {
           const { continueNativeRun } = await import("../../native-harness/run.js");
-          return await continueNativeRun(hold);
+          return await continueNativeRun(services, hold);
         }
         const turn = await assembleRunTurn(services, hold);
         if (!turn) return;

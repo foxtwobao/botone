@@ -50,6 +50,31 @@ describe("host sandbox policy", () => {
     await driver.cancel();
   });
 
+  it("routes only platform tools through the device grant without granting remote computer tools", async () => {
+    const process = fixture();
+    process.platformTool = async (_id, name) => name;
+    const driver = createHostCodexDriver(process, "test", () => {});
+    await driver.start(startRequest());
+    expect(process.sent.find((frame) => frame.method === "thread/start")?.params).toMatchObject({
+      sandbox: "danger-full-access",
+      dynamicTools: [{ name: "find_tool" }, { name: "use_tool" }],
+    });
+    for (const tool of ["find_tool", "computer_execute"]) {
+      process.receive({
+        id: tool,
+        method: "item/tool/call",
+        params: { threadId: "thread", turnId: "turn", callId: tool, tool, arguments: {} },
+      });
+      await tick();
+    }
+    expect(process.sent.find((frame) => frame.id === "find_tool")?.result).toMatchObject({
+      success: true,
+      contentItems: [{ text: "find_tool" }],
+    });
+    expect(process.sent.find((frame) => frame.id === "computer_execute")?.error).toBeDefined();
+    await driver.cancel();
+  });
+
   it.each([
     { sandbox: { type: "workspaceWrite" } },
     { approvalPolicy: "on-request" },

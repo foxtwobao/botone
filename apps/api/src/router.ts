@@ -19,6 +19,7 @@ import type {
   ComputerSignInClient,
   ConnectorRegistry,
   createPageRevisions,
+  createRunExecutor,
   DeploymentMessagingSettings,
   EncryptedSecretStore,
   Experiments,
@@ -106,6 +107,7 @@ export { HEARTBEAT_MS, SESSION_RECHECK_MS } from "./routes/shared.js";
 export { callMarkerClientNonce } from "./routes/threads.js";
 
 export interface RouterDeps {
+  hostPlatformTool: ReturnType<typeof createRunExecutor>["hostPlatformTool"];
   meetings?: MeetingService;
   /** Calls bots place to phone numbers; absent where telephony is not configured. */
   phoneCalls?: PhoneCallService;

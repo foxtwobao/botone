@@ -1,6 +1,7 @@
 // Adapted from OpenMausBot's codex.ts and codex-questions.ts. See NOTICE.md.
 import type { NativeExecutionEvent } from "@rakazo/adapter-kit";
-import { bridgeInputSchemas } from "./bridge-tools.js";
+import { deviceToolInstructions, platformToolInstructions } from "./bridge.prompt.js";
+import { bridgeInputSchemas, bridgeToolDefinitions } from "./bridge-tools.js";
 import type { HarnessDriverFactory } from "./driver.js";
 import { initialPrompt, record, text } from "./driver.js";
 import { assertRemoteHostConfiguration } from "./host-policy.js";
@@ -21,6 +22,15 @@ function codexDriver(
   host: boolean,
 ): ReturnType<HarnessDriverFactory> {
   const remote = host ? process.externalTools : undefined;
+  const platform = host ? process.platformTool : undefined;
+  const dynamicTools: NonNullable<typeof remote>["specs"] = [
+    ...(remote?.specs ?? []),
+    ...(platform
+      ? bridgeToolDefinitions
+          .filter(({ name }) => name === "find_tool" || name === "use_tool")
+          .map((tool) => ({ ...tool, requiresApproval: false }))
+      : []),
+  ];
   const label = host ? process.hostPermissions : undefined;
   const localDevice = host && !remote;
   const approvalPolicy = "never";
@@ -133,10 +143,11 @@ function codexDriver(
         );
         return;
       }
-      if (method === "item/tool/call" && remote) {
+      if (method === "item/tool/call" && dynamicTools.length) {
         const name = text(params.tool);
-        const spec = remote.specs.find((tool) => tool.name === name);
-        if (!spec || params.namespace || !text(params.callId)) {
+        const spec = dynamicTools.find((tool) => tool.name === name);
+        const execute = remote?.specs.some((tool) => tool.name === name) ? remote.invoke : platform;
+        if (!spec || !execute || params.namespace || !text(params.callId)) {
           await rpc.reject(id);
           return;
         }
@@ -151,10 +162,10 @@ function codexDriver(
           let result = JSON.stringify({ error: "Permission denied" });
           if (allowed) {
             try {
-              result = await remote.invoke(text(params.callId), name, params.arguments);
+              result = await execute(text(params.callId), name, params.arguments);
             } catch {
               result = JSON.stringify({
-                error: "Computer operation interrupted; inspect its state before retrying",
+                error: "Operation interrupted; inspect its state before retrying",
               });
             }
           }
@@ -284,16 +295,25 @@ function codexDriver(
         ? { permissions: remote.permissions, environments: [] }
         : undefined;
       const params = {
-        developerInstructions: request.instructions,
+        developerInstructions: [
+          platform
+            ? deviceToolInstructions
+            : !host && process.mcpServer?.name === "platform"
+              ? platformToolInstructions
+              : undefined,
+          request.instructions,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         cwd: process.workspace,
         approvalPolicy,
         ...(host ? { approvalsReviewer: "user" } : {}),
         ...(profileSelection ?? {
           sandbox: localDevice ? "danger-full-access" : "workspace-write",
         }),
-        ...(remote && !request.session
+        ...(dynamicTools.length && !request.session
           ? {
-              dynamicTools: remote.specs.map(
+              dynamicTools: dynamicTools.map(
                 ({ requiresApproval: _approval, label: _label, ...tool }) => ({
                   type: "function",
                   ...tool,

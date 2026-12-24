@@ -194,6 +194,8 @@ export interface ApprovalState {
 
 /** Which occurrence of an identical effect each tool call claims, across pauses. */
 export interface EffectState {
+  /** Native runs resume at the journal cursor, skipping earlier identical calls. */
+  nativeSequence?: number;
   /** Next free occurrence per effect fingerprint. */
   counts: Map<string, number>;
   /** Occurrences assigned in this turn, saved with its checkpoint. */
@@ -389,6 +391,8 @@ export interface RunProviders {
  * the turn loop instead of closing over dozens of locals.
  */
 export interface RunContext {
+  /** Host tools keep the desktop attempt live across a one-time permission request. */
+  hostApproval?: { generation: string; resumeApproval?: string; pendingApproval?: string };
   deps: ExecutorDeps;
   providers: RunProviders;
   run: Run;
@@ -614,7 +618,7 @@ export function nextMutatingEffectOccurrence(
   }
   // An approved replay reuses the approved row's occurrence, so it claims that row
   // even when this call would have counted differently.
-  const occurrence = approved ?? effects.counts.get(fingerprint) ?? 0;
+  const occurrence = approved ?? effects.nativeSequence ?? effects.counts.get(fingerprint) ?? 0;
   effects.occurrences.push({ executionId, fingerprint, occurrence });
   effects.counts.set(fingerprint, Math.max(effects.counts.get(fingerprint) ?? 0, occurrence + 1));
   return occurrence;

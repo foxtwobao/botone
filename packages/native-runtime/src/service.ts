@@ -355,7 +355,12 @@ export class NativeHarnessExecutionService implements NativeExecutionProvider {
                 entry.tools!.set(id, { resolve });
                 this.append(entry, { type: "tool_requested", id, ...call });
               };
-              if (call.name === "recall_memory") invoke();
+              if (
+                call.name === "recall_memory" ||
+                call.name === "find_tool" ||
+                call.name === "use_tool"
+              )
+                invoke();
               else if (
                 call.name === "message_bot" ||
                 (call.name === "publish_file" && profile.readWorkspaceFile)
@@ -413,7 +418,9 @@ export class NativeHarnessExecutionService implements NativeExecutionProvider {
           } else this.append(entry, event);
         });
         entry.capabilities = entry.driver.capabilities;
-        entry.capabilities.tools = Boolean(entry.process.onTool || entry.process.externalTools);
+        entry.capabilities.tools = Boolean(
+          entry.process.onTool || entry.process.externalTools || entry.process.platformTool,
+        );
         await entry.driver.start(request);
       } catch {
         if (entry.state === "running") await this.stopEntry(entry, "execution_start_failed");

@@ -26,7 +26,6 @@ import {
   writesRoutinePrompt,
 } from "@rakazo/core";
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
-import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { Prisma } from "@rakazo/db";
 import { organizationPolicyForSpace, readJsonColumn, runSecretKind } from "@rakazo/db";
 import { z } from "zod";
@@ -55,6 +54,7 @@ import { resumeDeviceInvocation } from "../../devices/execution/device-invocatio
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
+import { gateHostApproval } from "../../native-harness/host-approval.js";
 import { paidRequestEffect } from "../../payments/paid-request.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purchase-gate.js";
@@ -67,7 +67,6 @@ import { watchFromTool } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   isRunTainted,
-  nextMutatingEffectOccurrence,
   pauseForApproval,
   pauseForSecret,
   persistTurnCheckpoint,
@@ -86,6 +85,7 @@ import { publishNarrationBeforeAsk } from "../lifecycle/run-progress.js";
 import { locationInputRefusal, refusal } from "../turn/tool-refusal.js";
 import { connectorReads } from "./connector-reads.js";
 import { auditToolCall } from "./run-tool-audit.js";
+import { runToolEffectKey } from "./run-tool-effect-key.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewToolCall } from "./run-tool-review.js";
@@ -538,28 +538,7 @@ export async function gateToolCall(
   // Preparation can replace the original input with a routed call or a stored approval.
   const blocked = locationInputRefusal(ctx, [args, connectorCall.args, effectRequest]);
   if (blocked) return { result: blocked };
-  // Count before choosing a key so an approved replay (occurrence 0 / base
-  // key) cannot collide with a later identical-args call in this attempt.
-  // request_secret stays single-use: retries must reuse the same card. A code is the exception:
-  // a wrong or expired one needs a new card, so each request counts, and a retry still finds its
-  // own through the saved turn.
-  const occurrence =
-    (name === "request_secret" && args.oneTimeCode === undefined) || name === "connect_app"
-      ? 0
-      : nextMutatingEffectOccurrence(
-          ctx,
-          replayEffectToolName,
-          args,
-          executionId,
-          approvedEffectKey,
-        );
-  // An approved replay claims the row the user approved. A derived key can differ
-  // (another call's occurrence count), which would ask again and strand the approval.
-  const effectKey =
-    approvedEffectKey ??
-    (usesApprovalKey && occurrence === 0
-      ? approvalEffectKey(runId, replayEffectToolName, args)
-      : toolEffectIdempotencyKey(runId, replayEffectToolName, args, occurrence));
+  const effectKey = runToolEffectKey(ctx, request, args, Boolean(usesApprovalKey));
   // Connector read-only hints must not bypass approval, review, or replay decisions.
   // A fetch to a new site is gated like any action, so it needs an effect to approve.
   const transient =
@@ -749,6 +728,10 @@ export async function gateToolCall(
       !ctx.source.messagingChannelRun &&
       !ctx.thread.groupId,
   };
+
+  const host = ctx.hostApproval;
+  if (host && (needsApproval || host.resumeApproval) && applied?.effect.status === "intended")
+    return gateHostApproval(ctx, host, call, applied.effect.id, card);
 
   if (applied?.duplicate) {
     const gate = resolveDuplicateEffectGate(applied.effect, name);

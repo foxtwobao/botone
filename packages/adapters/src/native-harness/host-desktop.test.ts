@@ -16,7 +16,7 @@ afterEach(async () => {
 const origin = "https://product.example.test";
 const input = { spaceId: "space", botId: "bot", text: "Do the task", clientNonce: "message" };
 
-function fixture() {
+function fixture(platformTools = true) {
   const root = mkdtempSync(path.join(tmpdir(), "device-agent-fixture-"));
   cleanups.push(() => rmSync(root, { force: true, recursive: true }));
   const processes: FakeHarnessProcess[] = [];
@@ -82,6 +82,7 @@ function fixture() {
       leaseExpiresAt: new Date(Date.now() + 90_000).toISOString(),
       cursor: 2,
       stopped: false,
+      ...(platformTools ? { platformTools: request.platformTools } : {}),
       instructions: "Server instructions",
       context: [],
     };
@@ -96,7 +97,7 @@ function fixture() {
       stopped: frames.some((frame) =>
         ["completed", "failed", "cancelled"].includes(frame.event.type),
       ),
-      answers: [],
+      answers: [] as { requestId: string; answer: string }[],
     };
   });
   const rpc = {
@@ -107,7 +108,11 @@ function fixture() {
         start,
         sync,
         answer: vi.fn(async () => ({ ok: true })),
-        tool: vi.fn(async () => ({ result: '{"written":true}' })),
+        tool: vi.fn(
+          async (): Promise<{ result: string; pendingApproval?: string }> => ({
+            result: '{"written":true}',
+          }),
+        ),
       },
     },
     threads: {
@@ -524,6 +529,53 @@ describe("desktop-owned execution", () => {
     expect(f.processes[0]!.stopped).toBe(true);
     expect(f.controller.hasRuns()).toBe(false);
   });
+
+  it("keeps older servers on their existing tool set", async () => {
+    const f = fixture(false);
+    await f.configure();
+    await f.controller.send(origin, input);
+    await tick();
+    expect(f.processes[0]!.platformTool).toBeUndefined();
+  });
+
+  it.each(["workspace", "computer"] as const)(
+    "waits for the matching platform answer on %s",
+    async (target) => {
+      const f = fixture();
+      await f.configure(target);
+      const { runId } = await f.controller.send(origin, input);
+      await tick();
+      const { tool, sync } = f.rpc.executions.host;
+      const pendingApproval = "platform:edit";
+      tool.mockResolvedValueOnce({ result: "pending", pendingApproval });
+      const invoke = f.processes[0]!.platformTool!;
+      const args = { name: "save_page", arguments: { pageId: "shared", title: "Plan" } };
+      const result = invoke("edit", "use_tool", args);
+      await tick();
+      expect(tool).toHaveBeenCalledTimes(1);
+      const original = sync.getMockImplementation()!;
+      sync.mockImplementationOnce(async (request) => ({
+        ...(await original(request)),
+        answers: [{ requestId: pendingApproval, answer: "allow" }],
+      }));
+      await f.controller.answer(origin, { runId, messageId: "permission", answer: "allow" });
+      await expect(result).resolves.toBe('{"written":true}');
+      expect(tool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          runId,
+          id: "edit",
+          call: { name: "use_tool", input: args, resumeApproval: pendingApproval },
+        }),
+        expect.anything(),
+      );
+      tool.mockResolvedValueOnce({ result: "pending", pendingApproval: "platform:next" });
+      const stopped = expect(invoke("next", "use_tool", args)).rejects.toThrow();
+      await tick();
+      await f.controller.stop(origin, input);
+      await stopped;
+      expect(tool).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it("uses a private read-only scratch area and grants only the selected remote computer's tools", async () => {
     const f = fixture();

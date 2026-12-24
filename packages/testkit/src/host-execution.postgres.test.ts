@@ -118,6 +118,16 @@ integration("desktop-originated runs through the authenticated API", () => {
   it("starts immediately, records one message for a retry, and keeps an atomic delayed backup", async () => {
     const input = request();
     const grant = await start(input);
+    expect(
+      (
+        await response("executions/host/tool", {
+          runId: grant.runId,
+          token: grant.token,
+          id: "legacy",
+          call: { name: "find_tool", input: {} },
+        })
+      ).status,
+    ).toBe(403);
     expect(await start(input)).toMatchObject(grant);
     expect(await db.run.findUniqueOrThrow({ where: { id: grant.runId } })).toMatchObject({
       status: "running",
@@ -156,6 +166,114 @@ integration("desktop-originated runs through the authenticated API", () => {
       await sync(grant, [{ sequence: 1, event: { type: "cancelled" } }]);
     }
   });
+
+  it.each(["workspace", "computer"] as const)(
+    "uses platform tools with a %s grant and keeps shared edits gated",
+    async (target) => {
+      const grant = await start(request({ target, platformTools: true }));
+      const proof = { runId: grant.runId, token: grant.token };
+      const tool = async (
+        id: string,
+        name: string,
+        input: Record<string, unknown>,
+        resumeApproval?: string,
+      ) => {
+        const reply = await rpc<{ result: string; pendingApproval?: string }>(
+          "executions/host/tool",
+          { ...proof, id, call: { name, input, resumeApproval } },
+        );
+        return { ...JSON.parse(reply.result), pendingApproval: reply.pendingApproval };
+      };
+      const save = (id: string, args: Record<string, unknown>, approval?: string) =>
+        tool(id, "use_tool", { name: "save_page", arguments: args }, approval);
+      try {
+        expect(
+          (
+            await response("executions/host/tool", {
+              ...proof,
+              id: "invalid",
+              token: randomUUID(),
+              call: { name: "find_tool", input: {} },
+            })
+          ).status,
+        ).toBe(403);
+        expect(await tool("find", "find_tool", { names: ["save_page", "shell"] })).toMatchObject({
+          tools: [expect.objectContaining({ name: "save_page" })],
+          unknown: ["shell"],
+        });
+        expect(await tool("invalid", "use_tool", { name: "shell", arguments: {} })).toHaveProperty(
+          "error",
+        );
+        expect(await save("help", { help: true })).toHaveProperty("guide");
+        const source =
+          'const App = () => <Page title="Plan"><Text>Hello</Text></Page>; export default App;';
+        const args = { title: "Plan", source };
+        const { pageId } = await save("first", args);
+        expect(pageId).toBeTruthy();
+        expect(await save("first", args)).toMatchObject({ pageId, version: 1 });
+        const messages = await db.message.findMany({ where: { runId: grant.runId } });
+        expect(messages.flatMap((m) => m.blocks)).toContainEqual(
+          expect.objectContaining({ kind: "page", pageId }),
+        );
+        await db.page.update({ where: { id: pageId }, data: { visibility: "link" } });
+        const edit = { pageId, source: source.replace("Hello", "Updated") };
+        const { pendingApproval } = await save("edit", edit);
+        expect(pendingApproval).toBeTruthy();
+        const permission = await db.nativeInteraction.findUniqueOrThrow({
+          where: { runId_requestId: { runId: grant.runId, requestId: pendingApproval } },
+        });
+        expect(
+          (
+            await response("executions/host/sync", {
+              ...proof,
+              frames: [
+                {
+                  sequence: 1,
+                  event: { type: "interaction_closed", id: pendingApproval, status: "delivered" },
+                },
+              ],
+            })
+          ).status,
+        ).toBe(403);
+        expect(await save("edit", edit, pendingApproval)).toHaveProperty("error");
+        expect((await db.page.findUniqueOrThrow({ where: { id: pageId } })).currentVersion).toBe(1);
+        const answer = target === "workspace" ? "allow" : "deny";
+        expect(
+          await rpc("executions/host/answer", {
+            ...proof,
+            messageId: permission.messageId,
+            answer,
+          }),
+        ).toEqual({ ok: true });
+        expect((await sync(grant, [])).answers).toContainEqual({
+          requestId: pendingApproval,
+          answer,
+        });
+        expect(
+          await save(
+            "edit",
+            { ...edit, source: source.replace("Hello", "Other") },
+            pendingApproval,
+          ),
+        ).toHaveProperty("error");
+        const result = await save("edit", edit, pendingApproval);
+        if (answer === "allow") expect(result).toMatchObject({ pageId, version: 2 });
+        else expect(result).toHaveProperty("error");
+        expect((await db.page.findUniqueOrThrow({ where: { id: pageId } })).currentVersion).toBe(
+          answer === "allow" ? 2 : 1,
+        );
+        expect((await sync(grant, [])).answers).toEqual([]);
+        await db.bot.update({
+          where: { id: botId },
+          data: { disabledBuiltinTools: ["save_page"] },
+        });
+        expect(await save("blocked", args)).toHaveProperty("error");
+      } finally {
+        await db.bot.update({ where: { id: botId }, data: { disabledBuiltinTools: [] } });
+        await sync(grant, [{ sequence: 1, event: { type: "completed" } }]);
+      }
+    },
+  );
 
   it("loads chat history after a desktop run fails", async () => {
     const input = request();

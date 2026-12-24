@@ -18,7 +18,7 @@ import { executionStartSchema } from "@rakazo/native-runtime/wire";
 import { provisionComputer } from "../computers/computer-lifecycle.js";
 import { returnBotMessageOutcome } from "../messaging/bot-messages.js";
 import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
-import type { RunHold } from "../runs/lifecycle/run-attempt.js";
+import type { RunExecutorServices, RunHold } from "../runs/lifecycle/run-attempt.js";
 import { enqueueSteeringContinuation, failRunBeforeTurn } from "../runs/lifecycle/run-lifecycle.js";
 import { attachWorkspaceFileToThread } from "../storage/thread-artifacts.js";
 import { expireNativeInteractions, submittedNativeAnswers } from "./answers.js";
@@ -26,13 +26,14 @@ import { executeNativeBridgeTool } from "./bridge.js";
 import { executionConnectionClient } from "./connection.js";
 import { recordNativeEvent } from "./events.js";
 import { nativeContext } from "./history.js";
+import { nativePlatformTools } from "./platform-tools.js";
 import { configuredExecutionScope } from "./run-state.js";
 
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const leaseExpiry = () => new Date(Date.now() + 240_000).toISOString();
 
 /** Entered before any built-in model or checkpoint resolution. Every trigger uses this route. */
-export async function continueNativeRun(hold: RunHold) {
+export async function continueNativeRun(services: RunExecutorServices, hold: RunHold) {
   const { deps, run, workerId, fence, attempt } = hold;
   const lease = { owner: workerId, fence };
   let saved = run.nativeExecution;
@@ -187,6 +188,10 @@ export async function continueNativeRun(hold: RunHold) {
     if (typeof payload.nativeToolRequestId === "string" && typeof payload.result === "string")
       toolResults.set(payload.nativeToolRequestId, payload.result);
   }
+  const platform = nativePlatformTools(services, hold, {
+    provider: request.scope.profileId,
+    id: request.model ?? request.scope.profileId,
+  });
   const deliveredTools = new Set<string>();
   try {
     while (hold.lease.valid && !deps.shutdownSignal?.aborted) {
@@ -322,7 +327,9 @@ export async function continueNativeRun(hold: RunHold) {
         }
         let toolResult: string | undefined;
         if (event.type === "tool_requested") {
-          toolResult = JSON.stringify(await executeNativeBridgeTool(deps, run, event));
+          const result = await executeNativeBridgeTool(deps, run, event, platform, frame.sequence);
+          if (platform.paused()) return;
+          toolResult = JSON.stringify(result);
           if (Buffer.byteLength(toolResult) > 256 * 1024)
             toolResult = JSON.stringify({ error: "Tool result exceeds the execution limit" });
         }

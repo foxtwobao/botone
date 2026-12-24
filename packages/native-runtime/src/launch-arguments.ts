@@ -50,7 +50,18 @@ export function nativeLaunchArguments(
         "--mcp-config",
         mcp,
         "--settings",
-        '{"disableAllHooks":true}',
+        JSON.stringify({
+          disableAllHooks: true,
+          // The platform gates the resolved action and prompts for messages and attachments.
+          permissions: {
+            allow: [
+              "mcp__platform__find_tool",
+              "mcp__platform__use_tool",
+              "mcp__platform__message_bot",
+              "mcp__platform__publish_file",
+            ],
+          },
+        }),
         "--setting-sources",
         "",
         ...(request.session ? ["--resume", request.session.id] : []),
