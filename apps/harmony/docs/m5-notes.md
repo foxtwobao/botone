@@ -270,8 +270,8 @@ persistent chrome. The consent strings have since moved to the shared catalog (t
 M7): `consentSummary` and
 `consentTitle` are gone, and the dialog reads `Send data to {name}?` plus the three per-use
 one-liners through `t()`. `i18n/harmony-strings.ets` keeps the strings no catalog entry covers yet
-(the SSO notice, `AI_CONSENT_REQUIRED`, `UNSUPPORTED_BLOCK`); the unsupported-block placeholder
-reuses `UNSUPPORTED_BLOCK`. `Reply` stays in the shared
+(the SSO notice, `AI_CONSENT_REQUIRED`); the unsupported-block placeholder is
+`unsupportedBlockText(locale)`. `Reply` stays in the shared
 catalog for M6; nothing passes it to `t()` in this milestone now.
 
 ## Verification

@@ -8,25 +8,21 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ListSource } from '../../uikit/list-source';
 import { ErrorText } from '../../uikit/controls';
 import { currentLocale, t } from '../../i18n/i18n';
+import { KeyboardAvoidMode } from '@kit.ArkUI';
 import type { common } from '@kit.AbilityKit';
 import { currentScope } from '../../query/query-cache';
 import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../../net/session';
 import { attachmentMaxBytes, attachmentMaxCount } from '../../thread/attachments';
 import { importAttachmentSources, pickAttachmentSources, removeTemporaryFile } from '../../thread/attachment-files';
 import type { AttachmentSource, DraftAttachment } from '../../thread/attachment-files';
-import { cameraCaptureAvailable, capturePhoto } from '../../thread/camera-capture';
+import { capturePhoto } from '../../thread/camera-capture';
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from '../../thread/thread-send';
-import { ComposerAttachments, ComposerReplyPreview } from './composer-attachments';
 import { app } from '../../app/app-state';
-import { ThreadStore, daySeparatorLabel, ThreadRow } from '../../stores/thread-store';
+import { ThreadStore, ThreadRow } from '../../stores/thread-store';
 import { outbox } from '../../outbox/outbox';
 import type { Outbox } from '../../outbox/outbox';
-import { FailedSendBubble } from './failed-send-bubble';
 import { RosterHolder } from '../../realtime/roster-holder';
-import { MessageBubble } from './MessageBubble';
 import { installConsentDialog } from './consent-dialog';
-import { ComposerDictation, DictationLevels, stopComposerDictation } from './composer-dictation';
-import { DraftDictation } from '../../voice/draft-dictation';
 import { speechFromBlocks } from '../../voice/speech-text';
 import { nextAutoSpeakAction } from '../../voice/auto-speak';
 import { speakQueue, speakText } from '../../voice/speech';
@@ -35,12 +31,23 @@ import { resolveBotColor } from '../../uikit/avatar';
 import { rosterStore } from '../../stores/roster-store';
 import { foreground } from '../../realtime/foreground';
 import { errorText } from '../../net/errors';
+import { drawsNothing } from '../../thread/block-view';
+import { otherAuthor, sameSender, shouldShowBotSenderName } from '../../thread/message-text';
+import { isAtBottom, isLiveRow, shouldShowTypingIndicator } from '../../thread/thread-window';
 import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
+import { ComposerBar } from './composer-bar';
+import { ThreadHeader } from './thread-header';
+import { JumpToLatest, LoadOlderRow, ThreadRowView, TypingTail } from './thread-list';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
 import type { InboxRow } from '../../stores/roster-projection';
 
-const COMPOSER_CONTROL_SIZE = 46;
+/** The band at the foot of the list the floating button sits in (44) with its margin (12). The
+ *  transcript counts as at its end while the last row's bottom edge is above it, so the button
+ *  only appears once the last row is clear of it and never covers a row. */
+const BOTTOM_SLACK = 56;
+/** The floating button's scroll to the end, in vp per second. */
+const JUMP_VELOCITY = 2400;
 
 @ComponentV2
 export struct ThreadPage {
@@ -67,21 +74,6 @@ export struct ThreadPage {
   @Local replyTarget: LiveMessage | null = null;
   /** B1: the excerpt the quote sheet confirmed for that parent; empty on a plain reply. */
   @Local replyQuote: string = '';
-  /** The composer's dictation controller; the draft's merge rule lives in its DraftDictation. */
-  @Local dictation: ComposerDictation = new ComposerDictation(
-    (message: string, openVoice: boolean): void => {
-      if (message) {
-        this.voiceNotice = message;
-        this.voiceNoticeAction = openVoice;
-      } else if (openVoice) {
-        this.stack.pushPathByName('voice', null);
-      }
-    },
-    (text: string, final: boolean): void => {
-      this.showDictation(text, final);
-    },
-  );
-  private merge: DraftDictation = new DraftDictation();
   /** Send was tapped while the microphone was open; it sends once the words are in. */
   @Local sendAfterDictation: boolean = false;
   @Local voiceNotice: string = '';
@@ -104,6 +96,9 @@ export struct ThreadPage {
   @Monitor('store.outboxRevision')
   onParked(): void {
     this.clearDraft();
+    // The outbox's own change came while the attempt still owned its nonce, which hid its
+    // record; the attempt has settled, so the bubble joins the rows now.
+    this.reloadSource();
     this.atBottom = true;
     this.scroller.scrollEdge(Edge.Bottom);
   }
@@ -124,14 +119,60 @@ export struct ThreadPage {
     return Math.max(0, attachmentMaxCount(app.me) - this.attachments.length);
   }
 
+  /** The chat is loaded and has nothing to show: no row at all, not even an unsent one. */
+  @Computed
+  get empty(): boolean {
+    return !this.store.loading && !this.store.offline && this.store.error === '' && this.shownCount === 0;
+  }
+
+  /** Whether the transcript names the bot behind each message (mobile shouldShowBotSenderName). */
+  @Computed
+  get showBotSender(): boolean {
+    const messages = this.store.snapshot?.messages ?? [];
+    const meId = app.me?.userId ? app.me.userId : undefined;
+    const bots: (string | undefined)[] = [];
+    let others = false;
+    for (const message of messages) {
+      if (message.role === 'bot') {
+        bots.push(message.botId);
+      } else if (otherAuthor(message.author, meId) !== undefined) {
+        others = true;
+      }
+    }
+    return shouldShowBotSenderName(this.groupId !== '', others, bots);
+  }
+
   private offChanges: (() => void) | null = null;
   private offForeground: (() => void) | null = null;
   private offConsent: (() => void) | null = null;
   private scroller: Scroller = new Scroller();
-  private atBottom: boolean = true;
+  /** The transcript is scrolled to its end, so a new row keeps it there (the floating button
+   *  shows while this is false or the newest messages are out of the window). */
+  @Local atBottom: boolean = true;
+  /** How many rows the list shows; zero once loaded is the empty state. */
+  @Local shownCount: number = 0;
+  /** The list is scrolled to its first row: the "load earlier" row above it shows then. A chat
+   *  opens at its end, so this starts false. */
+  @Local atTop: boolean = false;
+  /** The first and last index on screen (onScrollIndex), read when the bottom is checked. */
+  private visibleStart: number = 0;
+  private visibleEnd: number = 0;
+  private listHeight: number = 0;
+  /** The transcript has not been laid out with its rows yet: that first layout lands at its end,
+   *  once the rows have their places (a scroll asked for before that has nothing to aim at). */
+  private landAtBottom: boolean = true;
+  /** The list's height is still changing (the keyboard rising or hiding, the composer growing). */
+  private settleTimer: number = -1;
+  /** The rows the list was last given, with the keys it was given them under. */
+  private shown: ThreadRow[] = [];
+  /** Keys of the rows that continue the same sender's previous row. */
+  private continued: Set<string> = new Set<string>();
 
   aboutToAppear(): void {
     this.active = true;
+    // The keyboard shrinks this page instead of lifting it: the title stays, the list gives up
+    // the height, and a reader part-way up keeps the row they were on.
+    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     this.scope = currentScope();
     this.sourceSpace = this.route?.spaceId ?? selectedSpaceId();
     this.offSession = subscribeSession((): void => this.sessionChanged());
@@ -139,7 +180,7 @@ export struct ThreadPage {
     this.offConsent = installConsentDialog();
     this.offChanges = this.store.subscribeChanges((): void => {
       this.reloadSource();
-      if (this.atBottom) {
+      if (this.atBottom && !this.landAtBottom) {
         this.scroller.scrollEdge(Edge.Bottom);
       }
       this.autoSpeak();
@@ -163,12 +204,15 @@ export struct ThreadPage {
 
   aboutToDisappear(): void {
     this.active = false;
+    if (this.settleTimer >= 0) {
+      clearTimeout(this.settleTimer);
+      this.settleTimer = -1;
+    }
+    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
     this.offSession?.();
     this.offSpace?.();
     this.offForeground?.();
     this.offForeground = null;
-    this.merge.close();
-    stopComposerDictation(this.dictation);
     this.voiceNotice = '';
     this.clearDraft();
     this.store.setVisible(false);
@@ -200,7 +244,31 @@ export struct ThreadPage {
    *  here, never in projectRows — that stays the pure function the fixtures pin). */
   private reloadSource(): void {
     const rows: ThreadRow[] = [];
+    const continued: Set<string> = new Set<string>();
+    let day: ThreadRow | null = null;
+    let previous: LiveMessage | null = null;
     for (const row of this.store.rows) {
+      if (row.type === 'day') {
+        // A separator is kept only when a row that draws something follows it.
+        day = row;
+        previous = null;
+        continue;
+      }
+      const message = row.message;
+      // A message that draws nothing leaves no row (mobile drops it the same way). A live row
+      // with nothing to draw goes too: the typing indicator at the tail stands in for it until
+      // its first words arrive.
+      if (message === null || drawsNothing(message.blocks)) {
+        continue;
+      }
+      if (day !== null) {
+        rows.push(day);
+        day = null;
+      }
+      if (previous !== null && sameSender(previous, message)) {
+        continued.add(row.key);
+      }
+      previous = message;
       rows.push(row);
     }
     for (const entry of this.outboxQueue.entriesFor(this.botId, this.groupId,
@@ -211,63 +279,97 @@ export struct ThreadPage {
       row.key = `failed:${entry.record.nonce}:${entry.record.state}:${entry.record.imageConfirmation ? 'img' : ''}:${entry.busy ? 'busy' : ''}`;
       rows.push(row);
     }
-    this.source.reload(rows);
-  }
-
-  /** The words the microphone heard land in the draft by the composer's own merge rule. */
-  private showDictation(words: string, final: boolean): void {
-    const next = this.merge.show(this.draft, words, final);
-    if (next !== null) {
-      this.store.resetAttempt();
-      this.draft = next;
-    }
-  }
-
-  private toggleDictation(): void {
-    if (this.dictation.status === 'idle') {
-      this.merge.open(this.draft);
-    }
-    this.voiceNotice = '';
-    this.dictation.toggle();
-  }
-
-  /** Drops the recording and the words it already put in the box. */
-  private discardDictation(): void {
-    if (this.merge.owns(this.draft)) {
-      const base = this.merge.show(this.draft, '', false);
-      if (base !== null) {
-        this.store.resetAttempt();
-        this.draft = base;
-      }
-    }
-    this.merge.close();
-    this.dictation.cancel();
-  }
-
-  /** Send during dictation stops it first and sends once its words are in. */
-  private sendOrFinish(): void {
-    // While the bot replies the composer's button is Stop; a return key or a dictation finish
-    // must not queue a second send behind it.
-    if (this.store.working()) {
+    this.shownCount = rows.length;
+    // The keys the list rendered the rows it still has under, before and after this reload.
+    const before = this.shown.map((row: ThreadRow): string => this.rowKey(row));
+    const head = rows.length - before.length;
+    this.shown = rows;
+    this.continued = continued;
+    const after = rows.map((row: ThreadRow): string => this.rowKey(row));
+    // The lengths too: a row gone from the end leaves a prefix that matches every key.
+    if (after.length === before.length
+      && after.every((key: string, index: number): boolean => key === before[index])) {
+      // Nothing a row draws has changed: reloading would only make the list measure again.
       return;
     }
-    if (this.dictation.status !== 'idle') {
-      this.dictation.finish((): void => {
-        this.sendAfterDictation = true;
-      });
-      return;
+    if (head > 0 && before.length > 0 && after[head] === before[0]) {
+      // Older history landed above the rows on screen. A reload moves the reader with the
+      // indexes; adding the rows in place keeps the visible content where it was.
+      this.source.prepend(rows.slice(0, head));
+      for (let index = 1; index < before.length; index += 1) {
+        if (after[head + index] !== before[index]) {
+          this.source.change(head + index, rows[head + index]);
+        }
+      }
+    } else {
+      this.source.reload(rows);
     }
-    this.sendDraft();
   }
 
-  @Monitor('dictation.status')
-  onDictationEnded(): void {
-    if (this.sendAfterDictation && this.dictation.status === 'idle') {
-      this.sendAfterDictation = false;
-      if (this.canSend) {
-        this.sendDraft();
+  /** The key a row is rendered under: its content, and whether it hides its sender label. */
+  private rowKey(row: ThreadRow): string {
+    return this.continued.has(row.key) ? `${row.key}|c` : row.key;
+  }
+
+  /** Re-reads whether the transcript is at its end: the last row's bottom edge against the
+   *  band the floating button sits in. */
+  private trackBottom(): void {
+    if (this.settleTimer >= 0) {
+      // The list is still changing height: where the last row ends says nothing until it has
+      // settled, and the reader's place is kept meanwhile.
+      return;
+    }
+    const last = this.shown.length - 1;
+    if (this.listHeight > 0) {
+      try {
+        const rect = this.scroller.getItemRect(last);
+        if (rect.height <= 0) {
+          // The last row is not built: a list that starts to change height drops it before it
+          // reports the new height, and a reader who scrolled away was already known not to be at
+          // the end. Without a rect there is nothing to learn, so the answer stays.
+          return;
+        }
+        this.atBottom = isAtBottom(rect.y + rect.height, this.listHeight, BOTTOM_SLACK, this.visibleStart === 0);
+        return;
+      } catch (err) {
+        // No rect at all: the index decides.
       }
     }
+    this.atBottom = this.visibleEnd >= last;
+  }
+
+  /** The run is working and none of its words is on screen yet: the list's tail waits for them. */
+  private typing(): boolean {
+    return shouldShowTypingIndicator(this.store.working(),
+      this.shown.some((row: ThreadRow): boolean => row.message !== null && isLiveRow(row.message)));
+  }
+
+  /** The list's height has settled. A reader who was at the end is brought back to it; the list
+   *  reports that scroll with the rows where they were, so the bottom is read again once it has
+   *  landed. */
+  private settleList(): void {
+    if (this.atBottom) {
+      this.scroller.scrollEdge(Edge.Bottom);
+    }
+    this.settleTimer = setTimeout((): void => {
+      this.settleTimer = -1;
+      this.trackBottom();
+    }, 200);
+  }
+
+  /** The bot whose run is working, by name: the title itself in a 1:1 chat, a member's in a
+   *  group; empty when no run is working or a group's working bot is not one of its members. */
+  private workingName(): string {
+    if (!this.store.working()) {
+      return '';
+    }
+    if (!this.groupId) {
+      return this.title;
+    }
+    const run = this.store.snapshot?.run;
+    const member = this.store.snapshot?.members
+      ?.find((entry: ThreadMember): boolean => entry.botId === run?.botId);
+    return member?.name.trim() ?? '';
   }
 
   /** The bot's row as the inbox last painted it: its name, color and whether it reads aloud. */
@@ -492,63 +594,6 @@ export struct ThreadPage {
     this.sendDraft(false);
   }
 
-  /**
-   * The composer's one action button: Stop while the bot is replying (the reply streams in the
-   * transcript, so the composer's job is to end it), otherwise Send. One builder because the
-   * dictation bar row carries it too.
-   */
-  @Builder
-  sendButton() {
-    Button({ type: ButtonType.Circle }) {
-      if (this.store.working()) {
-        SymbolGlyph($r('sys.symbol.square_fill'))
-          .fontSize('16vp')
-          .fontColor([appearance.tokens().primaryForeground])
-      } else if (this.store.uploading > 0) {
-        SymbolGlyph($r('sys.symbol.xmark'))
-          .fontSize('20vp')
-          .fontColor([appearance.tokens().primaryForeground])
-      } else if (this.store.send.pending) {
-        LoadingProgress().width(22).height(22).color(appearance.tokens().primaryForeground)
-      } else {
-        SymbolGlyph($r('sys.symbol.arrow_up')).fontSize('20vp').fontColor([appearance.tokens().primaryForeground])
-      }
-    }
-    .id(this.store.working() ? 'thread-stop' : 'thread-send')
-    .width(COMPOSER_CONTROL_SIZE)
-    .height(COMPOSER_CONTROL_SIZE)
-    .accessibilityText(t(this.store.working() ? 'Stop'
-      : (this.store.uploading > 0 ? 'Cancel' : 'Send')))
-    .backgroundColor(appearance.tokens().primary)
-    // Dictating with an empty draft still sends: the send finishes the session and waits for
-    // its words rather than staying greyed out until they land.
-    .enabled(this.store.working() || this.canSend || this.store.uploading > 0
-      || this.dictation.status !== 'idle')
-    .opacity(this.canSend || this.store.send.pending || this.store.working()
-      || this.dictation.status !== 'idle' ? 1 : 0.5)
-    .onClick((): void => {
-      if (this.store.working()) {
-        const input: Record<string, Object> = {};
-        this.store.stop.run(input);
-      } else if (this.store.uploading > 0) {
-        this.store.cancelUpload();
-      } else {
-        this.sendOrFinish();
-      }
-    })
-  }
-
-  @Builder
-  attachmentMenu() {
-    Menu() {
-      MenuItem({ content: t('Photo library') }).onClick((): void => { void this.pickFiles('photos'); })
-      if (cameraCaptureAvailable()) {
-        MenuItem({ content: t('Camera') }).onClick((): void => { void this.pickFiles('camera'); })
-      }
-      MenuItem({ content: t('File') }).onClick((): void => { void this.pickFiles('files'); })
-    }
-  }
-
   /** The message a reply answers, when the transcript holds it. */
   private parentOf(message: LiveMessage | null): LiveMessage | null {
     const id = message?.replyToMessageId;
@@ -559,135 +604,87 @@ export struct ThreadPage {
   }
 
   @Builder
-  daySeparator(label: string) {
-    Text(label)
-      .fontSize(typeScale.caption.fontSize)
-      .fontColor(appearance.tokens().faintForeground)
-      .width('100%')
-      .textAlign(TextAlign.Center)
-      .padding({ top: 12, bottom: 6 })
-  }
-
-  @Builder
   rowEntry(row: ThreadRow) {
-    if (row.type === 'day') {
-      // The label resolves here (build-time t()), never baked into the row: a hot locale switch
-      // re-renders separators in the new language.
-      this.daySeparator(daySeparatorLabel(row.dayAt, Date.now()))
-    } else if (row.type === 'failed' && row.entry !== null) {
-      FailedSendBubble({
-        entry: row.entry,
-        needsModel: this.modelRequired(),
-        onRetry: (): void => {
-          void this.outboxQueue.retry(row.entry!.record.nonce);
-        },
-        onSendAsFile: (): void => {
-          void this.outboxQueue.sendAsFile(row.entry!.record.nonce);
-        },
-        onDelete: (): void => {
-          this.outboxQueue.discard(row.entry!.record.nonce);
-        },
-        onAddModel: (): void => {
-          this.stack.pushPathByName('models', null);
-        },
-      })
-    } else {
-      MessageBubble({
-        message: row.message,
-        parent: this.parentOf(row.message),
-        busy: this.store.answer.pending,
-        members: this.store.snapshot?.members ?? [],
-        meId: app.me?.userId ?? '',
-        fallbackAuthor: this.title,
-        botId: this.botId,
-        groupId: this.groupId,
-        canReply: !this.store.send.pending,
-        onSpeak: (message: LiveMessage): void => {
-          this.speakFromMessage(message);
-        },
-        onReply: (message: LiveMessage): void => {
-          if (!this.store.send.pending && this.scope === currentScope()) {
-            this.store.resetAttempt();
-            this.replyTarget = message;
-            this.replyQuote = '';
-          }
-        },
-        onQuote: (message: LiveMessage, excerpt: string): void => {
-          if (!this.store.send.pending && this.scope === currentScope()) {
-            this.store.resetAttempt();
-            this.replyTarget = message;
-            this.replyQuote = excerpt;
-          }
-        },
-        onJumpTo: (messageId: string): void => {
-          // Scrolls to a parent the transcript holds; one outside the loaded window (mobile loads
-          // it) and the highlight mobile puts on it arrive with a later milestone.
-          const index = this.store.rows.findIndex((candidate: ThreadRow): boolean =>
-            candidate.message !== null && candidate.message.id === messageId);
-          if (index < 0) {
-            return;
-          }
-          // The list counts its "load earlier messages" row above the transcript.
-          this.atBottom = false;
-          this.scroller.scrollToIndex(index + (this.store.olderCursor !== null ? 1 : 0), true, ScrollAlign.CENTER);
-        },
-        onAnswer: (message: LiveMessage, answer: string): void => {
-          if (message.runId === undefined) {
-            return;
-          }
-          const input: Record<string, Object> = {};
-          input['runId'] = message.runId;
-          input['messageId'] = message.id;
-          input['answer'] = answer;
-          this.store.answer.run(input);
-        },
-      })
-    }
+    ThreadRowView({
+      row: row,
+      continued: this.continued.has(row.key),
+      busy: this.store.answer.pending,
+      members: this.store.snapshot?.members ?? [],
+      fallbackAuthor: this.title,
+      botId: this.botId,
+      groupId: this.groupId,
+      canReply: !this.store.send.pending,
+      showSender: this.showBotSender,
+      parent: this.parentOf(row.message),
+      onSpeak: (message: LiveMessage): void => {
+        this.speakFromMessage(message);
+      },
+      onReply: (message: LiveMessage): void => {
+        if (!this.store.send.pending && this.scope === currentScope()) {
+          this.store.resetAttempt();
+          this.replyTarget = message;
+          this.replyQuote = '';
+        }
+      },
+      onQuote: (message: LiveMessage, excerpt: string): void => {
+        if (!this.store.send.pending && this.scope === currentScope()) {
+          this.store.resetAttempt();
+          this.replyTarget = message;
+          this.replyQuote = excerpt;
+        }
+      },
+      onJumpTo: (messageId: string): void => {
+        // Scrolls to a parent the transcript holds; one outside the loaded window (mobile loads
+        // it) and the highlight mobile puts on it arrive with a later milestone.
+        const index = this.shown.findIndex((candidate: ThreadRow): boolean =>
+          candidate.message !== null && candidate.message.id === messageId);
+        if (index < 0) {
+          return;
+        }
+        this.atBottom = false;
+        this.scroller.scrollToIndex(index, true, ScrollAlign.CENTER);
+      },
+      onAnswer: (message: LiveMessage, answer: string): void => {
+        if (message.runId === undefined) {
+          return;
+        }
+        const input: Record<string, Object> = {};
+        input['runId'] = message.runId;
+        input['messageId'] = message.id;
+        input['answer'] = answer;
+        this.store.answer.run(input);
+      },
+      onRetry: (nonce: string): void => {
+        void this.outboxQueue.retry(nonce);
+      },
+      onSendAsFile: (nonce: string): void => {
+        void this.outboxQueue.sendAsFile(nonce);
+      },
+      onDelete: (nonce: string): void => {
+        this.outboxQueue.discard(nonce);
+      },
+      onAddModel: (): void => {
+        this.stack.pushPathByName('models', null);
+      },
+    })
   }
 
   build() {
     NavDestination() {
       Column() {
-      Row({ space: 12 }) {
-        SymbolGlyph($r('sys.symbol.chevron_left'))
-          .fontSize('24vp')
-          .fontColor([appearance.tokens().foreground])
-          .padding({ left: 8, right: 8 })
-          .accessibilityText(t('Back'))
-          .onClick((): void => {
-            this.stack.pop();
-          })
-        Row({ space: 4 }) {
-          Text(this.title)
-            .fontSize(typeScale.title.fontSize)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(appearance.tokens().foreground)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-          if (this.groupId) {
-            SymbolGlyph($r('sys.symbol.chevron_right'))
-              .fontSize(typeScale.title.fontSize + 'vp')
-              .fontColor([appearance.tokens().mutedForeground])
-          }
-        }
-        .layoutWeight(1)
-        .accessibilityText(this.groupId ? `${this.title}, ${t('Group settings')}` : this.title)
-        .onClick((): void => {
+      ThreadHeader({
+        title: this.title, groupId: this.groupId, workingName: this.workingName(),
+        botColor: this.botRow()?.color ?? '',
+        onBack: (): void => {
+          this.stack.pop();
+        },
+        onGroupSettings: (): void => {
           if (this.groupId) {
             const route: ThreadRoute = { botId: '', groupId: this.groupId, title: this.title };
             this.stack.pushPathByName('groupSettings', route);
           }
-        })
-        if (this.store.connected) {
-          Circle()
-            .width(8)
-            .height(8)
-            .fill(appearance.tokens().workingDot)
-        }
-      }
-      .width('100%')
-      .padding({ left: 8, right: 16, top: 12, bottom: 8 })
+        },
+      })
 
       if (this.store.offline || this.store.error) {
         Row({ space: 8 }) {
@@ -722,215 +719,161 @@ export struct ThreadPage {
         .width('100%')
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
-      } else {
-        List({ scroller: this.scroller }) {
-          if (this.store.olderCursor !== null) {
-            ListItem() {
-              Row() {
-                if (this.store.loadingOlder) {
-                  LoadingProgress()
-                    .width(20)
-                    .height(20)
-                    .color(appearance.tokens().mutedForeground)
-                } else {
-                  Text(t('Load earlier messages'))
-                    .fontSize(typeScale.secondary.fontSize)
-                    .fontColor(appearance.tokens().link)
-                }
-              }
-              .width('100%')
-              .justifyContent(FlexAlign.Center)
-              .padding(10)
-              .onClick((): void => {
-                void this.store.loadOlder();
-              })
-            }
-          }
-          LazyForEach(this.source, (row: ThreadRow): void => {
-            ListItem() {
-              this.rowEntry(row)
-            }
-          }, (row: ThreadRow): string => row.key)
-        }
-        .layoutWeight(1)
-        .width('100%')
-        .cachedCount(8)
-        .scrollBar(BarState.Off)
-        .edgeEffect(EdgeEffect.Spring)
-        .onScrollIndex((start: number, end: number): void => {
-          this.atBottom = end >= this.source.totalCount() - 2;
-        })
-        .onReachStart((): void => {
-          void this.store.loadOlder();
-        })
-
-        if (this.store.awayFromLatest) {
-          ListItem() {
-            Row() {
-              Text(t('Jump to latest'))
-                .fontSize(typeScale.secondary.fontSize)
-                .fontColor(appearance.tokens().link)
-            }
-            .width('100%')
-            .justifyContent(FlexAlign.Center)
-            .padding(10)
-            .onClick((): void => {
-              this.atBottom = true;
-              this.store.jumpToLatest();
-            })
-          }
-        }
-      }
-
-      if (this.store.send.error) {
-        Row({ space: 8 }) {
-          ErrorText({ message: this.store.send.error }).layoutWeight(1)
-          Button(this.sendFailureLabel())
+      } else if (this.empty) {
+        Column() {
+          Text(t('No messages yet'))
             .fontSize(typeScale.secondary.fontSize)
-            .backgroundColor(appearance.tokens().card)
-            .fontColor(appearance.tokens().foreground)
-            .onClick((): void => { this.sendFailureTap(); })
+            .fontColor(appearance.tokens().mutedForeground)
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 4 })
-      }
-      if (this.store.answer.error) {
-        ErrorText({ message: this.store.answer.error })
-          .padding({ left: 16, right: 16, top: 4 })
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+      } else {
+        // The way back into older history, while the list is at its top. It sits outside the
+        // list, so history added above the first row never moves the row the reader is on.
+        if (this.store.olderCursor !== null && this.atTop) {
+          LoadOlderRow({ loading: this.store.loadingOlder, onLoad: (): void => { void this.store.loadOlder(); } })
+        }
+        Stack({ alignContent: Alignment.BottomEnd }) {
+          List({ scroller: this.scroller }) {
+            LazyForEach(this.source, (row: ThreadRow): void => {
+              ListItem() {
+                this.rowEntry(row)
+              }
+            }, (row: ThreadRow): string => this.rowKey(row))
+            // The tail waits for the run's first words. It is shorter than the band the floating
+            // button sits in, so the last message still counts as at the end while it shows.
+            if (this.typing()) {
+              ListItem() {
+                TypingTail({ workingName: this.workingName() })
+              }
+            }
+          }
+          .width('100%')
+          .height('100%')
+          .cachedCount(8)
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+          // With the newest messages out of the window the button stays at the end of the
+          // loaded rows, so the rows get room to scroll clear of it.
+          .contentEndOffset(this.store.awayFromLatest ? BOTTOM_SLACK : 0)
+          // History that lands above the rows on screen keeps them where they are. It is the
+          // only thing that moves the list on its own: every scroll to the end is asked for
+          // below, after the rows have been laid out.
+          .maintainVisibleContentPosition(true)
+          .onScrollIndex((start: number, end: number): void => {
+            this.visibleStart = start;
+            this.visibleEnd = end;
+            this.atTop = start === 0;
+            if (this.landAtBottom && this.shownCount > 0) {
+              this.landAtBottom = false;
+              this.atBottom = true;
+              this.scroller.scrollEdge(Edge.Bottom);
+              return;
+            }
+            this.trackBottom();
+          })
+          .onDidScroll((_offset: number, state: ScrollState): void => {
+            if (state === ScrollState.Scroll && this.settleTimer >= 0) {
+              // The reader took the list while its height was still settling: they chose their
+              // place, so the settle must not bring them back to the end.
+              this.atBottom = false;
+            }
+            this.trackBottom();
+          })
+          .onScrollStop((): void => {
+            this.trackBottom();
+          })
+          .onReachStart((): void => {
+            void this.store.loadOlder();
+          })
+          .onAreaChange((oldValue: Area, newValue: Area): void => {
+            this.listHeight = newValue.height as number;
+            if (this.settleTimer < 0 && newValue.height > oldValue.height) {
+              // A taller list has its rows laid out against the new height already, while the
+              // scroll report that came just before it was read against the old one.
+              this.trackBottom();
+            }
+            // A shorter list (the keyboard above the composer) leaves the end out of sight, and
+            // a scroll asked for while it is still shrinking is dropped along with the keyboard.
+            // A reader who was at the end is brought back to it once the height has settled.
+            if (this.settleTimer >= 0) {
+              clearTimeout(this.settleTimer);
+            }
+            this.settleTimer = setTimeout((): void => {
+              this.settleList();
+            }, 200);
+          })
+
+          // One control for both ways of being away from the end: rows above the newest ones,
+          // or the newest ones out of the loaded window. It floats over the list.
+          if (this.store.awayFromLatest || !this.atBottom) {
+            JumpToLatest({
+              onJump: (): void => {
+                if (this.store.awayFromLatest) {
+                  // The page that comes back lands at the bottom.
+                  this.atBottom = true;
+                  this.store.jumpToLatest();
+                } else {
+                  this.scroller.scrollEdge(Edge.Bottom, { velocity: JUMP_VELOCITY });
+                }
+              },
+            })
+          }
+        }
+        .width('100%')
+        .layoutWeight(1)
       }
 
-      if (this.replyTarget !== null) {
-        ComposerReplyPreview({
-          message: this.replyTarget, quote: this.replyQuote,
-          members: this.store.snapshot?.members ?? [], meId: app.me?.userId ?? '',
-          title: this.title, botId: this.botId, groupId: this.groupId, busy: this.store.send.pending,
-          onClose: (): void => {
-            this.store.resetAttempt();
-            this.replyTarget = null;
-            this.replyQuote = '';
-          },
-        }).padding({ left: 16, right: 16, top: 4 })
-      }
-      if (this.attachments.length) {
-        ComposerAttachments({ attachments: this.attachments, busy: this.store.send.pending || this.picking,
-          onRemove: (path: string): void => { this.removeAttachment(path); } })
-          .padding({ left: 16, right: 16, top: 4 })
-      }
-      if (this.attachmentNotice) {
-        ErrorText({ message: this.attachmentNotice }).padding({ left: 16, right: 16, top: 4 })
-      }
-      if (this.store.uploading > 0) {
-        Progress({ value: this.store.uploading, total: this.attachments.length, type: ProgressType.Linear })
-          .color(appearance.tokens().primary)
-          .accessibilityText(t('Sending…'))
-          .padding({ left: 16, right: 16, top: 4 })
-      }
-      if (this.dictation.status !== 'idle') {
-        Row({ space: 8 }) {
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.xmark'))
-              .fontSize('20vp')
-              .fontColor([appearance.tokens().foreground])
+      ComposerBar({
+        draft: this.draft,
+        attachments: this.attachments,
+        attachmentNotice: this.attachmentNotice,
+        picking: this.picking,
+        room: this.room,
+        replyTarget: this.replyTarget,
+        replyQuote: this.replyQuote,
+        members: this.store.snapshot?.members ?? [],
+        title: this.title,
+        botId: this.botId,
+        groupId: this.groupId,
+        sending: this.store.send.pending,
+        working: this.store.working(),
+        uploading: this.store.uploading,
+        canSend: this.canSend,
+        sendError: this.store.send.error,
+        answerError: this.store.answer.error,
+        failureLabel: this.sendFailureLabel(),
+        voiceNotice: this.voiceNotice,
+        voiceNoticeAction: this.voiceNoticeAction,
+        sendAfterDictation: this.sendAfterDictation,
+        onDraftChange: (value: string): void => { this.draft = value; },
+        onEdit: (): void => { this.store.resetAttempt(); },
+        onSend: (): void => { this.sendDraft(); },
+        onStop: (): void => { const input: Record<string, Object> = {}; this.store.stop.run(input); },
+        onCancelUpload: (): void => { this.store.cancelUpload(); },
+        onPick: (source: 'photos' | 'files' | 'camera'): void => { void this.pickFiles(source); },
+        onRemoveAttachment: (path: string): void => { this.removeAttachment(path); },
+        onCloseReply: (): void => { this.store.resetAttempt(); this.replyTarget = null; this.replyQuote = ''; },
+        onVoiceNotice: (message: string, openVoice: boolean): void => {
+          if (message) {
+            this.voiceNotice = message;
+            this.voiceNoticeAction = openVoice;
+          } else if (openVoice) {
+            this.stack.pushPathByName('voice', null);
           }
-            .width(COMPOSER_CONTROL_SIZE)
-            .height(COMPOSER_CONTROL_SIZE)
-            .backgroundColor(appearance.tokens().muted)
-            .accessibilityText(t('Cancel dictation'))
-            .onClick((): void => {
-              this.discardDictation();
-            })
-          if (this.dictation.status === 'transcribing') {
-            Row()
-              .height(COMPOSER_CONTROL_SIZE)
-              .layoutWeight(1)
-          } else {
-            DictationLevels({ dictation: this.dictation })
-              .height(COMPOSER_CONTROL_SIZE)
+        },
+        onVoiceNoticeCleared: (): void => { this.voiceNotice = ''; },
+        onOpenVoice: (): void => { this.stack.pushPathByName('voice', null); },
+        onQueueSend: (): void => { this.sendAfterDictation = true; },
+        onSendAfterDictation: (): void => {
+          this.sendAfterDictation = false;
+          if (this.canSend) {
+            this.sendDraft();
           }
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.square_fill'))
-              .fontSize('16vp')
-              .fontColor([appearance.tokens().foreground])
-          }
-            .width(COMPOSER_CONTROL_SIZE)
-            .height(COMPOSER_CONTROL_SIZE)
-            .backgroundColor(appearance.tokens().muted)
-            .accessibilityText(t('Stop dictating'))
-            .enabled(this.dictation.status !== 'transcribing')
-            .opacity(this.dictation.status === 'transcribing' ? 0.5 : 1)
-            .onClick((): void => {
-              this.toggleDictation();
-            })
-          this.sendButton()
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 8 })
-      } else {
-      Row({ space: 8 }) {
-        Button({ type: ButtonType.Circle }) {
-          if (this.picking) {
-            LoadingProgress().width(20).height(20).color(appearance.tokens().mutedForeground)
-          } else {
-            Text('+').fontSize(24).fontColor(appearance.tokens().foreground)
-          }
-        }
-        .id('thread-attach')
-        .width(COMPOSER_CONTROL_SIZE)
-        .height(COMPOSER_CONTROL_SIZE)
-        .backgroundColor(appearance.tokens().card)
-        .accessibilityText(t('Attach file'))
-        .enabled(this.room > 0 && !this.picking && !this.store.send.pending)
-        .bindMenu(this.attachmentMenu)
-        TextInput({ text: $$this.draft, placeholder: t('Message…') })
-          .layoutWeight(1)
-          .height(COMPOSER_CONTROL_SIZE)
-          .fontSize(typeScale.body.fontSize)
-          .fontColor(appearance.tokens().foreground)
-          .placeholderColor(appearance.tokens().faintForeground)
-          .backgroundColor(appearance.tokens().card)
-          .borderRadius(23)
-          .enabled(!this.store.send.pending)
-          .onChange((value: string): void => {
-            if (value !== this.draft) {
-              this.store.resetAttempt();
-              this.draft = value;
-            }
-          })
-          .onSubmit((): void => { this.sendOrFinish(); })
-        Button({ type: ButtonType.Circle }) {
-          SymbolGlyph($r('sys.symbol.mic'))
-            .fontSize('20vp')
-            .fontColor([appearance.tokens().foreground])
-        }
-          .id('thread-mic')
-          .width(COMPOSER_CONTROL_SIZE)
-          .height(COMPOSER_CONTROL_SIZE)
-          .backgroundColor(appearance.tokens().card)
-          .accessibilityText(t('Dictate'))
-          .enabled(!this.store.send.pending)
-          .onClick((): void => {
-            this.toggleDictation();
-          })
-        this.sendButton()
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 12 })
-      }
-      if (this.voiceNotice) {
-        Row({ space: 8 }) {
-          ErrorText({ message: this.voiceNotice }).layoutWeight(1)
-          if (this.voiceNoticeAction) {
-            Text(t('Open Voice'))
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().link)
-              .onClick((): void => {
-                this.stack.pushPathByName('voice', null);
-              })
-          }
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, bottom: 4 })
-      }
+        },
+        onFailureTap: (): void => { this.sendFailureTap(); },
+      })
       }
       .width('100%')
       .height('100%')

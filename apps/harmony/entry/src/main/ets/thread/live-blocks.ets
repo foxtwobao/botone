@@ -15,16 +15,6 @@ export function blockKind(block: Record<string, Object>): string {
 
 // ---------------------------------------------------------------- live blocks (core events.ts)
 
-function liveMessageText(blocks: Record<string, Object>[]): string {
-  let text = '';
-  for (const block of blocks) {
-    if (blockKind(block) === 'text' || blockKind(block) === 'progress') {
-      text += blockText(block);
-    }
-  }
-  return text;
-}
-
 const SENTENCE_END = /[.!?]["'”’)\]]*\s*$/;
 
 /** True once text ends at a sentence boundary (or is empty) — safe to flush mid-clause never. */
@@ -50,51 +40,44 @@ export function humanizeToolName(name: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-interface ToolStep {
-  label: string;
-  count: number;
-}
-
-function readSteps(block: Record<string, Object>): ToolStep[] {
+/** The steps of a steps block as the records they are, so a fold keeps every field a step carries. */
+function readSteps(block: Record<string, Object>): Record<string, Object>[] {
   const raw = block['steps'];
   if (!Array.isArray(raw)) {
     return [];
   }
-  const steps: ToolStep[] = [];
+  const steps: Record<string, Object>[] = [];
   for (const item of raw as Object[]) {
-    const record = item as Record<string, Object>;
-    const label = record['label'];
-    const count = record['count'];
-    if (typeof label === 'string' && typeof count === 'number') {
-      const step: ToolStep = { label: label as string, count: count as number };
-      steps.push(step);
+    if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+      steps.push(item as Record<string, Object>);
     }
   }
   return steps;
 }
 
-function stepsBlock(steps: ToolStep[]): Record<string, Object> {
-  const raw: Object[] = [];
-  for (const step of steps) {
-    const record: Record<string, Object> = {};
-    record['label'] = step.label;
-    record['count'] = step.count;
-    raw.push(record);
-  }
+function stepsBlock(steps: Record<string, Object>[]): Record<string, Object> {
   const block: Record<string, Object> = {};
   block['kind'] = 'steps';
-  block['steps'] = raw;
+  block['steps'] = steps;
   return block;
 }
 
-function appendToolStep(steps: ToolStep[], toolName: string): ToolStep[] {
+/** A tool call as a step on the list; the same tool again counts up on its last step (core pushStep). */
+function appendToolStep(steps: Record<string, Object>[], toolName: string): Record<string, Object>[] {
   const label = humanizeToolName(toolName);
   const last = steps.length > 0 ? steps[steps.length - 1] : null;
-  if (last !== null && last.label === label) {
-    const merged: ToolStep = { label: label, count: last.count + 1 };
+  if (last !== null && last['label'] === label) {
+    const merged: Record<string, Object> = {};
+    for (const key of Object.keys(last)) {
+      merged[key] = last[key];
+    }
+    const count = last['count'];
+    merged['count'] = (typeof count === 'number' ? count as number : 0) + 1;
     return [...steps.slice(0, -1), merged];
   }
-  const first: ToolStep = { label: label, count: 1 };
+  const first: Record<string, Object> = {};
+  first['label'] = label;
+  first['count'] = 1;
   return [...steps, first];
 }
 
@@ -142,62 +125,134 @@ function pendingNames(block: Record<string, Object> | null): string[] {
   return names;
 }
 
+function lastOf(blocks: Record<string, Object>[]): Record<string, Object> | null {
+  return blocks.length > 0 ? blocks[blocks.length - 1] : null;
+}
+
 /**
  * Fold one progress delta or tool call into the live message's blocks (core
- * reduceLiveMessageBlocks): a reset drops streamed text and keeps the steps; pending tools flush
- * at a sentence boundary; otherwise the tail progress block grows.
+ * reduceLiveMessageBlocks): thinking deltas grow a thinking block; an activity status is its own
+ * line that never replaces the reply text under it; a reset drops streamed text and keeps the
+ * steps; pending tools flush at a sentence boundary; otherwise the tail progress block grows.
  */
 export function reduceLiveMessageBlocks(current: Record<string, Object>[],
   kind: 'progress' | 'tool', payload: Record<string, Object>, toolName: string): Record<string, Object>[] {
-  let blocks = current;
-  if (kind === 'progress' && payload['reset'] === true) {
-    const waiting = blocks.length > 0 && blockKind(blocks[blocks.length - 1]) === 'progress'
-      ? blocks[blocks.length - 1] : null;
+  let blocks = [...current];
+  // A status may sit above a sentence still being written. Resume that sentence on
+  // the next update, keeping its shown flag and any steps waiting for punctuation.
+  const status = lastOf(blocks);
+  const overlay = status !== null && blockKind(status) === 'progress' && status['activity'] === true
+    ? blocks.pop() ?? null : null;
+  const last = lastOf(blocks);
+  const tail = last !== null && blockKind(last) === 'progress' ? blocks.pop() ?? null : null;
+  if (kind === 'progress' && typeof payload['thinkingDelta'] === 'string') {
+    const delta = payload['thinkingDelta'] as string;
+    if (delta) {
+      const prior = lastOf(blocks);
+      const priorThinking = prior !== null && blockKind(prior) === 'thinking' ? prior : null;
+      if (priorThinking !== null) {
+        blocks.pop();
+      }
+      const thinking: Record<string, Object> = {};
+      thinking['kind'] = 'thinking';
+      thinking['text'] = (priorThinking !== null ? blockText(priorThinking) : '') + delta;
+      blocks.push(thinking);
+    }
+    if (tail !== null) {
+      blocks.push(tail);
+    }
+    if (overlay !== null) {
+      blocks.push(overlay);
+    }
+    return blocks;
+  }
+
+  // A reset discards narration but releases any tools waiting on it.
+  const reset = kind === 'progress' && payload['reset'] === true;
+  if (reset) {
     blocks = blocks.filter((block: Record<string, Object>): boolean =>
       blockKind(block) !== 'text' && blockKind(block) !== 'progress');
-    for (const name of pendingNames(waiting)) {
+    if (tail !== null) {
+      for (const name of pendingNames(tail)) {
+        blocks = appendToolCallSegment(blocks, name);
+      }
+    }
+  }
+  // A live status is a standalone line. It never includes or replaces earlier reply text.
+  if (kind === 'progress' && payload['activity'] === true && !reset) {
+    const waiting = tail !== null ? pendingNames(tail) : [];
+    if (tail !== null && tail['activity'] !== true && (waiting.length === 0 || !endsSentence(blockText(tail)))) {
+      blocks.push(tail);
+    } else {
+      if (tail !== null && tail['activity'] !== true) {
+        blocks = appendTextSegment(blocks, blockText(tail));
+      }
+      for (const name of waiting) {
+        blocks = appendToolCallSegment(blocks, name);
+      }
+    }
+    const text = progressMessageText(payload, '');
+    if (text) {
+      const activity: Record<string, Object> = {};
+      activity['kind'] = 'progress';
+      activity['text'] = text;
+      activity['activity'] = true;
+      if (payload['modelRetry'] === true) {
+        activity['modelRetry'] = true;
+      }
+      const quotaRetryAt = typeof payload['quotaRetryAt'] === 'number' ? payload['quotaRetryAt'] as number : 0;
+      if (quotaRetryAt > 0 && Number.isSafeInteger(quotaRetryAt) && quotaRetryAt <= 8640000000000000) {
+        activity['quotaRetryAt'] = quotaRetryAt;
+      }
+      blocks.push(activity);
+    }
+    return blocks;
+  }
+  const previous = reset ? null : tail;
+  let tailText = previous !== null ? blockText(previous) : '';
+  if (kind === 'progress') {
+    if (typeof payload['delta'] === 'string') {
+      tailText += payload['delta'] as string;
+    } else {
+      // Only full replacements include the text already flushed before tool steps.
+      let flushed = 0;
+      for (const block of blocks) {
+        if (blockKind(block) === 'text' || blockKind(block) === 'progress') {
+          flushed += blockText(block).length;
+        }
+      }
+      tailText = progressMessageText(payload, '').slice(flushed);
+    }
+  }
+  const pendingToolNames = previous !== null ? pendingNames(previous) : [];
+  if (kind === 'tool') {
+    pendingToolNames.push(toolName);
+  }
+  const flags = kind === 'progress' ? payload : previous;
+  if (pendingToolNames.length > 0 && endsSentence(tailText)) {
+    if (flags === null || flags['activity'] !== true) {
+      blocks = appendTextSegment(blocks, tailText);
+    }
+    for (const name of pendingToolNames) {
       blocks = appendToolCallSegment(blocks, name);
     }
-  }
-  const tail = blocks.length > 0 ? blocks[blocks.length - 1] : null;
-  const tailProgress: Record<string, Object> | null =
-    tail !== null && blockKind(tail) === 'progress' ? tail : null;
-  const segments = tailProgress !== null ? blocks.slice(0, -1) : blocks;
-  const priorText = liveMessageText(blocks);
-  const tailLength: number = tailProgress !== null ? blockText(tailProgress).length : 0;
-  const flushedLength = tailProgress !== null ? priorText.length - tailLength : priorText.length;
-  const tailText = kind === 'progress'
-    ? progressMessageText(payload, priorText).slice(flushedLength)
-    : tailProgress !== null ? blockText(tailProgress) : '';
-  const pendingToolNames = [...pendingNames(tailProgress), ...(kind === 'tool' ? [toolName] : [])];
-  const activity = kind === 'progress'
-    ? payload['activity'] === true
-    : tailProgress !== null && tailProgress['activity'] === true;
-  const shown = kind === 'progress'
-    ? payload['shown'] === true
-    : tailProgress !== null && tailProgress['shown'] === true;
-
-  if (pendingToolNames.length > 0 && endsSentence(tailText)) {
-    let next = activity ? [...segments] : appendTextSegment(segments, tailText);
-    for (const name of pendingToolNames) {
-      next = appendToolCallSegment(next, name);
+  } else if (tailText) {
+    const progress: Record<string, Object> = {};
+    progress['kind'] = 'progress';
+    progress['text'] = tailText;
+    if (flags !== null && flags['activity'] === true) {
+      progress['activity'] = true;
     }
-    return next;
+    if (flags !== null && flags['shown'] === true) {
+      progress['shown'] = true;
+    }
+    if (pendingToolNames.length > 0) {
+      progress['pendingToolNames'] = pendingToolNames;
+    }
+    blocks.push(progress);
   }
-  if (!tailText) {
-    return [...segments];
+  if (overlay !== null && kind === 'tool') {
+    blocks.push(overlay);
   }
-  const progress: Record<string, Object> = {};
-  progress['kind'] = 'progress';
-  progress['text'] = tailText;
-  if (activity) {
-    progress['activity'] = true;
-  }
-  if (shown) {
-    progress['shown'] = true;
-  }
-  if (pendingToolNames.length > 0) {
-    progress['pendingToolNames'] = pendingToolNames;
-  }
-  return [...segments, progress];
+  return blocks;
 }

@@ -1,10 +1,11 @@
 // The three-tier block degradation (design §6.4), decided per block from its raw JSON record:
-// T1 renders fully (text, progress, supported ask, meta, card, steps summary, routine_event),
+// T1 renders fully (text, progress, thinking, ask, meta, card, steps summary, routine_event),
 // T2 extracts text (handoff, channel_message, bot_message_*, voice_call, computer, subagent,
-// image/file name cards), T3 is one localized placeholder for everything else — including any
-// unknown kind, so a new upstream block never crashes the transcript. A delivery block hides its
-// whole message (it is the wake prompt, not chat content). Decode is per-block: a bad block is a
-// placeholder, never a broken message.
+// cloud_agent, image/file name cards), T3 is one localized placeholder for everything else —
+// including any unknown kind, so a new upstream block never crashes the transcript. A delivery
+// block hides its whole message (it is the wake prompt, not chat content). Decode is per-block:
+// a bad block is a placeholder, never a broken message.
+import { DISMISSED_CHOICE_ANSWER_ID } from './choice-answer';
 
 /** The render tier a block falls into. */
 export const TIER_FULL = 'full';
@@ -94,8 +95,41 @@ export function isDeliveryMessage(blocks: Record<string, Object>[]): boolean {
   return blocks.some((block: Record<string, Object>): boolean => block['kind'] === 'delivery');
 }
 
-/** The ask variants Phase 1 answers: approval actions and pure-text questions. Secret/login/
- * oneTimeCode/receipt/settingsUpdate/instructionUpdate cards stay T3 (vault is Phase 2). */
+/** The catalog msgid of a routine event's change (mobile routineEventLabel), '' for an unknown one. */
+export function routineEventMsgid(change: string): string {
+  if (change === 'created') {
+    return 'Created routine "{name}"';
+  }
+  if (change === 'updated') {
+    return 'Updated routine "{name}"';
+  }
+  if (change === 'enabled') {
+    return 'Enabled routine "{name}"';
+  }
+  if (change === 'disabled') {
+    return 'Disabled routine "{name}"';
+  }
+  if (change === 'deleted') {
+    return 'Deleted routine "{name}"';
+  }
+  if (change === 'ended') {
+    return 'Routine "{name}" ended';
+  }
+  return '';
+}
+
+/** The catalog msgid of a cloud agent's status (mobile special-message-card), '' for an unknown one. */
+export function cloudAgentStatusMsgid(status: string): string {
+  if (status === 'running' || status === 'finished' || status === 'cancelled' || status === 'expired'
+    || status === 'failed') {
+    return status;
+  }
+  return '';
+}
+
+/** The ask variants Phase 1 answers: approval actions and pure-text questions. A protected card
+ * (secret, login, code, receipt, settings or instruction update) cannot be answered here, so it
+ * shows its question read-only. */
 function askView(block: Record<string, Object>): AskView | null {
   const input = str(block, 'input');
   const protectedCard = input === 'secret' || block['credential'] !== undefined
@@ -127,7 +161,8 @@ function askView(block: Record<string, Object>): AskView | null {
     answerable: answerable,
     textInput: textInput,
     answered: answered,
-    answer: str(block, 'answer'),
+    // A protected card's answer may be the secret itself, so it never reaches the screen.
+    answer: protectedCard ? '' : str(block, 'answer'),
   };
   return view;
 }
@@ -171,7 +206,7 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.text = str(block, 'text');
     return view;
   }
-  if (kind === 'progress') {
+  if (kind === 'progress' || kind === 'thinking') {
     const view = emptyView(kind, TIER_FULL);
     view.text = str(block, 'text');
     view.activity = block['activity'] === true;
@@ -217,7 +252,9 @@ export function blockView(block: Record<string, Object>): BlockView {
   }
   if (kind === 'ask') {
     const ask = askView(block);
-    if (ask !== null && (ask.answerable || ask.answered)) {
+    // A card this device cannot answer still shows what the bot asks; one that says nothing is
+    // the placeholder.
+    if (ask !== null && (ask.answerable || ask.answered || ask.text)) {
       const view = emptyView(kind, TIER_FULL);
       view.ask = ask;
       view.text = ask.text;
@@ -267,6 +304,12 @@ export function blockView(block: Record<string, Object>): BlockView {
     }
     return view;
   }
+  if (kind === 'cloud_agent') {
+    const view = emptyView(kind, TIER_TEXT);
+    view.title = str(block, 'title');
+    view.text = str(block, 'status');
+    return view;
+  }
   if (kind === 'image' || kind === 'file') {
     const artifactId = str(block, 'artifactId');
     const view = emptyView(kind, TIER_ATTACHMENT);
@@ -288,8 +331,8 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.lines.push(receipt);
     return view;
   }
-  // Everything else — chart, app, page, mcp_approval, import_setup, skill_draft, cloud_agent,
-  // tool_question, call_request, child_bot, connect, app_connect, delivery, and any UNKNOWN kind.
+  // Everything else — chart, app, page, mcp_approval, import_setup, skill_draft, tool_question,
+  // call_request, child_bot, connect, app_connect, delivery, and any UNKNOWN kind.
   return emptyView(kind || 'unknown', TIER_PLACEHOLDER);
 }
 
@@ -300,4 +343,19 @@ export function messageBlockViews(blocks: Record<string, Object>[]): BlockView[]
     views.push(blockView(block));
   }
   return views;
+}
+
+/**
+ * Whether a message's blocks draw nothing at all: no block, only lines whose text and title are
+ * still empty, or only choice cards that were dismissed (a dismissed card renders nothing). The
+ * transcript drops such a row instead of leaving a blank one; a live row keeps its place and
+ * shows the typing indicator until its first words arrive.
+ */
+export function drawsNothing(blocks: Record<string, Object>[]): boolean {
+  return messageBlockViews(blocks).every((view: BlockView): boolean =>
+    view.text.trim() === '' && view.title === '' && view.tier !== TIER_PLACEHOLDER
+    && view.kind !== 'feedback_receipt'
+    && view.attachment === null && view.ask === null && view.lines.length === 0
+    && view.steps.length === 0
+    && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID));
 }

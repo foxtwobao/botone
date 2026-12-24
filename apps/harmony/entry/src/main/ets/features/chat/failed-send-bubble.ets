@@ -121,20 +121,17 @@ export struct FailedSendBubble {
             .opacity(0.8)
             .maxLines(3)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
         }
         if (this.entry.record.text) {
           Text(this.entry.record.text)
             .fontSize(typeScale.body.fontSize)
             .fontColor(appearance.tokens().chatUserForeground)
-            .width('100%')
         }
         ForEach(this.entry.record.attachments, (attachment: OutboxAttachment): void => {
           Text(attachment.name)
             .fontSize(typeScale.caption.fontSize)
             .fontColor(appearance.tokens().chatUserForeground)
             .opacity(0.8)
-            .width('100%')
         }, (attachment: OutboxAttachment): string => attachment.path)
       }
       .alignItems(HorizontalAlign.Start)
@@ -157,7 +154,7 @@ export struct FailedSendBubble {
     }
     .alignItems(HorizontalAlign.End)
     .width('100%')
-    .padding({ top: 12 })
+    .padding({ left: 16, right: 16, top: 12 })
     .opacity(this.entry.busy ? 0.6 : 1)
     .enabled(!this.entry.busy)
     .accessibilityText(this.entry.busy

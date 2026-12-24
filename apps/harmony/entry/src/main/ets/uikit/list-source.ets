@@ -34,4 +34,23 @@ export class ListSource<T> implements IDataSource {
       listener.onDataReloaded();
     }
   }
+
+  /** The row at an index is a different row now (its key changed): the list re-reads that one. */
+  change(index: number, item: T): void {
+    this.items[index] = item;
+    for (const listener of this.listeners) {
+      listener.onDataChange(index);
+    }
+  }
+
+  /** Rows that go above the ones on screen, added in place: the list keeps the visible content
+   *  where it was (List.maintainVisibleContentPosition), which a reload does not. */
+  prepend(items: T[]): void {
+    this.items = [...items, ...this.items];
+    for (let index = 0; index < items.length; index += 1) {
+      for (const listener of this.listeners) {
+        listener.onDataAdd(index);
+      }
+    }
+  }
 }

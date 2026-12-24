@@ -29,7 +29,7 @@ import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeMarketInstallOutput } from '../../contract/decode-market';
 import type { MarketSkillView, MarketRoutineView } from '../../contract/decode-market';
-import { MarkdownText } from '../chat/MessageBubble';
+import { MarkdownText } from '../chat/bubble-markdown';
 import type { ThreadRoute } from '../chat/thread-route';
 import { installInput, installTapDecision, isMarketplaceChanged, listingForSlug,
   listingHasNewerVersion } from './market-rules';

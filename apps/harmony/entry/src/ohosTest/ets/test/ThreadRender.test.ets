@@ -42,6 +42,7 @@ export default function threadRenderTest() {
       expect(blockView(block('{"kind":"text","text":"hi"}')).tier).assertEqual(TIER_FULL);
       expect(blockView(block('{"kind":"meta","text":"note"}')).tier).assertEqual(TIER_FULL);
       expect(blockView(block('{"kind":"progress","text":"thinking"}')).tier).assertEqual(TIER_FULL);
+      expect(blockView(block('{"kind":"thinking","text":"weighing"}')).tier).assertEqual(TIER_FULL);
       expect(blockView(block('{"kind":"card","lines":[{"k":"a","v":"b"}]}')).tier).assertEqual(TIER_FULL);
       expect(blockView(block('{"kind":"steps","steps":[{"label":"Read","count":2}]}')).tier).assertEqual(TIER_FULL);
       expect(blockView(block('{"kind":"routine_event","change":"created","name":"Daily"}')).tier).assertEqual(TIER_FULL);
@@ -54,6 +55,7 @@ export default function threadRenderTest() {
       expect(blockView(block('{"kind":"voice_call","title":"Call","farewell":"bye"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"computer","state":"on","text":"clicking"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"subagent","name":"Scout","task":"search"}')).tier).assertEqual(TIER_TEXT);
+      expect(blockView(block('{"kind":"cloud_agent","title":"Fix","status":"running"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"image","name":"photo.png"}')).tier).assertEqual(TIER_ATTACHMENT);
       expect(blockView(block('{"kind":"file","name":"doc.pdf"}')).tier).assertEqual(TIER_ATTACHMENT);
       // T3 placeholder for the unsupported kinds.
@@ -61,12 +63,11 @@ export default function threadRenderTest() {
       expect(blockView(block('{"kind":"app"}')).tier).assertEqual(TIER_PLACEHOLDER);
       expect(blockView(block('{"kind":"page"}')).tier).assertEqual(TIER_PLACEHOLDER);
       expect(blockView(block('{"kind":"mcp_approval"}')).tier).assertEqual(TIER_PLACEHOLDER);
-      expect(blockView(block('{"kind":"cloud_agent"}')).tier).assertEqual(TIER_PLACEHOLDER);
       expect(blockView(block('{"kind":"tool_question"}')).tier).assertEqual(TIER_PLACEHOLDER);
       expect(blockView(block('{"kind":"call_request"}')).tier).assertEqual(TIER_PLACEHOLDER);
     });
 
-    it('ask_approval_and_text_answerable_secret_placeholder', 0, () => {
+    it('ask_approval_and_text_answerable_secret_read_only', 0, () => {
       const approval = blockView(block('{"kind":"ask","text":"Allow fetch?","status":"pending","actions":[{"id":"allow","label":"Allow"},{"id":"deny","label":"Deny"}]}'));
       expect(approval.tier).assertEqual(TIER_FULL);
       expect(approval.ask!.answerable).assertEqual(true);
@@ -77,9 +78,14 @@ export default function threadRenderTest() {
       expect(text.tier).assertEqual(TIER_FULL);
       expect(text.ask!.textInput).assertEqual(true);
       expect(text.ask!.answerable).assertEqual(true);
-      // A secret card stays T3 (vault is Phase 2).
+      // A secret card cannot be answered here: it shows its question read-only, never its answer.
       const secret = blockView(block('{"kind":"ask","text":"Password?","input":"secret","status":"pending"}'));
-      expect(secret.tier).assertEqual(TIER_PLACEHOLDER);
+      expect(secret.tier).assertEqual(TIER_FULL);
+      expect(secret.ask!.answerable).assertEqual(false);
+      expect(secret.text).assertEqual('Password?');
+      const secretAnswered = blockView(block('{"kind":"ask","text":"Password?","input":"secret","status":"answered","answer":"hunter2"}'));
+      expect(secretAnswered.ask!.answered).assertEqual(true);
+      expect(secretAnswered.ask!.answer).assertEqual('');
       // An answered card shows its answer, no controls.
       const answered = blockView(block('{"kind":"ask","text":"Allow?","status":"answered","answer":"allow","actions":[{"id":"allow","label":"Allow"}]}'));
       expect(answered.tier).assertEqual(TIER_FULL);

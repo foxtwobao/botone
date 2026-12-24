@@ -83,6 +83,8 @@ async function hostProviderDictation(): Promise<void> {
   deviceVoicePort.setDeviceVoiceStore({
     get: async (_key: string): Promise<string | null> => '0',
     put: async (_key: string, _value: string): Promise<void> => undefined,
+    // Nothing here turns the device voice on, the only write that clears the legacy key.
+    'delete': async (_key: string): Promise<void> => undefined,
   });
   setSpeechRecognizer(null);
   setVoiceMicrophoneGrant((): Promise<boolean> => Promise.resolve(true));
@@ -319,6 +321,9 @@ export default function voiceHostedTest() {
         put: async (_key: string, value: string): Promise<void> => {
           saved.push(value);
         },
+        // The scripted store holds one slot and this case only reads the worked-out default,
+        // which never clears the legacy key.
+        'delete': async (_key: string): Promise<void> => undefined,
       });
       deviceVoicePort.setVoiceStatusReader(async (): Promise<boolean> => (await loadVoiceStatus()).ready);
       try {

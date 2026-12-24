@@ -136,6 +136,8 @@ export default function voiceSettingsTest(): void {
       deviceVoicePort.setDeviceVoiceStore({
         get: async (_key: string): Promise<string | null> => '0',
         put: async (_key: string, _value: string): Promise<void> => undefined,
+        // The device voice stays off here: nothing turns it on, so nothing clears the legacy key.
+        'delete': async (_key: string): Promise<void> => undefined,
       });
       const engines: SpeechEngines = {
         captureContext: (): Promise<RpcContext> => captureContext(),

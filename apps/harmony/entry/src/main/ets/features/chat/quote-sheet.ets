@@ -54,7 +54,7 @@ export struct QuoteSheet {
             this.onCancel();
           })
         Blank()
-        Button(t('Quote'))
+        Button(t('Cite'))
           .height(36)
           .backgroundColor(appearance.tokens().card)
           .fontColor(appearance.tokens().link)

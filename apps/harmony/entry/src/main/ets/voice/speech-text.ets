@@ -221,7 +221,8 @@ function splitLong(text: string, maxChars: number): string[] {
 }
 
 function isToolActivityBlock(block: Record<string, Object>): boolean {
-  return block['kind'] === 'steps' || (block['kind'] === 'progress' && block['activity'] === true);
+  return block['kind'] === 'steps' || block['kind'] === 'thinking'
+    || (block['kind'] === 'progress' && block['activity'] === true);
 }
 
 function text(block: Record<string, Object>, key: string): string {

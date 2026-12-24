@@ -3,611 +3,32 @@
 // plain-text bubble with @Name mentions and links, the reply line above both, the long-press menu
 // (select text, copy, copy code), and the select-text sheet. Row-level
 // rendering: a changed message re-renders alone (the store's row key carries content).
-import { pasteboard } from '@kit.BasicServicesKit';
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
-import { ActionButton } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
-import { UNSUPPORTED_BLOCK } from '../../i18n/harmony-strings';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
-import { messageBlockViews } from '../../thread/block-view';
-import type { AskActionView, AskView, BlockLine, BlockStep, BlockView, ChoiceOptionView, ChoiceView } from '../../thread/block-view';
-import { parseMarkdown } from '../../thread/markdown-lite';
-import { inlineRuns } from './markdown-runs';
-import type { TextRun } from './markdown-runs';
-import type { MdNode } from '../../thread/markdown-types';
+import { messageBlockViews, TIER_ATTACHMENT } from '../../thread/block-view';
+import type { BlockView } from '../../thread/block-view';
 import { isPageOriginReply, messageMenu, otherAuthor, previewMessageText, replyLabel } from '../../thread/message-text';
-import type { MessageLike, MessageMenu, PreviewLabels, ReplyAttachment, ReplyPreview } from '../../thread/message-text';
-import { userMentionTargets, userTextRuns } from '../../thread/message-mentions';
-import type { MemberLike, UserMentionTarget, UserTextRun } from '../../thread/message-mentions';
-import { sanitizeMarkdownUrl } from '../../thread/message-links';
-import { app } from '../../app/app-state';
+import type { MessageLike, MessageMenu, ReplyAttachment, ReplyPreview } from '../../thread/message-text';
+import { userMentionTargets } from '../../thread/message-mentions';
+import type { MemberLike, UserMentionTarget } from '../../thread/message-mentions';
+import { ChatAvatar } from '../../uikit/avatar';
 import { speechFromBlocks } from '../../voice/speech-text';
-import { AttachmentBlock } from './media-attachments';
 import { QuoteSheet } from './quote-sheet';
+import { UserText } from './bubble-markdown';
+import { BlockContent } from './bubble-blocks';
+import { putClipboard } from './bubble-clipboard';
 
-/** Where a link opens, or empty when it opens nothing: only the schemes the app may follow. */
-function openableHref(href: string): string {
-  return sanitizeMarkdownUrl(href) ?? '';
+/** A block that is a surface of its own, drawn beside the message's bubble rather than in it
+ *  (mobile draws its cards outside the text card the same way). */
+function isCardView(view: BlockView): boolean {
+  return view.tier === TIER_ATTACHMENT || view.kind === 'ask' || view.kind === 'choice';
 }
 
-/** Puts text on the clipboard and says whether it did: a system that refuses has nothing to show
- *  for it, and its rejection must not surface as an unhandled one. */
-async function putClipboard(text: string): Promise<boolean> {
-  try {
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
-    await pasteboard.getSystemPasteboard().setData(data);
-    return true;
-  } catch (err) {
-    // The message stays on screen to copy again.
-    return false;
-  }
-}
-
-/* ------------------------------- markdown tree rendering ------------------------------- */
-
-/** One node's inline children as a Text of styled Spans (flat runs: Span takes no children). */
-@ComponentV2
-struct InlineRuns {
-  @Param node: MdNode | null = null;
-  @Param color: string = '';
-  @Param fontSize: number = 15;
-  /** The weight unmarked runs take (headings draw bold or semibold). */
-  @Param weight: FontWeight = FontWeight.Normal;
-
-  build() {
-    Text() {
-      ForEach(this.node === null ? [] : inlineRuns(this.node), (run: TextRun): void => {
-        Span(run.text)
-          .fontColor(run.href !== '' ? appearance.tokens().link : this.color)
-          .fontSize(run.code ? this.fontSize - 1 : this.fontSize)
-          .fontWeight(run.bold ? FontWeight.Bold : this.weight)
-          .fontStyle(run.italic ? FontStyle.Italic : FontStyle.Normal)
-          .decoration(run.strike
-            ? { type: TextDecorationType.LineThrough, color: this.color }
-            : { type: run.href !== '' ? TextDecorationType.Underline : TextDecorationType.None, color: appearance.tokens().link })
-          .fontFamily(run.code ? 'monospace' : undefined)
-          .onClick((): void => {
-            this.open(run);
-          })
-      }, (run: TextRun, index: number): string => `${index}:${run.text}:${run.href}`)
-    }
-    .onClick((): void => {
-      // The Text itself swallows taps that reach no span.
-    })
-  }
-
-  /** Opens the address a link run names, outside the app, as the mobile bubble does. */
-  private open(run: TextRun): void {
-    if (run.href !== '') {
-      void app.openExternal(run.href);
-    }
-  }
-}
-
-/**
- * A fenced or indented code block: monospace, the full width to scroll in, and a copy button
- * that turns to "Copied" for a moment once the code is on the clipboard. Mobile overlays an icon
- * button on the block's corner; a labelled button above the code covers none of it.
- */
-@ComponentV2
-struct CodeBlock {
-  /** The code as the block shows it, tabs expanded. */
-  @Param code: string = '';
-  /** The code as its author wrote it, tabs kept: what the copy button puts on the clipboard. */
-  @Param copyCode: string = '';
-  @Local copied: boolean = false;
-  private restoreTimer: number = -1;
-  /** False once the block is gone: the clipboard may still answer a copy started before. */
-  private mounted: boolean = true;
-
-  aboutToDisappear(): void {
-    this.mounted = false;
-    if (this.restoreTimer >= 0) {
-      clearTimeout(this.restoreTimer);
-    }
-  }
-
-  private copy(): void {
-    void putClipboard(this.copyCode).then((copied: boolean): void => {
-      if (!copied || !this.mounted) {
-        return;
-      }
-      this.copied = true;
-      if (this.restoreTimer >= 0) {
-        clearTimeout(this.restoreTimer);
-      }
-      this.restoreTimer = setTimeout((): void => {
-        this.copied = false;
-      }, 2000);
-    });
-  }
-
-  build() {
-    Column({ space: 4 }) {
-      Row() {
-        Blank()
-        Button(this.copied ? t('Copied') : t('Copy code'))
-          .height(28)
-          .fontSize(typeScale.caption.fontSize)
-          .backgroundColor(appearance.tokens().card)
-          .fontColor(appearance.tokens().link)
-          .onClick((): void => {
-            this.copy();
-          })
-      }
-      .width('100%')
-      Scroll() {
-        Text(this.code)
-          .fontFamily('monospace')
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().foreground)
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .width('100%')
-      .align(Alignment.Start)
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .padding(10)
-    .backgroundColor(appearance.tokens().secondary)
-    .borderRadius(10)
-  }
-}
-
-/** One markdown block node: the mobile renderer's subset, degraded where ArkTS cannot draw it. */
-@ComponentV2
-struct MarkdownNode {
-  @Param node: MdNode | null = null;
-  @Param color: string = '';
-  @Param depth: number = 0;
-
-  @Builder
-  nodeBody(node: MdNode, marker: string, ordered: boolean) {
-    if (node.type === 'doc') {
-      // The document and other containers hand each child its own node.
-      ForEach(node.children, (child: MdNode, index: number): void => {
-        MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
-      }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text.slice(0, 40)}`)
-    } else if (node.type === 'p') {
-      InlineRuns({ node: node, color: this.color, fontSize: typeScale.body.fontSize })
-    } else if (node.type === 'h') {
-      InlineRuns({
-        node: node,
-        color: this.color,
-        fontSize: node.level <= 1 ? typeScale.title.fontSize
-          : node.level === 2 ? typeScale.headline.fontSize
-          : node.level === 3 ? typeScale.body.fontSize : typeScale.secondary.fontSize,
-        weight: FontWeight.Bold,
-      })
-    } else if (node.type === 'codeblock') {
-      CodeBlock({ code: node.text, copyCode: node.copyText })
-    } else if (node.type === 'blockquote' || node.type === 'quote' || node.type === 'admonition') {
-      // The bar is the quote's own left border, so it is as tall as the quote whatever that is
-      // (a separate bar would need a share of a height the quote itself defines).
-      Column({ space: 4 }) {
-        ForEach(node.children, (child: MdNode): void => {
-          MarkdownNode({ node: child, color: appearance.tokens().mutedForeground, depth: this.depth + 1 })
-        }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-      .padding({ left: 8 })
-      .border({ width: { left: 3 }, color: { left: appearance.tokens().faintForeground } })
-    } else if (node.type === 'ul' || node.type === 'ol') {
-      Column({ space: 2 }) {
-        ForEach(node.children, (item: MdNode, index: number): void => {
-          Row({ space: 6 }) {
-            if (item.task !== '') {
-              // A task item shows whether it is done where a bullet would be. It reports the bot's
-              // list and does not edit it: the box itself ignores touches, a long-press still
-              // reaches the bubble.
-              Checkbox()
-                .select(item.task === 'x')
-                .width(18)
-                .height(18)
-                .margin({ top: 2 })
-                .hitTestBehavior(HitTestMode.None)
-            } else {
-              Text(ordered ? `${index + node.start}.` : marker)
-                .fontSize(typeScale.body.fontSize)
-                .fontColor(appearance.tokens().mutedForeground)
-            }
-            Column({ space: 2 }) {
-              ForEach(item.children, (child: MdNode): void => {
-                MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
-              }, (child: MdNode, childIndex: number): string => `${childIndex}:${child.type}:${child.text}`)
-            }
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Top)
-        }, (item: MdNode, index: number): string => `${index}:${item.type}:${item.task}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    } else if (node.type === 'li') {
-      // Reached only outside a list (the parser wraps items): read as its children.
-      Column({ space: 2 }) {
-        ForEach(node.children, (child: MdNode): void => {
-          MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
-        }, (child: MdNode, index: number): string => `${index}:${child.type}`)
-      }
-    } else if (node.type === 'table') {
-      Column({ space: 2 }) {
-        ForEach(node.children, (section: MdNode): void => {
-          ForEach(section.children, (row: MdNode): void => {
-            Row({ space: 6 }) {
-              ForEach(row.children, (cell: MdNode): void => {
-                InlineRuns({
-                  node: cell,
-                  color: this.color,
-                  fontSize: typeScale.secondary.fontSize,
-                  weight: cell.type === 'th' ? FontWeight.Bold : FontWeight.Normal,
-                })
-                  .layoutWeight(1)
-              }, (cell: MdNode, cellIndex: number): string => `${cellIndex}:${cell.text}`)
-            }
-            .width('100%')
-            .alignItems(VerticalAlign.Top)
-          }, (row: MdNode, rowIndex: number): string => `${rowIndex}`)
-        }, (section: MdNode, sectionIndex: number): string => `${sectionIndex}:${section.type}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    } else if (node.type === 'hr') {
-      Divider()
-        .color(appearance.tokens().border)
-        .width('100%')
-    } else if (node.type === 'video') {
-      // No video surface yet: the address it names reads as a link and opens outside.
-      Text(node.href)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().link)
-        .onClick((): void => {
-          const href = openableHref(node.href);
-          if (href !== '') {
-            void app.openExternal(href);
-          }
-        })
-    } else {
-      InlineRuns({ node: node, color: this.color, fontSize: typeScale.body.fontSize })
-    }
-  }
-
-  build() {
-    if (this.node !== null) {
-      Column({ space: 6 }) {
-        this.nodeBody(this.node!, this.node!.type === 'ul' ? '•' : '', this.node!.type === 'ol')
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    }
-  }
-}
-
-/** A bot text block: its markdown tree. (Exported for the market listing's sample, M14.) */
-@ComponentV2
-export struct MarkdownText {
-  @Param text: string = '';
-  @Param color: string = '';
-  @Local tree: MdNode | null = null;
-
-  aboutToAppear(): void {
-    this.rebuild(this.text);
-  }
-
-  @Monitor('text')
-  onTextChange(): void {
-    this.rebuild(this.text);
-  }
-
-  private rebuild(text: string): void {
-    this.tree = parseMarkdown(text);
-  }
-
-  build() {
-    Column({ space: 6 }) {
-      MarkdownNode({ node: this.tree, color: this.color })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-  }
-}
-
-/* ------------------------------- user bubble: mentions and links ------------------------------- */
-
-/**
- * The user's plain text as the mobile bubble draws it: a link keeps the bubble's text colour and
- * is underlined (link blue is too faint on the user bubble), a mentioned name is medium weight.
- * Mobile draws a small bot avatar before a mentioned name; with no inline avatar here the name
- * keeps its `@`.
- */
-@ComponentV2
-struct UserText {
-  @Param text: string = '';
-  @Param targets: UserMentionTarget[] = [];
-  @Param fontSize: number = 15;
-  @Param color: string = '';
-  @Local runs: UserTextRun[] = [];
-
-  aboutToAppear(): void {
-    this.rebuild(this.text, this.targets);
-  }
-
-  @Monitor('text', 'targets')
-  onInputsChange(): void {
-    this.rebuild(this.text, this.targets);
-  }
-
-  private rebuild(text: string, targets: UserMentionTarget[]): void {
-    this.runs = userTextRuns(text, targets);
-  }
-
-  build() {
-    Text() {
-      ForEach(this.runs, (run: UserTextRun): void => {
-        Span(run.text)
-          .fontColor(this.color)
-          .fontSize(this.fontSize)
-          .fontWeight(run.target !== null ? FontWeight.Medium : FontWeight.Normal)
-          .decoration(run.href === ''
-            ? { type: TextDecorationType.None }
-            : { type: TextDecorationType.Underline, color: this.color })
-          .onClick((): void => {
-            if (run.href !== '') {
-              void app.openExternal(run.href);
-            }
-          })
-      }, (run: UserTextRun, index: number): string => `${index}:${run.text}:${run.href}`)
-    }
-    .onClick((): void => {
-      // The Text itself swallows taps that reach no span.
-    })
-  }
-}
-
-/* ------------------------------- cards (M3, unchanged rules) ------------------------------- */
-
-/** The ask card: approval actions send action.id; a text question answers from its own field. */
-@ComponentV2
-struct AskCard {
-  @Param ask: AskView = {
-    text: '', detail: '', actions: [], answerable: false, textInput: false, answered: false, answer: '',
-  };
-  @Param busy: boolean = false;
-  @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
-  @Local draft: string = '';
-
-  build() {
-    Column({ space: 8 }) {
-      Text(this.ask.text)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().foreground)
-        .width('100%')
-      if (this.ask.detail) {
-        Text(this.ask.detail)
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-          .width('100%')
-      }
-      if (this.ask.answered) {
-        Text(this.ask.answer ? this.ask.answer : t('Answer'))
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-      } else if (this.ask.answerable) {
-        if (this.ask.actions.length > 0) {
-          ForEach(this.ask.actions, (action: AskActionView): void => {
-            ActionButton({
-              label: action.label,
-              kind: action.id === 'allow' || action.id === 'always' ? 'primary' : 'secondary',
-              busy: this.busy,
-              onTap: (): void => {
-                this.onAnswer(action.id);
-              },
-            })
-          }, (action: AskActionView): string => action.id)
-        } else if (this.ask.textInput) {
-          Row({ space: 8 }) {
-            TextInput({ text: $$this.draft, placeholder: t('Answer') })
-              .layoutWeight(1)
-              .height(42)
-              .fontSize(typeScale.body.fontSize)
-              .backgroundColor(appearance.tokens().card)
-              .borderRadius(10)
-              .onChange((value: string): void => {
-                this.draft = value;
-              })
-            Button(t('Submit'))
-              .height(42)
-              .fontSize(typeScale.secondary.fontSize)
-              .enabled(this.draft.trim().length > 0 && !this.busy)
-              .onClick((): void => {
-                this.onAnswer(this.draft.trim());
-                this.draft = '';
-              })
-          }
-          .width('100%')
-        }
-      }
-    }
-    .width('100%')
-    .padding(12)
-    .backgroundColor(appearance.tokens().card)
-    .borderRadius(12)
-    .borderWidth(1)
-    .borderColor(appearance.tokens().border)
-  }
-}
-
-/** Read-only choice: the question, its options, the picked one highlighted. */
-@ComponentV2
-struct ChoiceCard {
-  @Param choice: ChoiceView = { question: '', subtitle: '', options: [], answerId: '' };
-
-  build() {
-    Column({ space: 6 }) {
-      Text(this.choice.question)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().foreground)
-        .width('100%')
-      if (this.choice.subtitle) {
-        Text(this.choice.subtitle)
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-      }
-      ForEach(this.choice.options, (option: ChoiceOptionView): void => {
-        Row({ space: 8 }) {
-          Text(option.letter)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-          Text(option.label)
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(option.id === this.choice.answerId
-              ? appearance.tokens().foreground : appearance.tokens().mutedForeground)
-            .fontWeight(option.id === this.choice.answerId ? FontWeight.Bold : FontWeight.Normal)
-            .layoutWeight(1)
-          if (option.id === this.choice.answerId) {
-            SymbolGlyph($r('sys.symbol.checkmark'))
-              .fontSize(typeScale.secondary.fontSize + 'vp')
-              .fontColor([appearance.tokens().success])
-          }
-        }
-        .width('100%')
-        .padding({ top: 4, bottom: 4 })
-      }, (option: ChoiceOptionView): string => option.id)
-    }
-    .width('100%')
-    .padding(12)
-    .backgroundColor(appearance.tokens().card)
-    .borderRadius(12)
-  }
-}
-
-@ComponentV2
-struct BlockContent {
-  @Param view: BlockView = {
-    tier: 'placeholder', kind: '', text: '', lines: [], steps: [], ask: null, choice: null,
-    title: '', activity: false, attachment: null,
-  };
-  @Param botMessage: boolean = true;
-  @Param busy: boolean = false;
-  @Param botId: string = '';
-  @Param groupId: string = '';
-  @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
-
-  private receiptValues(): Record<string, string | number> {
-    const values: Record<string, string | number> = { '0': this.view.lines[0]?.v ?? '' };
-    return values;
-  }
-
-  build() {
-    if (this.view.tier === 'attachment' && this.view.attachment !== null) {
-      AttachmentBlock({
-        view: this.view.attachment,
-        botId: this.botId,
-        groupId: this.groupId,
-      })
-    } else if (this.view.tier === 'placeholder') {
-      Text(UNSUPPORTED_BLOCK)
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().faintForeground)
-        .width('100%')
-    } else if (this.view.kind === 'ask' && this.view.ask !== null) {
-      AskCard({ ask: this.view.ask!, busy: this.busy, onAnswer: this.onAnswer })
-    } else if (this.view.kind === 'choice' && this.view.choice !== null) {
-      ChoiceCard({ choice: this.view.choice! })
-    } else if (this.view.kind === 'card') {
-      Column({ space: 4 }) {
-        ForEach(this.view.lines, (line: BlockLine): void => {
-          Row({ space: 8 }) {
-            Text(line.k)
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().mutedForeground)
-            Text(line.v)
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().foreground)
-              .layoutWeight(1)
-          }
-          .width('100%')
-        }, (line: BlockLine): string => `${line.k}:${line.v}`)
-      }
-      .width('100%')
-    } else if (this.view.kind === 'steps') {
-      Column({ space: 2 }) {
-        ForEach(this.view.steps, (step: BlockStep): void => {
-          Text(step.count > 1 ? `${step.label} ×${step.count}` : step.label)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-        }, (step: BlockStep): string => `${step.label}:${step.count}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    } else if (this.view.kind === 'routine_event') {
-      Text(`${this.view.text}: ${this.view.title}`)
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().mutedForeground)
-    } else if (this.view.kind === 'progress') {
-      if (this.view.activity) {
-        Text(this.view.text)
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-          .fontStyle(FontStyle.Italic)
-      } else if (this.botMessage) {
-        MarkdownText({ text: this.view.text, color: appearance.tokens().foreground })
-      } else {
-        Text(this.view.text)
-          .fontSize(typeScale.body.fontSize)
-          .fontColor(appearance.tokens().foreground)
-      }
-    } else if (this.view.tier === 'text' && this.view.title) {
-      Column({ space: 2 }) {
-        Text(this.view.title)
-          .fontSize(typeScale.secondary.fontSize)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(appearance.tokens().mutedForeground)
-        if (this.view.text) {
-          Text(this.view.text)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().foreground)
-            .maxLines(4)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    } else if (this.view.kind === 'feedback_receipt') {
-      // lines[0]: k is the report kind (bug | feedback), v the receipt id (block-view).
-      Column({ space: 4 }) {
-        Text(this.view.lines[0]?.k === 'bug' ? t('Bug report sent') : t('Feedback sent'))
-          .fontSize(typeScale.secondary.fontSize)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(appearance.tokens().foreground)
-        if (this.view.text) {
-          Text(this.view.text)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().foreground)
-        }
-        if (this.view.lines.length > 0) {
-          Text(t('Receipt {0}', this.receiptValues()))
-            .fontSize(typeScale.caption.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-        }
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    } else if (this.view.kind === 'meta') {
-      Text(this.view.text)
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().mutedForeground)
-    } else if (this.botMessage) {
-      MarkdownText({ text: this.view.text, color: appearance.tokens().foreground })
-    } else {
-      Text(this.view.text)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().chatUserForeground)
-    }
-  }
+/** The row's space above it: tight under the same sender's previous row, open otherwise. */
+function rowGap(continued: boolean): number {
+  return continued ? 6 : 14;
 }
 
 /* ------------------------------- the bubble ------------------------------- */
@@ -700,6 +121,15 @@ interface ReplyParts {
   unavailable: boolean;
 }
 
+/** Who wrote a message that is not the viewer's own. */
+interface Speaker {
+  name: string;
+  /** 'bot' | 'user': the avatar's kind. */
+  kind: string;
+  /** A bot's identity color; empty for a person. */
+  color: string;
+}
+
 @ComponentV2
 export struct MessageBubble {
   @Param message: LiveMessage | null = null;
@@ -711,6 +141,10 @@ export struct MessageBubble {
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param canReply: boolean = false;
+  /** The chat names its bots (a group, other people in it, or several bots): the page's rule. */
+  @Param showSender: boolean = false;
+  /** The row continues the same sender's previous row: no label, and a tight space above it. */
+  @Param continued: boolean = false;
   /** The message this one answers, when the transcript holds it: its text stands in until the
    *  server's preview arrives, and it names an author the preview leaves out. */
   @Param parent: LiveMessage | null = null;
@@ -736,6 +170,53 @@ export struct MessageBubble {
     }
     const like: MessageLike = { id: message.id, role: message.role, blocks: message.blocks };
     return messageMenu(like);
+  }
+
+  /** The message's blocks as render views, found once per message. */
+  @Computed
+  get views(): BlockView[] {
+    return this.message === null ? [] : messageBlockViews(this.message.blocks);
+  }
+
+  /** The viewer's own message: the only kind that sits on the right (mobile's outgoing). */
+  @Computed
+  get own(): boolean {
+    const message = this.message;
+    return message !== null && message.role === 'user'
+      && otherAuthor(message.author, this.meId === '' ? undefined : this.meId) === undefined;
+  }
+
+  /** Who wrote the message, when it is not the viewer: another person, or the bot. */
+  @Computed
+  get speaker(): Speaker | null {
+    const message = this.message;
+    if (message === null || this.own) {
+      return null;
+    }
+    if (message.role === 'user') {
+      const name = message.author?.['name'];
+      const person: Speaker = { name: typeof name === 'string' ? name as string : '', kind: 'user', color: '' };
+      return person;
+    }
+    const member = this.members.find((candidate: ThreadMember): boolean => candidate.botId === message.botId);
+    const bot: Speaker = {
+      name: member !== undefined && member.name.trim() !== '' ? member.name
+        : (this.fallbackAuthor !== '' ? this.fallbackAuthor : t('Bot')),
+      kind: 'bot',
+      color: member?.color ?? '',
+    };
+    return bot;
+  }
+
+  /** Whether the row names its sender: someone else wrote it or the chat names its bots, and the
+   *  row does not continue the same sender's previous row. */
+  @Computed
+  get labelled(): boolean {
+    const message = this.message;
+    if (message === null || this.continued || this.speaker === null || this.speaker.name === '') {
+      return false;
+    }
+    return message.role === 'user' || this.showSender;
   }
 
   /** The wire's reply metadata narrowed to the shape the rules read. */
@@ -835,57 +316,103 @@ export struct MessageBubble {
     return userMentionTargets(likes, text);
   }
 
+  /** Who wrote the row: a small avatar and the name, above the bubble (mobile's SpeakerLabel). */
+  @Builder
+  senderLabel() {
+    Row({ space: 6 }) {
+      ChatAvatar({
+        kind: this.speaker!.kind, name: this.speaker!.name, color: this.speaker!.color, diameter: 24,
+      })
+      Text(this.speaker!.name)
+        .fontSize(typeScale.footnote.fontSize)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(appearance.tokens().mutedForeground)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .margin({ bottom: 2 })
+  }
+
+  /** One block: a person's plain text keeps its mentions and links, a bot's goes through markdown. */
+  @Builder
+  blockContent(message: LiveMessage, view: BlockView, color: string) {
+    if (message.role === 'user' && (view.kind === 'text' || view.kind === 'progress')) {
+      UserText({
+        text: view.text,
+        targets: this.targetsOf(view.text),
+        fontSize: typeScale.body.fontSize,
+        color: color,
+      })
+    } else {
+      BlockContent({
+        view: view,
+        botMessage: message.role !== 'user',
+        color: color,
+        busy: this.busy,
+        botId: this.botId,
+        groupId: this.groupId,
+        onAnswer: (answer: string): void => {
+          if (message.role === 'bot') {
+            this.onAnswer(message, answer);
+          }
+        },
+      })
+    }
+  }
+
   @Builder
   bodyOf(message: LiveMessage) {
-    if (message.role === 'user') {
+    // Each bubble sits in a lane of a definite width: a percentage width inside a bubble that only
+    // has a maximum resolves against the whole row, not against the bubble, and runs out of it.
+    // The bubble itself has no width, so it still hugs short text.
+    if (this.own) {
       Row() {
         Blank()
-        Column({ space: 4 }) {
-          ForEach(messageBlockViews(message.blocks), (view: BlockView): void => {
-            if (view.kind === 'text' || view.kind === 'progress') {
-              UserText({
-                text: view.text,
-                targets: this.targetsOf(view.text),
-                fontSize: typeScale.body.fontSize,
-                color: appearance.tokens().chatUserForeground,
-              })
-            } else {
-              BlockContent({
-                view: view,
-                botMessage: false,
-                busy: this.busy,
-                botId: this.botId,
-                groupId: this.groupId,
-                onAnswer: (_a: string): void => {},
-              })
-            }
-          }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+        Column() {
+          Column({ space: 4 }) {
+            ForEach(this.views, (view: BlockView, index: number): void => {
+              this.blockContent(message, view, appearance.tokens().chatUserForeground)
+            }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .backgroundColor(appearance.tokens().chatUser)
+          .borderRadius(20)
         }
-        .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-        .backgroundColor(appearance.tokens().chatUser)
-        .borderRadius(16)
-        .constraintSize({ maxWidth: '82%' })
+        .width('82%')
+        .alignItems(HorizontalAlign.End)
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 3, bottom: 3 })
+      .padding({ left: 16, right: 16 })
     } else {
       Column({ space: 4 }) {
-        ForEach(messageBlockViews(message.blocks), (view: BlockView): void => {
-          BlockContent({
-            view: view,
-            botMessage: true,
-            busy: this.busy,
-            botId: this.botId,
-            groupId: this.groupId,
-            onAnswer: (answer: string): void => {
-              this.onAnswer(message, answer);
-            },
-          })
-        }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+        if (this.labelled) {
+          this.senderLabel()
+        }
+        if (this.views.some((view: BlockView): boolean => !isCardView(view))) {
+          Column() {
+            Column({ space: 4 }) {
+              ForEach(this.views.filter((view: BlockView): boolean => !isCardView(view)),
+                (view: BlockView, index: number): void => {
+                  this.blockContent(message, view, appearance.tokens().foreground)
+                }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: 14, right: 14, top: 9, bottom: 9 })
+            .backgroundColor(appearance.tokens().muted)
+            .borderRadius(20)
+          }
+          .width('90%')
+          .alignItems(HorizontalAlign.Start)
+        }
+        ForEach(this.views.filter((view: BlockView): boolean => isCardView(view)),
+          (view: BlockView, index: number): void => {
+            this.blockContent(message, view, appearance.tokens().foreground)
+          }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .padding({ left: 16, right: 48, top: 3, bottom: 3 })
+      .padding({ left: 16, right: 16 })
     }
   }
 
@@ -899,7 +426,7 @@ export struct MessageBubble {
             author: this.reply!.author,
             text: this.reply!.text,
             unavailable: this.reply!.unavailable,
-            alignEnd: this.message!.role === 'user',
+            alignEnd: this.own,
             onJump: (): void => {
               const parentId = this.message?.replyToMessageId;
               if (parentId !== undefined) {
@@ -910,6 +437,7 @@ export struct MessageBubble {
         }
         this.bodyOf(this.message!)
       }
+      .padding({ top: rowGap(this.continued) })
       .bindContextMenu(this.menuBuilder(), ResponseType.LongPress)
       .bindSheet(this.sheetKind !== 'none', this.messageSheet(), {
         height: SheetSize.MEDIUM,
@@ -959,7 +487,7 @@ export struct MessageBubble {
             }
           })
         if (this.menu.quote) {
-          MenuItem({ content: t('Quote') })
+          MenuItem({ content: t('Cite') })
             .onClick((): void => {
               this.sheetKind = 'quote';
             })
@@ -993,5 +521,8 @@ export struct MessageBubble {
           })
       }
     }
+    .backgroundColor(appearance.tokens().popover)
+    .borderRadius(16)
+    .fontColor(appearance.tokens().popoverForeground)
   }
 }

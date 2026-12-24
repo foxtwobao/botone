@@ -12,6 +12,7 @@ import { markdownPlainText, parseMarkdown } from './markdown-lite';
 import type { MdNode } from './markdown-types';
 import { selectableTextFromMarkdown } from './selectable-text';
 import { hasQuotableText } from './message-quote';
+import type { LiveMessage } from './thread-snapshot';
 
 /** Every code block needs a fence, four spaces or a tab; most messages hold none, so they skip the parse. */
 const MAY_HOLD_CODE = /```|~~~| {4}|\t/;
@@ -312,6 +313,46 @@ export function otherAuthor(author: Record<string, Object> | null | undefined,
     return undefined;
   }
   return str(author, 'id') !== meId ? author : undefined;
+}
+
+/* ------------------------------- senders (core bot-sender-name) ------------------------------- */
+
+/**
+ * Whether the transcript names the bot behind each of its messages: a group, a chat other people
+ * write in, or more than one bot speaking (core shouldShowBotSenderName).
+ */
+export function shouldShowBotSenderName(isGroup: boolean, hasOtherPeople: boolean,
+  speakerBotIds: (string | undefined)[]): boolean {
+  if (isGroup || hasOtherPeople) {
+    return true;
+  }
+  const ids: Set<string> = new Set();
+  for (const id of speakerBotIds) {
+    if (id !== undefined) {
+      ids.add(id);
+    }
+  }
+  return ids.size > 1;
+}
+
+function senderId(message: LiveMessage): string | undefined {
+  if (message.role === 'bot') {
+    return message.botId;
+  }
+  if (message.role === 'user') {
+    const id = message.author?.['id'];
+    return typeof id === 'string' ? id as string : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a message continues the one before it: the same sender, one right after the other
+ * (core continuedSenderMessageIds). A message that names no sender continues nobody.
+ */
+export function sameSender(previous: LiveMessage, message: LiveMessage): boolean {
+  const sender = senderId(message);
+  return sender !== undefined && sender === senderId(previous) && message.role === previous.role;
 }
 
 /** A delivery block anywhere in the message hides the whole message. */
