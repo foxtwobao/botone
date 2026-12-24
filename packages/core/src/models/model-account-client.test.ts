@@ -123,3 +123,17 @@ it("offers authorization only after the provider confirms it is required", async
   );
   expect(transport).toHaveBeenCalledTimes(2);
 });
+
+it("accepts loopback connect links and rejects unrelated plain HTTP links", async () => {
+  const url = "http://127.0.0.1:8787/api/model-account/launch?token=fake";
+  const loopback = createModelAccountClient(async () => Response.json({ connected: false, url }));
+  await expect(loopback.connect()).resolves.toEqual({ connected: false, url });
+
+  const unrelated = createModelAccountClient(async () =>
+    Response.json({
+      connected: false,
+      url: "http://unrelated.example/api/model-account/launch?token=fake",
+    }),
+  );
+  await expect(unrelated.connect()).rejects.toThrow();
+});
