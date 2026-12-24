@@ -31,6 +31,8 @@ const SpaceBotSchema = ListedBotSchema.pick({
   updatedAt: true,
   conversationMode: true,
   access: true,
+  canEdit: true,
+  canManageAccess: true,
 });
 export type SpaceBot = z.infer<typeof SpaceBotSchema>;
 
@@ -153,6 +155,7 @@ export type SpaceMemoryConfig = z.infer<typeof SpaceMemoryConfigSchema>;
 export const SpaceChangeKind = z.enum([
   "computerUpdates",
   "browserRouting",
+  "browserSync",
   "capabilities",
   "deploymentModel",
   "botTemplates",
@@ -170,6 +173,7 @@ export const SpaceChangeKind = z.enum([
   "preferences",
   "memory",
   "messagePins",
+  "cart",
   "integrations",
   "integrationInventory",
   "vault",
@@ -184,5 +188,6 @@ export const CAPABILITY_READ_PATHS = [
   "agentSkills/list",
   "agentSkills/get",
   "mcp/servers/list",
+  "mcp/servers/spaceAccess",
   "spacePolicy/get",
 ] as const;

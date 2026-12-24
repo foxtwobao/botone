@@ -72,7 +72,7 @@ function boundedPreviewSource(markdown: string, maxSource: number): PreviewWindo
  * The preview conversion (core plainTextFromMarkdown). Stashed payloads hold literal text so mark
  * characters from the input cannot form tokens: each is a slice of the input, restored once.
  */
-export function plainTextFromMarkdown(markdown: string): string {
+export function plainTextFromMarkdown(markdown: string, preserveWhitespace: boolean = false): string {
   const payloads: string[] = [PAYLOAD_MARK];
   const markToken = `${PAYLOAD_MARK}0${PAYLOAD_MARK}`;
   const restore = (text: string): string => {
@@ -108,7 +108,8 @@ export function plainTextFromMarkdown(markdown: string): string {
   // Entities decode last, outside stashed code, so `&amp;` in code stays literal.
   text = text.replace(new RegExp(`[^${PAYLOAD_MARK}]+`, 'g'),
     (part: string): string => decodeHtmlEntities(part).split(PAYLOAD_MARK).join(markToken));
-  return restore(text).replace(/\s+/g, ' ').trim();
+  const restored = restore(text);
+  return preserveWhitespace ? restored : restored.replace(/\s+/g, ' ').trim();
 }
 
 /** `# heading ###` keeps the words and one trailing blank. */

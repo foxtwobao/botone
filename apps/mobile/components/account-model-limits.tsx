@@ -1,3 +1,4 @@
+import { useAccountModelLimits } from "@rakazo/chat-ui/account-model-limits";
 import type { ModelCredential, ThinkingLevel } from "@rakazo/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
@@ -5,16 +6,7 @@ import {
   MAX_MODEL_CONTEXT_WINDOW,
   MAX_MODEL_MAX_TOKENS,
 } from "@rakazo/contracts";
-import {
-  accountModelThinkingLevel,
-  connectionModels,
-  credentialModelSettings,
-  modelSettingsThinkingLevels,
-  parseAccountModelLimits,
-} from "@rakazo/core";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
 import { modelAccountClient } from "../lib/model-account-client";
 import { useI18n } from "../lib/model-account-i18n";
 import { queryClient } from "../lib/query/query";
@@ -31,42 +23,9 @@ export function AccountModelLimits({
   refresh: () => Promise<void>;
 }) {
   const { t } = useI18n();
-  const models = connectionModels(credential, []);
-  const [draft, setDraft] = useState<{
-    id: string;
-    context: string;
-    output: string;
-    /** The level the model thinks at when nobody picks one; null follows the connection. */
-    thinkingLevel: ThinkingLevel | null;
-    initialThinkingLevel: ThinkingLevel | null;
-  }>();
-  const limits =
-    draft &&
-    parseAccountModelLimits(
-      draft.context,
-      draft.output,
-      draft.thinkingLevel === draft.initialThinkingLevel ? undefined : draft.thinkingLevel,
-    );
-  const save = useMutation(
-    {
-      mutationFn: async (reset: boolean) => {
-        if (draft && (reset || limits))
-          // Servers that predate the level refuse its key; a null switch clears the level on both.
-          await modelAccountClient().saveLimits(
-            credential.id,
-            draft.id,
-            limits && !reset ? limits : { reasoning: null },
-          );
-      },
-      onSuccess: async () => {
-        setDraft(undefined);
-        await refresh();
-      },
-    },
-    queryClient,
-  );
+  const { canReset, draft, limits, models, save, selectModel, selected, setDraft, thinkingLevels } =
+    useAccountModelLimits({ client: modelAccountClient(), credential, queryClient, refresh });
   if (!models.length) return null;
-  const selected = models.find((model) => model.id === draft?.id);
   return (
     <SettingsGroup
       footer={
@@ -83,21 +42,7 @@ export function AccountModelLimits({
         choices={models.map(({ id }) => ({ key: id, label: id }))}
         value={selected?.id ?? ""}
         disabled={save.isPending}
-        onChange={(id) => {
-          const model = models.find((item) => item.id === id);
-          if (!model) return;
-          const settings = credentialModelSettings(credential, model.id);
-          const thinkingLevel =
-            accountModelThinkingLevel(model.settings, credential, model.id) ?? null;
-          save.reset();
-          setDraft({
-            id,
-            context: settings.contextWindow?.toString() ?? "",
-            output: settings.maxTokens?.toString() ?? "",
-            thinkingLevel,
-            initialThinkingLevel: thinkingLevel,
-          });
-        }}
+        onChange={selectModel}
       />
       {selected && draft ? (
         <>
@@ -121,7 +66,7 @@ export function AccountModelLimits({
             label={t("Thinking")}
             choices={[
               { key: "", label: t("Default") },
-              ...modelSettingsThinkingLevels(credential, undefined).map((level) => ({
+              ...thinkingLevels.map((level) => ({
                 key: level,
                 label: thinkingLevelLabel(level),
               })),
@@ -138,10 +83,7 @@ export function AccountModelLimits({
             busy={save.isPending}
             onPress={() => save.mutate(false)}
           />
-          {selected.settings?.contextWindow ||
-          selected.settings?.maxTokens ||
-          selected.settings?.reasoning !== undefined ||
-          selected.settings?.thinkingLevel !== undefined ? (
+          {canReset ? (
             <NativeActionButton
               label={t("Restore defaults")}
               prominence="quiet"

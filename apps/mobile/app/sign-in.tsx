@@ -37,6 +37,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { useInAppSignIn } from "../components/settings/in-app-sign-in";
 import { SocialSignInButtons } from "../components/settings/social-sign-in-buttons";
 import { currentApiBase } from "../lib/api/api";
 import { switchAccount } from "../lib/api/api-server";
@@ -95,6 +96,8 @@ export default function SignIn() {
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [apiBase, setApiBase] = useState(() => currentApiBase());
+  const inApp = useInAppSignIn(apiBase);
+  const [offerBrowser, setOfferBrowser] = useState(false);
   const [code, setCode] = useState("");
   const [passkeys, setPasskeys] = useState(false);
   // Adding an account parks the one in use; until another signs in, it is one tap away.
@@ -103,6 +106,7 @@ export default function SignIn() {
 
   useEffect(() => {
     setPasswordVisible(false);
+    setOfferBrowser(false);
   }, [mode, apiBase]);
 
   useFocusEffect(
@@ -176,6 +180,10 @@ export default function SignIn() {
   if (hasSession) return <Redirect href={hasIncomingShare() ? "/share" : "/"} />;
 
   const providers = reset ? signInProviders(reset) : [];
+  const inAppProvider =
+    Platform.OS === "android" && apiBase.startsWith("https://")
+      ? providers.find((provider) => provider.id === "oidc")
+      : undefined;
   const codeFlow = Boolean(reset?.passwordAuth && reset.emailCode && mode !== "forgot");
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const codeStep = codeFlow && flow.step === "code";
@@ -267,7 +275,13 @@ export default function SignIn() {
   }
 
   function startProvider(provider: (typeof providers)[number]) {
-    return externalSignIn(() => continueWithSso("sign-in", provider.id));
+    return externalSignIn(() => {
+      const useInApp = provider.id === inAppProvider?.id;
+      setOfferBrowser(useInApp);
+      return useInApp
+        ? continueWithSso("sign-in", provider.id, inApp.open)
+        : continueWithSso("sign-in", provider.id);
+    });
   }
 
   async function externalSignIn(run: () => Promise<boolean>) {
@@ -311,6 +325,7 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
+      {inApp.dialog}
       <KeyboardAvoidingView
         enabled={!call}
         style={{ flex: 1 }}
@@ -616,6 +631,8 @@ export default function SignIn() {
                         <TextInput
                           autoCapitalize="none"
                           autoComplete="email"
+                          autoCorrect={false}
+                          spellCheck={false}
                           keyboardType="email-address"
                           placeholder={t`Email`}
                           placeholderTextColor={tokens.mutedForeground}
@@ -778,6 +795,19 @@ export default function SignIn() {
                           </Pressable>
                         </View>
                       </>
+                    ) : null}
+                    {offerBrowser &&
+                    !pending &&
+                    inAppProvider &&
+                    (chooser || !reset?.passwordAuth) ? (
+                      <NativeActionButton
+                        label={t`Open in browser`}
+                        prominence="quiet"
+                        style={{ alignSelf: "center", marginTop: 12 }}
+                        onPress={() =>
+                          void externalSignIn(() => continueWithSso("sign-in", inAppProvider.id))
+                        }
+                      />
                     ) : null}
                   </>
                 )}

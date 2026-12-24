@@ -701,7 +701,10 @@ export function quotableMessageSegments(role: string, blocks: Record<string, Obj
       segments.length = 0;
       break;
     }
-    const visible = role === 'user' ? text as string : quoteSourceText(text as string);
+    // User bubbles expose their formatted text too, but keep the source's original whitespace.
+    const visible = role === 'user'
+      ? plainTextFromMarkdown(text as string, true)
+      : quoteSourceText(text as string);
     if (visible.trim()) {
       segments.push(visible);
     }

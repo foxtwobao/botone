@@ -73,12 +73,13 @@ it("automatically binds an ordinary user's computer once, keeps revocation and s
   });
   expect(rows.size).toBe(0);
   available = true;
-  await Promise.all([
+  const initialized = await Promise.all([
     ensureAutomaticExecution(deps, actor, "fixture-computer"),
     ensureAutomaticExecution(deps, actor, "fixture-computer"),
   ]);
   expect(rows.size).toBe(1);
   const row = [...rows.values()][0]!;
+  expect(initialized).toMatchObject([{ secretRef: row.secretRef }, { secretRef: row.secretRef }]);
   expect(row).toMatchObject({
     userId: actor.userId,
     spaceId: actor.spaceId,
@@ -111,6 +112,9 @@ it("automatically binds an ordinary user's computer once, keeps revocation and s
   await ensureAutomaticExecution(deps, actor, "fixture-computer");
   expect(row.identity).toBe(identity);
   expect(updateMany).not.toHaveBeenCalled();
+  const failure = new Error("write failed");
+  upsert.mockRejectedValueOnce(failure);
+  await expect(ensureAutomaticExecution(deps, actor, "other-computer")).rejects.toBe(failure);
   owned = false;
   upsert.mockClear();
   await ensureAutomaticExecution(deps, actor, "fixture-computer");

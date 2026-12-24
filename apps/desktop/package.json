@@ -1,7 +1,7 @@
 {
   "name": "@rakazo/desktop",
   "productName": "Rakazo",
-  "version": "0.31.1",
+  "version": "0.41.0",
   "author": {
     "name": "Rakazo"
   },
@@ -10,7 +10,7 @@
   "main": "dist/launch.js",
   "scripts": {
     "dev": "pnpm build && electron .",
-    "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-speech.mjs && node scripts/build-speech.mjs point",
+    "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-helpers.mjs",
     "pack": "pnpm --filter @rakazo/web build && pnpm build && electron-builder --mac --win --linux",
     "pack:dir": "pnpm --filter @rakazo/web build && pnpm build && electron-builder --dir",
     "check": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.jsdom.json && tsrs --noEmit -p e2e/tsconfig.json && tsrs --noEmit -p scripts/tsconfig.json",
@@ -21,7 +21,7 @@
   "dependencies": {
     "@sentry/electron": "8.5.0",
     "electron-updater": "6.8.12",
-    "koffi": "3.3.7"
+    "koffi": "3.5.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
@@ -40,6 +40,7 @@
   "build": {
     "productName": "BotONE",
     "appId": "dev.rakazo.desktop",
+    "afterPack": "./scripts/verify-mac-helpers.cjs",
     "protocols": [
       {
         "name": "Rakazo",
@@ -110,12 +111,24 @@
           "zh-Hant"
         ],
         "NSMicrophoneUsageDescription": "BotONE uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "BotONE turns what you say into text for dictation and voice calls with your bots."
+        "NSSpeechRecognitionUsageDescription": "BotONE turns what you say into text for dictation and voice calls with your bots.",
+        "NSCalendarsFullAccessUsageDescription": "Allow BotONE to read and add events in calendars you choose for your bots.",
+        "NSCalendarsUsageDescription": "Allow BotONE to read and add events in calendars you choose for your bots.",
+        "NSRemindersFullAccessUsageDescription": "Allow BotONE to read, add and complete reminders in lists you choose for your bots.",
+        "NSRemindersUsageDescription": "Allow BotONE to read, add and complete reminders in lists you choose for your bots.",
+        "NSContactsUsageDescription": "Allow BotONE to look up people in your contacts for your bots.",
+        "NSAppleEventsUsageDescription": "Allow BotONE to use your Mac's apps for your bots when you confirm each request.",
+        "NSLocationUsageDescription": "Allow BotONE to share your location with your bots when you approve it.",
+        "NSLocationWhenInUseUsageDescription": "Allow BotONE to share your location with your bots when you approve it."
       },
       "extraResources": [
         {
           "from": "build/speech/rakazo-speech",
           "to": "speech/rakazo-speech"
+        },
+        {
+          "from": "build/mac-apps/rakazo-mac-apps",
+          "to": "mac-apps/rakazo-mac-apps"
         },
         {
           "from": "build/point/rakazo-point",

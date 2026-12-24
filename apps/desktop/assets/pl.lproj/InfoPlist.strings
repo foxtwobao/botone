@@ -1,2 +1,10 @@
 "NSMicrophoneUsageDescription" = "BotONE używa mikrofonu do dyktowania i rozmów głosowych z Twoimi botami.";
 "NSSpeechRecognitionUsageDescription" = "BotONE zamienia mowę na tekst podczas dyktowania i rozmów głosowych z Twoimi botami.";
+"NSCalendarsFullAccessUsageDescription" = "Pozwól BotONE odczytywać i dodawać wydarzenia w wybranych przez Ciebie kalendarzach dla Twoich botów.";
+"NSCalendarsUsageDescription" = "Pozwól BotONE odczytywać i dodawać wydarzenia w wybranych przez Ciebie kalendarzach dla Twoich botów.";
+"NSRemindersFullAccessUsageDescription" = "Pozwól BotONE odczytywać, dodawać i oznaczać jako ukończone przypomnienia na wybranych przez Ciebie listach dla Twoich botów.";
+"NSRemindersUsageDescription" = "Pozwól BotONE odczytywać, dodawać i oznaczać jako ukończone przypomnienia na wybranych przez Ciebie listach dla Twoich botów.";
+"NSContactsUsageDescription" = "Pozwól BotONE wyszukiwać osoby w Twoich kontaktach dla Twoich botów.";
+"NSAppleEventsUsageDescription" = "Pozwól BotONE korzystać z aplikacji na Twoim Macu dla Twoich botów, gdy potwierdzisz każdą prośbę.";
+"NSLocationUsageDescription" = "Pozwól BotONE udostępniać Twoją lokalizację Twoim botom, gdy to zatwierdzisz.";
+"NSLocationWhenInUseUsageDescription" = "Pozwól BotONE udostępniać Twoją lokalizację Twoim botom, gdy to zatwierdzisz.";

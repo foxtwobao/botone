@@ -71,6 +71,7 @@ export class MeetingService {
       jobs: JobPublisher;
       events: ThreadEvents;
       spaceIds?: ReadonlySet<string>;
+      liveVoice?: boolean;
       buildJoin?: (input: MeetingJoinRequest) => Promise<MeetingJoinRequest> | MeetingJoinRequest;
     },
   ) {
@@ -79,6 +80,10 @@ export class MeetingService {
 
   enabled(spaceId: string) {
     return Boolean(this.deps.provider) && (this.deps.spaceIds?.has(spaceId) ?? true);
+  }
+
+  voiceAvailable(spaceId: string) {
+    return this.enabled(spaceId) && this.deps.liveVoice === true;
   }
 
   async visible(actor: Actor, botId?: string) {
@@ -112,8 +117,14 @@ export class MeetingService {
       orderBy: { createdAt: "desc" },
       take: 50,
     });
+    const enabled = this.enabled(actor.spaceId);
     return {
-      enabled: this.enabled(actor.spaceId),
+      enabled,
+      setupRequired: enabled
+        ? undefined
+        : this.deps.provider
+          ? ("space" as const)
+          : ("provider" as const),
       meetings: rows.map((row) => ({
         id: row.id,
         platform: MeetingPlatformSchema.parse(row.platform),

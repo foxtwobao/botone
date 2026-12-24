@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { useVoiceChoices, useVoiceDraft } from "@rakazo/chat-ui/voice-settings";
 import type {
   VoiceCatalogEntry,
   VoiceCredential,
@@ -13,7 +14,6 @@ import {
   INCLUDED_VOICE,
   MAX_TRANSCRIPTION_VOCABULARY_LENGTH,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-  remainingVoiceDraftEdits,
   savedVoiceTranscriptionVocabulary,
   selectVoiceProvider,
   voiceConnectionForm,
@@ -55,6 +55,7 @@ import { queryClient, rpcQuery } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { settingsRpc, settingsTarget } from "../../lib/query/settings-target";
 import { loadDeviceVoiceEnabled, saveDeviceVoiceEnabled } from "../../lib/voice/device-voice";
+import { VoiceIdLookupSection } from "../../lib/voice/VoiceIdLookupSection";
 import { speakText } from "../../lib/voice/voice";
 import { createVoiceStyles } from "../../lib/voice/voice-settings-styles";
 
@@ -112,33 +113,32 @@ export default function VoiceSettings() {
     models: [],
   });
   const [provider, setProvider] = useState(cached?.provider ?? "");
-  const [apiKey, setApiKey] = useState("");
   const [voiceId, setVoiceId] = useState(cached?.credential?.voiceId ?? "");
-  const [speechModel, setSpeechModel] = useState(cached?.credential?.speechModel ?? "");
-  const [baseUrl, setBaseUrl] = useState(cached?.credential?.endpoint ?? "");
-  const [ttsModel, setTtsModel] = useState(cached?.credential?.ttsModel ?? "");
-  const [transcriptionVocabulary, setTranscriptionVocabulary] = useState<string>();
-  const [sttModel, setSttModel] = useState(cached?.credential?.sttModel ?? "");
-  const [sttBaseUrl, setSttBaseUrl] = useState(cached?.credential?.sttEndpoint ?? "");
-  const [sttApiKey, setSttApiKey] = useState("");
-  // The provider whose API key form is unfolded below its model connection choices.
-  const [keyFormProvider, setKeyFormProvider] = useState<string | null>(null);
-  // The connection fields as last rendered, read when a connect finishes.
-  const draft = {
+  const {
+    draft,
+    edited,
+    restoreDraft,
+    settleDraft,
+    setApiKey,
+    setSpeechModel,
+    setBaseUrl,
+    setTtsModel,
+    setSttModel,
+    setSttBaseUrl,
+    setSttApiKey,
+    setTranscriptionVocabulary,
+  } = useVoiceDraft(cached?.credential);
+  const {
+    apiKey,
     speechModel,
     baseUrl,
     ttsModel,
     sttModel,
-    transcriptionVocabulary,
     sttBaseUrl,
-    apiKey,
     sttApiKey,
-  };
-  const connection = useRef(draft);
-  connection.current = draft;
-  // Fields typed into since the last load; an opening refresh keeps them only while their
-  // provider stays selected.
-  const edited = useRef(new Set<VoiceDraftField>());
+    transcriptionVocabulary,
+  } = draft;
+  const [keyFormProvider, setKeyFormProvider] = useState<string | null>(null);
   // The provider chosen last, ahead of the render that shows it, so a field still showing the
   // previous provider cannot type into the next one.
   const selectedProvider = useRef(provider);
@@ -197,16 +197,8 @@ export default function VoiceSettings() {
       selectedProvider.current = selected;
       setProvider(selected);
       const cred = nextCredentials.find((entry) => entry.provider === selected);
-      const fields: [VoiceDraftField, (value: string) => void, string | undefined][] = [
-        ["voiceId", setVoiceId, cred?.voiceId],
-        ["speechModel", setSpeechModel, cred?.speechModel],
-        ["baseUrl", setBaseUrl, cred?.endpoint],
-        ["ttsModel", setTtsModel, cred?.ttsModel],
-        ["sttModel", setSttModel, cred?.sttModel],
-        ["sttBaseUrl", setSttBaseUrl, cred?.sttEndpoint],
-      ];
-      for (const [field, set, value] of fields) if (!edited.current.has(field)) set(value ?? "");
-      if (!edited.current.has("transcriptionVocabulary")) setTranscriptionVocabulary(undefined);
+      if (!edited.current.has("voiceId")) setVoiceId(cred?.voiceId ?? "");
+      restoreDraft(cred);
       if (cred) {
         const nextVoices = await fetchFresh(queryClient, voicesRead(target, selected), fresh);
         if (revision === loadRevision.current) setVoices(nextVoices);
@@ -214,7 +206,7 @@ export default function VoiceSettings() {
         setVoices([]);
       }
     },
-    [target],
+    [target, edited, restoreDraft],
   );
 
   const edit = (field: VoiceDraftField, set: (value: string) => void) => (value: string) => {
@@ -401,6 +393,11 @@ export default function VoiceSettings() {
   const selfHosted = voiceUsesServerEndpoint(selected);
   const listsSpeechModels = Boolean(selected?.speechModels && credential);
   const speechModelChoices = modelList.provider === provider ? modelList.models : [];
+  const defaultSpeechModelLabel = selected?.defaultSpeechModel
+    ? (speechModelChoices.find((model) => model.id === selected.defaultSpeechModel)?.label ??
+      selected.defaultSpeechModel)
+    : null;
+  const { choices: voiceChoices, rememberVoice } = useVoiceChoices(voices, provider, voiceId);
   useEffect(() => {
     if (!listsSpeechModels || !provider) return;
     let current = true;
@@ -438,10 +435,6 @@ export default function VoiceSettings() {
   /** Connects with the typed key, or through one of the account's model connections. */
   async function connect(modelCredentialId?: string): Promise<boolean> {
     if (!selected || !(modelCredentialId || canConnect)) return false;
-    // What this connect carries; anything typed after this point was not saved.
-    const sentApiKey = modelCredentialId ? "" : apiKey;
-    const sentSttApiKey = sttApiKey;
-    const sent = draft;
     setPending("connect");
     setError(null);
     if (status) setLoadError(null);
@@ -475,10 +468,7 @@ export default function VoiceSettings() {
         writeSaved(queryClient, voicesRead(target, connected.provider).queryKey, () => []),
       ]);
       if (deviceSettings && connected.voiceId) await applyAccountVoice();
-      // A key typed while the connect ran was not saved; keep it for the next try.
-      setApiKey((current) => (current === sentApiKey ? "" : current));
-      setSttApiKey((current) => (current === sentSttApiKey ? "" : current));
-      edited.current = remainingVoiceDraftEdits(edited.current, sent, connection.current);
+      settleDraft(modelCredentialId);
       await load(selected.id, { keepForm: true }).catch((err: unknown) =>
         setError(errorText(err, t`Could not load voice settings`)),
       );
@@ -558,8 +548,8 @@ export default function VoiceSettings() {
     }
   }
 
-  async function chooseVoice(nextVoiceId: string) {
-    if (pending !== null) return;
+  async function chooseVoice(nextVoiceId: string): Promise<boolean> {
+    if (pending !== null) return false;
     loadRevision.current++;
     setVoiceId(nextVoiceId);
     setPending("voice");
@@ -587,11 +577,19 @@ export default function VoiceSettings() {
       await load(selected?.id, { keepForm: true }).catch((err: unknown) =>
         setError(errorText(err, t`Could not load voice settings`)),
       );
+      return true;
     } catch (err) {
       setError(errorText(err, t`Could not save that voice`));
+      return false;
     } finally {
       setPending(null);
     }
+  }
+
+  async function confirmLookedUpVoice(voice: VoiceInfo): Promise<boolean> {
+    if (!selected) return false;
+    rememberVoice(voice);
+    return chooseVoice(voice.id);
   }
 
   async function testVoice() {
@@ -847,7 +845,12 @@ export default function VoiceSettings() {
                     label={t`Speech model`}
                     disabled={pending !== null}
                     choices={[
-                      { key: "", label: t`Default` },
+                      {
+                        key: "",
+                        label: defaultSpeechModelLabel
+                          ? t`Default (${defaultSpeechModelLabel})`
+                          : t`Default`,
+                      },
                       ...(speechModel &&
                       !speechModelChoices.some((model) => model.id === speechModel)
                         ? [{ key: speechModel, label: speechModel }]
@@ -874,19 +877,21 @@ export default function VoiceSettings() {
                   onChangeText={edit("speechModel", setSpeechModel)}
                   onBlur={() => void saveSpeechModel()}
                   onSubmitEditing={() => void saveSpeechModel()}
-                  placeholder={t`Optional`}
+                  placeholder={
+                    defaultSpeechModelLabel ? t`Default (${defaultSpeechModelLabel})` : t`Optional`
+                  }
                   placeholderTextColor={native.tertiaryLabel}
                   style={styles.input}
                 />
               )}
             </>
           ) : null}
-          {voices.length ? (
+          {voices.length || (voiceChoices.length && !selected.freeformVoice) ? (
             <View style={styles.group}>
               <MenuPicker
                 label={t`Voice`}
                 disabled={pending !== null}
-                choices={voices.map((voice) => ({ key: voice.id, label: voice.label }))}
+                choices={voiceChoices.map((voice) => ({ key: voice.id, label: voice.label }))}
                 value={voiceId}
                 onChange={(key) => void chooseVoice(key)}
               />
@@ -913,6 +918,16 @@ export default function VoiceSettings() {
                 style={styles.input}
               />
             </>
+          ) : null}
+          {credential && selected.voiceLookup ? (
+            <VoiceIdLookupSection
+              key={selected.id}
+              provider={selected.id}
+              target={target}
+              disabled={pending !== null}
+              onConfirm={confirmLookedUpVoice}
+              onError={setError}
+            />
           ) : null}
         </>
       ) : null}

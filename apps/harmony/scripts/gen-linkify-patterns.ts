@@ -1,5 +1,5 @@
 // Codegen (M5): the regular expressions thread/message-links.ets finds plain-text links with.
-// They are read from the linkifier chat-ui uses (linkify-it, set up as chat-ui's plainTextLinkParts
+// They are read from the linkifier core uses (linkify-it, set up as core's plainTextLinkParts
 // sets it up), so the app finds the addresses the other clients find without carrying the library.
 // The scan itself is the app's own (message-links.ets). Dev-time codegen input only: the output is
 // rebuilt by `harmony:codegen` and is not committed.
@@ -19,12 +19,12 @@ interface Linkifier {
 }
 
 /**
- * The linkifier as chat-ui's plainTextLinkParts configures its own. It is chat-ui's dependency,
+ * The linkifier as core's plainTextLinkParts configures its own. It is core's dependency,
  * so it is resolved from there.
  */
 function chatUiLinkifier(): Linkifier {
-  const chatUiRequire = createRequire(path.resolve(here, "../../../packages/chat-ui/package.json"));
-  const loaded = chatUiRequire("linkify-it") as Linkifier | { default: new () => Linkifier };
+  const coreRequire = createRequire(path.resolve(here, "../../../packages/core/package.json"));
+  const loaded = coreRequire("linkify-it") as Linkifier | { default: new () => Linkifier };
   const LinkifyIt = "default" in loaded ? loaded.default : (loaded as new () => Linkifier);
   const linkify = new LinkifyIt();
   linkify.set({ fuzzyLink: false });

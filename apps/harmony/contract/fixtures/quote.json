@@ -513,7 +513,7 @@
           "text": "  user plain text\nno markdown **here**"
         }
       ],
-      "expected": ["  user plain text\nno markdown **here**"]
+      "expected": ["  user plain text\nno markdown here"]
     },
     {
       "name": "user-two-blocks",
@@ -1353,7 +1353,7 @@
           "text": "  user plain text\nno markdown **here**"
         }
       ],
-      "expected": ["user plain text\nno markdown **here**"]
+      "expected": ["user plain text\nno markdown here"]
     },
     {
       "name": "user-two-blocks",

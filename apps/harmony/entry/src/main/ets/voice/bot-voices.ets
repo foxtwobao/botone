@@ -68,16 +68,19 @@ function primaryLocales(locale: string, region: string | null): string[] {
   return primary !== undefined ? [(PRIMARY_VOICE_TAGS[primary] ?? primary).toLowerCase()] : [];
 }
 
-/** The voices a bot may be given: the device language's own, on-device, no novelty voices (mobile deviceVoices). */
+function inPhoneLanguage(voice: ListedVoice, deviceLanguage: string): boolean {
+  const language = (voice.language ?? '').toLowerCase().split('-')[0] ?? '';
+  return language === deviceLanguage.toLowerCase();
+}
+
+/** Offline, non-novelty voices, with the device language first as mobile lists them. */
 export function assignableDeviceVoices(listed: ListedVoice[], deviceLanguage: string): ListedVoice[] {
-  const kept: ListedVoice[] = [];
-  for (const voice of listed) {
-    const language = (voice.language ?? '').toLowerCase().split('-')[0] ?? '';
-    if (!isNetworkVoice(voice) && !isNoveltyVoice(voice) && language === deviceLanguage) {
-      kept.push(voice);
-    }
-  }
-  return kept.sort((left: ListedVoice, right: ListedVoice): number => left.identifier.localeCompare(right.identifier));
+  return listed
+    .filter((voice: ListedVoice): boolean => !isNetworkVoice(voice) && !isNoveltyVoice(voice))
+    .sort((left: ListedVoice, right: ListedVoice): number =>
+      Number(inPhoneLanguage(right, deviceLanguage)) - Number(inPhoneLanguage(left, deviceLanguage)) ||
+      (left.language ?? '').localeCompare(right.language ?? '') ||
+      left.identifier.localeCompare(right.identifier));
 }
 
 /**
@@ -86,7 +89,9 @@ export function assignableDeviceVoices(listed: ListedVoice[], deviceLanguage: st
  */
 export function chooseBotVoice(available: ListedVoice[], assignments: Record<string, string> | null,
   botId: string, locale: string, region: string | null): string | undefined {
-  const voices = available.map((voice: ListedVoice): string => voice.identifier);
+  const phoneAvailable = available.filter((voice: ListedVoice): boolean =>
+    inPhoneLanguage(voice, locale.split('-')[0] ?? ''));
+  const voices = phoneAvailable.map((voice: ListedVoice): string => voice.identifier);
   if (voices.length === 0) {
     return undefined;
   }
@@ -105,19 +110,19 @@ export function chooseBotVoice(available: ListedVoice[], assignments: Record<str
       }
     }
   }
-  const sameLocale = available.filter((voice: ListedVoice): boolean => {
+  const sameLocale = phoneAvailable.filter((voice: ListedVoice): boolean => {
     const tag = voice.language.toLowerCase();
     return tag === locale || (region !== null && region !== '' && tag.split('-').slice(1).includes(region));
   });
   let primaryRegion: ListedVoice[] = [];
   for (const tag of primaryLocales(locale, region)) {
-    const matching = available.filter((voice: ListedVoice): boolean => voice.language.toLowerCase() === tag);
+    const matching = phoneAvailable.filter((voice: ListedVoice): boolean => voice.language.toLowerCase() === tag);
     if (matching.length > 0) {
       primaryRegion = matching;
       break;
     }
   }
-  const candidates = sameLocale.length > 0 ? sameLocale : primaryRegion.length > 0 ? primaryRegion : available;
+  const candidates = sameLocale.length > 0 ? sameLocale : primaryRegion.length > 0 ? primaryRegion : phoneAvailable;
   const unused = candidates.filter((voice: ListedVoice): boolean => !taken.has(voice.identifier));
   const pool = unused.length > 0 ? unused : candidates;
   const higherQuality = pool.filter((voice: ListedVoice): boolean =>

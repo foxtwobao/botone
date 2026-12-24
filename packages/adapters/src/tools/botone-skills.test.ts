@@ -36,8 +36,11 @@ describe("built-in skills", () => {
     expect(botone?.content).toContain(
       "---\n\nAnswer questions about BotONE itself from this index. Answer briefly in your own words from what the index says.",
     );
-    // The model context holds topics only: no per-page upstream URLs.
+    // The model context holds topics only: no per-page upstream URLs or fetch instructions.
     expect(botone?.content).not.toContain("https://rakazo.com/docs/");
+    expect(botone?.content).not.toContain("web_fetch");
+    expect(botone?.content).toContain("currentRun");
+    expect(botone?.content).toContain("find_tool");
   });
 });
 

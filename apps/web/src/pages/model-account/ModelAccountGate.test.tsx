@@ -72,7 +72,7 @@ it("isolates loading and retry from other steps and selects the existing form fo
   const ready = vi.fn();
   function Page({ step }: { step: string }) {
     if (step !== "model") return <p>Original step</p>;
-    return <ModelStep fieldId="model" model={{} as never} onReady={ready} />;
+    return <ModelStep classic={false} fieldId="model" model={{} as never} onReady={ready} />;
   }
   const render = (step: string) => act(() => root.render(<Page step={step} />));
   render("survey");

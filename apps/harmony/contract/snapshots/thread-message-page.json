@@ -218,9 +218,46 @@
                       "enum": ["text", "code"],
                       "type": "string"
                     },
+                    "detailMarkdown": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "dismissed": {
                       "const": true,
                       "type": "boolean"
+                    },
+                    "emailEnvelope": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cc": {
+                          "items": {
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "to": {
+                          "items": {
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": ["to", "cc"],
+                      "type": "object"
+                    },
+                    "emailRecipients": {
+                      "items": {
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                        "type": "string"
+                      },
+                      "maxItems": 10,
+                      "minItems": 1,
+                      "type": "array"
                     },
                     "expired": {
                       "const": true,
@@ -298,17 +335,17 @@
                           "properties": {
                             "action": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "arguments": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "items": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "operation": {
@@ -325,22 +362,22 @@
                           "properties": {
                             "body": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "replyTo": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "subject": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             },
                             "to": {
                               "maxLength": 64,
-                              "pattern": "^[a-z][a-z0-9_]*$",
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
                             }
                           },
@@ -533,6 +570,7 @@
                                   "schedule",
                                   "timezone",
                                   "nextRun",
+                                  "sendToMessagingApp",
                                   "inChat",
                                   "prompt"
                                 ],
@@ -542,7 +580,7 @@
                             "required": ["field", "before", "after"],
                             "type": "object"
                           },
-                          "maxItems": 7,
+                          "maxItems": 8,
                           "minItems": 1,
                           "type": "array"
                         },
@@ -1034,6 +1072,11 @@
                       },
                       "type": "array"
                     },
+                    "quotaRetryAt": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
                     "shown": {
                       "const": true,
                       "type": "boolean"
@@ -1113,6 +1156,10 @@
                               }
                             },
                             "type": "object"
+                          },
+                          "viaCodeMode": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "required": ["label", "count"],
@@ -1127,7 +1174,29 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "activity": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["label", "count"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "agentId": {
+                      "type": "string"
+                    },
+                    "filesMessageId": {
+                      "minLength": 1,
                       "type": "string"
                     },
                     "kind": {
@@ -1319,11 +1388,17 @@
                               "type": "string"
                             },
                             "maxItems": 5,
-                            "minItems": 1,
                             "type": "array"
                           },
                           "inStock": {
                             "type": "boolean"
+                          },
+                          "isHotel": {
+                            "type": "boolean"
+                          },
+                          "orderHref": {
+                            "maxLength": 2048,
+                            "type": "string"
                           },
                           "price": {
                             "maxLength": 80,
@@ -2162,6 +2237,10 @@
                         },
                         "message": {
                           "maxLength": 1000,
+                          "type": "string"
+                        },
+                        "requestedBy": {
+                          "maxLength": 80,
                           "type": "string"
                         },
                         "source": {
