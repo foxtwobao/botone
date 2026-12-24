@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLoopbackHost } from "./clients/network-host.js";
 import { ThinkingLevelSchema } from "./ids.js";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
@@ -12,6 +13,28 @@ const link = z.url().refine((value) => {
   const url = new URL(value);
   return url.protocol === "https:" && !url.username && !url.password;
 });
+
+// Connect URLs allow HTTPS, loopback HTTP, or HTTP on the current page's host;
+// the server separately restricts which development hosts may generate plain HTTP.
+export function isModelAccountConnectLink(value: string, pageHostname?: string): boolean {
+  const url = new URL(value);
+  if (url.username || url.password) return false;
+  if (url.protocol === "https:") return true;
+  return (
+    url.protocol === "http:" &&
+    (isLoopbackHost(url.hostname) ||
+      (pageHostname !== undefined && url.hostname.toLowerCase() === pageHostname.toLowerCase()))
+  );
+}
+
+const connectLink = z
+  .url()
+  .refine((value) =>
+    isModelAccountConnectLink(
+      value,
+      (globalThis as { location?: { hostname?: string } }).location?.hostname,
+    ),
+  );
 export const accountNavigationSchema = z.object({
   cookieName: z.string(),
   defaults: z.object({ homeUrl: link, rechargeUrl: link }),
@@ -48,7 +71,10 @@ export const modelAccountBalanceSchema = z.object({
   amount: z.string().regex(/^-?\d+\.\d{2}$/),
   unit: z.enum(["USD", "CNY", "QUOTA"]),
 });
-export const modelAccountConnectSchema = z.object({ connected: z.boolean(), url: link.optional() });
+export const modelAccountConnectSchema = z.object({
+  connected: z.boolean(),
+  url: connectLink.optional(),
+});
 export type ModelAccountConfig = z.infer<typeof modelAccountConfigSchema>;
 export type ModelAccountStatus = z.infer<typeof modelAccountStatusSchema>;
 
