@@ -70,7 +70,6 @@ import {
   pauseForApproval,
   pauseForSecret,
   persistTurnCheckpoint,
-  runToolEffectKey,
 } from "../assembly/run-context.js";
 import { connectorTrustKeys } from "../assembly/run-trust.js";
 import {
@@ -86,6 +85,7 @@ import { publishNarrationBeforeAsk } from "../lifecycle/run-progress.js";
 import { locationInputRefusal, refusal } from "../turn/tool-refusal.js";
 import { connectorReads } from "./connector-reads.js";
 import { auditToolCall } from "./run-tool-audit.js";
+import { runToolEffectKey } from "./run-tool-effect-key.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewToolCall } from "./run-tool-review.js";
