@@ -7,6 +7,7 @@ import {
   parseModelSecret,
 } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
+import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { asSystem, createDb, runAsTenant } from "@rakazo/db";
 import type { MockInstance } from "vitest";
@@ -254,14 +255,20 @@ integration("computer initialization with persisted authorization", () => {
       where: { id: "computer-init-computer" },
       data: { scope: "team" },
     });
+    const bothExecuting = deferred();
+    let executions = 0;
     const deps = {
       prisma: db.prisma,
       secrets: store,
       sandbox: {
         prepare: async () => {},
-        execution: async () => ({
-          describe: async () => ({ id: "00000000-0000-4000-8000-000000000001", profiles: [] }),
-        }),
+        execution: async () => {
+          if (++executions === 2) bothExecuting.resolve();
+          await bothExecuting.promise;
+          return {
+            describe: async () => ({ id: "00000000-0000-4000-8000-000000000001", profiles: [] }),
+          };
+        },
       },
     } as unknown as RouterDeps;
     const actor = {
@@ -270,7 +277,7 @@ integration("computer initialization with persisted authorization", () => {
       email: "computer-init@fixture.test",
       isDeploymentOwner: false,
     };
-    await runAsTenant(actor, () =>
+    const initialized = await runAsTenant(actor, () =>
       Promise.all([
         ensureAutomaticExecution(deps, actor, "computer-init-computer"),
         ensureAutomaticExecution(deps, actor, "computer-init-computer"),
@@ -278,6 +285,10 @@ integration("computer initialization with persisted authorization", () => {
     );
     const rows = await prisma.executionConnection.findMany({ where: { userId, spaceId } });
     expect(rows).toHaveLength(1);
+    expect(initialized).toMatchObject([
+      { secretRef: rows[0]!.secretRef },
+      { secretRef: rows[0]!.secretRef },
+    ]);
     expect(rows[0]!.secretRef).not.toContain("a".repeat(64));
     await expect(
       executionConnectionClient(deps, { ...rows[0]!, computerId: "other-computer" }),
