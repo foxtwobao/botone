@@ -312,9 +312,9 @@ export default function threadStreamTest() {
       void stream.follow(target());
       await waitFor((): boolean => openFixture.conns.length === 2, 'resubscribe');
       stream.stop();
-      // The spread wait comes first (0–5s), then the retry wait; both were recorded.
+      // The spread wait comes first (0–15s), then the retry wait; both were recorded.
       expect(waits.length >= 2).assertTrue();
-      expect(waits[0] >= 0 && waits[0] <= 5000).assertTrue();
+      expect(waits[0] >= 0 && waits[0] <= 15000).assertTrue();
     });
 
     it('non_retryable_refusal_stops_the_loop_and_surfaces_the_error', 0, async () => {

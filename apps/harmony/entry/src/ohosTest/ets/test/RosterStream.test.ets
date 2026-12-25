@@ -199,7 +199,7 @@ export default function rosterStreamTest() {
       }
     });
 
-    it('opened_reconnect_uses_the_0_to_5s_spread', 0, async () => {
+    it('opened_reconnect_uses_the_0_to_15s_spread', 0, async () => {
       const fx = new OpenFixture((conn: FakeConn): void => {
         conn.emit('roster');
         conn.resolveDone();
@@ -216,7 +216,7 @@ export default function rosterStreamTest() {
       expect(delays.length).assertEqual(6);
       for (const delay of delays) {
         expect(delay >= 0).assertTrue();
-        expect(delay <= 5000).assertTrue();
+        expect(delay <= 15000).assertTrue();
       }
     });
 

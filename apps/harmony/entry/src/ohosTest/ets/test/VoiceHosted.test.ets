@@ -311,7 +311,7 @@ export default function voiceHostedTest() {
       expect(text).assertEqual('Fake dictated words');
     });
 
-    it('the device voice is the default while nothing is connected', 0, async () => {
+    it('the device voice is opt-in while nothing is connected', 0, async () => {
       await reset();
       await allowVoice();
       // A scripted store: the choice the module would keep in its preferences file.
@@ -327,15 +327,15 @@ export default function voiceHostedTest() {
       });
       deviceVoicePort.setVoiceStatusReader(async (): Promise<boolean> => (await loadVoiceStatus()).ready);
       try {
-        expect(await deviceVoicePort.loadDeviceVoiceEnabled()).assertTrue();
-        // The worked-out default is kept: the next read answers without the server.
-        expect(await deviceVoicePort.loadDeviceVoiceEnabled()).assertTrue();
-        expect(saved[0]).assertEqual('1');
+        expect(await deviceVoicePort.loadDeviceVoiceEnabled()).assertFalse();
+        // No implicit choice is persisted: only an explicit opt-in turns the device voice on.
+        expect(await deviceVoicePort.loadDeviceVoiceEnabled()).assertFalse();
+        expect(saved.length).assertEqual(0);
       } finally {
         deviceVoicePort.setDeviceVoiceStore(null);
         deviceVoicePort.setVoiceStatusReader(null);
       }
-      // And once a voice is connected, a fresh default picks the hosted one.
+      // Connecting a provider reports ready; it does not silently opt into the device voice.
       const connect: Record<string, Object> = {};
       connect['provider'] = 'fake-voice';
       connect['apiKey'] = 'fake-key';

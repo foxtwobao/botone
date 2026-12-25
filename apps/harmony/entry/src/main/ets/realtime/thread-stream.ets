@@ -3,7 +3,7 @@
 // chat resumes from the applied cursor (no gaps); another chat, session or Space starts fresh —
 // a selection change stops the open stream itself. On a retryable disconnect: refresh first
 // (reconcile, never roll the live cursor back), then resubscribe from the cursor; backoff
-// 250ms→5s, a stream that ended without the server's answer spreads its reconnect 0–5s. A
+// 250ms→5s, a stream that ended without the server's answer spreads its reconnect 0–15s. A
 // non-retryable 4xx stops the loop and surfaces the error. run terminal / waiting_input events
 // trigger one coalesced snapshot refresh (ask-ownership reconcile).
 // No timed re-read: the only reads are the open (repeated a few times when it may never have

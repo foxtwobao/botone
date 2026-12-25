@@ -20,6 +20,14 @@ export default function datesTest() {
       // normalizes those two glyphs on both sides.
       const norm = (value: string): string =>
         value.replace(/[\u00a0\u202f ]/g, ' ').replace(/(^|[^0-9])0([0-9]):/g, '$1$2:');
+      const yesterdayLabels: Record<string, string> = {};
+      for (const item of fixture['cases'] as Object[]) {
+        const entry = item as Record<string, Object>;
+        const label = entry['yesterday'];
+        if (typeof label === 'string') {
+          yesterdayLabels[stringField(entry, 'locale')] = label as string;
+        }
+      }
       try {
         for (const item of fixture['cases'] as Object[]) {
           const entry = item as Record<string, Object>;
@@ -37,7 +45,7 @@ export default function datesTest() {
             const yesterday = stringField(entry, 'yesterday');
             actual = formatThreadSeparator(iso, now, today, yesterday);
           } else {
-            actual = formatRowTime(iso, now);
+            actual = formatRowTime(iso, now, yesterdayLabels[locale]);
           }
           const expected = stringField(entry, 'expected');
           if (norm(actual) !== norm(expected)) {

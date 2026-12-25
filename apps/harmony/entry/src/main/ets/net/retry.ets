@@ -5,7 +5,7 @@
 import { RpcError, isServerUnreachable } from './errors';
 
 export const MAX_RETRY_AFTER_MS = 5 * 60_000;
-export const RECONNECT_SPREAD_MS = 5_000;
+export const RECONNECT_SPREAD_MS = 15_000;
 
 export function errorStatus(error: RpcError | null): number | undefined {
   if (error === null || error.status <= 0) {

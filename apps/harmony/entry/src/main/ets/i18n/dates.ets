@@ -53,8 +53,11 @@ function weekdayFormat(locale: string): Intl.DateTimeFormat {
   return formatter(weekdayFormats, locale, { weekday: 'long' });
 }
 
-function shortDateFormat(locale: string): Intl.DateTimeFormat {
-  return formatter(shortDateFormats, locale, { month: 'short', day: 'numeric' });
+function shortDateFormat(locale: string, withYear: boolean): Intl.DateTimeFormat {
+  const options: Intl.DateTimeFormatOptions = withYear
+    ? { month: 'short', day: 'numeric', year: 'numeric' }
+    : { month: 'short', day: 'numeric' };
+  return formatter(shortDateFormats, locale, options, `${locale}#${withYear}`);
 }
 
 function clockTime(date: Date): string {
@@ -63,9 +66,9 @@ function clockTime(date: Date): string {
   return formatter(timeFormats, dateLocale(), options, `${dateLocale()}#${cycle}`).format(date);
 }
 
-/** Row time, ported from mobile formatThreadTime: today a localized clock, the past week a
- * weekday name, older a short date. */
-export function formatRowTime(iso: string, now: number): string {
+/** Row time, ported from mobile formatThreadTime: today a localized clock, yesterday its label,
+ *  the rest of the past week a weekday name, older a short date with a different year included. */
+export function formatRowTime(iso: string, now: number, yesterday: string): string {
   const date = new Date(iso);
   const time = date.getTime();
   if (Number.isNaN(time)) {
@@ -76,11 +79,14 @@ export function formatRowTime(iso: string, now: number): string {
   if (dayDiff <= 0) {
     return clockTime(date);
   }
+  if (dayDiff === 1) {
+    return yesterday;
+  }
   const locale = dateLocale();
   if (dayDiff < 7) {
     return weekdayFormat(locale).format(date);
   }
-  return shortDateFormat(locale).format(date);
+  return shortDateFormat(locale, !sameYear(date, now)).format(date);
 }
 
 /** Thread day separator, ported from core formatTimeSeparator: Today/Yesterday + clock, the past

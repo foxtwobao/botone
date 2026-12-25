@@ -1,6 +1,6 @@
 // SSE over POST (design §1.3/§5.1), isomorphic to apps/mobile/lib/api/api-live.ts:
-// frames split on two consecutive LF bytes (a CRLF blank line is NOT a boundary — the verified
-// server wire format is single-LF), data: lines trimmed and joined without separator, [DONE]
+// frames split on a blank line (LF LF or CRLF CRLF, including one split across chunks), data:
+// lines trimmed and joined without separator, [DONE]
 // and heartbeat skipped, bad JSON skipped silently, a frame over 16MB throws, an incomplete
 // tail frame at EOF is dropped. The parser is pure bytes→events so fixtures replay it offline;
 // the transport wraps requestInStream with the 45s no-chunk idle rule (any byte resets it).
@@ -98,7 +98,8 @@ export class SseParser {
         this.used = 0;
         this.previousLf = false;
         start = index + 1;
-      } else {
+      } else if (value[index] !== 13) {
+        // Ignore CR so CRLF CRLF ends a frame like LF LF, even across chunk boundaries.
         this.previousLf = isLf;
       }
     }

@@ -139,7 +139,7 @@ export struct InboxPage {
           if (row.unread) {
             UnreadDot({ diameter: 8 })
           }
-          Text(formatRowTime(row.updatedAt, Date.now()))
+          Text(formatRowTime(row.updatedAt, Date.now(), t('Yesterday')))
             .fontSize(typeScale.caption.fontSize)
             .fontColor(appearance.tokens().mutedForeground)
         }

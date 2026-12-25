@@ -283,8 +283,8 @@ function clampRunFailure(message: string): string {
 interface FallbackBackup {
   provider: string;
   modelId: string;
-  reason: string;
   status: string;
+  reason: string;
 }
 
 /** Read a persisted model-fallback failure envelope (core parseModelFallbackFailure). */
@@ -316,7 +316,7 @@ function parseModelFallbackFailure(details: string): FallbackBackup[] | null {
     }
     const backup: FallbackBackup = {
       provider: outcome['provider'] as string, modelId: outcome['modelId'] as string,
-      reason: outcome['reason'] as string, status: outcome['status'] as string,
+      status: outcome['status'] as string, reason: outcome['reason'] as string,
     };
     backups.push(backup);
   }
@@ -350,8 +350,8 @@ export function runFailureError(event: ThreadEvent): string | null {
       const item: Record<string, Object> = {};
       item['provider'] = backup.provider;
       item['modelId'] = backup.modelId;
-      item['reason'] = clampRunFailure(backup.reason);
       item['status'] = backup.status;
+      item['reason'] = clampRunFailure(backup.reason);
       clamped.push(item);
     }
     envelope['backups'] = clamped;
@@ -461,11 +461,41 @@ function liveRow(prev: ThreadSnapshot, event: ThreadEvent, id: string,
   return row;
 }
 
+function newerRun(candidate: LiveRun, previous: LiveRun): boolean {
+  return candidate.createdAt === previous.createdAt
+    ? candidate.id > previous.id : candidate.createdAt > previous.createdAt;
+}
+
+/** The last visible failure wins, then pending user action ahead of busy work, newest first. */
+function groupRunHeadline(active: LiveRun[], failure: LiveRun | null): LiveRun | null {
+  if (failure !== null) {
+    return failure;
+  }
+  let primary: LiveRun | null = null;
+  for (const run of active) {
+    const waiting = run.status === 'waiting_input' || run.status === 'waiting_takeover';
+    const priorWaiting = primary !== null
+      && (primary.status === 'waiting_input' || primary.status === 'waiting_takeover');
+    if (primary === null || (waiting !== priorWaiting ? waiting : newerRun(run, primary as LiveRun))) {
+      primary = run;
+    }
+  }
+  return primary;
+}
+
 /**
  * Apply one live event (core reduceThreadSnapshot, full client cluster). Returns the same object
  * when nothing changed so callers can skip a commit; the cursor advances on every applied event.
  */
 export function reduceThreadSnapshot(prev: ThreadSnapshot | null, event: ThreadEvent): ThreadSnapshot | null {
+  const next = reduceThreadEvent(prev, event);
+  if (prev !== null && next !== null && next.groupId !== undefined && next.activeRuns !== prev.activeRuns) {
+    next.run = groupRunHeadline(next.activeRuns, next.run !== null && next.run.status === 'failed' ? next.run : null);
+  }
+  return next;
+}
+
+function reduceThreadEvent(prev: ThreadSnapshot | null, event: ThreadEvent): ThreadSnapshot | null {
   if (prev === null) {
     return null;
   }
@@ -629,6 +659,10 @@ export function reduceThreadSnapshot(prev: ThreadSnapshot | null, event: ThreadE
       failed.status = 'failed';
       failed.error = failure;
       run = failed;
+    } else if (base.groupId !== undefined && endedRun !== null && base.run !== null
+      && base.run.status === 'failed' && endedRun.trigger !== 'bot_message' && endedRun.trigger !== 'tickets') {
+      // A newer visible member end dismisses the old failure; remaining work takes the headline.
+      run = activeRuns.length > 0 ? activeRuns[0] : null;
     } else if (primaryEnded !== null) {
       run = activeRuns.length > 0 ? activeRuns[0] : null;
     } else {
