@@ -336,6 +336,15 @@ export function blockView(block: Record<string, Object>): BlockView {
   return emptyView(kind || 'unknown', TIER_PLACEHOLDER);
 }
 
+/**
+ * A block that says what the bot is doing rather than what it says: its reasoning, its tool steps
+ * and its status lines (core isToolActivityBlock). The bubble leaves them out; the working row
+ * under the messages speaks for them.
+ */
+export function isQuietView(view: BlockView): boolean {
+  return view.kind === 'thinking' || view.kind === 'steps' || (view.kind === 'progress' && view.activity);
+}
+
 /** The message's visible blocks (delivery messages are hidden whole by the caller). */
 export function messageBlockViews(blocks: Record<string, Object>[]): BlockView[] {
   const views: BlockView[] = [];
@@ -347,15 +356,15 @@ export function messageBlockViews(blocks: Record<string, Object>[]): BlockView[]
 
 /**
  * Whether a message's blocks draw nothing at all: no block, only lines whose text and title are
- * still empty, or only choice cards that were dismissed (a dismissed card renders nothing). The
- * transcript drops such a row instead of leaving a blank one; a live row keeps its place and
- * shows the typing indicator until its first words arrive.
+ * still empty, only quiet blocks (the working row speaks for those), or only choice cards that
+ * were dismissed (a dismissed card renders nothing). The transcript drops such a row instead of
+ * leaving a blank one.
  */
 export function drawsNothing(blocks: Record<string, Object>[]): boolean {
   return messageBlockViews(blocks).every((view: BlockView): boolean =>
-    view.text.trim() === '' && view.title === '' && view.tier !== TIER_PLACEHOLDER
-    && view.kind !== 'feedback_receipt'
-    && view.attachment === null && view.ask === null && view.lines.length === 0
-    && view.steps.length === 0
-    && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID));
+    isQuietView(view) || (view.text.trim() === '' && view.title === ''
+      && view.tier !== TIER_PLACEHOLDER && view.kind !== 'feedback_receipt'
+      && view.attachment === null && view.ask === null && view.lines.length === 0
+      && view.steps.length === 0
+      && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID)));
 }

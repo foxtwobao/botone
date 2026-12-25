@@ -188,7 +188,7 @@ describe("harmony block views", () => {
     expect(view.cloudAgentStatusMsgid("paused")).toBe("");
   });
 
-  it("draws nothing for a message with no block, empty lines, or a dismissed choice card", () => {
+  it("draws nothing for a message with no block, empty lines, only quiet blocks, or a dismissed card", () => {
     const dismissed = {
       kind: "choice",
       question: "Pick one",
@@ -199,9 +199,26 @@ describe("harmony block views", () => {
     expect(view.drawsNothing([])).toBe(true);
     expect(view.drawsNothing([{ kind: "progress", text: "", activity: true }])).toBe(true);
     expect(view.drawsNothing([dismissed])).toBe(true);
+    // Quiet blocks say what the bot is doing, not what it says: the working row speaks for them,
+    // so a message of only those leaves no row (core isToolActivityBlock).
+    expect(view.drawsNothing([{ kind: "thinking", text: "weighing" }])).toBe(true);
+    expect(view.drawsNothing([{ kind: "steps", steps: [{ label: "Read", count: 2 }] }])).toBe(true);
+    expect(view.drawsNothing([{ kind: "progress", text: "Reading", activity: true }])).toBe(true);
+    expect(
+      view.drawsNothing([
+        { kind: "thinking", text: "weighing" },
+        { kind: "text", text: "" },
+      ]),
+    ).toBe(true);
     // Anything with words or a surface of its own stays.
     expect(view.drawsNothing([{ kind: "text", text: "hi" }])).toBe(false);
-    expect(view.drawsNothing([{ kind: "thinking", text: "weighing" }])).toBe(false);
+    expect(view.drawsNothing([{ kind: "progress", text: "Writing", activity: false }])).toBe(false);
+    expect(
+      view.drawsNothing([
+        { kind: "thinking", text: "weighing" },
+        { kind: "text", text: "hi" },
+      ]),
+    ).toBe(false);
     expect(view.drawsNothing([{ kind: "text", text: "hi" }, dismissed])).toBe(false);
     // A titled row with no words yet (a subagent that has not reported) still shows its name.
     expect(view.drawsNothing([{ kind: "subagent", name: "Researcher" }])).toBe(false);

@@ -9,12 +9,15 @@ import { t } from '../../i18n/i18n';
 import { isModelRequiredSendErrorText } from '../../outbox/outbox-record';
 import type { OutboxAttachment } from '../../outbox/outbox-record';
 import type { OutboxEntry } from '../../outbox/outbox';
+import type { BubbleColors } from '../../thread/bot-bubble-colors';
 
 @ComponentV2
 export struct FailedSendBubble {
   @Require @Param entry: OutboxEntry;
   /** The account still has no model: the caption names the cause instead of offering a retry. */
   @Param needsModel: boolean = false;
+  /** What your own bubbles wear in this chat: the bot's color in its own chat, else the neutral one. */
+  @Param userBubble: BubbleColors | null = null;
   @Param onRetry: () => void = (): void => {};
   @Param onSendAsFile: () => void = (): void => {};
   @Param onDelete: () => void = (): void => {};
@@ -117,7 +120,7 @@ export struct FailedSendBubble {
         if (this.entry.record.replyQuote) {
           Text(this.entry.record.replyQuote)
             .fontSize(typeScale.caption.fontSize)
-            .fontColor(appearance.tokens().chatUserForeground)
+            .fontColor(this.userBubble?.foreground ?? appearance.tokens().chatUserForeground)
             .opacity(0.8)
             .maxLines(3)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -125,18 +128,18 @@ export struct FailedSendBubble {
         if (this.entry.record.text) {
           Text(this.entry.record.text)
             .fontSize(typeScale.body.fontSize)
-            .fontColor(appearance.tokens().chatUserForeground)
+            .fontColor(this.userBubble?.foreground ?? appearance.tokens().chatUserForeground)
         }
         ForEach(this.entry.record.attachments, (attachment: OutboxAttachment): void => {
           Text(attachment.name)
             .fontSize(typeScale.caption.fontSize)
-            .fontColor(appearance.tokens().chatUserForeground)
+            .fontColor(this.userBubble?.foreground ?? appearance.tokens().chatUserForeground)
             .opacity(0.8)
         }, (attachment: OutboxAttachment): string => attachment.path)
       }
       .alignItems(HorizontalAlign.Start)
       .constraintSize({ maxWidth: '90%' })
-      .backgroundColor(appearance.tokens().chatUser)
+      .backgroundColor(this.userBubble?.background ?? appearance.tokens().chatUser)
       .opacity(0.8)
       .borderRadius(20)
       .padding({ left: 14, right: 14, top: 12, bottom: 12 })

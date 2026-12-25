@@ -7,7 +7,7 @@ import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
-import { messageBlockViews, TIER_ATTACHMENT } from '../../thread/block-view';
+import { isQuietView, messageBlockViews, TIER_ATTACHMENT } from '../../thread/block-view';
 import type { BlockView } from '../../thread/block-view';
 import { isPageOriginReply, messageMenu, otherAuthor, previewMessageText, replyLabel } from '../../thread/message-text';
 import type { MessageLike, MessageMenu, ReplyAttachment, ReplyPreview } from '../../thread/message-text';
@@ -17,7 +17,9 @@ import { ChatAvatar } from '../../uikit/avatar';
 import { speechFromBlocks } from '../../voice/speech-text';
 import { QuoteSheet } from './quote-sheet';
 import { UserText } from './bubble-markdown';
-import { BlockContent } from './bubble-blocks';
+import { BlockContent, StreamCaret } from './bubble-blocks';
+import { isLiveRow } from '../../thread/thread-window';
+import type { BubbleColors } from '../../thread/bot-bubble-colors';
 import { putClipboard } from './bubble-clipboard';
 
 /** A block that is a surface of its own, drawn beside the message's bubble rather than in it
@@ -148,6 +150,9 @@ export struct MessageBubble {
   /** The message this one answers, when the transcript holds it: its text stands in until the
    *  server's preview arrives, and it names an author the preview leaves out. */
   @Param parent: LiveMessage | null = null;
+  /** What your own bubbles wear in this chat: the bot's color in its own chat, else the neutral
+   *  one (null). */
+  @Param userBubble: BubbleColors | null = null;
   @Event onAnswer: (message: LiveMessage, answer: string) => void =
     (_message: LiveMessage, _answer: string): void => {};
   @Event onJumpTo: (messageId: string) => void = (_messageId: string): void => {};
@@ -176,6 +181,24 @@ export struct MessageBubble {
   @Computed
   get views(): BlockView[] {
     return this.message === null ? [] : messageBlockViews(this.message.blocks);
+  }
+
+  /** What the bubble draws: every block but the quiet ones, which the working row speaks for. */
+  @Computed
+  get shown(): BlockView[] {
+    return this.views.filter((view: BlockView): boolean => !isQuietView(view));
+  }
+
+  /** The reply's words are still streaming: the row is the open run's and its last drawn block is
+   *  the answer's text, not a status line. */
+  @Computed
+  get streaming(): boolean {
+    const message = this.message;
+    if (message === null || !isLiveRow(message)) {
+      return false;
+    }
+    const last = this.shown[this.shown.length - 1];
+    return last !== undefined && (last.kind === 'text' || (last.kind === 'progress' && !last.activity));
   }
 
   /** The viewer's own message: the only kind that sits on the right (mobile's outgoing). */
@@ -370,13 +393,14 @@ export struct MessageBubble {
         Blank()
         Column() {
           Column({ space: 8 }) {
-            ForEach(this.views, (view: BlockView, index: number): void => {
-              this.blockContent(message, view, appearance.tokens().chatUserForeground)
+            ForEach(this.shown, (view: BlockView, index: number): void => {
+              this.blockContent(message, view,
+                this.userBubble?.foreground ?? appearance.tokens().chatUserForeground)
             }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
           }
           .alignItems(HorizontalAlign.Start)
           .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-          .backgroundColor(appearance.tokens().chatUser)
+          .backgroundColor(this.userBubble?.background ?? appearance.tokens().chatUser)
           .borderRadius(20)
         }
         .width('82%')
@@ -389,23 +413,30 @@ export struct MessageBubble {
         if (this.labelled) {
           this.senderLabel()
         }
-        if (this.views.some((view: BlockView): boolean => !isCardView(view))) {
+        if (this.shown.some((view: BlockView): boolean => !isCardView(view))) {
           Column() {
-            Column({ space: 8 }) {
-              ForEach(this.views.filter((view: BlockView): boolean => !isCardView(view)),
-                (view: BlockView, index: number): void => {
-                  this.blockContent(message, view, appearance.tokens().foreground)
-                }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+            // The cursor sits over the bubble's bottom-right corner, clear of its padding, where
+            // the web app puts it at the end of the streaming block.
+            Stack({ alignContent: Alignment.BottomEnd }) {
+              Column({ space: 8 }) {
+                ForEach(this.shown.filter((view: BlockView): boolean => !isCardView(view)),
+                  (view: BlockView, index: number): void => {
+                    this.blockContent(message, view, appearance.tokens().foreground)
+                  }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
+              }
+              .alignItems(HorizontalAlign.Start)
+              .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+              .backgroundColor(appearance.tokens().muted)
+              .borderRadius(20)
+              if (this.streaming) {
+                StreamCaret().margin({ right: 14, bottom: 16 })
+              }
             }
-            .alignItems(HorizontalAlign.Start)
-            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-            .backgroundColor(appearance.tokens().muted)
-            .borderRadius(20)
           }
           .width('90%')
           .alignItems(HorizontalAlign.Start)
         }
-        ForEach(this.views.filter((view: BlockView): boolean => isCardView(view)),
+        ForEach(this.shown.filter((view: BlockView): boolean => isCardView(view)),
           (view: BlockView, index: number): void => {
             this.blockContent(message, view, appearance.tokens().foreground)
           }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
@@ -479,7 +510,9 @@ export struct MessageBubble {
   @Builder
   menuBuilder() {
     Menu() {
-      if (this.canReply && this.message?.seq !== undefined) {
+      // A row of the open run has no id the server would accept as a parent; the message that
+      // replaces it does, even before a refresh gives it its seq (mobile canSwipeToReply).
+      if (this.canReply && this.message !== null && !isLiveRow(this.message)) {
         MenuItem({ content: t('Reply') })
           .onClick((): void => {
             if (this.message !== null) {

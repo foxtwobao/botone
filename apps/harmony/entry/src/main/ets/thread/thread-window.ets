@@ -18,12 +18,6 @@ export function isLiveRow(message: LiveMessage): boolean {
   return message.id.startsWith('progress:') || message.id.startsWith('subagent:');
 }
 
-/** Whether the transcript's tail shows the typing indicator: the run is working and none of its
- *  words is on screen yet. The store's working state is the one the title and Stop button read. */
-export function shouldShowTypingIndicator(working: boolean, hasVisibleLiveContent: boolean): boolean {
-  return working && !hasVisibleLiveContent;
-}
-
 /** Whether the transcript is at its end, from where the last row ends: `lastRowBottom` is the
  *  last row's bottom edge and `viewportBottom` the list's, in the same unit as `slack`. A last
  *  row that runs past the viewport hides the end, however few rows there are. One that ends

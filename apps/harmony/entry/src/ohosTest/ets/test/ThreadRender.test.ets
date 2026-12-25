@@ -2,13 +2,15 @@
 // transcript row projection. Pure functions, no network. The unknown-kind placeholder is the M3
 // DoD's "伪造新 kind 渲染为占位不崩溃" case; the tier table mirrors the design whitelist.
 import { describe, expect, it } from '@ohos/hypium';
-import { blockView, isDeliveryMessage, messageBlockViews, TIER_ATTACHMENT, TIER_FULL, TIER_TEXT, TIER_PLACEHOLDER } from '../../../main/ets/thread/block-view';
+import { blockView, drawsNothing, isDeliveryMessage, isQuietView, messageBlockViews, TIER_ATTACHMENT, TIER_FULL, TIER_TEXT, TIER_PLACEHOLDER } from '../../../main/ets/thread/block-view';
+import type { BlockView } from '../../../main/ets/thread/block-view';
 import { markdownPlainText, mdCompact, parseMarkdown } from '../../../main/ets/thread/markdown-lite';
 import { daySeparatorLabel, messageKey, projectRows } from '../../../main/ets/stores/thread-store';
 import { t } from '../../../main/ets/i18n/i18n';
 import type { MdNode } from '../../../main/ets/thread/markdown-types';
 import { inlineRuns } from '../../../main/ets/features/chat/markdown-runs';
 import type { TextRun } from '../../../main/ets/features/chat/markdown-runs';
+import { isComposingProgress, liveActivityLine, workingLabel } from '../../../main/ets/thread/working-label';
 import type { LiveMessage, ThreadSnapshot } from '../../../main/ets/thread/thread-snapshot';
 
 function block(json: string): Record<string, Object> {
@@ -195,6 +197,42 @@ export default function threadRenderTest() {
       expect(messageKey(before) === messageKey(before)).assertEqual(true);
     });
 
+    it('quiet_blocks_are_left_to_the_working_row', 0, () => {
+      // Reasoning, tool steps and status lines are the working row's to speak for (core
+      // isToolActivityBlock): the bubble leaves them out and a message of only those draws
+      // nothing, while the bot's own narration stays.
+      const views = messageBlockViews([
+        block('{"kind":"thinking","text":"weighing"}'),
+        block('{"kind":"progress","text":"Reading","activity":true}'),
+        block('{"kind":"steps","steps":[{"label":"Read","count":3}]}'),
+        block('{"kind":"text","text":"Here"}'),
+        block('{"kind":"progress","text":"Writing","activity":false}'),
+      ]);
+      expect(views.filter((view: BlockView): boolean => isQuietView(view)).length).assertEqual(3);
+      expect(isQuietView(views[3])).assertEqual(false);
+      expect(isQuietView(views[4])).assertEqual(false);
+      expect(drawsNothing([block('{"kind":"thinking","text":"weighing"}')])).assertEqual(true);
+      expect(drawsNothing([block('{"kind":"steps","steps":[{"label":"Read","count":3}]}')])).assertEqual(true);
+      expect(drawsNothing([block('{"kind":"text","text":"Here"}')])).assertEqual(false);
+
+      // The working row's words: the newest status line, else the last tool step, else thinking.
+      const live = (id: string, blocksJson: string): LiveMessage => message(id, 'bot', '', blocksJson);
+      const label = (id: string, blocksJson: string): string => {
+        const found = workingLabel([live(id, blocksJson)], '', 0, 'en');
+        return found.msgid === '' ? found.text : found.msgid;
+      };
+      expect(label('progress:r1', '[]')).assertEqual('Thinking…');
+      expect(label('progress:r1', '[{"kind":"thinking","text":"weighing"}]')).assertEqual('Thinking…');
+      expect(label('progress:r1', '[{"kind":"steps","steps":[{"label":"Web Search","count":1}]}]')).assertEqual('Last step · Web search');
+      expect(label('progress:r1', '[{"kind":"steps","steps":[{"label":"Web Search","count":3}]}]')).assertEqual('Web searches · {count}');
+      expect(label('progress:r1', '[{"kind":"progress","text":"Reading: notes.txt","activity":true}]')).assertEqual('Reading: notes.txt');
+      expect(label('m1', '[{"kind":"text","text":"Done"}]')).assertEqual('Thinking…');
+      // The row steps aside once the reply's own words are being written.
+      const composing = live('progress:r1', '[{"kind":"progress","text":"Here is"}]');
+      expect(isComposingProgress(composing)).assertEqual(true);
+      expect(isComposingProgress(live('progress:r1', '[{"kind":"progress","text":"Reading","activity":true}]'))).assertEqual(false);
+      expect(liveActivityLine([composing])).assertEqual(null);
+    });
     it('message_block_views_maps_every_block', 0, () => {
       const views = messageBlockViews([block('{"kind":"text","text":"a"}'), block('{"kind":"chart"}')]);
       expect(views.length).assertEqual(2);

@@ -33,12 +33,15 @@ import { foreground } from '../../realtime/foreground';
 import { errorText } from '../../net/errors';
 import { drawsNothing } from '../../thread/block-view';
 import { otherAuthor, sameSender, shouldShowBotSenderName } from '../../thread/message-text';
-import { isAtBottom, isLiveRow, shouldShowTypingIndicator } from '../../thread/thread-window';
+import { isAtBottom } from '../../thread/thread-window';
 import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
 import { ComposerBar } from './composer-bar';
 import { ThreadHeader } from './thread-header';
-import { JumpToLatest, LoadOlderRow, ThreadRowView, TypingTail } from './thread-list';
+import { JumpToLatest, LoadOlderRow, ThreadRowView, WorkingFooter } from './thread-list';
+import { chatUserBubbleColors } from '../../thread/bot-bubble-colors';
+import type { BubbleColors } from '../../thread/bot-bubble-colors';
+import { isComposingProgress, liveActivityLine, modelRetryLabel, workingLabel } from '../../thread/working-label';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
 import type { InboxRow } from '../../stores/roster-projection';
 
@@ -338,10 +341,23 @@ export struct ThreadPage {
     this.atBottom = this.visibleEnd >= last;
   }
 
-  /** The run is working and none of its words is on screen yet: the list's tail waits for them. */
-  private typing(): boolean {
-    return shouldShowTypingIndicator(this.store.working(),
-      this.shown.some((row: ThreadRow): boolean => row.message !== null && isLiveRow(row.message)));
+  /** The working row under the newest message: the bot's avatar and what it is doing. It stands
+   *  while the run works and steps aside once the reply's own words are being written, unless a
+   *  retry needs saying (mobile's workingBots). */
+  private footer(): boolean {
+    if (!this.store.working()) {
+      return false;
+    }
+    const messages = this.store.snapshot?.messages ?? [];
+    return !messages.some((message: LiveMessage): boolean => isComposingProgress(message))
+      || modelRetryLabel(liveActivityLine(messages), Date.now(), currentLocale()) !== null;
+  }
+
+  /** What the working row says: a retry or a status line when one shows, else the last tool step,
+   *  else that the bot is thinking. */
+  private footerLabel(): string {
+    const label = workingLabel(this.store.snapshot?.messages ?? [], '', Date.now(), currentLocale());
+    return label.msgid === '' ? label.text : t(label.msgid, label.values);
   }
 
   /** The list's height has settled. A reader who was at the end is brought back to it; the list
@@ -370,6 +386,23 @@ export struct ThreadPage {
     const member = this.store.snapshot?.members
       ?.find((entry: ThreadMember): boolean => entry.botId === run?.botId);
     return member?.name.trim() ?? '';
+  }
+
+  /** The working bot's identity color: the thread bot's own in a 1:1 chat, its member's in a group. */
+  private workingColor(): string {
+    if (!this.groupId) {
+      return this.botRow()?.color ?? '';
+    }
+    const run = this.store.snapshot?.run;
+    return this.store.snapshot?.members
+      ?.find((entry: ThreadMember): boolean => entry.botId === run?.botId)?.color ?? '';
+  }
+
+  /** What your own bubbles wear here: the bot's color in its own chat, the neutral one in a group
+   *  (mobile's withUserBubble). */
+  private userBubble(): BubbleColors | null {
+    const bot = this.botRow();
+    return !this.groupId && bot !== null ? chatUserBubbleColors(bot.color, bot.id) : null;
   }
 
   /** The bot's row as the inbox last painted it: its name, color and whether it reads aloud. */
@@ -616,6 +649,7 @@ export struct ThreadPage {
       canReply: !this.store.send.pending,
       showSender: this.showBotSender,
       parent: this.parentOf(row.message),
+      userBubble: this.userBubble(),
       onSpeak: (message: LiveMessage): void => {
         this.speakFromMessage(message);
       },
@@ -741,11 +775,19 @@ export struct ThreadPage {
                 this.rowEntry(row)
               }
             }, (row: ThreadRow): string => this.rowKey(row))
-            // The tail waits for the run's first words. It is shorter than the band the floating
-            // button sits in, so the last message still counts as at the end while it shows.
-            if (this.typing()) {
+            // The bot at work under the newest message. A reader at the end is brought down to it.
+            if (this.footer()) {
               ListItem() {
-                TypingTail({ workingName: this.workingName() })
+                WorkingFooter({
+                  name: this.workingName(),
+                  color: this.workingColor(),
+                  label: this.footerLabel(),
+                  onShow: (): void => {
+                    if (this.atBottom) {
+                      this.scroller.scrollEdge(Edge.Bottom);
+                    }
+                  },
+                })
               }
             }
           }

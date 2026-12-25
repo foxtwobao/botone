@@ -1,12 +1,12 @@
 // The block surfaces of a message bubble (MessageBubble's BlockContent): attachments, the ask and
-// choice cards, and the text-tier rows (cards, steps, routine events, receipts) a bubble stacks.
+// choice cards, and the text-tier rows (cards, routine events, receipts) a bubble stacks.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton } from '../../uikit/controls';
 import { currentLocale, t } from '../../i18n/i18n';
 import { answerElsewhereHint, unsupportedBlockText } from '../../i18n/harmony-strings';
 import { cloudAgentStatusMsgid, routineEventMsgid } from '../../thread/block-view';
-import type { AskActionView, AskView, BlockLine, BlockStep, BlockView, ChoiceOptionView, ChoiceView } from '../../thread/block-view';
+import type { AskActionView, AskView, BlockLine, BlockView, ChoiceOptionView, ChoiceView } from '../../thread/block-view';
 import { choiceRequest, DISMISSED_CHOICE_ANSWER_ID } from '../../thread/choice-answer';
 import { rpc } from '../../net/rpc';
 import { errorText, RpcError } from '../../net/errors';
@@ -213,6 +213,43 @@ struct ChoiceCard {
   }
 }
 
+/**
+ * The cursor at the end of a reply still streaming: a muted bar that is dark for half of every
+ * second, as the web app's streaming markdown draws it. A streamed token rebuilds the row it sits
+ * in, so its phase comes from the clock rather than from its own timer and stays in step across
+ * those rebuilds.
+ */
+@ComponentV2
+export struct StreamCaret {
+  @Local lit: boolean = Math.floor(Date.now() / 500) % 2 === 0;
+  private timer: number = -1;
+
+  aboutToAppear(): void {
+    this.tick();
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.timer);
+  }
+
+  private tick(): void {
+    this.lit = Math.floor(Date.now() / 500) % 2 === 0;
+    this.timer = setTimeout((): void => {
+      this.tick();
+    }, 500 - (Date.now() % 500));
+  }
+
+  build() {
+    Row()
+      .width(3)
+      .height(typeScale.body.fontSize)
+      .borderRadius(2)
+      .backgroundColor(appearance.tokens().mutedForeground)
+      .opacity(this.lit ? 1 : 0)
+      .accessibilityLevel('no')
+  }
+}
+
 @ComponentV2
 export struct BlockContent {
   @Param view: BlockView = {
@@ -283,32 +320,17 @@ export struct BlockContent {
         }, (line: BlockLine): string => `${line.k}:${line.v}`)
       }
       .width('100%')
-    } else if (this.view.kind === 'steps') {
-      Column({ space: 2 }) {
-        ForEach(this.view.steps, (step: BlockStep): void => {
-          Text(step.count > 1 ? `${step.label} ×${step.count}` : step.label)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-        }, (step: BlockStep): string => `${step.label}:${step.count}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
     } else if (this.view.kind === 'routine_event') {
       Text(this.routineEventLine())
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
-    } else if (this.view.kind === 'thinking' || (this.view.kind === 'progress' && this.view.activity)) {
-      // The model's tool activity and reasoning: a quiet line beside the reply.
-      Text(this.view.text)
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().mutedForeground)
-        .fontStyle(FontStyle.Italic)
     } else if (this.view.kind === 'progress') {
       if (this.botMessage) {
         MarkdownText({ text: this.view.text, color: appearance.tokens().foreground })
       } else {
         Text(this.view.text)
           .fontSize(typeScale.body.fontSize)
+          .lineHeight(typeScale.body.lineHeight)
           .fontColor(appearance.tokens().foreground)
       }
     } else if (this.view.tier === 'text' && (this.view.title || this.view.kind === 'cloud_agent')) {
@@ -358,6 +380,7 @@ export struct BlockContent {
     } else {
       Text(this.view.text)
         .fontSize(typeScale.body.fontSize)
+        .lineHeight(typeScale.body.lineHeight)
         .fontColor(this.color)
     }
   }

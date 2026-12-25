@@ -149,7 +149,7 @@ struct CodeBlock {
     .backgroundColor(appearance.tokens().secondary)
     .borderRadius(10)
     .borderWidth(1)
-    .borderColor(appearance.tokens().input)
+    .borderColor(appearance.tokens().border)
   }
 }
 
@@ -206,16 +206,23 @@ struct MarkdownNode {
             if (item.task !== '') {
               // A task item shows whether it is done where a bullet would be. It reports the bot's
               // list and does not edit it: the box itself ignores touches, a long-press still
-              // reaches the bubble.
-              Checkbox()
-                .select(item.task === 'x')
-                .width(18)
-                .height(18)
-                .margin({ top: 2 })
-                .selectedColor(appearance.tokens().foreground)
-                .unselectedColor(appearance.tokens().mutedForeground)
-                .mark({ strokeColor: appearance.tokens().primaryForeground })
-                .hitTestBehavior(HitTestMode.None)
+              // reaches the bubble. The box lays out wider than it draws (its own padding, which
+              // a padding of 0 does not remove), so the marker column holds it to MARKER_COLUMN
+              // and centres it there: the item's text then starts where a plain list's does.
+              Row() {
+                Checkbox()
+                  .select(item.task === 'x')
+                  .width(18)
+                  .height(18)
+                  .margin({ top: 2 })
+                  .selectedColor(appearance.tokens().foreground)
+                  .unselectedColor(appearance.tokens().mutedForeground)
+                  .mark({ strokeColor: appearance.tokens().primaryForeground })
+                  .hitTestBehavior(HitTestMode.None)
+              }
+              .width(MARKER_COLUMN)
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Top)
             } else {
               Text(ordered ? `${index + node.start}.` : marker)
                 .fontSize(typeScale.body.fontSize)
@@ -281,7 +288,7 @@ struct MarkdownNode {
       .border({ width: 1, color: appearance.tokens().border })
     } else if (node.type === 'hr') {
       Divider()
-        .color(appearance.tokens().input)
+        .color(appearance.tokens().border)
         .width('100%')
     } else if (node.type === 'video') {
       // No video surface yet: the address it names reads as a link and opens outside.
@@ -385,6 +392,7 @@ export struct UserText {
           })
       }, (run: UserTextRun, index: number): string => `${index}:${run.text}:${run.href}`)
     }
+    .lineHeight(typeScale.body.lineHeight)
     .onClick((): void => {
       // The Text itself swallows taps that reach no span.
     })
