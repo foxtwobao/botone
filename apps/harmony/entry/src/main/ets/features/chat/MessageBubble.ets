@@ -369,13 +369,13 @@ export struct MessageBubble {
       Row() {
         Blank()
         Column() {
-          Column({ space: 4 }) {
+          Column({ space: 8 }) {
             ForEach(this.views, (view: BlockView, index: number): void => {
               this.blockContent(message, view, appearance.tokens().chatUserForeground)
             }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
           }
           .alignItems(HorizontalAlign.Start)
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
           .backgroundColor(appearance.tokens().chatUser)
           .borderRadius(20)
         }
@@ -391,14 +391,14 @@ export struct MessageBubble {
         }
         if (this.views.some((view: BlockView): boolean => !isCardView(view))) {
           Column() {
-            Column({ space: 4 }) {
+            Column({ space: 8 }) {
               ForEach(this.views.filter((view: BlockView): boolean => !isCardView(view)),
                 (view: BlockView, index: number): void => {
                   this.blockContent(message, view, appearance.tokens().foreground)
                 }, (view: BlockView, index: number): string => `${index}:${view.kind}:${view.text}`)
             }
             .alignItems(HorizontalAlign.Start)
-            .padding({ left: 14, right: 14, top: 9, bottom: 9 })
+            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
             .backgroundColor(appearance.tokens().muted)
             .borderRadius(20)
           }

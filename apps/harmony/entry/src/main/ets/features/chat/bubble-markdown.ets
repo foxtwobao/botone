@@ -3,6 +3,7 @@
 // person's plain text with @Name mentions and links.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
+import type { TextStyle } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
 import { parseMarkdown } from '../../thread/markdown-lite';
 import { inlineRuns } from './markdown-runs';
@@ -19,9 +20,17 @@ function openableHref(href: string): string {
   return sanitizeMarkdownUrl(href) ?? '';
 }
 
-/** A heading's size as a multiple of the body text's: H1 to H4, and H5/H6 as H4. */
-function headingScale(level: number): number {
-  return level <= 1 ? 1.4 : level === 2 ? 1.25 : level === 3 ? 1.12 : 1;
+/** The gap between two markdown blocks, as the mobile renderer sets it. */
+const BLOCK_GAP = 8;
+/** A heading opens a wider gap above itself than the gap under it, so it reads as a section. */
+const HEADING_GAP = 4;
+/** The column a list marker sits in, and the gap between the marker and the item's text. */
+const MARKER_COLUMN = 18;
+const MARKER_GAP = 8;
+
+/** A heading's size and leading: the type scale's own steps, H1 to H4 (H5 and H6 read as H4). */
+function headingStyle(level: number): TextStyle {
+  return level <= 1 ? typeScale.title : level === 2 ? typeScale.headline : level === 3 ? typeScale.body : typeScale.secondary;
 }
 
 /* ------------------------------- markdown tree rendering ------------------------------- */
@@ -31,8 +40,9 @@ function headingScale(level: number): number {
 struct InlineRuns {
   @Param node: MdNode | null = null;
   @Param color: string = '';
-  @Param fontSize: number = 15;
-  /** The weight unmarked runs take (headings draw bold or semibold). */
+  /** The size and leading of the text: one step of the type scale. */
+  @Param style: TextStyle = typeScale.body;
+  /** The weight unmarked runs take (headings draw bold). */
   @Param weight: FontWeight = FontWeight.Normal;
 
   build() {
@@ -40,18 +50,21 @@ struct InlineRuns {
       ForEach(this.node === null ? [] : inlineRuns(this.node), (run: TextRun): void => {
         Span(run.text)
           .fontColor(run.href !== '' ? appearance.tokens().link : this.color)
-          .fontSize(run.code ? this.fontSize - 1 : this.fontSize)
+          .fontSize(run.code ? typeScale.caption.fontSize : this.style.fontSize)
           .fontWeight(run.bold ? FontWeight.Bold : this.weight)
           .fontStyle(run.italic ? FontStyle.Italic : FontStyle.Normal)
           .decoration(run.strike
             ? { type: TextDecorationType.LineThrough, color: this.color }
             : { type: run.href !== '' ? TextDecorationType.Underline : TextDecorationType.None, color: appearance.tokens().link })
           .fontFamily(run.code ? 'monospace' : undefined)
+          // Chinese has no monospaced face, so code in it reads only by this tint.
+          .textBackgroundStyle({ color: run.code ? appearance.tokens().input : Color.Transparent, radius: 4 })
           .onClick((): void => {
             this.open(run);
           })
       }, (run: TextRun, index: number): string => `${index}:${run.text}:${run.href}`)
     }
+    .lineHeight(this.style.lineHeight)
     .onClick((): void => {
       // The Text itself swallows taps that reach no span.
     })
@@ -118,12 +131,15 @@ struct CodeBlock {
       }
       .width('100%')
       Scroll() {
-        Text(this.code)
+        // The parser keeps the newline that closes the last line; drawn, it is a blank line that
+        // leaves every block bottom-heavy.
+        Text(this.code.trimEnd())
           .fontFamily('monospace')
-          .fontSize(typeScale.secondary.fontSize)
+          .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().foreground)
       }
       .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
       .width('100%')
       .align(Alignment.Start)
     }
@@ -132,6 +148,8 @@ struct CodeBlock {
     .padding(10)
     .backgroundColor(appearance.tokens().secondary)
     .borderRadius(10)
+    .borderWidth(1)
+    .borderColor(appearance.tokens().input)
   }
 }
 
@@ -141,26 +159,28 @@ struct MarkdownNode {
   @Param node: MdNode | null = null;
   @Param color: string = '';
   @Param depth: number = 0;
+  /** True for a message's first block: it opens no gap above itself. */
+  @Param lead: boolean = false;
 
   @Builder
   nodeBody(node: MdNode, marker: string, ordered: boolean) {
     if (node.type === 'doc') {
       // The document and other containers hand each child its own node.
       ForEach(node.children, (child: MdNode, index: number): void => {
-        MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
+        MarkdownNode({ node: child, color: this.color, depth: this.depth + 1, lead: index === 0 })
       }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text.slice(0, 40)}`)
     } else if (node.type === 'p') {
-      InlineRuns({ node: node, color: this.color, fontSize: typeScale.body.fontSize })
+      InlineRuns({ node: node, color: this.color, style: typeScale.body })
     } else if (node.type === 'h') {
-      // A heading is larger than the body text and opens a gap above itself, so the levels read
-      // apart from each other and from the paragraph under them.
+      // A heading opens a wider gap above itself than the gap under it, so the levels read apart
+      // from each other and from the paragraph under them.
       InlineRuns({
         node: node,
         color: this.color,
-        fontSize: Math.round(typeScale.body.fontSize * headingScale(node.level)),
+        style: headingStyle(node.level),
         weight: FontWeight.Bold,
       })
-        .margin({ top: 8 })
+        .margin({ top: this.lead ? 0 : HEADING_GAP })
     } else if (node.type === 'codeblock') {
       // A fence with nothing in it (a stray closing fence) draws nothing, as mobile's code list
       // leaves it out.
@@ -170,7 +190,7 @@ struct MarkdownNode {
     } else if (node.type === 'blockquote' || node.type === 'quote' || node.type === 'admonition') {
       // The bar is the quote's own left border, so it is as tall as the quote whatever that is
       // (a separate bar would need a share of a height the quote itself defines).
-      Column({ space: 4 }) {
+      Column({ space: BLOCK_GAP }) {
         ForEach(node.children, (child: MdNode): void => {
           MarkdownNode({ node: child, color: appearance.tokens().mutedForeground, depth: this.depth + 1 })
         }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text}`)
@@ -180,9 +200,9 @@ struct MarkdownNode {
       .padding({ left: 8 })
       .border({ width: { left: 3 }, color: { left: appearance.tokens().faintForeground } })
     } else if (node.type === 'ul' || node.type === 'ol') {
-      Column({ space: 2 }) {
+      Column({ space: BLOCK_GAP }) {
         ForEach(node.children, (item: MdNode, index: number): void => {
-          Row({ space: 6 }) {
+          Row({ space: MARKER_GAP }) {
             if (item.task !== '') {
               // A task item shows whether it is done where a bullet would be. It reports the bot's
               // list and does not edit it: the box itself ignores touches, a long-press still
@@ -199,9 +219,12 @@ struct MarkdownNode {
             } else {
               Text(ordered ? `${index + node.start}.` : marker)
                 .fontSize(typeScale.body.fontSize)
+                .lineHeight(typeScale.body.lineHeight)
                 .fontColor(appearance.tokens().mutedForeground)
+                .constraintSize({ minWidth: MARKER_COLUMN })
+                .textAlign(TextAlign.End)
             }
-            Column({ space: 2 }) {
+            Column({ space: BLOCK_GAP }) {
               ForEach(item.children, (child: MdNode): void => {
                 MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
               }, (child: MdNode, childIndex: number): string => `${childIndex}:${child.type}:${child.text}`)
@@ -217,7 +240,7 @@ struct MarkdownNode {
       .alignItems(HorizontalAlign.Start)
     } else if (node.type === 'li') {
       // Reached only outside a list (the parser wraps items): read as its children.
-      Column({ space: 2 }) {
+      Column({ space: BLOCK_GAP }) {
         ForEach(node.children, (child: MdNode): void => {
           MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
         }, (child: MdNode, index: number): string => `${index}:${child.type}`)
@@ -233,11 +256,11 @@ struct MarkdownNode {
                 InlineRuns({
                   node: cell,
                   color: this.color,
-                  fontSize: typeScale.secondary.fontSize,
+                  style: typeScale.secondary,
                   weight: cell.type === 'th' ? FontWeight.Bold : FontWeight.Normal,
                 })
                   .layoutWeight(1)
-                  .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+                  .padding({ left: 6, right: 6, top: 8, bottom: 8 })
                   .border({
                     width: { right: cellIndex < row.children.length - 1 ? 1 : 0 },
                     color: { right: appearance.tokens().border },
@@ -246,7 +269,6 @@ struct MarkdownNode {
             }
             .width('100%')
             .alignItems(VerticalAlign.Top)
-            .backgroundColor(section.type === 'thead' ? appearance.tokens().secondary : Color.Transparent)
             .border({
               width: { top: rowIndex > 0 || section.type !== 'thead' ? 1 : 0 },
               color: { top: appearance.tokens().border },
@@ -256,13 +278,10 @@ struct MarkdownNode {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .borderRadius(8)
-      .clip(true)
       .border({ width: 1, color: appearance.tokens().border })
     } else if (node.type === 'hr') {
-      // The border token is too faint to read on the bubble's own fill.
       Divider()
-        .color(appearance.tokens().faintForeground)
+        .color(appearance.tokens().input)
         .width('100%')
     } else if (node.type === 'video') {
       // No video surface yet: the address it names reads as a link and opens outside.
@@ -276,7 +295,7 @@ struct MarkdownNode {
           }
         })
     } else {
-      InlineRuns({ node: node, color: this.color, fontSize: typeScale.body.fontSize })
+      InlineRuns({ node: node, color: this.color, style: typeScale.body })
     }
   }
 
@@ -284,7 +303,7 @@ struct MarkdownNode {
     if (this.node !== null) {
       // No width of its own: the column takes the width of its text, up to the bubble's maximum,
       // so a short reply sits in a bubble that hugs it.
-      Column({ space: 6 }) {
+      Column({ space: BLOCK_GAP }) {
         this.nodeBody(this.node!, this.node!.type === 'ul' ? '•' : '', this.node!.type === 'ol')
       }
       .alignItems(HorizontalAlign.Start)
@@ -313,7 +332,7 @@ export struct MarkdownText {
   }
 
   build() {
-    Column({ space: 6 }) {
+    Column({ space: BLOCK_GAP }) {
       MarkdownNode({ node: this.tree, color: this.color })
     }
     .alignItems(HorizontalAlign.Start)
