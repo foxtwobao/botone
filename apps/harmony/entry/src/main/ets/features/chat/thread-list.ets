@@ -1,8 +1,8 @@
-// What the thread's list area draws (ThreadPage): one transcript row, the row that loads earlier
-// history, the working row under the newest message, and the button that floats over the list to
-// bring it back to its end. The page hands these what they draw with and hears back what the
-// reader chose.
-import { curves } from '@kit.ArkUI';
+// What the thread's list area draws (ThreadPage): one transcript row, the unread divider, the row
+// that loads earlier history, the working row under the newest message, and the button that floats
+// over the list to bring it back to its end. The page hands these what they draw with and hears
+// back what the reader chose.
+import { curves, LengthMetrics } from '@kit.ArkUI';
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
@@ -58,6 +58,8 @@ export struct ThreadRowView {
       // The label resolves here (build-time t()), never baked into the row: a hot locale switch
       // re-renders separators in the new language.
       this.daySeparator(daySeparatorLabel(this.row.dayAt, Date.now()))
+    } else if (this.row.type === 'unread') {
+      UnreadDivider({ afterSeparator: this.row.afterSeparator })
     } else if (this.row.type === 'failed' && this.row.entry !== null) {
       FailedSendBubble({
         entry: this.row.entry,
@@ -112,7 +114,40 @@ export struct ThreadRowView {
   }
 }
 
-/** The way back into older history, shown while the list is at its top. */
+/** Marks where the messages the user hadn't seen yet begin (mobile UnreadDivider). */
+@ComponentV2
+export struct UnreadDivider {
+  /** A day separator sits right above it: that row's own spacing is the gap, so none is added. */
+  @Param afterSeparator: boolean = false;
+
+  build() {
+    Row({ space: 10 }) {
+      Row()
+        .layoutWeight(1)
+        .height(1)
+        .backgroundColor(appearance.tokens().unread)
+        .opacity(0.5)
+      Text(t('New'))
+        .fontSize(typeScale.footnote.fontSize)
+        .fontWeight(600)
+        .letterSpacing(0.5)
+        .textCase(TextCase.UpperCase)
+        .fontColor(appearance.tokens().unread)
+        .accessibilityLevel('no')
+      Row()
+        .layoutWeight(1)
+        .height(1)
+        .backgroundColor(appearance.tokens().unread)
+        .opacity(0.5)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: this.afterSeparator ? 0 : 14, bottom: 8 })
+    .accessibilityText(t('New messages'))
+  }
+}
+
+/** The way back into older history: the list's first row while older pages exist (mobile's list
+ *  header). It scrolls with the rows, so nothing it does moves a message. */
 @ComponentV2
 export struct LoadOlderRow {
   @Param loading: boolean = false;
@@ -132,11 +167,44 @@ export struct LoadOlderRow {
       }
     }
     .width('100%')
+    .height(40)
     .justifyContent(FlexAlign.Center)
-    .padding(10)
     .onClick((): void => {
       this.onLoad();
     })
+  }
+}
+
+/** The row a history prepend holds on to, and where it sits (vp from the list's top edge). */
+export interface AnchorRow {
+  key: string;
+  y: number;
+}
+
+/** The first message on screen and where it sits, before rows land above it: the load-earlier
+ *  row and a day separator are not rows to hold on to (older history goes in under the
+ *  separator). Null when that message's row is not built. */
+export function topRow(scroller: Scroller, rows: ThreadRow[], head: number, visibleStart: number): AnchorRow | null {
+  for (let index = Math.max(visibleStart, head); index - head < rows.length; index += 1) {
+    const row = rows[index - head];
+    if (row.message === null) {
+      continue;
+    }
+    try {
+      return { key: row.key, y: scroller.getItemRect(index).y };
+    } catch (err) {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Puts the list back on the row a history prepend held on to, now at `index` (a negative one is
+ *  nowhere to go): START puts the row's top edge at the list's, minus the extra offset, so the row
+ *  keeps the place it had. */
+export function holdRow(scroller: Scroller, anchor: AnchorRow | null, index: number): void {
+  if (anchor !== null && index >= 0) {
+    scroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(-anchor.y) });
   }
 }
 

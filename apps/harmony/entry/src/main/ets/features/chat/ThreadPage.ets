@@ -18,7 +18,7 @@ import type { AttachmentSource, DraftAttachment } from '../../thread/attachment-
 import { capturePhoto } from '../../thread/camera-capture';
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from '../../thread/thread-send';
 import { app } from '../../app/app-state';
-import { ThreadStore, ThreadRow } from '../../stores/thread-store';
+import { ThreadStore, ThreadRow, unreadRow } from '../../stores/thread-store';
 import { outbox } from '../../outbox/outbox';
 import type { Outbox } from '../../outbox/outbox';
 import { RosterHolder } from '../../realtime/roster-holder';
@@ -38,7 +38,8 @@ import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
 import { ComposerBar } from './composer-bar';
 import { ThreadHeader } from './thread-header';
-import { JumpToLatest, LoadOlderRow, ThreadRowView, WorkingFooter } from './thread-list';
+import { holdRow, JumpToLatest, LoadOlderRow, ThreadRowView, topRow, WorkingFooter } from './thread-list';
+import { unreadDividerMessageId } from '../../thread/unread-divider';
 import { chatUserBubbleColors } from '../../thread/bot-bubble-colors';
 import type { BubbleColors } from '../../thread/bot-bubble-colors';
 import { isComposingProgress, liveActivityLine, modelRetryLabel, workingLabel } from '../../thread/working-label';
@@ -154,12 +155,11 @@ export struct ThreadPage {
   @Local atBottom: boolean = true;
   /** How many rows the list shows; zero once loaded is the empty state. */
   @Local shownCount: number = 0;
-  /** The list is scrolled to its first row: the "load earlier" row above it shows then. A chat
-   *  opens at its end, so this starts false. */
-  @Local atTop: boolean = false;
   /** The first and last index on screen (onScrollIndex), read when the bottom is checked. */
   private visibleStart: number = 0;
   private visibleEnd: number = 0;
+  /** List items the list has before the rows: the load-earlier row, while older pages exist. */
+  private renderedHead: number = 0;
   private listHeight: number = 0;
   /** The transcript has not been laid out with its rows yet: that first layout lands at its end,
    *  once the rows have their places (a scroll asked for before that has nothing to aim at). */
@@ -244,10 +244,17 @@ export struct ThreadPage {
   }
 
   /** The transcript rows plus this chat's unsent bubbles at the end (B3: the failed rows join
-   *  here, never in projectRows — that stays the pure function the fixtures pin). */
+   *  here, never in projectRows — that stays the pure function the fixtures pin). The unread
+   *  divider joins them the same way. */
   private reloadSource(): void {
     const rows: ThreadRow[] = [];
     const continued: Set<string> = new Set<string>();
+    // The divider sits above the first message new to the reader, among the rows that are shown.
+    const visible: LiveMessage[] = this.store.rows
+      .filter((row: ThreadRow): boolean => row.message !== null && !drawsNothing(row.message.blocks))
+      .map((row: ThreadRow): LiveMessage => row.message as LiveMessage);
+    const unreadId = unreadDividerMessageId(visible, this.store.readSeq, this.store.olderCursor,
+      app.me?.userId);
     let day: ThreadRow | null = null;
     let previous: LiveMessage | null = null;
     for (const row of this.store.rows) {
@@ -266,8 +273,14 @@ export struct ThreadPage {
       }
       if (day !== null) {
         rows.push(day);
-        day = null;
       }
+      if (message.id === unreadId) {
+        // A row of its own, so it never moves a message; the message below it names its sender
+        // again, like one after a day separator.
+        rows.push(unreadRow(message.id, day !== null));
+        previous = null;
+      }
+      day = null;
       if (previous !== null && sameSender(previous, message)) {
         continued.add(row.key);
       }
@@ -283,30 +296,40 @@ export struct ThreadPage {
       rows.push(row);
     }
     this.shownCount = rows.length;
-    // The keys the list rendered the rows it still has under, before and after this reload.
-    const before = this.shown.map((row: ThreadRow): string => this.rowKey(row));
-    const head = rows.length - before.length;
+    // The rows' own keys, and where the row the list already has first sits in the new list:
+    // older history, and a divider that landed in it, go above the rows on screen.
+    const was = this.shown;
+    const before = was.map((row: ThreadRow): string => row.key);
+    const hadHead = this.renderedHead;
     this.shown = rows;
     this.continued = continued;
-    const after = rows.map((row: ThreadRow): string => this.rowKey(row));
+    this.renderedHead = this.store.olderCursor !== null ? 1 : 0;
+    const after = rows.map((row: ThreadRow): string => row.key);
     // The lengths too: a row gone from the end leaves a prefix that matches every key.
-    if (after.length === before.length
-      && after.every((key: string, index: number): boolean => key === before[index])) {
+    if (after.length === before.length && after.every((key: string, index: number): boolean => key === before[index])) {
       // Nothing a row draws has changed: reloading would only make the list measure again.
       return;
     }
-    if (head > 0 && before.length > 0 && after[head] === before[0]) {
-      // Older history landed above the rows on screen. A reload moves the reader with the
-      // indexes; adding the rows in place keeps the visible content where it was.
-      this.source.prepend(rows.slice(0, head));
-      for (let index = 1; index < before.length; index += 1) {
-        if (after[head + index] !== before[index]) {
-          this.source.change(head + index, rows[head + index]);
-        }
-      }
-    } else {
+    // Where the rows the list already has begin to differ from the new ones: older history lands
+    // there, under a day separator the two share. Anything else is a reload.
+    const at = before.findIndex((key: string, index: number): boolean => key !== after[index]);
+    const moved = at < 0 ? -1 : after.indexOf(before[at]);
+    if (moved <= at) {
       this.source.reload(rows);
+      return;
     }
+    // Older history landed above the rows on screen: it is added in place, and the list put back
+    // on the row the reader was on (a reload would move them with the indexes).
+    const anchor = topRow(this.scroller, was, hadHead, this.visibleStart);
+    this.source.insert(at, rows.slice(at, moved));
+    // The history window may have evicted rows from the end; the list keeps them until its next reload.
+    for (let index = at + 1; index < before.length && moved + index - at < after.length; index += 1) {
+      if (after[moved + index - at] !== before[index]) {
+        this.source.change(moved + index - at, rows[moved + index - at]);
+      }
+    }
+    const held = anchor === null ? -1 : after.indexOf(anchor.key);
+    holdRow(this.scroller, anchor, held < 0 ? -1 : held + this.renderedHead);
   }
 
   /** The key a row is rendered under: its content, and whether it hides its sender label. */
@@ -322,7 +345,7 @@ export struct ThreadPage {
       // settled, and the reader's place is kept meanwhile.
       return;
     }
-    const last = this.shown.length - 1;
+    const last = this.shown.length - 1 + this.renderedHead;
     if (this.listHeight > 0) {
       try {
         const rect = this.scroller.getItemRect(last);
@@ -332,7 +355,7 @@ export struct ThreadPage {
           // the end. Without a rect there is nothing to learn, so the answer stays.
           return;
         }
-        this.atBottom = isAtBottom(rect.y + rect.height, this.listHeight, BOTTOM_SLACK, this.visibleStart === 0);
+        this.atBottom = isAtBottom(rect.y + rect.height, this.listHeight, BOTTOM_SLACK, this.visibleStart <= this.renderedHead);
         return;
       } catch (err) {
         // No rect at all: the index decides.
@@ -676,7 +699,7 @@ export struct ThreadPage {
           return;
         }
         this.atBottom = false;
-        this.scroller.scrollToIndex(index, true, ScrollAlign.CENTER);
+        this.scroller.scrollToIndex(index + this.renderedHead, true, ScrollAlign.CENTER);
       },
       onAnswer: (message: LiveMessage, answer: string): void => {
         if (message.runId === undefined) {
@@ -763,13 +786,13 @@ export struct ThreadPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else {
-        // The way back into older history, while the list is at its top. It sits outside the
-        // list, so history added above the first row never moves the row the reader is on.
-        if (this.store.olderCursor !== null && this.atTop) {
-          LoadOlderRow({ loading: this.store.loadingOlder, onLoad: (): void => { void this.store.loadOlder(); } })
-        }
         Stack({ alignContent: Alignment.BottomEnd }) {
           List({ scroller: this.scroller }) {
+            if (this.store.olderCursor !== null) {
+              ListItem() {
+                LoadOlderRow({ loading: this.store.loadingOlder, onLoad: (): void => { void this.store.loadOlder(); } })
+              }
+            }
             LazyForEach(this.source, (row: ThreadRow): void => {
               ListItem() {
                 this.rowEntry(row)
@@ -799,14 +822,9 @@ export struct ThreadPage {
           // With the newest messages out of the window the button stays at the end of the
           // loaded rows, so the rows get room to scroll clear of it.
           .contentEndOffset(this.store.awayFromLatest ? BOTTOM_SLACK : 0)
-          // History that lands above the rows on screen keeps them where they are. It is the
-          // only thing that moves the list on its own: every scroll to the end is asked for
-          // below, after the rows have been laid out.
-          .maintainVisibleContentPosition(true)
           .onScrollIndex((start: number, end: number): void => {
             this.visibleStart = start;
             this.visibleEnd = end;
-            this.atTop = start === 0;
             if (this.landAtBottom && this.shownCount > 0) {
               this.landAtBottom = false;
               this.atBottom = true;

@@ -43,13 +43,13 @@ export class ListSource<T> implements IDataSource {
     }
   }
 
-  /** Rows that go above the ones on screen, added in place: the list keeps the visible content
-   *  where it was (List.maintainVisibleContentPosition), which a reload does not. */
-  prepend(items: T[]): void {
-    this.items = [...items, ...this.items];
+  /** Rows that go above the ones on screen, added in place (the page puts the list back on the
+   *  row the reader was on). */
+  insert(at: number, items: T[]): void {
+    this.items = [...this.items.slice(0, at), ...items, ...this.items.slice(at)];
     for (let index = 0; index < items.length; index += 1) {
       for (const listener of this.listeners) {
-        listener.onDataAdd(index);
+        listener.onDataAdd(at + index);
       }
     }
   }

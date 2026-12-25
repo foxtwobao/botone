@@ -139,6 +139,7 @@ const THREAD_SCRIPTS = new Map();
 const threadClients = new Map(); // threadId -> Set<res>
 let threadRefusals = 0;
 let threadStall = null;
+let threadUnreadAfterSeq = null;
 
 function threadEvent(threadId, seq, type, extra = {}) {
   return {
@@ -590,7 +591,10 @@ function handleThreadRpc(req, res, body) {
     return json(res, 200, { json: { ok: true } });
   }
   if (path === "/rpc/threads/markRead") {
-    return json(res, 200, { json: { ok: true, unreadAfterSeq: null } });
+    // One-shot (/__threadUnread): the next answer says where the reader had got to, then null.
+    const unreadAfterSeq = threadUnreadAfterSeq;
+    threadUnreadAfterSeq = null;
+    return json(res, 200, { json: { ok: true, unreadAfterSeq } });
   }
   return rpcError(res, 404, "NOT_FOUND", "Not found");
 }
@@ -852,8 +856,16 @@ createServer((req, res) => {
       threadStall = input.mode === "body" ? "body" : "headers";
       return json(res, 200, { ok: true });
     }
+    if (req.url === "/__threadUnread") {
+      // The next threads/markRead answers {unreadAfterSeq} once (the "New" divider's boundary),
+      // later calls answer null as before.
+      const input = body ? JSON.parse(body) : {};
+      threadUnreadAfterSeq = typeof input.unreadAfterSeq === "number" ? input.unreadAfterSeq : null;
+      return json(res, 200, { ok: true, unreadAfterSeq: threadUnreadAfterSeq });
+    }
     if (req.url === "/__threadReset") {
       THREAD_SCRIPTS.clear();
+      threadUnreadAfterSeq = null;
       return json(res, 200, { ok: true });
     }
     if (req.url === "/__reset") {
@@ -867,6 +879,7 @@ createServer((req, res) => {
       THREAD_SCRIPTS.clear();
       threadRefusals = 0;
       threadStall = null;
+      threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
       resetMarketFixture(bots);
       resetArtifacts();

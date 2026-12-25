@@ -20,6 +20,12 @@ export function localImageUri(path: string): string {
   }
 }
 
+/** The frame an image holds until its own size is known, and the most it may grow to. */
+const IMAGE_FRAME_WIDTH = 240;
+const IMAGE_FRAME_HEIGHT = 180;
+const IMAGE_MAX_WIDTH = 270;
+const IMAGE_MAX_HEIGHT = 360;
+
 /** A raster preview shares the authenticated file cache with the full-screen viewer. */
 @ComponentV2
 export struct ArtifactImage {
@@ -28,8 +34,8 @@ export struct ArtifactImage {
   @Param thumbnail: boolean = false;
   @Local uri: string = '';
   @Local failed: boolean = false;
-  @Local imageWidth: number = 1;
-  @Local imageHeight: number = 1;
+  @Local imageWidth: number = IMAGE_FRAME_WIDTH;
+  @Local imageHeight: number = IMAGE_FRAME_HEIGHT;
   private loadId: number = 0;
   @Event onTap: () => void = (): void => {};
 
@@ -69,31 +75,22 @@ export struct ArtifactImage {
   }
 
   build() {
-    if (this.uri && !this.failed) {
-      Image(this.uri)
-        .objectFit(this.thumbnail ? ImageFit.Cover : ImageFit.Contain)
-        .width(this.thumbnail ? 32 : this.imageWidth)
-        .height(this.thumbnail ? 32 : this.imageHeight)
-        .constraintSize({ maxWidth: '100%' })
-        .borderRadius(this.thumbnail ? 6 : 10)
-        .clip(true)
-        .accessibilityLevel(this.thumbnail ? 'no' : 'yes')
-        .accessibilityText(this.name)
-        .onComplete((event): void => {
-          if (event && event.width > 0 && event.height > 0 && !this.thumbnail) {
-            const size = fitImageSize(event.width, event.height, 270, 360);
-            this.imageWidth = size.width;
-            this.imageHeight = size.height;
-          }
-        })
-        .onError((): void => { this.failed = true; })
-        .onClick((): void => { this.onTap(); })
-    } else if (!this.thumbnail) {
+    if (this.thumbnail) {
+      if (this.uri && !this.failed) {
+        Image(this.uri)
+          .objectFit(ImageFit.Cover)
+          .width(32)
+          .height(32)
+          .constraintSize({ maxWidth: '100%' })
+          .borderRadius(6)
+          .clip(true)
+          .accessibilityLevel('no')
+          .accessibilityText(this.name)
+          .onError((): void => { this.failed = true; })
+          .onClick((): void => { this.onTap(); })
+      }
+    } else if (this.failed) {
       Row({ space: 8 }) {
-        if (!this.failed) {
-          LoadingProgress().width(18).height(18).color(appearance.tokens().mutedForeground)
-            .accessibilityText(t('Loading image…'))
-        }
         Text(this.name || t('Image'))
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(appearance.tokens().foreground)
@@ -101,8 +98,42 @@ export struct ArtifactImage {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .padding(10)
-      .borderRadius(10)
+      .borderRadius(12)
       .backgroundColor(appearance.tokens().card)
+      .onClick((): void => { this.onTap(); })
+    } else {
+      // The frame keeps its size from the first frame on: an image that has not loaded yet takes
+      // the place the fitted image will, and settles into its own shape once it has (mobile's
+      // deck card).
+      Stack() {
+        if (this.uri) {
+          Image(this.uri)
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Contain)
+            .onComplete((event): void => {
+              if (event && event.width > 0 && event.height > 0) {
+                const size = fitImageSize(event.width, event.height, IMAGE_MAX_WIDTH, IMAGE_MAX_HEIGHT);
+                this.imageWidth = size.width;
+                this.imageHeight = size.height;
+              }
+            })
+            .onError((): void => { this.failed = true; })
+        } else {
+          LoadingProgress()
+            .width(24)
+            .height(24)
+            .color(appearance.tokens().mutedForeground)
+            .accessibilityText(t('Loading image…'))
+        }
+      }
+      .width(this.imageWidth)
+      .height(this.imageHeight)
+      .borderRadius(12)
+      .clip(true)
+      .backgroundColor(appearance.tokens().muted)
+      .animation({ duration: 200, curve: Curve.EaseOut })
+      .accessibilityText(this.name)
       .onClick((): void => { this.onTap(); })
     }
   }
@@ -271,10 +302,19 @@ struct AudioAttachment {
           .accessibilityText(t(this.playing ? 'Pause' : 'Play'))
           .enabled(!this.loading)
           .onClick((): void => { void this.toggle(); })
-        Text(`${playbackTime(this.elapsed)} / ${playbackTime(this.duration)}`)
-          .fontSize(typeScale.caption.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-          .layoutWeight(1)
+        Column({ space: 4 }) {
+          Progress({ value: this.elapsed, total: this.duration > 0 ? this.duration : 1, type: ProgressType.Linear })
+            .color(appearance.tokens().foreground)
+            .backgroundColor(appearance.tokens().border)
+            .style({ strokeWidth: 2 })
+            .width('100%')
+            .accessibilityLevel('no')
+          Text(`${playbackTime(this.elapsed)} / ${playbackTime(this.duration)}`)
+            .fontSize(typeScale.caption.fontSize)
+            .fontColor(appearance.tokens().mutedForeground)
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
         Button({ type: ButtonType.Circle }) {
           SymbolGlyph($r('sys.symbol.arrow_down'))
             .fontSize('16vp')
