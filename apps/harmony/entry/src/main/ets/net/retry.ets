@@ -2,7 +2,7 @@
 // A failure without a response can succeed on retry, as can 5xx/429/408; any other status is
 // the server's answer — repeating it only polls. Sentinels replace TS's undefined: status 0
 // means no response, retryAfterMs -1 means the server asked for nothing.
-import { RpcError } from './errors';
+import { RpcError, isServerUnreachable } from './errors';
 
 export const MAX_RETRY_AFTER_MS = 5 * 60_000;
 export const RECONNECT_SPREAD_MS = 5_000;
@@ -55,4 +55,16 @@ export function retryDelayMs(error: RpcError | null, backoffMs: number, random: 
  */
 export function reconnectDelayMs(error: RpcError | null, random: number): number {
   return Math.max(retryDelayMs(error, 0, random), Math.round(random * RECONNECT_SPREAD_MS));
+}
+
+/** Opening reads are repeated this many times after the first fast failure (HarmonyOS only). */
+export const OPEN_READ_RETRIES = 4;
+
+/**
+ * Whether a failed opening read may be sent again: it may never have reached the server (a
+ * transport failure or a gateway's 502/503/504), it failed fast (a used-up deadline has already
+ * made the caller wait), and the budget lasts. Anything else is the server's answer.
+ */
+export function canRetryOpenRead(error: RpcError | null, attempt: number): boolean {
+  return error !== null && attempt < OPEN_READ_RETRIES && isServerUnreachable(error) && !error.timedOut;
 }

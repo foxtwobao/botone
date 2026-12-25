@@ -6,11 +6,12 @@
 // 250ms→5s, a stream that ended without the server's answer spreads its reconnect 0–5s. A
 // non-retryable 4xx stops the loop and surfaces the error. run terminal / waiting_input events
 // trigger one coalesced snapshot refresh (ask-ownership reconcile).
-// No timed re-read: the only reads are the open, the disconnect refresh and the event-driven one.
+// No timed re-read: the only reads are the open (repeated a few times when it may never have
+// reached the server), the disconnect refresh and the event-driven one.
 import { captureContext, rpc } from '../net/rpc';
 import type { RpcContext } from '../net/rpc';
 import { RpcError, errorText } from '../net/errors';
-import { errorStatus, isRetryableError, reconnectDelayMs, retryDelayMs } from '../net/retry';
+import { canRetryOpenRead, errorStatus, isRetryableError, jitterMs, reconnectDelayMs, retryDelayMs } from '../net/retry';
 import { subscribeRpcEvents } from '../net/sse';
 import type { SseEvent, SseHandle } from '../net/sse';
 import { subscribeSpaceSelection } from '../net/session';
@@ -234,14 +235,35 @@ export class ThreadStream {
         return;
       }
       if (!this.loaded) {
-        try {
-          await this.refresh(context, input);
-        } catch (err) {
-          const error = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
-          this.deps.onError?.(error);
-          // A failed open read leaves the screen empty with its error; retry is the user's tap
-          // (restart), not a polling loop.
-          return;
+        // The first read decides whether the screen has anything to show: one that may never have
+        // reached the server is repeated with the loop's backoff, a few times, before its error
+        // surfaces. This is not a poll: the budget ends it, and stop() ends it at once.
+        let attempt = 0;
+        let retryMs = 250;
+        while (true) {
+          try {
+            await this.refresh(context, input);
+            break;
+          } catch (err) {
+            const error = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
+            // A stopped stream (or one whose session moved on) no longer speaks for the screen:
+            // its late failure must not paint a banner onto the chat that replaced it.
+            if (this.stopped || !contextIsCurrent(context)) {
+              return;
+            }
+            if (!canRetryOpenRead(error, attempt)) {
+              this.deps.onError?.(error);
+              return;
+            }
+            attempt += 1;
+            // The loop's own backoff, not the server's Retry-After: the screen stays empty until
+            // this read answers, so a long asked wait would be worse than the banner.
+            await this.waitImpl(jitterMs(retryMs, Math.random()));
+            if (this.stopped || !contextIsCurrent(context)) {
+              return;
+            }
+            retryMs *= 2;
+          }
         }
       }
       if (this.stopped || !contextIsCurrent(context)) {
@@ -265,9 +287,15 @@ export class ThreadStream {
           failure = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
         }
         this.connected = false;
+        // The stream's age limit ended it: nothing was lost (the server replays from the cursor),
+        // so resubscribe at once instead of treating it as a disconnect.
+        const recycled = this.handle !== null && this.handle.recycled;
         this.handle = null;
         if (this.stopped || !contextIsCurrent(context)) {
           return;
+        }
+        if (recycled) {
+          continue;
         }
         // A 4xx other than 408/429 is the server's answer; reconnecting only polls it.
         if (failure !== null && !isRetryableError(failure)) {
@@ -289,7 +317,10 @@ export class ThreadStream {
           refreshFailure = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
         }
         if (refreshFailure !== null && !isRetryableError(refreshFailure)) {
-          this.deps.onError?.(refreshFailure);
+          // Same rule as the opening read: only the stream that still owns the screen may speak.
+          if (!this.stopped && contextIsCurrent(context)) {
+            this.deps.onError?.(refreshFailure);
+          }
           return;
         }
         // Wait as long as either request was asked to (a 429's Retry-After).

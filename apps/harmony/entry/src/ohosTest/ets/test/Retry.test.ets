@@ -2,9 +2,11 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { fixtureRetry } from './fixtures.generated';
 import {
+  canRetryOpenRead,
   isRetryableError,
   jitterMs,
   MAX_RETRY_AFTER_MS,
+  OPEN_READ_RETRIES,
   parseRetryAfter,
   RECONNECT_SPREAD_MS,
   reconnectDelayMs,
@@ -80,6 +82,20 @@ export default function retryTest() {
         const actual = reconnectDelayMs(errorFromSpec(entry['error']), numberField(entry, 'random'));
         expect(actual).assertEqual(numberField(entry, 'expected'));
       }
+    });
+  });
+
+  describe('OpenReadRetry', () => {
+    it('repeats_only_a_fast_failure_that_may_not_have_reached_the_server', 0, () => {
+      const dropped = new RpcError('dropped', 0, '', -1, true, false);
+      expect(canRetryOpenRead(dropped, 0)).assertTrue();
+      expect(canRetryOpenRead(new RpcError('gateway', 503), 0)).assertTrue();
+      expect(canRetryOpenRead(dropped, OPEN_READ_RETRIES)).assertFalse();
+      // A used-up deadline, a refusal and a server fault are not repeated.
+      expect(canRetryOpenRead(new RpcError('deadline', 0, '', -1, true, true), 0)).assertFalse();
+      expect(canRetryOpenRead(new RpcError('Thread access refused', 403), 0)).assertFalse();
+      expect(canRetryOpenRead(new RpcError('server fault', 500), 0)).assertFalse();
+      expect(canRetryOpenRead(null, 0)).assertFalse();
     });
   });
 }

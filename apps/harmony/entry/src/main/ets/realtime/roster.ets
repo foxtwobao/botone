@@ -168,12 +168,13 @@ export class RosterStream {
         failure = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
       }
       unfollow();
+      const recycled = this.handle !== null && this.handle.recycled;
       this.handle = null;
       if (this.stopped) {
         return;
       }
-      if (connection.aborted) {
-        // Identity changed: reopen at once with the new session/Space.
+      if (connection.aborted || recycled) {
+        // Identity changed, or the stream reached its age limit: reopen at once.
         continue;
       }
       if (failure !== null && !isRetryableError(failure)) {

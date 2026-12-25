@@ -11,6 +11,12 @@ import { RpcError } from './errors';
 
 export const IDLE_TIMEOUT_MS = 45_000;
 
+/** A stream is closed and reopened this long after it opened. The kit's readTimeout is a deadline
+ *  on the whole stream, not per read (measured on the emulator: 2300028 at total=60001 with a
+ *  frame every 20 s). Lifting it wedged the kit in the device suites: after an upload that ran
+ *  beside a stream, no request completed again. */
+export const MAX_STREAM_AGE_MS = 50_000;
+
 export type SseEvent = Record<string, Object>;
 
 export class SseParser {
@@ -105,6 +111,9 @@ export class SseParser {
 export class SseHandle {
   /** Resolves on clean EOF or close; rejects on transport failure, non-2xx, or idle timeout. */
   readonly done: Promise<void>;
+  /** The stream ended at its age limit, not by a failure: nothing was lost, so the caller may
+   *  resubscribe from its cursor at once instead of treating the end as a disconnect. */
+  recycled: boolean = false;
   private stop: () => void;
 
   constructor(done: Promise<void>, stop: () => void) {
@@ -137,11 +146,16 @@ export function openSse(url: string, headers: Record<string, string>, body: stri
   let ended = false;
   let code = 0;
   let idleTimer: number = -1;
+  let ageTimer: number = -1;
 
   const cleanup = (): void => {
     if (idleTimer !== -1) {
       clearTimeout(idleTimer);
       idleTimer = -1;
+    }
+    if (ageTimer !== -1) {
+      clearTimeout(ageTimer);
+      ageTimer = -1;
     }
     request.destroy();
   };
@@ -169,6 +183,7 @@ export function openSse(url: string, headers: Record<string, string>, body: stri
       fail(new RpcError('SSE idle timeout', 0, '', -1, false, true));
     }, IDLE_TIMEOUT_MS);
   };
+  const handle = new SseHandle(done, finish);
 
   request.on('dataReceive', (data: ArrayBuffer) => {
     armIdle();
@@ -197,13 +212,18 @@ export function openSse(url: string, headers: Record<string, string>, body: stri
   }
   requestHeaders['accept'] = 'text/event-stream';
   armIdle();
+  ageTimer = setTimeout((): void => {
+    handle.recycled = true;
+    finish();
+  }, MAX_STREAM_AGE_MS);
   request.requestInStream(url, {
     method: http.RequestMethod.POST,
     header: requestHeaders,
     extraData: body,
     connectTimeout: RPC_TIMEOUT_MS,
-    // The kit's per-read timeout stays above our idle rule so the idle rule fires first.
-    readTimeout: IDLE_TIMEOUT_MS + 15_000,
+    // The kit's deadline on the whole stream: the backstop for a recycle that never came, ten
+    // seconds after MAX_STREAM_AGE_MS ends the stream itself.
+    readTimeout: MAX_STREAM_AGE_MS + 10_000,
     expectDataType: http.HttpDataType.STRING,
     maxRedirects: 0,
   }).then((responseCode: number) => {
@@ -218,7 +238,7 @@ export function openSse(url: string, headers: Record<string, string>, body: stri
     fail(new RpcError(message, 0, '', -1, true, false));
   });
 
-  return new SseHandle(done, finish);
+  return handle;
 }
 
 /** Opens an RPC event stream with the pinned context's headers (threads/subscribe shape). */

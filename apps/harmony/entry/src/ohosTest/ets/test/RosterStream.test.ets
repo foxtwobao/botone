@@ -257,5 +257,23 @@ export default function rosterStreamTest() {
       expect(stream.stopped).assertTrue();
       expect(fx.conns.length).assertEqual(1);
     });
+    it('aged_out_stream_reopens_at_once_without_a_wait', 0, async () => {
+      const fx = new OpenFixture((conn: FakeConn, index: number): void => {
+        if (index === 0) {
+          conn.handle.recycled = true;
+          conn.resolveDone();
+        }
+      });
+      const stream = new RosterStream();
+      const delays: number[] = [];
+      stream.wait = async (ms: number): Promise<void> => {
+        delays.push(ms);
+      };
+      const running = stream.follow(fx.open);
+      await waitFor((): boolean => fx.conns.length === 2, 'reopened connection');
+      stream.stop();
+      await running;
+      expect(delays.length).assertEqual(0);
+    });
   });
 }
