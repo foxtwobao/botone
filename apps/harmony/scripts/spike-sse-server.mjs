@@ -11,6 +11,7 @@ import {
   loggedBody,
   refuseImages,
   resetArtifacts,
+  trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
@@ -334,6 +335,9 @@ function handleThreadSubscribe(req, res, body) {
   const input = JSON.parse(body || "{}").json ?? {};
   const state = threadState(input);
   const cursor = typeof input.cursor === "number" ? input.cursor : -1;
+  if (!threadClients.has(state.threadId)) threadClients.set(state.threadId, new Set());
+  threadClients.get(state.threadId).add(res);
+  res.on("close", () => threadClients.get(state.threadId)?.delete(res));
   if (threadStall === "headers") {
     threadStall = null;
     return; // never answer: the client's connect/read deadline must fire
@@ -348,9 +352,6 @@ function handleThreadSubscribe(req, res, body) {
       res.write(`data: ${JSON.stringify({ json: event })}\n\n`);
     }
   }
-  if (!threadClients.has(state.threadId)) threadClients.set(state.threadId, new Set());
-  threadClients.get(state.threadId).add(res);
-  res.on("close", () => threadClients.get(state.threadId)?.delete(res));
 }
 
 // ---- M3 consent state ------------------------------------------------------
@@ -727,6 +728,7 @@ function handleNotifications(req, res) {
 }
 
 createServer((req, res) => {
+  trackArtifactUpload(req, res);
   let body = "";
   collectBody(req, (chunk) => {
     body += chunk;
@@ -865,6 +867,12 @@ createServer((req, res) => {
     }
     if (req.url === "/__threadReset") {
       THREAD_SCRIPTS.clear();
+      for (const clients of threadClients.values()) {
+        for (const client of clients) client.destroy();
+      }
+      threadClients.clear();
+      threadRefusals = 0;
+      threadStall = null;
       threadUnreadAfterSeq = null;
       return json(res, 200, { ok: true });
     }
@@ -877,6 +885,12 @@ createServer((req, res) => {
       resetGroups(bots);
       resetSpaces(bots);
       THREAD_SCRIPTS.clear();
+      for (const client of notificationClients) client.destroy();
+      notificationClients.clear();
+      for (const clients of threadClients.values()) {
+        for (const client of clients) client.destroy();
+      }
+      threadClients.clear();
       threadRefusals = 0;
       threadStall = null;
       threadUnreadAfterSeq = null;

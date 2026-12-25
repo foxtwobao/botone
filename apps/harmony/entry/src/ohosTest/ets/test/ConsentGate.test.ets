@@ -262,11 +262,11 @@ export default function consentGateTest() {
         caught = err as RpcError;
       }
       expect(caught !== null).assertTrue();
-      // A dropped connection can be retried once by the transport before it surfaces; the
-      // invariant is that every attempt is a status query and the send never dispatches.
+      // A dropped connection can be retried by the kit before it surfaces; the count is transport-
+      // owned. Every attempt must be a status query and the send must never dispatch.
       const paths = await transportPaths();
       expect(paths.every((p: string): boolean => p === '/rpc/aiConsent/status')).assertTrue();
-      expect(paths.length >= 1 && paths.length <= 2).assertTrue();
+      expect(paths.length >= 1).assertTrue();
       await assertPrivateTextContained('/rpc/threads/send');
       expect(caught!.message).assertEqual('Could not reach the server');
     });

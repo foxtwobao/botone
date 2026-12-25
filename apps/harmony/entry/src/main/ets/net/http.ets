@@ -33,9 +33,9 @@ export function bodyBytes(body: string): number {
 }
 
 /**
- * One request with a total deadline: the kit's own timeouts are per-phase, so a timer destroys
- * the request at the deadline instead. A destroyed request rejects; the timer flag tells a
- * timeout from a transport failure.
+ * One request with a total deadline: the kit's own timeouts are per-phase, so an app timer destroys
+ * the request and races its promise; the caller settles even if the kit leaves that promise pending.
+ * The timer flag tells a timeout from a transport failure.
  *
  * The kit's per-phase timeouts sit a step behind the timer (KIT_TIMEOUT_GRACE_MS). Set to the same
  * value, either one may fire first: when the kit wins, the flag is still false and a timeout is
@@ -49,10 +49,16 @@ async function transfer(method: http.RequestMethod, url: string, headers: Record
   cancellation?.check();
   const request = http.createHttp();
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    request.destroy();
-  }, timeoutMs);
+  let timer: number = -1;
+  const deadline = new Promise<never>((_resolve: (value: PromiseLike<never>) => void,
+    reject: (error: Object) => void): void => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      request.destroy();
+      // The kit can leave its request promise pending after destroy; our deadline must still settle.
+      reject(new Error('Operation timeout'));
+    }, timeoutMs);
+  });
   try {
     const options: http.HttpRequestOptions = {
       method: method,
@@ -70,8 +76,8 @@ async function transfer(method: http.RequestMethod, url: string, headers: Record
       options.extraData = body;
     }
     const pending = request.request(url, options);
-    // The kit can leave the request promise pending after destroy(). Settle the caller ourselves.
-    const response = cancellation === undefined ? await pending : await new Promise<http.HttpResponse>(
+    const operation: Promise<http.HttpResponse> = cancellation === undefined ? pending
+      : new Promise<http.HttpResponse>(
       (resolve: (response: http.HttpResponse) => void, reject: (error: Object) => void): void => {
         cancellation.listen((): void => {
           try {
@@ -83,6 +89,7 @@ async function transfer(method: http.RequestMethod, url: string, headers: Record
         });
         void pending.then(resolve, reject);
       });
+    const response = await Promise.race([operation, deadline]);
     cancellation?.check();
     return response;
   } catch (err) {
