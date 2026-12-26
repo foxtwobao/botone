@@ -4,7 +4,7 @@
 // (normalizeOpenAiCompatibleBaseUrl, openAiCompatibleConnectReady). The ports are the .ets sources
 // loaded as erasable TypeScript, the trick the other harmony port tests use. The recorded connect
 // expectation drops the fields this client deliberately never sends (protocol, effort, headers).
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,12 +20,33 @@ writeFileSync(
   path.join(outDir, "model-providers.ts"),
   readFileSync(path.join(modelsDir, "model-providers.ets"), "utf8"),
 );
+mkdirSync(path.join(outDir, "connection"));
+mkdirSync(path.join(outDir, "settings"));
+writeFileSync(
+  path.join(outDir, "connection/secret-mask.ts"),
+  readFileSync(path.join(modelsDir, "connection/secret-mask.ets"), "utf8"),
+);
+writeFileSync(
+  path.join(outDir, "connection/header-rows.ts"),
+  readFileSync(path.join(modelsDir, "connection/header-rows.ets"), "utf8").replace(
+    "from './secret-mask'",
+    "from './secret-mask.ts'",
+  ),
+);
+writeFileSync(
+  path.join(outDir, "settings/model-settings-form.ts"),
+  readFileSync(path.join(modelsDir, "settings/model-settings-form.ets"), "utf8").replace(
+    "from '../model-providers'",
+    "from '../model-providers.ts'",
+  ),
+);
 writeFileSync(
   path.join(outDir, "model-connect-request.ts"),
-  readFileSync(path.join(modelsDir, "model-connect-request.ets"), "utf8").replace(
-    "from './model-providers'",
-    "from './model-providers.ts'",
-  ),
+  readFileSync(path.join(modelsDir, "model-connect-request.ets"), "utf8")
+    .replaceAll("from './model-providers'", "from './model-providers.ts'")
+    .replace("from './connection/header-rows'", "from './connection/header-rows.ts'")
+    .replace("from './settings/model-settings-form'", "from './settings/model-settings-form.ts'")
+    .replace("from './connection/secret-mask'", "from './connection/secret-mask.ts'"),
 );
 const providers = (await import(
   pathToFileURL(path.join(outDir, "model-providers.ts")).href
@@ -42,6 +63,9 @@ interface ModelEntry {
   recommended: boolean;
   auth: string | null;
   placeholder: boolean;
+  thinkingLevels?: string[];
+  routingFields?: string[];
+  dataRetentionControl?: boolean;
 }
 interface ModelsFixture {
   formModel: {
@@ -160,6 +184,72 @@ describe("model connect request port", () => {
     expect("apiProtocol" in input).toBe(false);
     expect("thinkingLevel" in input).toBe(false);
     expect("headers" in input).toBe(false);
+  });
+
+  it("merges protocol, headers, routing, retention and thinking into the real connect input", () => {
+    const compatibleCase = fixture.connectRequest[7];
+    const compatible = connect.modelConnectRequest({
+      form: {
+        ...compatibleCase.form,
+        apiProtocol: "responses",
+        headerRows: [{ name: "X-Workspace", value: "workspace-secret" }],
+      },
+      selected: compatibleCase.selected,
+      credential: null,
+      credentialId: null,
+      makeDefault: false,
+      scope: "account",
+    });
+    expect(compatible.input).toMatchObject({
+      apiProtocol: "responses",
+      headers: { "X-Workspace": "workspace-secret" },
+    });
+    const selected: ModelEntry = {
+      ...compatibleCase.selected,
+      provider: "p",
+      id: "m1",
+      placeholder: false,
+      routingFields: ["accountId", "gatewayId"],
+      dataRetentionControl: true,
+      thinkingLevels: ["low", "high"],
+    };
+    const catalog = connect.modelConnectRequest({
+      form: {
+        enabledModelIds: [],
+        baseUrl: "",
+        modelId: "m1",
+        apiKey: "12345678",
+        accountId: "account_1",
+        gatewayId: "gateway-1",
+        zeroDataRetention: true,
+        thinkingLevel: "medium",
+      },
+      selected,
+      credential: null,
+      credentialId: null,
+      makeDefault: true,
+      scope: "account",
+    });
+    expect(catalog.input).toMatchObject({
+      accountId: "account_1",
+      gatewayId: "gateway-1",
+      zeroDataRetention: true,
+      thinkingLevel: "high",
+    });
+  });
+
+  it("builds a CLI connect without inventing an API key", () => {
+    const base = fixture.connectRequest[7];
+    const result = connect.modelConnectRequest({
+      form: { ...base.form, modelId: "local-model", enabledModelIds: ["local-model"] },
+      selected: { ...base.selected, provider: "p", id: "local-model", auth: "cli" },
+      credential: null,
+      credentialId: null,
+      makeDefault: true,
+      scope: "account",
+    });
+    expect(result.input).toMatchObject({ cli: true, modelId: "local-model" });
+    expect(result.input).not.toHaveProperty("apiKey");
   });
 
   it("carries the compatible key only when one was typed", () => {

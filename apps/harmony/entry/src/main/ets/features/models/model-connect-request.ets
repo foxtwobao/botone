@@ -1,165 +1,189 @@
-// The connection form's decisions (M9), ported from core's model-connection-form.ts, plus the
-// two small rules the compatible form needs (contracts' openAiCompatibleConnectReady) and the key
-// mask a failed connect shows. This client connects a provider by key only: no routing ids,
-// protocol picker, custom headers or effort picker, so those inputs stay absent (the server treats
-// absent as its default). Pure — no device, no network — so the vitest port test loads this file
-// as TypeScript and replays it against core.
+// The complete connection-form request rule, ported from core/model-connection-form.ts. Optional
+// draft fields keep older M9 callers valid; the B01 store supplies every field the UI exposes.
 import type { ModelCatalogEntryView } from '../../contract/decode';
+import type { ModelCredentialView } from '../../contract/decode-models';
 import type { ModelCredentialRef } from './model-providers';
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from './model-providers';
+import type { ModelHeaderRow } from './connection/header-rows';
+import { modelHeadersInput, validHeaderRows } from './connection/header-rows';
+import { clampCatalogThinkingLevel } from './settings/model-settings-form';
 
-/** Mobile MODEL_CONNECT_TIMEOUT_MS: connecting checks the key with the provider, which is slow. */
 export const MODEL_CONNECT_TIMEOUT_MS = 60_000;
+export { hideKnownKey } from './connection/secret-mask';
 
-/** What the connection form holds. thinkingLevel and enabled-model ticks are not offered here. */
+export type ConnectionCredential = ModelCredentialView | ModelCredentialRef;
+
 export interface ConnectionFormDraft {
   enabledModelIds: string[];
   baseUrl: string;
   modelId: string;
   apiKey: string;
+  apiProtocol?: string;
+  headerRows?: ModelHeaderRow[] | null;
+  thinkingLevel?: string | null;
+  accountId?: string;
+  gatewayId?: string;
+  projectId?: string;
+  region?: string;
+  zeroDataRetention?: boolean;
 }
 
-/** The `models/connect` input this form sends; absent optional fields are not sent at all. */
 export interface ModelConnectInput {
   provider: string;
+  cli?: boolean;
   apiKey?: string;
+  accountId?: string;
+  gatewayId?: string;
+  projectId?: string;
+  region?: string;
+  zeroDataRetention?: boolean;
+  headers?: Record<string, string>;
   baseUrl?: string;
+  apiProtocol?: string;
   modelId?: string;
   label: string;
-  /** null adds another connection for the provider; omitted would update its newest one. */
   credentialId: string | null;
+  thinkingLevel?: string | null;
   makeDefault: boolean;
   scope: string;
   enabledModelIds?: string[];
 }
 
 export interface ModelConnectRequest {
-  /** incomplete | ready */
   status: string;
   input?: ModelConnectInput;
-  /** A catalog provider's save without a new key: gateway ids only. */
   savingWithoutKey?: boolean;
-  /** The model the saved connection runs. */
   activeModelId?: string;
 }
 
 export interface ConnectRequestInputs {
   form: ConnectionFormDraft;
   selected: ModelCatalogEntryView;
-  credential: ModelCredentialRef | null;
+  credential: ConnectionCredential | null;
   credentialId: string | null;
-  /** False keeps the current main model; the account scope is where it lands. */
   makeDefault: boolean;
   scope: string;
+  settingsOnly?: boolean;
 }
 
-/**
- * The `models/connect` input for the form (core modelConnectRequest). A compatible connection
- * needs a URL and a model; a catalog provider needs a key of at least 8 characters, or an
- * existing connection to save onto.
- */
+const ROUTING_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function modelRoutingId(value: string | undefined): string | undefined {
+  const id = value?.trim() ?? '';
+  return ROUTING_ID.test(id) ? id : undefined;
+}
+
+function routingFieldsForSave(fields: string[] | undefined, form: ConnectionFormDraft,
+  existing: ConnectionCredential | null): string[] {
+  let result = fields ?? [];
+  if (result.includes('projectId') && existing !== null && !existing.projectId && !existing.region
+    && !form.projectId?.trim() && (!form.region?.trim() || form.region.trim() === 'global')) {
+    result = result.filter((field: string): boolean => field !== 'projectId' && field !== 'region');
+  }
+  return result;
+}
+
+function routingValue(field: string, form: ConnectionFormDraft): string | undefined {
+  if (field === 'accountId') return form.accountId;
+  if (field === 'gatewayId') return form.gatewayId;
+  if (field === 'projectId') return form.projectId;
+  return form.region;
+}
+
+export function modelRoutingReady(fields: string[] | undefined, form: ConnectionFormDraft,
+  existing: ConnectionCredential | null = null): boolean {
+  return routingFieldsForSave(fields, form, existing)
+    .every((field: string): boolean => modelRoutingId(routingValue(field, form)) !== undefined);
+}
+
+export function modelRoutingDirty(form: ConnectionFormDraft,
+  existing: ConnectionCredential | null): boolean {
+  return (form.accountId?.trim() ?? '') !== (existing?.accountId ?? '')
+    || (form.gatewayId?.trim() ?? '') !== (existing?.gatewayId ?? '')
+    || (form.projectId?.trim() ?? '') !== (existing?.projectId ?? '')
+    || Boolean(form.projectId?.trim()
+      && (form.region?.trim() ?? '') !== (existing?.region ?? 'global'));
+}
+
+export function dataRetentionDirty(selected: ModelCatalogEntryView, zeroDataRetention: boolean,
+  credential: ConnectionCredential | null): boolean {
+  return selected.dataRetentionControl === true
+    && zeroDataRetention !== (credential?.zeroDataRetention === true);
+}
+
+function addRouting(input: ModelConnectInput, selected: ModelCatalogEntryView,
+  form: ConnectionFormDraft, credential: ConnectionCredential | null): void {
+  for (const field of routingFieldsForSave(selected.routingFields, form, credential)) {
+    const value = routingValue(field, form)?.trim() ?? '';
+    if (field === 'accountId') input.accountId = value;
+    else if (field === 'gatewayId') input.gatewayId = value;
+    else if (field === 'projectId') input.projectId = value;
+    else if (field === 'region') input.region = value;
+  }
+}
+
 export function modelConnectRequest(inputs: ConnectRequestInputs): ModelConnectRequest {
   const form = inputs.form;
   const selected = inputs.selected;
   const credential = inputs.credential;
-  const credentialId = inputs.credentialId;
-  const makeDefault = inputs.makeDefault;
-  const scope = inputs.scope;
   const compatible = selected.provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const baseUrl = form.baseUrl.trim();
   const modelId = form.modelId.trim();
-  const newKey = form.apiKey.trim();
+  const label = selected.providerName ?? selected.provider;
+  if (selected.auth === 'cli') {
+    if (!modelId) return { status: 'incomplete' };
+    const input: ModelConnectInput = {
+      provider: selected.provider, cli: true, modelId: modelId,
+      enabledModelIds: form.enabledModelIds.length > 0 ? [...form.enabledModelIds] : [modelId],
+      label: label, credentialId: inputs.credentialId,
+      makeDefault: inputs.makeDefault, scope: inputs.scope,
+    };
+    return {
+      status: 'ready', input: input, savingWithoutKey: credential !== null, activeModelId: modelId,
+    };
+  }
+  const newKey = inputs.settingsOnly === true ? '' : form.apiKey.trim();
   const savingWithoutKey = !compatible && !newKey;
   const activeModelId = compatible ? modelId : selected.id;
   if (compatible) {
-    if (!baseUrl || !modelId) {
-      return incompleteRequest();
-    }
+    if (!baseUrl || !modelId) return { status: 'incomplete' };
   } else if (savingWithoutKey) {
-    if (credential === null) {
-      return incompleteRequest();
-    }
-  } else if (newKey.length < 8) {
-    return incompleteRequest();
-  }
-  const label = selected.providerName !== null ? selected.providerName : selected.provider;
-  const ready: ModelConnectRequest = {
-    status: 'ready',
-    savingWithoutKey: savingWithoutKey,
-    activeModelId: activeModelId,
+    if (credential === null) return { status: 'incomplete' };
+  } else if (newKey.length < 8) return { status: 'incomplete' };
+  if (!modelRoutingReady(selected.routingFields, form, credential)) return { status: 'incomplete' };
+  const input: ModelConnectInput = {
+    provider: selected.provider, label: label, credentialId: inputs.credentialId,
+    makeDefault: inputs.makeDefault, scope: inputs.scope,
   };
-  const connectInput: ModelConnectInput = {
-    provider: selected.provider,
-    label: label,
-    credentialId: credentialId,
-    makeDefault: makeDefault,
-    scope: scope,
-  };
-  if (newKey) {
-    connectInput.apiKey = newKey;
-  }
   if (compatible) {
-    const enabled: string[] = [];
-    for (const id of form.enabledModelIds) {
-      if (id !== modelId) {
-        enabled.push(id);
-      }
-    }
-    connectInput.baseUrl = baseUrl;
-    connectInput.modelId = modelId;
-    connectInput.enabledModelIds = enabled;
-  } else {
-    connectInput.modelId = selected.id;
+    const rows = form.headerRows === undefined ? null : form.headerRows;
+    if (rows !== null && !validHeaderRows(rows)) return { status: 'incomplete' };
+    const headers = modelHeadersInput(rows);
+    input.baseUrl = baseUrl;
+    if (form.apiProtocol !== undefined) input.apiProtocol = form.apiProtocol;
+    if (headers !== null) input.headers = headers;
+    input.modelId = modelId;
+    input.enabledModelIds = form.enabledModelIds.filter((id: string): boolean => id !== modelId);
+    if (newKey) input.apiKey = newKey;
+    return { status: 'ready', input: input, savingWithoutKey: savingWithoutKey,
+      activeModelId: activeModelId };
   }
-  ready.input = connectInput;
-  return ready;
+  if (newKey) input.apiKey = newKey;
+  addRouting(input, selected, form, credential);
+  if (selected.dataRetentionControl === true) input.zeroDataRetention = form.zeroDataRetention === true;
+  input.modelId = selected.id;
+  const thinkingLevel = clampCatalogThinkingLevel(form.thinkingLevel, selected.thinkingLevels);
+  const modelChanged = (credential?.modelId ?? null) !== (activeModelId || null);
+  const storedThinking = credential?.modelId === selected.id ? credential.thinkingLevel ?? null : null;
+  if (form.thinkingLevel !== undefined
+    && (!savingWithoutKey || modelChanged || (form.thinkingLevel ?? null) !== storedThinking)) {
+    input.thinkingLevel = thinkingLevel;
+  }
+  return { status: 'ready', input: input, savingWithoutKey: savingWithoutKey,
+    activeModelId: activeModelId };
 }
 
-function incompleteRequest(): ModelConnectRequest {
-  const result: ModelConnectRequest = { status: 'incomplete' };
-  return result;
-}
-
-/** contracts openAiCompatibleConnectReady: URL and model id, plus a key when the endpoint needs one. */
 export function openAiCompatibleConnectReady(baseUrl: string, modelId: string, apiKey: string,
   keyRequired: boolean): boolean {
   return Boolean(baseUrl.trim() && modelId.trim() && (!keyRequired || apiKey.trim()));
-}
-
-/**
- * A failed connect's text with the key it carried hidden: the server's refusal can echo the key,
- * and the screen never shows it back. Both encodings a message commonly carries are masked: the
- * key as typed and its JSON-escaped form (an error body stringified into the text, where a `"` or
- * `\` in the key reads as `\"`). A key under 4 characters is not masked: it is too short to be
- * one, and a substring that short would damage ordinary words (the server masks its own copy).
- * Shortcut: case folding assumes an ASCII key; a non-ASCII fold could shift positions.
- */
-export function hideKnownKey(text: string, apiKey: string): string {
-  const key = apiKey.trim();
-  if (key.length < 4) {
-    return text;
-  }
-  let result = hideForm(text, key);
-  const escaped = JSON.stringify(key).slice(1, -1);
-  if (escaped !== key) {
-    result = hideForm(result, escaped);
-  }
-  return result;
-}
-
-/** One form of the key, every occurrence replaced, case folded. */
-function hideForm(text: string, form: string): string {
-  const foldedForm = form.toLowerCase();
-  const foldedText = text.toLowerCase();
-  let result = '';
-  let index = 0;
-  for (;;) {
-    const at = foldedText.indexOf(foldedForm, index);
-    if (at < 0) {
-      result += text.slice(index);
-      return result;
-    }
-    result += `${text.slice(index, at)}•••`;
-    index = at + foldedForm.length;
-  }
 }

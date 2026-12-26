@@ -935,7 +935,7 @@ createServer((req, res) => {
     if (req.url === "/rpc/threads/subscribe") return handleThreadSubscribe(req, res, body);
     if (req.url.startsWith("/rpc/threads/")) return handleThreadRpc(req, res, body);
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
-    if (handleModelsRpc(req, res, body, ME)) return;
+    if (handleModelsRpc(req, res, body, ME, bots)) return;
     if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);
     if (req.url.startsWith("/api/auth/")) return auth.handleAuth(req, res, body);

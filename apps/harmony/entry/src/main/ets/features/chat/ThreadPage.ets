@@ -45,6 +45,8 @@ import type { BubbleColors } from '../../thread/bot-bubble-colors';
 import { isComposingProgress, liveActivityLine, modelRetryLabel, workingLabel } from '../../thread/working-label';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
 import type { InboxRow } from '../../stores/roster-projection';
+import { chatModelStore } from '../../stores/chat-model-store';
+import { thinkingLevelLabel } from '../models/ui/model-controls';
 
 /** The band at the foot of the list the floating button sits in (44) with its margin (12). The
  *  transcript counts as at its end while the last row's bottom edge is above it, so the button
@@ -192,6 +194,7 @@ export struct ThreadPage {
       this.autoSpeak();
     });
     this.store.open(this.botId, this.groupId, app.me?.userId ?? '');
+    if (this.botId) void chatModelStore.load(this.botId);
     this.store.setVisible(true);
     this.reloadSource();
     this.holder.start();
@@ -897,6 +900,9 @@ export struct ThreadPage {
         title: this.title,
         botId: this.botId,
         groupId: this.groupId,
+        modelVisible: !!this.botId && chatModelStore.botId === this.botId && chatModelStore.chipVisible,
+        modelLabel: chatModelStore.chipLabel,
+        modelThinking: chatModelStore.chipThinking ? thinkingLevelLabel(chatModelStore.chipThinking) : '',
         sending: this.store.send.pending,
         working: this.store.working(),
         uploading: this.store.uploading,
@@ -915,6 +921,14 @@ export struct ThreadPage {
         onPick: (source: 'photos' | 'files' | 'camera'): void => { void this.pickFiles(source); },
         onRemoveAttachment: (path: string): void => { this.removeAttachment(path); },
         onCloseReply: (): void => { this.store.resetAttempt(); this.replyTarget = null; this.replyQuote = ''; },
+        onModelTap: (): void => {
+          if (this.botId) {
+            const route: ThreadRoute = {
+              botId: this.botId, groupId: '', title: this.title, spaceId: this.sourceSpace,
+            };
+            this.stack.pushPathByName('chatModel', route);
+          }
+        },
         onVoiceNotice: (message: string, openVoice: boolean): void => {
           if (message) {
             this.voiceNotice = message;

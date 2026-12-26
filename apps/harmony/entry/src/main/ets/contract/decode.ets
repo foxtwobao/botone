@@ -10,6 +10,11 @@ export interface HealthOutput {
   version: string;
 }
 
+export interface ChatPreferencesView {
+  /** Null follows this device's preference, as the shared contract specifies. */
+  composerModelPicker: boolean | null;
+}
+
 export interface MeView extends UploadLimits {
   userId: string;
   email: string;
@@ -18,6 +23,12 @@ export interface MeView extends UploadLimits {
   needsModel: boolean;
   defaultProvider: string | null;
   defaultModel: string | null;
+  defaultCredentialId?: string | null;
+  starterCredits?: boolean;
+  classicModelPicker?: boolean;
+  hostCredentialProvider?: string | null;
+  hostCredentialSource?: string | null;
+  chatPreferences?: ChatPreferencesView;
 }
 
 export interface SpaceNavigationView {
@@ -42,8 +53,12 @@ export interface BotView {
   status: string;
   updatedAt: string;
   snoozedUntil: string | null;
-  /** M7: the bot reads its finished replies aloud (the auto-speak gate). */
+  /** M7: the bot reads its finished replies aloud (the auto-speech gate). */
   autoSpeak: boolean;
+  modelProvider?: string | null;
+  modelId?: string | null;
+  modelCredentialId?: string | null;
+  thinkingLevel?: string | null;
 }
 
 /** One group member (M8 settings): the identity the picker shows, no avatar set or run status. */
@@ -226,6 +241,14 @@ export function decodeMe(json: Object | null): MeView | null {
     || needsModel === null || defaultProvider === undefined || defaultModel === undefined) {
     return null;
   }
+  const defaultCredentialId = readOptionalText(record, 'defaultCredentialId');
+  const starterCredits = readOptionalBooleanValue(record, 'starterCredits');
+  const classicModelPicker = readOptionalBooleanValue(record, 'classicModelPicker');
+  const hostCredentialProvider = readOptionalText(record, 'hostCredentialProvider');
+  const hostCredentialSource = readOptionalText(record, 'hostCredentialSource');
+  if (defaultCredentialId === undefined || starterCredits === undefined
+    || classicModelPicker === undefined || hostCredentialProvider === undefined
+    || hostCredentialSource === undefined) return null;
   const result: MeView = {
     userId: userId,
     email: email,
@@ -235,6 +258,22 @@ export function decodeMe(json: Object | null): MeView | null {
     defaultProvider: defaultProvider,
     defaultModel: defaultModel,
   };
+  if (defaultCredentialId !== null) result.defaultCredentialId = defaultCredentialId;
+  if (starterCredits !== null) result.starterCredits = starterCredits;
+  if (classicModelPicker !== null) result.classicModelPicker = classicModelPicker;
+  if (hostCredentialProvider !== null) result.hostCredentialProvider = hostCredentialProvider;
+  if (hostCredentialSource !== null) result.hostCredentialSource = hostCredentialSource;
+  const rawPreferences = record['chatPreferences'];
+  if (rawPreferences !== undefined && rawPreferences !== null) {
+    const preferences = asRecord(rawPreferences);
+    if (preferences === null) return null;
+    const rawPicker = preferences['composerModelPicker'];
+    if (rawPicker !== undefined && rawPicker !== null && typeof rawPicker !== 'boolean') return null;
+    const preference: ChatPreferencesView = {
+      composerModelPicker: typeof rawPicker === 'boolean' ? rawPicker as boolean : null,
+    };
+    result.chatPreferences = preference;
+  }
   const maxBytes = record['maxUploadSizeBytes'];
   if (typeof maxBytes === 'number' && Number.isSafeInteger(maxBytes) && (maxBytes as number) > 0) {
     result.maxUploadSizeBytes = maxBytes as number;
@@ -335,6 +374,16 @@ export function decodeBot(json: Object | null): BotView | null {
     id: id, name: name, color: color, pinned: pinned, unread: unread, preview: preview,
     status: status, updatedAt: updatedAt, snoozedUntil: snoozedUntil, autoSpeak: autoSpeak,
   };
+  const modelProvider = readOptionalText(record, 'modelProvider');
+  const modelId = readOptionalText(record, 'modelId');
+  const modelCredentialId = readOptionalText(record, 'modelCredentialId');
+  const thinkingLevel = readOptionalText(record, 'thinkingLevel');
+  if (modelProvider === undefined || modelId === undefined || modelCredentialId === undefined
+    || thinkingLevel === undefined) return null;
+  result.modelProvider = modelProvider;
+  result.modelId = modelId;
+  result.modelCredentialId = modelCredentialId;
+  result.thinkingLevel = thinkingLevel;
   return result;
 }
 
@@ -494,10 +543,113 @@ function readOptionalFlag(record: Record<string, Object>, key: string): boolean 
   return typeof value === 'boolean' ? value as boolean : undefined;
 }
 
-/** One models/list entry (M4 display, M9 connection forms): the consumed fields. providerName
+/** An optional boolean whose absence stays distinct from false; undefined means a bad wire value. */
+function readOptionalBooleanValue(record: Record<string, Object>, key: string): boolean | null
+  | undefined {
+  const value = record[key];
+  if (value === undefined || value === null) return null;
+  return typeof value === 'boolean' ? value as boolean : undefined;
+}
+
+/** An optional finite number; undefined means a bad wire value. */
+function readOptionalNumberValue(record: Record<string, Object>, key: string): number | null
+  | undefined {
+  const value = record[key];
+  if (value === undefined || value === null) return null;
+  return typeof value === 'number' && Number.isFinite(value as number) ? value as number : undefined;
+}
+
+/** An optional string list; undefined means a bad wire value. */
+function readOptionalStringList(record: Record<string, Object>, key: string): string[] | null
+  | undefined {
+  const raw = record[key];
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) return undefined;
+  const values: string[] = [];
+  for (const item of raw as Object[]) {
+    if (typeof item !== 'string') return undefined;
+    values.push(item as string);
+  }
+  return values;
+}
+
+function decodeSignInSetup(value: Object | undefined): ModelSignInSetupView | null | undefined {
+  if (value === undefined || value === null) return null;
+  const record = asRecord(value);
+  if (record === null) return undefined;
+  const label = readString(record, 'label');
+  const target = readString(record, 'url');
+  const note = readOptionalText(record, 'note');
+  if (label === null || target === null || note === undefined) return undefined;
+  const result: ModelSignInSetupView = { label: label, url: target };
+  if (note !== null) result.note = note;
+  return result;
+}
+
+function decodeDefaultCapabilities(value: Object | undefined): ModelDefaultCapabilitiesView | null
+  | undefined {
+  if (value === undefined || value === null) return null;
+  const record = asRecord(value);
+  if (record === null) return undefined;
+  const images = readOptionalBooleanValue(record, 'images');
+  const reasoning = readOptionalBooleanValue(record, 'reasoning');
+  const levels = readOptionalStringList(record, 'thinkingLevels');
+  if (images === undefined || reasoning === undefined || levels === undefined) return undefined;
+  const result: ModelDefaultCapabilitiesView = {};
+  if (images !== null) result.images = images;
+  if (reasoning !== null) result.reasoning = reasoning;
+  if (levels !== null) result.thinkingLevels = levels;
+  return result;
+}
+
+function decodeEndpointPresets(value: Object | undefined): CompatibleEndpointPresetView[] | null
+  | undefined {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) return undefined;
+  const presets: CompatibleEndpointPresetView[] = [];
+  for (const item of value as Object[]) {
+    const record = asRecord(item);
+    if (record === null) return undefined;
+    const id = readOptionalText(record, 'id');
+    const name = readString(record, 'name');
+    const baseUrl = readString(record, 'baseUrl');
+    const publicModels = readOptionalBooleanValue(record, 'publicModels');
+    const apiProtocol = readOptionalText(record, 'apiProtocol');
+    if (id === undefined || name === null || baseUrl === null || publicModels === undefined
+      || apiProtocol === undefined) return undefined;
+    const preset: CompatibleEndpointPresetView = { name: name, baseUrl: baseUrl };
+    if (id !== null) preset.id = id;
+    if (publicModels !== null) preset.publicModels = publicModels;
+    if (apiProtocol !== null) preset.apiProtocol = apiProtocol;
+    presets.push(preset);
+  }
+  return presets;
+}
+
+/** One models/list entry (M4 display, M9/B01 connection forms): the consumed fields. providerName
  * is optional (older servers and ordinary chat connections omit it); a non-string is a failure.
  * recommended marks the provider's preselected model; auth is api-key | oauth | both, absent
  * reading as an API key; placeholder marks a catalog stand-in, not a real model. */
+export interface ModelSignInSetupView {
+  label: string;
+  url: string;
+  note?: string;
+}
+
+export interface CompatibleEndpointPresetView {
+  id?: string;
+  name: string;
+  baseUrl: string;
+  publicModels?: boolean;
+  apiProtocol?: string;
+}
+
+export interface ModelDefaultCapabilitiesView {
+  images?: boolean;
+  reasoning?: boolean;
+  thinkingLevels?: string[];
+}
+
 export interface ModelCatalogEntryView {
   provider: string;
   id: string;
@@ -506,38 +658,103 @@ export interface ModelCatalogEntryView {
   recommended: boolean;
   auth: string | null;
   placeholder: boolean;
+  protocol?: string;
+  credentialIds?: string[];
+  managed?: boolean;
+  creditOfferingId?: string;
+  offeringLabel?: string;
+  subscriptionName?: string;
+  oauthLabel?: string;
+  keyPlaceholder?: string;
+  signIn?: string;
+  signInSetup?: ModelSignInSetupView;
+  cliSignInCommand?: string;
+  reasoning?: boolean;
+  thinkingLevels?: string[];
+  defaultCapabilities?: ModelDefaultCapabilitiesView;
+  images?: boolean;
+  contextWindow?: number;
+  maxTokens?: number;
+  routingFields?: string[];
+  dataRetentionControl?: boolean;
+  endpointPresets?: CompatibleEndpointPresetView[];
+  live?: boolean;
 }
 
 export function decodeModelCatalogEntry(json: Object | null): ModelCatalogEntryView | null {
   const record = asRecord(json);
-  if (record === null) {
-    return null;
-  }
+  if (record === null) return null;
   const provider = readString(record, 'provider');
   const id = readString(record, 'id');
   const label = readString(record, 'label');
-  // providerName is OPTIONAL (older servers and ordinary chat connections omit it): absent or
-  // null both read as null; only a non-string non-null value is a decode failure.
-  const rawName = record['providerName'];
-  const providerName: string | null | undefined = rawName === undefined || rawName === null
-    ? null
-    : typeof rawName === 'string' ? rawName as string : undefined;
-  // recommended/placeholder are optional flags: absent reads false, another type fails the row.
+  const providerName = readOptionalText(record, 'providerName');
   const recommended = readOptionalFlag(record, 'recommended');
   const placeholder = readOptionalFlag(record, 'placeholder');
-  // auth is optional: absent reads null, which the connect screens treat as an API key.
-  const rawAuth = record['auth'];
-  const auth: string | null | undefined = rawAuth === undefined || rawAuth === null
-    ? null
-    : typeof rawAuth === 'string' ? rawAuth as string : undefined;
-  if (provider === null || !provider || id === null || !id || label === null || providerName === undefined
-    || recommended === undefined || placeholder === undefined || auth === undefined) {
+  const auth = readOptionalText(record, 'auth');
+  const protocol = readOptionalText(record, 'protocol');
+  const credentialIds = readOptionalStringList(record, 'credentialIds');
+  const managed = readOptionalBooleanValue(record, 'managed');
+  const creditOfferingId = readOptionalText(record, 'creditOfferingId');
+  const offeringLabel = readOptionalText(record, 'offeringLabel');
+  const subscriptionName = readOptionalText(record, 'subscriptionName');
+  const oauthLabel = readOptionalText(record, 'oauthLabel');
+  const keyPlaceholder = readOptionalText(record, 'keyPlaceholder');
+  const signIn = readOptionalText(record, 'signIn');
+  const signInSetup = decodeSignInSetup(record['signInSetup']);
+  const reasoning = readOptionalBooleanValue(record, 'reasoning');
+  const thinkingLevels = readOptionalStringList(record, 'thinkingLevels');
+  const defaultCapabilities = decodeDefaultCapabilities(record['defaultCapabilities']);
+  const images = readOptionalBooleanValue(record, 'images');
+  const contextWindow = readOptionalNumberValue(record, 'contextWindow');
+  const maxTokens = readOptionalNumberValue(record, 'maxTokens');
+  const routingFields = readOptionalStringList(record, 'routingFields');
+  const dataRetentionControl = readOptionalBooleanValue(record, 'dataRetentionControl');
+  const endpointPresets = decodeEndpointPresets(record['endpointPresets']);
+  const live = readOptionalBooleanValue(record, 'live');
+  let cliSignInCommand: string | null = null;
+  const rawCli = record['cliSetup'];
+  if (rawCli !== undefined && rawCli !== null) {
+    const cli = asRecord(rawCli);
+    if (cli === null) return null;
+    cliSignInCommand = readString(cli, 'signInCommand');
+    if (cliSignInCommand === null) return null;
+  }
+  if (provider === null || !provider || id === null || !id || label === null
+    || providerName === undefined || recommended === undefined || placeholder === undefined
+    || auth === undefined || protocol === undefined || credentialIds === undefined
+    || managed === undefined || creditOfferingId === undefined || offeringLabel === undefined
+    || subscriptionName === undefined || oauthLabel === undefined || keyPlaceholder === undefined
+    || signIn === undefined || signInSetup === undefined || reasoning === undefined
+    || thinkingLevels === undefined || defaultCapabilities === undefined || images === undefined
+    || contextWindow === undefined || maxTokens === undefined || routingFields === undefined
+    || dataRetentionControl === undefined || endpointPresets === undefined || live === undefined) {
     return null;
   }
   const result: ModelCatalogEntryView = {
     provider: provider, id: id, label: label, providerName: providerName,
     recommended: recommended, auth: auth, placeholder: placeholder,
   };
+  if (protocol !== null) result.protocol = protocol;
+  if (credentialIds !== null) result.credentialIds = credentialIds;
+  if (managed !== null) result.managed = managed;
+  if (creditOfferingId !== null) result.creditOfferingId = creditOfferingId;
+  if (offeringLabel !== null) result.offeringLabel = offeringLabel;
+  if (subscriptionName !== null) result.subscriptionName = subscriptionName;
+  if (oauthLabel !== null) result.oauthLabel = oauthLabel;
+  if (keyPlaceholder !== null) result.keyPlaceholder = keyPlaceholder;
+  if (signIn !== null) result.signIn = signIn;
+  if (signInSetup !== null) result.signInSetup = signInSetup;
+  if (cliSignInCommand !== null) result.cliSignInCommand = cliSignInCommand;
+  if (reasoning !== null) result.reasoning = reasoning;
+  if (thinkingLevels !== null) result.thinkingLevels = thinkingLevels;
+  if (defaultCapabilities !== null) result.defaultCapabilities = defaultCapabilities;
+  if (images !== null) result.images = images;
+  if (contextWindow !== null) result.contextWindow = contextWindow;
+  if (maxTokens !== null) result.maxTokens = maxTokens;
+  if (routingFields !== null) result.routingFields = routingFields;
+  if (dataRetentionControl !== null) result.dataRetentionControl = dataRetentionControl;
+  if (endpointPresets !== null) result.endpointPresets = endpointPresets;
+  if (live !== null) result.live = live;
   return result;
 }
 

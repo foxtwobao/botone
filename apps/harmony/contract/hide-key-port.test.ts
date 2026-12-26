@@ -6,25 +6,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import type * as connectPort from "../entry/src/main/ets/features/models/model-connect-request.ets";
+import type * as connectPort from "../entry/src/main/ets/features/models/connection/secret-mask.ets";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const modelsDir = path.join(appRoot, "entry/src/main/ets/features/models");
 const outDir = mkdtempSync(path.join(tmpdir(), "harmony-hide-key-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 writeFileSync(
-  path.join(outDir, "model-providers.ts"),
-  readFileSync(path.join(modelsDir, "model-providers.ets"), "utf8"),
-);
-writeFileSync(
-  path.join(outDir, "model-connect-request.ts"),
-  readFileSync(path.join(modelsDir, "model-connect-request.ets"), "utf8").replace(
-    "from './model-providers'",
-    "from './model-providers.ts'",
-  ),
+  path.join(outDir, "secret-mask.ts"),
+  readFileSync(path.join(modelsDir, "connection/secret-mask.ets"), "utf8"),
 );
 const connect = (await import(
-  pathToFileURL(path.join(outDir, "model-connect-request.ts")).href
+  pathToFileURL(path.join(outDir, "secret-mask.ts")).href
 )) as typeof connectPort;
 
 describe("failed connect key mask", () => {

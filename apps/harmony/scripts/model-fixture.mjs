@@ -1,11 +1,9 @@
-// The model surface of the offline fixture server (M9): the catalog, the account's saved
-// connections, the connect write and the OpenAI-compatible probe. Mounted from
-// spike-sse-server.mjs, the server's one daemon; the account object it writes to is the
-// server's own `me` answer, so a connect shows from the next me read. Every provider, key,
-// model and credential here is a fake probe, never a real one.
+// Offline model, bot-model and policy RPCs. Every provider, credential, key and OAuth code is fake.
+// Secret values are never retained in the inspectable fixture state.
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const SPACE = "space-fake";
+const own = (value, key) => Object.hasOwn(value, key);
 
 function seedCatalog() {
   return [
@@ -17,6 +15,7 @@ function seedCatalog() {
       recommended: true,
       auth: "api-key",
       billing: "credits",
+      thinkingLevels: ["low", "medium", "high"],
     },
     {
       provider: "fake-provider",
@@ -25,6 +24,7 @@ function seedCatalog() {
       providerName: "Fake Maker",
       auth: "api-key",
       billing: "credits",
+      thinkingLevels: ["low", "medium", "high"],
     },
     {
       provider: "fake-both",
@@ -39,8 +39,19 @@ function seedCatalog() {
       id: "fake-oauth-model",
       label: "Fake Sign-in Model",
       providerName: "Fake Sign-in",
+      subscriptionName: "Fake Subscription",
+      oauthLabel: "Sign in with Fake",
+      signIn: "fake",
       auth: "oauth",
       billing: "subscription",
+    },
+    {
+      provider: "fake-cli",
+      id: "fake-cli-model",
+      label: "Fake CLI Model",
+      providerName: "Fake CLI",
+      auth: "cli",
+      cliSetup: { signInCommand: "fake-cli login" },
     },
     {
       provider: "openai-compatible",
@@ -53,24 +64,96 @@ function seedCatalog() {
   ];
 }
 
+function seedRoles() {
+  return {
+    main: { primary: null, backups: [], seesImages: true },
+    approval: { primary: null, backups: [] },
+    computer: { primary: null, backups: [] },
+  };
+}
+
 let catalog = seedCatalog();
 let credentials = [];
-/** One record per connect write: whether the client sent credentialId as an explicit null. */
 let connects = [];
 let connectionCount = 0;
+let roles = seedRoles();
+let media = { image: null, video: null };
+let organizationSelectedId = null;
+let organizationConnections = [];
+let modelLocked = false;
+let overrides = [];
+let settingsWrites = [];
+let failNextModelSettings = false;
+let roleWrites = [];
+let failNextRole = false;
+let activeRoleWrites = 0;
+let maxActiveRoleWrites = 0;
+let botUpdates = [];
+let oauthAttempts = new Map();
+let oauthEvents = [];
+let oauthCount = 0;
+let oauthMode = "device-code";
 
-/** Restores the catalog and connections; the account's model fields go back to the seed too. */
 export function resetModelsFixture(me) {
   catalog = seedCatalog();
   credentials = [];
   connects = [];
   connectionCount = 0;
+  roles = seedRoles();
+  media = { image: null, video: null };
+  organizationSelectedId = null;
+  organizationConnections = [];
+  modelLocked = false;
+  overrides = [];
+  settingsWrites = [];
+  failNextModelSettings = false;
+  roleWrites = [];
+  failNextRole = false;
+  activeRoleWrites = 0;
+  maxActiveRoleWrites = 0;
+  botUpdates = [];
+  oauthAttempts = new Map();
+  oauthEvents = [];
+  oauthCount = 0;
+  oauthMode = "device-code";
   me.needsModel = false;
   me.defaultProvider = "fake-provider";
   me.defaultModel = "fake-model";
+  delete me.defaultCredentialId;
 }
 
-/** A saved connection as the wire carries it: the key is never included. */
+const CREDENTIAL_FIELDS = [
+  "preserveModelOrder",
+  "preferenceRank",
+  "preferenceModelId",
+  "displayOnlyModelId",
+  "contextWindow",
+  "maxTokens",
+  "maxImagesPerPrompt",
+  "headerNames",
+  "endpointName",
+  "apiProtocol",
+  "accountId",
+  "gatewayId",
+  "projectId",
+  "region",
+  "zeroDataRetention",
+  "reasoning",
+  "thinkingLevel",
+  "enabledModelIds",
+  "modelLabels",
+  "originalModelNames",
+  "visionModelIds",
+  "defaultReasoningModelIds",
+  "modelSettings",
+  "modelDefaults",
+  "modelThinkingLevels",
+  "authKind",
+  "reconnectRequired",
+  "signInExpiresAt",
+];
+
+/** The saved connection wire shape. It cannot contain an API key or custom-header values. */
 function credentialWire(entry) {
   const wire = {
     id: entry.id,
@@ -81,24 +164,338 @@ function credentialWire(entry) {
   };
   if (entry.modelId) wire.modelId = entry.modelId;
   if (entry.baseUrl) wire.baseUrl = entry.baseUrl;
-  if (entry.apiProtocol) wire.apiProtocol = entry.apiProtocol;
+  for (const field of CREDENTIAL_FIELDS) {
+    if (entry[field] !== undefined) wire[field] = entry[field];
+  }
   return wire;
 }
 
-/** The models/* RPCs; true when this route answered. `me` is the account answer the server owns. */
-export function handleModelsRpc(req, res, body, me) {
-  if (!req.url.startsWith("/rpc/models/")) return false;
+function safeConnectRecord(input, key) {
+  const record = { ...input, credentialIdWasNull: input.credentialId === null };
+  delete record.apiKey;
+  delete record.headers;
+  record.apiKeyReceived = key.length > 0;
+  if (input.headers && typeof input.headers === "object") {
+    record.headerNames = Object.keys(input.headers);
+    record.headerValuesReceived = Object.values(input.headers).every(
+      (value) => typeof value === "string" && value.length > 0,
+    );
+  }
+  return record;
+}
+
+function setMainChoice(entry, makeDefault, me) {
+  if (!makeDefault) return;
+  me.defaultProvider = entry.provider;
+  me.defaultModel = entry.modelId;
+  me.defaultCredentialId = entry.id;
+  me.needsModel = false;
+  roles.main.primary = {
+    provider: entry.provider,
+    modelId: entry.modelId,
+    credentialId: entry.id,
+  };
+}
+
+function mediaOptions() {
+  const options = [];
+  for (const credential of credentials) {
+    const ids = credential.enabledModelIds?.length
+      ? credential.enabledModelIds
+      : credential.modelId
+        ? [credential.modelId]
+        : [];
+    for (const modelId of ids) {
+      if (modelId === credential.displayOnlyModelId) continue;
+      const entry = catalog.find(
+        (row) => row.provider === credential.provider && row.id === modelId,
+      );
+      const label = credential.modelLabels?.[modelId] ?? entry?.label ?? modelId;
+      options.push({
+        credentialId: credential.id,
+        modelId,
+        label,
+        provider: credential.provider,
+        connectionLabel: credential.label,
+      });
+    }
+  }
+  return options;
+}
+
+function mediaWire() {
+  const options = mediaOptions();
+  const selected = (role) => {
+    const value = media[role];
+    return value &&
+      options.some(
+        (option) => option.credentialId === value.credentialId && option.modelId === value.modelId,
+      )
+      ? value
+      : null;
+  };
+  return {
+    image: { options, selected: selected("image"), usesMainModel: true },
+    video: { options, selected: selected("video"), usesMainModel: false },
+  };
+}
+
+function organizationWire() {
+  return {
+    connections: organizationConnections,
+    selectedId: organizationSelectedId,
+    canManage: true,
+  };
+}
+
+function finishRoleWrite(res, role, input) {
+  if (failNextRole) {
+    failNextRole = false;
+    rpcError(res, 500, "INTERNAL", "Fake role save failed");
+    return;
+  }
+  if (own(input, "primary")) roles[role].primary = input.primary;
+  if (own(input, "backups")) roles[role].backups = input.backups;
+  json(res, 200, { json: roles[role] });
+}
+
+function handleOAuth(req, res, input, me) {
+  if (req.url === "/rpc/models/beginOAuth") {
+    oauthCount += 1;
+    const loginId = `fake-login-${oauthCount}`;
+    oauthAttempts.set(loginId, { ...input, loginId, ready: false, cancelled: false });
+    oauthEvents.push({ type: "begin", loginId, surface: input.surface });
+    json(res, 200, {
+      json: {
+        loginId,
+        provider: input.provider,
+        verificationUri: "https://example.com/fake-sign-in",
+        expiresInSeconds: 60,
+        mode: oauthMode,
+        ...(oauthMode === "device-code" ? { userCode: "FAKE-CODE" } : {}),
+      },
+    });
+    return true;
+  }
+  const attempt = oauthAttempts.get(input.loginId);
+  if (!attempt) {
+    rpcError(res, 404, "NOT_FOUND", "Sign-in attempt not found");
+    return true;
+  }
+  if (req.url === "/rpc/models/submitOAuthCode") {
+    if (input.code !== "fake-code") {
+      rpcError(res, 400, "BAD_REQUEST", "The fake code is fake-code");
+      return true;
+    }
+    attempt.ready = true;
+    oauthEvents.push({ type: "code", loginId: attempt.loginId });
+    json(res, 200, { json: { ok: true } });
+    return true;
+  }
+  if (req.url === "/rpc/models/completeOAuth") {
+    json(res, 200, {
+      json: attempt.cancelled
+        ? { status: "error", error: "Sign-in was cancelled" }
+        : attempt.ready
+          ? { status: "ready" }
+          : { status: "pending" },
+    });
+    return true;
+  }
+  if (req.url === "/rpc/models/cancelOAuth") {
+    attempt.cancelled = true;
+    oauthEvents.push({ type: "cancel", loginId: attempt.loginId, reason: input.reason });
+    json(res, 200, { json: { ok: true } });
+    return true;
+  }
+  if (req.url === "/rpc/models/finishOAuth") {
+    if (!attempt.ready || attempt.cancelled) {
+      rpcError(res, 400, "BAD_REQUEST", "Sign-in is not ready");
+      return true;
+    }
+    connectionCount += 1;
+    const entry = {
+      id: attempt.credentialId ?? `oauth-cred-${connectionCount}`,
+      provider: attempt.provider,
+      label: attempt.label || "Fake Subscription",
+      hasKey: false,
+      modelId: attempt.modelId,
+      enabledModelIds: [attempt.modelId],
+      thinkingLevel: attempt.thinkingLevel,
+      authKind: "oauth",
+    };
+    const existing = credentials.findIndex((credential) => credential.id === entry.id);
+    if (existing >= 0) credentials[existing] = { ...credentials[existing], ...entry };
+    else credentials.push(entry);
+    setMainChoice(entry, attempt.makeDefault !== false, me);
+    oauthEvents.push({ type: "finish", loginId: attempt.loginId, credentialId: entry.id });
+    json(res, 200, { json: credentialWire(entry) });
+    return true;
+  }
+  return false;
+}
+
+function handleBotModelRpc(req, res, input, bots) {
+  const bot = bots.find((entry) => entry.id === input.botId);
+  if (!bot) {
+    rpcError(res, 404, "NOT_FOUND", "Bot not found");
+    return true;
+  }
+  if (req.url === "/rpc/bots/get") {
+    json(res, 200, { json: bot });
+    return true;
+  }
+  botUpdates.push({ ...input });
+  for (const field of ["modelProvider", "modelId", "modelCredentialId", "thinkingLevel"]) {
+    if (own(input, field)) bot[field] = input[field];
+  }
+  json(res, 200, { json: bot });
+  return true;
+}
+
+/** models/* plus the bot-model and policy reads consumed by the model screens. */
+export function handleModelsRpc(req, res, body, me, bots = []) {
+  const botRoute = req.url === "/rpc/bots/get" || req.url === "/rpc/bots/update";
+  const policyRoute =
+    req.url === "/rpc/spacePolicy/get" || req.url === "/rpc/spaceSettings/overrides";
+  if (!req.url.startsWith("/rpc/models/") && !botRoute && !policyRoute) return false;
   if (bearer(req) !== "fake-token") {
     rpcError(res, 401, "UNAUTHORIZED", "Session expired");
     return true;
   }
   const input = JSON.parse(body || "{}").json ?? {};
+  if (botRoute) return handleBotModelRpc(req, res, input, bots);
+  if (req.url === "/rpc/spacePolicy/get") {
+    json(res, 200, { json: { model: modelLocked ? { locked: true } : null } });
+    return true;
+  }
+  if (req.url === "/rpc/spaceSettings/overrides") {
+    json(res, 200, { json: overrides });
+    return true;
+  }
+  if (req.url.startsWith("/rpc/models/") && req.url.includes("OAuth")) {
+    return handleOAuth(req, res, input, me);
+  }
   if (req.url === "/rpc/models/list") {
+    json(res, 200, { json: catalog });
+    return true;
+  }
+  if (req.url === "/rpc/models/forRole") {
     json(res, 200, { json: catalog });
     return true;
   }
   if (req.url === "/rpc/models/credentials") {
     json(res, 200, { json: credentials.map(credentialWire) });
+    return true;
+  }
+  if (req.url === "/rpc/models/role") {
+    json(res, 200, { json: roles[input.role] ?? roles.main });
+    return true;
+  }
+  if (req.url === "/rpc/models/setRole") {
+    const role = input.role in roles ? input.role : "main";
+    roleWrites.push({ role, input: { ...input } });
+    activeRoleWrites += 1;
+    maxActiveRoleWrites = Math.max(maxActiveRoleWrites, activeRoleWrites);
+    setTimeout(() => {
+      activeRoleWrites -= 1;
+      finishRoleWrite(res, role, input);
+    }, 20);
+    return true;
+  }
+  if (req.url === "/rpc/models/media") {
+    json(res, 200, { json: mediaWire() });
+    return true;
+  }
+  if (req.url === "/rpc/models/setMedia") {
+    media[input.role] =
+      input.credentialId === null
+        ? null
+        : { credentialId: input.credentialId, modelId: input.modelId };
+    json(res, 200, { json: mediaWire() });
+    return true;
+  }
+  if (req.url === "/rpc/models/organizationConnections/available") {
+    json(res, 200, { json: organizationWire() });
+    return true;
+  }
+  if (req.url === "/rpc/models/organizationConnections/select") {
+    organizationSelectedId = input.id;
+    json(res, 200, { json: organizationWire() });
+    return true;
+  }
+  if (req.url === "/rpc/models/saveModelSettings") {
+    settingsWrites.push({ ...input });
+    if (failNextModelSettings) {
+      failNextModelSettings = false;
+      rpcError(res, 500, "INTERNAL", "Fake model settings save failed");
+      return true;
+    }
+    const credential = credentials.find((entry) => entry.id === input.credentialId);
+    if (!credential) {
+      rpcError(res, 404, "NOT_FOUND", "Connection not found");
+      return true;
+    }
+    credential.modelSettings ??= {};
+    credential.modelSettings[input.modelId] = { ...input.settings };
+    json(res, 200, { json: credentialWire(credential) });
+    return true;
+  }
+  if (req.url === "/rpc/models/rename") {
+    const credential = credentials.find((entry) => entry.id === input.credentialId);
+    if (!credential) {
+      rpcError(res, 404, "NOT_FOUND", "Connection not found");
+      return true;
+    }
+    credential.label = String(input.label ?? "").trim();
+    json(res, 200, { json: credentialWire(credential) });
+    return true;
+  }
+  if (req.url === "/rpc/models/disconnectPreview") {
+    const usedBy = bots.filter(
+      (bot) =>
+        bot.modelCredentialId === input.credentialId ||
+        (!bot.modelCredentialId && bot.modelProvider === input.provider),
+    );
+    json(res, 200, {
+      json: {
+        mainModel: me.defaultCredentialId === input.credentialId,
+        otherChoice: Object.values(roles).some((role) =>
+          [role.primary, ...role.backups].some(
+            (choice) => choice?.credentialId === input.credentialId,
+          ),
+        ),
+        usedBy: usedBy.map((bot) => bot.name),
+        usedByTotal: usedBy.length,
+      },
+    });
+    return true;
+  }
+  if (req.url === "/rpc/models/disconnect") {
+    credentials = credentials.filter((entry) => entry.id !== input.credentialId);
+    for (const role of Object.values(roles)) {
+      if (role.primary?.credentialId === input.credentialId) role.primary = null;
+      role.backups = role.backups.filter((choice) => choice.credentialId !== input.credentialId);
+    }
+    if (me.defaultCredentialId === input.credentialId) {
+      me.defaultProvider = null;
+      me.defaultModel = null;
+      me.defaultCredentialId = null;
+      me.needsModel = true;
+    }
+    json(res, 200, { json: { ok: true } });
+    return true;
+  }
+  if (req.url === "/rpc/models/probeCli") {
+    json(res, 200, {
+      json: {
+        models: [
+          { id: "fake-cli-a", label: "Fake CLI A", thinkingLevels: ["medium", "high"] },
+          { id: "fake-cli-b", label: "Fake CLI B" },
+        ],
+        defaultModelId: "fake-cli-a",
+      },
+    });
     return true;
   }
   if (req.url === "/rpc/models/probeOpenAiCompatible") {
@@ -107,7 +504,12 @@ export function handleModelsRpc(req, res, body, me) {
       rpcError(res, 502, "BAD_GATEWAY", "Could not reach this model server");
       return true;
     }
-    json(res, 200, { json: { models: ["found-a", "found-b"] } });
+    json(res, 200, {
+      json: {
+        models: ["found-a", "found-b"],
+        modelLabels: { "found-a": "Found Alpha", "found-b": "Found Beta" },
+      },
+    });
     return true;
   }
   if (req.url === "/rpc/models/connect") {
@@ -115,8 +517,6 @@ export function handleModelsRpc(req, res, body, me) {
     const modelId = String(input.modelId ?? "").trim();
     const key = String(input.apiKey ?? "").trim();
     const baseUrl = String(input.baseUrl ?? "").trim();
-    // As the real contract: an explicit null adds a connection, an omitted id updates the
-    // provider's newest one (older apps send no credentialId).
     const credentialId = input.credentialId;
     const target =
       credentialId === undefined
@@ -132,22 +532,22 @@ export function handleModelsRpc(req, res, body, me) {
         return true;
       }
     } else {
-      // An existing connection saves other settings without a new key; a new one needs 8+ chars.
-      if (!target && key.length < 8) {
+      const cli = catalog.some((entry) => entry.provider === provider && entry.auth === "cli");
+      if (!cli && !target && key.length < 8) {
         rpcError(res, 400, "BAD_REQUEST", "API key must contain at least 8 characters");
         return true;
       }
     }
     if (key.startsWith("bad-")) {
-      // Echoing the key is exactly what the client's mask exists for.
       rpcError(res, 422, "BAD_REQUEST", `The provider rejected API key ${key}.`);
       return true;
     }
     const providerName =
       catalog.find((entry) => entry.provider === provider)?.providerName ?? provider;
     connectionCount += 1;
-    connects.push({ provider, credentialIdWasNull: credentialId === null });
+    connects.push(safeConnectRecord(input, key));
     const entry = {
+      ...(target ?? {}),
       id: target ? target.id : `cred-${connectionCount}`,
       provider,
       label: String(input.label ?? "").trim() || providerName,
@@ -155,22 +555,25 @@ export function handleModelsRpc(req, res, body, me) {
       modelId:
         modelId || catalog.find((row) => row.provider === provider && row.recommended)?.id || "",
       ...(baseUrl ? { baseUrl } : {}),
-      ...(input.apiProtocol ? { apiProtocol: input.apiProtocol } : {}),
       isDefault: false,
     };
-    if (target) {
-      credentials[credentials.indexOf(target)] = entry;
-    } else {
-      credentials.push(entry);
+    for (const field of CREDENTIAL_FIELDS) {
+      if (own(input, field)) entry[field] = input[field];
     }
-    const makeDefault = input.makeDefault !== false;
-    if (makeDefault) {
-      me.defaultProvider = provider;
-      me.defaultModel = entry.modelId;
-      me.needsModel = false;
+    if (provider === "openai-compatible") {
+      entry.enabledModelIds = [
+        entry.modelId,
+        ...(input.enabledModelIds ?? []).filter((id) => id !== entry.modelId),
+      ];
     }
+    if (own(input, "headers")) entry.headerNames = Object.keys(input.headers ?? {});
+    if (catalog.some((row) => row.provider === provider && row.auth === "cli"))
+      entry.authKind = "cli";
+    if (target) credentials[credentials.indexOf(target)] = entry;
+    else credentials.push(entry);
+    setMainChoice(entry, input.makeDefault !== false, me);
     const wire = credentialWire(entry);
-    wire.isDefault = makeDefault;
+    wire.isDefault = input.makeDefault !== false;
     json(res, 200, { json: wire });
     return true;
   }
@@ -178,10 +581,24 @@ export function handleModelsRpc(req, res, body, me) {
   return true;
 }
 
-/** The controls the suites drive: the legacy /__models, the M9 /__modelScript, and /__modelState. */
+function scriptedCredential(entry, index) {
+  const result = { ...entry };
+  delete result.apiKey;
+  delete result.headers;
+  return {
+    ...result,
+    id: entry.id ?? `script-${index + 1}`,
+    provider: entry.provider,
+    label: entry.label ?? entry.provider,
+    hasKey: entry.hasKey !== false,
+    modelId: entry.modelId ?? "",
+    isDefault: false,
+  };
+}
+
+/** The controls the suites drive: /__models, /__modelScript and /__modelState. */
 export function handleModelsControl(req, res, body, me) {
   if (req.url === "/__models") {
-    // Legacy M4 control: move the default or replace the catalog.
     const input = body ? JSON.parse(body) : {};
     if ("defaultProvider" in input) me.defaultProvider = input.defaultProvider;
     if ("defaultModel" in input) me.defaultModel = input.defaultModel;
@@ -190,23 +607,29 @@ export function handleModelsControl(req, res, body, me) {
     return true;
   }
   if (req.url === "/__modelScript") {
-    // {needsModel?, defaultProvider?, defaultModel?, credentials?, catalog?}
     const input = body ? JSON.parse(body) : {};
     if (typeof input.needsModel === "boolean") me.needsModel = input.needsModel;
     if ("defaultProvider" in input) me.defaultProvider = input.defaultProvider;
     if ("defaultModel" in input) me.defaultModel = input.defaultModel;
+    if ("defaultCredentialId" in input) me.defaultCredentialId = input.defaultCredentialId;
+    if ("chatPreferences" in input) me.chatPreferences = input.chatPreferences;
     if (Array.isArray(input.credentials)) {
-      credentials = input.credentials.map((entry, index) => ({
-        id: entry.id ?? `script-${index + 1}`,
-        provider: entry.provider,
-        label: entry.label ?? entry.provider,
-        hasKey: entry.hasKey !== false,
-        modelId: entry.modelId ?? "",
-        ...(entry.baseUrl ? { baseUrl: entry.baseUrl } : {}),
-        isDefault: false,
-      }));
+      credentials = input.credentials.map(scriptedCredential);
     }
     if (Array.isArray(input.catalog)) catalog = input.catalog;
+    if (input.roles) roles = { ...seedRoles(), ...input.roles };
+    if (typeof input.failNextModelSettings === "boolean") {
+      failNextModelSettings = input.failNextModelSettings;
+    }
+    if (typeof input.failNextRole === "boolean") failNextRole = input.failNextRole;
+    if (typeof input.modelLocked === "boolean") modelLocked = input.modelLocked;
+    if (Array.isArray(input.overrides)) overrides = input.overrides;
+    if (Array.isArray(input.organizationConnections)) {
+      organizationConnections = input.organizationConnections;
+    }
+    if (input.oauthMode === "device-code" || input.oauthMode === "auth-url") {
+      oauthMode = input.oauthMode;
+    }
     json(res, 200, { ok: true });
     return true;
   }
@@ -215,11 +638,26 @@ export function handleModelsControl(req, res, body, me) {
       catalog,
       credentials: credentials.map(credentialWire),
       connects,
+      roles,
+      roleWrites,
+      maxActiveRoleWrites,
+      settingsWrites,
+      botUpdates,
+      media: mediaWire(),
+      organization: organizationWire(),
+      modelLocked,
+      oauthAttempts: [...oauthAttempts.values()].map((attempt) => ({
+        loginId: attempt.loginId,
+        ready: attempt.ready,
+        cancelled: attempt.cancelled,
+      })),
+      oauthEvents,
       me: {
         spaceId: SPACE,
         needsModel: me.needsModel,
         defaultProvider: me.defaultProvider,
         defaultModel: me.defaultModel,
+        defaultCredentialId: me.defaultCredentialId,
       },
     });
     return true;

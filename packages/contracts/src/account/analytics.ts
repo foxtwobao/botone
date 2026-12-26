@@ -35,7 +35,7 @@ export const AnalyticsScreen = z.enum([
   "new_bot",
   "plans",
 ]);
-export const AnalyticsSurface = z.enum(["web", "desktop", "ios", "android"]);
+export const AnalyticsSurface = z.enum(["web", "desktop", "ios", "android", "harmony"]);
 /** The app's store version, plus `+` and the short id of the over-the-air update it runs. */
 export const AnalyticsAppVersion = z
   .string()

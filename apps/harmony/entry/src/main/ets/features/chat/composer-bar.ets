@@ -33,6 +33,10 @@ export struct ComposerBar {
   @Param title: string = '';
   @Param botId: string = '';
   @Param groupId: string = '';
+  /** B01: the current model chip, hidden by the account/device preference or a Space model lock. */
+  @Param modelVisible: boolean = false;
+  @Param modelLabel: string = '';
+  @Param modelThinking: string = '';
   /** A send is in flight: the box and its buttons wait for it. */
   @Param sending: boolean = false;
   /** The bot is replying: the send button is Stop. */
@@ -60,6 +64,7 @@ export struct ComposerBar {
     (_source: 'photos' | 'files' | 'camera'): void => {};
   @Event onRemoveAttachment: (path: string) => void = (_path: string): void => {};
   @Event onCloseReply: () => void = (): void => {};
+  @Event onModelTap: () => void = (): void => {};
   @Event onFailureTap: () => void = (): void => {};
   /** What the dictation controller reports to the notice row, and what it leaves to the screen. */
   @Event onVoiceNotice: (message: string, openVoice: boolean) => void =
@@ -195,6 +200,40 @@ export struct ComposerBar {
     }
   }
 
+  @Builder
+  modelChip() {
+    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+      Row({ space: 6 }) {
+        Text(this.modelLabel)
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().foreground)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: 180 })
+        if (this.modelThinking) {
+          Text(this.modelThinking)
+            .fontSize(typeScale.secondary.fontSize)
+            .fontColor(appearance.tokens().mutedForeground)
+            .maxLines(1)
+        }
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize('12vp')
+          .fontColor([appearance.tokens().mutedForeground])
+      }
+      .padding({ left: 12, right: 10 })
+    }
+    .height(32)
+    .backgroundColor(appearance.tokens().card)
+    .accessibilityText(this.modelAccessibility())
+    .onClick((): void => { this.onModelTap(); })
+  }
+
+  private modelAccessibility(): string {
+    const values: Record<string, string | number> = {};
+    values['model'] = this.modelLabel;
+    return t('Model: {model}', values);
+  }
+
   build() {
     Column() {
     if (this.sendError) {
@@ -278,6 +317,13 @@ export struct ComposerBar {
       .width('100%')
       .padding({ left: 16, right: 16, top: 8 })
     } else {
+    if (this.modelVisible) {
+      Row() {
+        this.modelChip()
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 8 })
+    }
     Row({ space: 8 }) {
       Button({ type: ButtonType.Circle }) {
         if (this.picking) {

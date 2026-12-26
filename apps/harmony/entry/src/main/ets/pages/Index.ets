@@ -18,6 +18,9 @@ import { NewGroupPage } from '../features/groups/NewGroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { ModelsPage } from '../features/models/ModelsPage';
 import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
+import { ModelPickerPage } from '../features/models/ModelPickerPage';
+import { ModelSettingsPage } from '../features/models/ModelSettingsPage';
+import { ChatModelPage } from '../features/models/ChatModelPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
@@ -47,9 +50,18 @@ struct Index {
     } else if (name === 'voice') {
       VoicePage({ stack: this.stack })
     } else if (name === 'models') {
-      ModelsPage({ stack: this.stack })
+      ModelsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'modelConnection') {
-      ModelConnectionPage({ stack: this.stack })
+      ModelConnectionPage({ stack: this.stack, requestId: route.requestId ?? '' })
+    } else if (name === 'modelPicker') {
+      ModelPickerPage({ stack: this.stack, requestId: route.requestId ?? '' })
+    } else if (name === 'modelSettings') {
+      ModelSettingsPage({
+        stack: this.stack, credentialId: route.credentialId ?? '', modelId: route.modelId ?? '',
+        spaceId: route.spaceId ?? '',
+      })
+    } else if (name === 'chatModel') {
+      ChatModelPage({ stack: this.stack, botId: route.botId })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
     } else if (name === 'market') {

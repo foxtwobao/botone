@@ -64,8 +64,9 @@ function dumpNodes() {
       return;
     }
     const text = typeof node.text === "string" ? node.text : "";
-    if (text || node.id || node.type === "TextInput") {
-      out.push({ text, id: node.id, bounds: node.bounds ?? [], input: node.type === "TextInput" });
+    const input = node.type === "TextInput" || node.type === "TextArea";
+    if (text || node.id || input) {
+      out.push({ text, id: node.id, bounds: node.bounds ?? [], input });
     }
     for (const child of node.children ?? []) walk(child);
   };
@@ -151,8 +152,18 @@ try {
   step("server page", () => {
     tapText("更换服务器", "Change server");
     waitFor("server page", ["使用默认服务器", "Use default server"]);
+    const field = dumpNodes().find((entry) => entry.input);
+    if (!field) throw new Error("server URL field missing");
+    typeAt(...center(field.bounds), `http://10.0.2.2:${PORT}`);
     sh('hdc shell "uitest uiInput keyEvent Back"');
-    sleep(800);
+    sleep(500);
+    tapText("保存", "Save");
+    waitFor("fixture sign-in", [
+      "登录 BotONE",
+      "Sign in to BotONE",
+      "注册 BotONE",
+      "Sign up for BotONE",
+    ]);
   });
 
   step("sign in", () => {
@@ -290,6 +301,13 @@ try {
     waitFor("settings", ["退出登录", "Sign out"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
+  });
+
+  step("models navigation", () => {
+    tapText("模型", "Model");
+    waitFor("models page", ["主模型", "Main model", "连接模型", "Connect a model"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after models", ["退出登录", "Sign out"]);
   });
 
   step("sign out", () => {
