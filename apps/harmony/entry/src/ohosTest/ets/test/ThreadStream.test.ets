@@ -9,6 +9,7 @@ import type { ThreadFetch, ThreadOpen } from '../../../main/ets/realtime/thread-
 import { SseHandle } from '../../../main/ets/net/sse';
 import type { SseEvent } from '../../../main/ets/net/sse';
 import { RpcError } from '../../../main/ets/net/errors';
+import { OPEN_READ_RETRIES } from '../../../main/ets/net/retry';
 import type { RpcContext } from '../../../main/ets/net/rpc';
 import { initServerStore, switchServer } from '../../../main/ets/net/server-store';
 import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
@@ -311,9 +312,9 @@ export default function threadStreamTest() {
       void stream.follow(target());
       await waitFor((): boolean => openFixture.conns.length === 2, 'resubscribe');
       stream.stop();
-      // The spread wait comes first (0–5s), then the retry wait; both were recorded.
+      // The spread wait comes first (0–15s), then the retry wait; both were recorded.
       expect(waits.length >= 2).assertTrue();
-      expect(waits[0] >= 0 && waits[0] <= 5000).assertTrue();
+      expect(waits[0] >= 0 && waits[0] <= 15000).assertTrue();
     });
 
     it('non_retryable_refusal_stops_the_loop_and_surfaces_the_error', 0, async () => {
@@ -448,6 +449,117 @@ export default function threadStreamTest() {
       await stream.follow(target());
       expect(openFixture.conns.length).assertEqual(0);
       expect(errors.length).assertEqual(1);
+    });
+
+    it('failed_open_read_retries_a_dropped_connection_then_subscribes', 0, async () => {
+      const fetchFixture = new FetchFixture();
+      fetchFixture.failures = [new RpcError('dropped', 0, '', -1, true, false)];
+      // Answers are indexed by call: the dropped first read, then the one that succeeds.
+      fetchFixture.answers = [snapshotJson(5), snapshotJson(5)];
+      const waits: number[] = [];
+      const errors: RpcError[] = [];
+      const openFixture = new OpenFixture((_conn: FakeConn, _index: number): void => {});
+      const stream = new ThreadStream({
+        fetch: fetchFixture.fetch,
+        open: openFixture.open,
+        wait: (ms: number): Promise<void> => {
+          waits.push(ms);
+          return Promise.resolve();
+        },
+        commit: (_snapshot: ThreadSnapshot | null): void => {},
+        onError: (error: RpcError): void => {
+          errors.push(error);
+        },
+      });
+      void stream.follow(target());
+      await waitFor((): boolean => openFixture.conns.length === 1, 'subscribe after the retry');
+      expect(fetchFixture.calls.length).assertEqual(2);
+      expect(openFixture.conns[0].cursor).assertEqual(5);
+      expect(waits.length).assertEqual(1);
+      expect(waits[0] >= 125 && waits[0] <= 250).assertTrue();
+      expect(errors.length).assertEqual(0);
+      stream.stop();
+    });
+
+    it('failed_open_read_gives_up_after_its_budget', 0, async () => {
+      const fetchFixture = new FetchFixture();
+      for (let index = 0; index <= OPEN_READ_RETRIES; index += 1) {
+        fetchFixture.failures.push(new RpcError('dropped', 0, '', -1, true, false));
+      }
+      const waits: number[] = [];
+      const errors: RpcError[] = [];
+      const openFixture = new OpenFixture((_conn: FakeConn, _index: number): void => {});
+      const stream = new ThreadStream({
+        fetch: fetchFixture.fetch,
+        open: openFixture.open,
+        wait: (ms: number): Promise<void> => {
+          waits.push(ms);
+          return Promise.resolve();
+        },
+        commit: (_snapshot: ThreadSnapshot | null): void => {},
+        onError: (error: RpcError): void => {
+          errors.push(error);
+        },
+      });
+      await stream.follow(target());
+      expect(fetchFixture.calls.length).assertEqual(OPEN_READ_RETRIES + 1);
+      expect(waits.length).assertEqual(OPEN_READ_RETRIES);
+      expect(openFixture.conns.length).assertEqual(0);
+      expect(errors.length).assertEqual(1);
+    });
+
+    it('open_read_failure_after_stop_never_surfaces', 0, async () => {
+      let rejectRead: (error: RpcError) => void = (_error: RpcError): void => {};
+      let reads = 0;
+      const errors: RpcError[] = [];
+      const openFixture = new OpenFixture((_conn: FakeConn, _index: number): void => {});
+      const stream = new ThreadStream({
+        fetch: (_context: RpcContext, _input: Record<string, Object>): Promise<Object> => {
+          reads += 1;
+          return new Promise<Object>((_resolve: (value: Object) => void, reject: (error: RpcError) => void): void => {
+            rejectRead = reject;
+          });
+        },
+        open: openFixture.open,
+        commit: (_snapshot: ThreadSnapshot | null): void => {},
+        onError: (error: RpcError): void => {
+          errors.push(error);
+        },
+      });
+      const following = stream.follow(target());
+      await waitFor((): boolean => reads === 1, 'the opening read');
+      stream.stop();
+      rejectRead(new RpcError('dropped', 0, '', -1, true, false));
+      await following;
+      expect(errors.length).assertEqual(0);
+      expect(openFixture.conns.length).assertEqual(0);
+    });
+    it('aged_out_stream_resubscribes_at_once_from_the_cursor', 0, async () => {
+      const fetchFixture = new FetchFixture();
+      fetchFixture.answers = [snapshotJson(5)];
+      const waits: number[] = [];
+      const openFixture = new OpenFixture((conn: FakeConn, index: number): void => {
+        if (index === 0) {
+          // The stream ends at its age limit: a clean end the handle marks as recycled.
+          conn.handle.recycled = true;
+          conn.resolveDone();
+        }
+      });
+      const stream = new ThreadStream({
+        fetch: fetchFixture.fetch,
+        open: openFixture.open,
+        wait: (ms: number): Promise<void> => {
+          waits.push(ms);
+          return Promise.resolve();
+        },
+        commit: (_snapshot: ThreadSnapshot | null): void => {},
+      });
+      void stream.follow(target());
+      await waitFor((): boolean => openFixture.conns.length === 2, 'resubscribe after the age limit');
+      expect(fetchFixture.calls.length).assertEqual(1);
+      expect(openFixture.conns[1].cursor).assertEqual(5);
+      expect(waits.length).assertEqual(0);
+      stream.stop();
     });
   });
 }

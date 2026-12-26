@@ -9,7 +9,7 @@ import { AiConsentBlocked } from '../net/consent';
 import { RequestCancellation, RequestCancelled } from '../net/request-cancellation';
 import { currentScope } from '../query/query-cache';
 import { currentApiBase } from '../net/server-store';
-import { asRecord } from '../contract/decode';
+import { asRecord, readNumber } from '../contract/decode';
 import { readDraftBase64 } from '../thread/attachment-files';
 import type { DraftAttachment } from '../thread/attachment-files';
 import { SaveController } from '../query/save-controller';
@@ -42,6 +42,17 @@ export class ThreadRow {
   entry: OutboxEntry | null = null;
   /** The row's render key: content changes force a LazyForEach re-render (the M2 lesson). */
   key: string = '';
+  /** The unread divider: a day separator sits right above it, so it adds no space of its own. */
+  afterSeparator: boolean = false;
+}
+
+/** The unread divider above the first message new to the reader. */
+export function unreadRow(messageId: string, afterSeparator: boolean): ThreadRow {
+  const row = new ThreadRow();
+  row.type = 'unread';
+  row.key = `unread:${messageId}`;
+  row.afterSeparator = afterSeparator;
+  return row;
 }
 
 function dayKey(iso: string): string {
@@ -135,6 +146,13 @@ export class ThreadStore {
   @Trace connected: boolean = false;
   @Trace olderCursor: number | null = null;
   @Trace loadingOlder: boolean = false;
+  /** What the user had read up to when this visit began: the first markRead answer's
+   *  unreadAfterSeq. The "New" divider sits above the first message after it; the visit's later
+   *  answers leave it where it is (core settleReadBoundary). */
+  @Trace readSeq: number | null = null;
+  private readAnswered: boolean = false;
+  /** Bumped by every open(): a markRead answer that started in an earlier visit is dropped. */
+  private visit: number = 0;
   /** The transcript ends before the newest message this chat showed (history window eviction):
    * the screen offers "Jump to latest" back to the live page. */
   @Trace awayFromLatest: boolean = false;
@@ -433,6 +451,7 @@ export class ThreadStore {
    *  this chat's unsent bubbles, and offline-queued ones retry once while the server answers. */
   open(botId: string, groupId: string, userId: string): void {
     this.close();
+    this.visit += 1;
     this.botId = botId;
     this.groupId = groupId;
     this.userId = userId;
@@ -540,8 +559,15 @@ export class ThreadStore {
     } else {
       body['botId'] = this.botId;
     }
+    // The first answer of this visit says what the user had read up to when the chat opened.
+    const visit = this.visit;
     try {
-      await rpc('threads/markRead', body);
+      const answer = asRecord(await rpc('threads/markRead', body));
+      if (visit === this.visit && !this.readAnswered && answer !== null) {
+        this.readAnswered = true;
+        this.readSeq = readNumber(answer, 'unreadAfterSeq');
+        this.notifyChanges();
+      }
     } catch (err) {
       // Read state is best-effort; the next open/foreground reports again.
     }
@@ -626,6 +652,8 @@ export class ThreadStore {
     this.snapshot = null;
     this.rows = [];
     this.olderCursor = null;
+    this.readSeq = null;
+    this.readAnswered = false;
     this.awayFromLatest = false;
     this.newestSeenSeq = -1;
     this.error = '';

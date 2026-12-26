@@ -597,6 +597,20 @@ describe("harmony message-text port", () => {
       core.otherAuthor({ id: "u1", name: "Sam" }, "u1")?.name,
       port.otherAuthor({ id: "u1", name: "Sam" }, "u1") ? "Sam" : undefined,
     );
+    for (const [label, isGroup, hasOtherPeople, speakerBotIds] of [
+      ["group", true, false, ["b1"]],
+      ["other-people", false, true, ["b1"]],
+      ["one-bot", false, false, ["b1", "b1", undefined]],
+      ["two-bots", false, false, ["b1", "b2"]],
+      ["nobody", false, false, []],
+    ] as const) {
+      check(
+        `shouldShowBotSenderName-${label}`,
+        label,
+        core.shouldShowBotSenderName({ isGroup, hasOtherPeople, speakerBotIds }),
+        port.shouldShowBotSenderName(isGroup, hasOtherPeople, [...speakerBotIds]),
+      );
+    }
 
     // sanitizeMarkdownUrl (chat-ui markdown). Its package entries do not re-export it, so the
     // expectations are written from its rule: http, https, mailto and tel open, every other
@@ -918,6 +932,27 @@ describe("harmony message-text port", () => {
         )
         .join("\n"),
     ).toEqual([]);
+  });
+
+  it("continues a sender only across two rows from the same one", () => {
+    const row = (role: string, botId?: string, authorId?: string) => ({
+      id: "m",
+      threadId: "t1",
+      role,
+      blocks: [],
+      createdAt: "2026-11-22T10:00:00Z",
+      ...(botId === undefined ? {} : { botId }),
+      ...(authorId === undefined ? {} : { author: { id: authorId, name: "Sam" } }),
+    });
+    // Two rows from one bot, or one person, continue each other; nothing else does.
+    expect(port.sameSender(row("bot", "b1"), row("bot", "b1"))).toBe(true);
+    expect(port.sameSender(row("bot", "b1"), row("bot", "b2"))).toBe(false);
+    expect(port.sameSender(row("user", undefined, "u1"), row("user", undefined, "u1"))).toBe(true);
+    expect(port.sameSender(row("user", undefined, "u1"), row("user", undefined, "u2"))).toBe(false);
+    // A message that names no sender (the viewer's own) continues nobody, and a bot's id in a
+    // person's row is a different sender.
+    expect(port.sameSender(row("user"), row("user"))).toBe(false);
+    expect(port.sameSender(row("bot", "b1"), row("user", undefined, "b1"))).toBe(false);
   });
 
   it("agrees with the reference on where a link starts and ends in text built from its edge characters", () => {

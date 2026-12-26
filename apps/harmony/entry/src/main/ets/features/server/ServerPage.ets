@@ -60,7 +60,9 @@ export struct ServerPage {
     if (result.ok) {
       this.refreshServers();
       app.noteServerChanged();
-      this.stack.pop();
+      // A switch ended the session, so the root is the sign-in page now; the settings page under
+      // this one would be an empty shell (the sign-out path clears the stack for the same reason).
+      this.stack.clear();
     } else {
       this.error = t(result.error);
     }

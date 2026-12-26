@@ -11,6 +11,7 @@ import {
   loggedBody,
   refuseImages,
   resetArtifacts,
+  trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
@@ -139,6 +140,7 @@ const THREAD_SCRIPTS = new Map();
 const threadClients = new Map(); // threadId -> Set<res>
 let threadRefusals = 0;
 let threadStall = null;
+let threadUnreadAfterSeq = null;
 
 function threadEvent(threadId, seq, type, extra = {}) {
   return {
@@ -333,6 +335,9 @@ function handleThreadSubscribe(req, res, body) {
   const input = JSON.parse(body || "{}").json ?? {};
   const state = threadState(input);
   const cursor = typeof input.cursor === "number" ? input.cursor : -1;
+  if (!threadClients.has(state.threadId)) threadClients.set(state.threadId, new Set());
+  threadClients.get(state.threadId).add(res);
+  res.on("close", () => threadClients.get(state.threadId)?.delete(res));
   if (threadStall === "headers") {
     threadStall = null;
     return; // never answer: the client's connect/read deadline must fire
@@ -347,9 +352,6 @@ function handleThreadSubscribe(req, res, body) {
       res.write(`data: ${JSON.stringify({ json: event })}\n\n`);
     }
   }
-  if (!threadClients.has(state.threadId)) threadClients.set(state.threadId, new Set());
-  threadClients.get(state.threadId).add(res);
-  res.on("close", () => threadClients.get(state.threadId)?.delete(res));
 }
 
 // ---- M3 consent state ------------------------------------------------------
@@ -590,7 +592,10 @@ function handleThreadRpc(req, res, body) {
     return json(res, 200, { json: { ok: true } });
   }
   if (path === "/rpc/threads/markRead") {
-    return json(res, 200, { json: { ok: true, unreadAfterSeq: null } });
+    // One-shot (/__threadUnread): the next answer says where the reader had got to, then null.
+    const unreadAfterSeq = threadUnreadAfterSeq;
+    threadUnreadAfterSeq = null;
+    return json(res, 200, { json: { ok: true, unreadAfterSeq } });
   }
   return rpcError(res, 404, "NOT_FOUND", "Not found");
 }
@@ -723,6 +728,7 @@ function handleNotifications(req, res) {
 }
 
 createServer((req, res) => {
+  trackArtifactUpload(req, res);
   let body = "";
   collectBody(req, (chunk) => {
     body += chunk;
@@ -852,8 +858,22 @@ createServer((req, res) => {
       threadStall = input.mode === "body" ? "body" : "headers";
       return json(res, 200, { ok: true });
     }
+    if (req.url === "/__threadUnread") {
+      // The next threads/markRead answers {unreadAfterSeq} once (the "New" divider's boundary),
+      // later calls answer null as before.
+      const input = body ? JSON.parse(body) : {};
+      threadUnreadAfterSeq = typeof input.unreadAfterSeq === "number" ? input.unreadAfterSeq : null;
+      return json(res, 200, { ok: true, unreadAfterSeq: threadUnreadAfterSeq });
+    }
     if (req.url === "/__threadReset") {
       THREAD_SCRIPTS.clear();
+      for (const clients of threadClients.values()) {
+        for (const client of clients) client.destroy();
+      }
+      threadClients.clear();
+      threadRefusals = 0;
+      threadStall = null;
+      threadUnreadAfterSeq = null;
       return json(res, 200, { ok: true });
     }
     if (req.url === "/__reset") {
@@ -865,8 +885,15 @@ createServer((req, res) => {
       resetGroups(bots);
       resetSpaces(bots);
       THREAD_SCRIPTS.clear();
+      for (const client of notificationClients) client.destroy();
+      notificationClients.clear();
+      for (const clients of threadClients.values()) {
+        for (const client of clients) client.destroy();
+      }
+      threadClients.clear();
       threadRefusals = 0;
       threadStall = null;
+      threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
       resetMarketFixture(bots);
       resetArtifacts();

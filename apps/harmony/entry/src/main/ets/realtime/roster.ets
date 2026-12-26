@@ -4,7 +4,7 @@
 // was missed; that signal invalidates and re-reads the roster. SpaceChangeKind frames dispatch to
 // their readers; organizations is ignored (no organization UI in Phase 1); heartbeats only prove
 // liveness (the parser already drops them). Reconnect backoff is 1s→30s before the stream ever
-// opened, then the 0–5s reconnect spread once it has; a non-retryable 4xx suspends until the
+// opened, then the 0–15s reconnect spread once it has; a non-retryable 4xx suspends until the
 // session or Space changes. There is NO timed fallback re-read and NO polling: reads happen only
 // on a signal, on returning to the foreground, or after a write.
 import { captureContext } from '../net/rpc';
@@ -168,12 +168,13 @@ export class RosterStream {
         failure = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
       }
       unfollow();
+      const recycled = this.handle !== null && this.handle.recycled;
       this.handle = null;
       if (this.stopped) {
         return;
       }
-      if (connection.aborted) {
-        // Identity changed: reopen at once with the new session/Space.
+      if (connection.aborted || recycled) {
+        // Identity changed, or the stream reached its age limit: reopen at once.
         continue;
       }
       if (failure !== null && !isRetryableError(failure)) {

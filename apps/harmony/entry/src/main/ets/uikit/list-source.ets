@@ -34,4 +34,23 @@ export class ListSource<T> implements IDataSource {
       listener.onDataReloaded();
     }
   }
+
+  /** The row at an index is a different row now (its key changed): the list re-reads that one. */
+  change(index: number, item: T): void {
+    this.items[index] = item;
+    for (const listener of this.listeners) {
+      listener.onDataChange(index);
+    }
+  }
+
+  /** Rows that go above the ones on screen, added in place (the page puts the list back on the
+   *  row the reader was on). */
+  insert(at: number, items: T[]): void {
+    this.items = [...this.items.slice(0, at), ...items, ...this.items.slice(at)];
+    for (let index = 0; index < items.length; index += 1) {
+      for (const listener of this.listeners) {
+        listener.onDataAdd(at + index);
+      }
+    }
+  }
 }

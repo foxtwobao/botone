@@ -67,12 +67,12 @@ describe("normalizeApiBase", () => {
   });
 
   it("allows public http on hosts listed at build time", () => {
-    vi.stubEnv("EXPO_PUBLIC_DEV_PLAIN_HTTP_HOSTS", ".nat100.top");
-    expect(normalizeApiBase("http://bot.macmini.nat100.top")).toEqual({
+    vi.stubEnv("EXPO_PUBLIC_DEV_PLAIN_HTTP_HOSTS", ".tunnel.example.com");
+    expect(normalizeApiBase("http://bot.tunnel.example.com")).toEqual({
       ok: true,
-      url: "http://bot.macmini.nat100.top",
+      url: "http://bot.tunnel.example.com",
     });
-    expect(apiBaseWarning("http://bot.macmini.nat100.top")).toBeNull();
+    expect(apiBaseWarning("http://bot.tunnel.example.com")).toBeNull();
     const unlisted = normalizeApiBase("http://app.example.com");
     expect(unlisted).toMatchObject({ ok: false });
     expect(unlisted.ok === false && unlisted.error).toMatch(/https/i);

@@ -199,7 +199,7 @@ export default function rosterStreamTest() {
       }
     });
 
-    it('opened_reconnect_uses_the_0_to_5s_spread', 0, async () => {
+    it('opened_reconnect_uses_the_0_to_15s_spread', 0, async () => {
       const fx = new OpenFixture((conn: FakeConn): void => {
         conn.emit('roster');
         conn.resolveDone();
@@ -216,7 +216,7 @@ export default function rosterStreamTest() {
       expect(delays.length).assertEqual(6);
       for (const delay of delays) {
         expect(delay >= 0).assertTrue();
-        expect(delay <= 5000).assertTrue();
+        expect(delay <= 15000).assertTrue();
       }
     });
 
@@ -256,6 +256,24 @@ export default function rosterStreamTest() {
       await running;
       expect(stream.stopped).assertTrue();
       expect(fx.conns.length).assertEqual(1);
+    });
+    it('aged_out_stream_reopens_at_once_without_a_wait', 0, async () => {
+      const fx = new OpenFixture((conn: FakeConn, index: number): void => {
+        if (index === 0) {
+          conn.handle.recycled = true;
+          conn.resolveDone();
+        }
+      });
+      const stream = new RosterStream();
+      const delays: number[] = [];
+      stream.wait = async (ms: number): Promise<void> => {
+        delays.push(ms);
+      };
+      const running = stream.follow(fx.open);
+      await waitFor((): boolean => fx.conns.length === 2, 'reopened connection');
+      stream.stop();
+      await running;
+      expect(delays.length).assertEqual(0);
     });
   });
 }

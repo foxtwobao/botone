@@ -22,7 +22,8 @@ const BASE = 'http://10.0.2.2:8787';
 const ME_USER = 'user-fake';
 
 async function waitFor(condition: () => boolean, label: string): Promise<void> {
-  for (let attempt = 0; attempt < 300; attempt += 1) {
+  // A reconnect may wait the full 15s core spread before its catch-up read and stream replay.
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
     if (condition()) {
       return;
     }
@@ -235,7 +236,9 @@ export default function threadRealtimeTest() {
       const delta: Record<string, Object> = {};
       delta['delta'] = 'missed while cut';
       const injectedSeq = await inject('thread.progress', 'run-cut', delta);
-      await waitFor((): boolean => stream.connected && stream.cursor >= injectedSeq, 'reconnected and caught up');
+      // A snapshot can advance the cursor before the stream applies the live row: wait for both.
+      await waitFor((): boolean => stream.connected && stream.cursor >= injectedSeq
+        && liveText(stream.current()) === 'missed while cut', 'reconnected and caught up');
       expect(stream.cursor >= cursorBefore).assertTrue();
       expect(liveText(stream.current())).assertEqual('missed while cut');
       // The durable history is still there exactly once (no duplicate bubbles after reconnect).

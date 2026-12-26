@@ -93,6 +93,9 @@ function deviceVoice(on: string): void {
   deviceVoicePort.setDeviceVoiceStore({
     get: async (_key: string): Promise<string | null> => on,
     put: async (_key: string, _value: string): Promise<void> => undefined,
+    // The scripted store answers one fixed choice and nothing calls saveDeviceVoiceEnabled here,
+    // so the legacy key this clears is never written.
+    'delete': async (_key: string): Promise<void> => undefined,
   });
 }
 

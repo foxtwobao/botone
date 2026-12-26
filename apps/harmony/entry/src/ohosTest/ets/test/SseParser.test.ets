@@ -2,6 +2,7 @@
 // subscribeThread with scripted chunks). The idle case is transport behavior and is covered
 // by SseTransport against the fixture server, not by the pure parser.
 import { describe, expect, it } from '@ohos/hypium';
+import { util } from '@kit.ArkTS';
 import { fixtureSse } from './fixtures.generated';
 import { SseParser } from '../../../main/ets/net/sse';
 import type { SseEvent } from '../../../main/ets/net/sse';
@@ -41,6 +42,19 @@ export default function sseParserTest() {
           throw new Error(`case "${name}" diverged:\nexpected ${expected}\nactual   ${actual}`);
         }
       }
+    });
+
+    it('crlf_delimiter_can_split_across_chunks', 0, () => {
+      const events: SseEvent[] = [];
+      const parser = new SseParser((event: SseEvent): void => {
+        events.push(event);
+      });
+      const bytes = (text: string): Uint8Array => new util.TextEncoder().encodeInto(text)!;
+      parser.feed(bytes('data: {"json":{"type":"one"}}\r'));
+      parser.feed(bytes('\n\r'));
+      parser.feed(bytes('\ndata: {"json":{"type":"two"}}\r\n'));
+      parser.feed(bytes('\r\n'));
+      expect(JSON.stringify(events)).assertEqual('[{"type":"one"},{"type":"two"}]');
     });
   });
 }

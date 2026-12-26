@@ -4,12 +4,27 @@ import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const artifacts = new Map();
 const nonces = new Map();
+const inFlightUploads = new Set();
 let nextId = 0;
 let uploadControl = {};
+
+/** Keeps a cancelled body's socket from occupying the emulator's HTTP queue through later suites. */
+export function trackArtifactUpload(req, res) {
+  if (req.url !== "/rpc/artifacts/create") return;
+  const entry = { req, res };
+  inFlightUploads.add(entry);
+  req.once("aborted", () => res.destroy());
+  res.once("close", () => inFlightUploads.delete(entry));
+}
 
 const targetOf = (input) => input.groupId ?? input.botId;
 
 export function resetArtifacts() {
+  for (const { req, res } of inFlightUploads) {
+    req.destroy();
+    res.destroy();
+  }
+  inFlightUploads.clear();
   artifacts.clear();
   nonces.clear();
   nextId = 0;

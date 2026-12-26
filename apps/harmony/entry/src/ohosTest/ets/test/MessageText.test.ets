@@ -80,10 +80,13 @@ export default function messageTextTest() {
         { botId: 'b3', name: 'Writer', color: '#00f' },
       ];
       const targets = userMentionTargets(members, '@Writer hi');
-      // A name two members share stays plain text: neither Writer is a target. The other member
-      // and the words for everyone still are.
+      // Both Writers stay candidates, marked ambiguous so neither one can be linked by text alone.
       const writers = targets.filter((target: UserMentionTarget): boolean => target.name === 'Writer');
-      expect(writers.length).assertEqual(0);
+      expect(writers.length).assertEqual(2);
+      expect(writers.every((target: UserMentionTarget): boolean => target.ambiguous === true)).assertTrue();
+      const ambiguousRuns = userTextRuns('hi @Writer there', targets);
+      expect(ambiguousRuns.length).assertEqual(1);
+      expect(ambiguousRuns[0].target === null).assertTrue();
       expect(targets.some((target: UserMentionTarget): boolean => target.kind === 'everyone')).assertEqual(true);
       expect(targets.some((target: UserMentionTarget): boolean => target.id === 'b2')).assertEqual(true);
       const single: MemberLike[] = [{ botId: 'b1', name: 'Writer', color: '#f00' }, { botId: 'b2', name: '王五', color: '#0f0' }];

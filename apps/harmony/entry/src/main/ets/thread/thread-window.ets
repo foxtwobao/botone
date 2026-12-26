@@ -13,8 +13,24 @@ import type { LiveMessage, ThreadSnapshot } from './thread-snapshot';
  * showed the render/allocator high-water mark converge. Measured budget in m4-notes. */
 export const HISTORY_WINDOW_MESSAGES = 1000;
 
-function isLiveRow(message: LiveMessage): boolean {
+/** A row of the open run rather than of history: the streamed answer or a subagent's report. */
+export function isLiveRow(message: LiveMessage): boolean {
   return message.id.startsWith('progress:') || message.id.startsWith('subagent:');
+}
+
+/** Whether the transcript is at its end, from where the last row ends: `lastRowBottom` is the
+ *  last row's bottom edge and `viewportBottom` the list's, in the same unit as `slack`. A last
+ *  row that runs past the viewport hides the end, however few rows there are. One that ends
+ *  above the last `slack` of the viewport is at the end only when the first row is on screen
+ *  too: the whole transcript fits, so nothing is hidden. Half a vp of rounding slack stands for
+ *  the edges' floating-point residue: an edge computed from pixels lands a hair past the
+ *  viewport's when the two are the same edge. */
+export function isAtBottom(lastRowBottom: number, viewportBottom: number, slack: number,
+  firstRowVisible: boolean): boolean {
+  if (lastRowBottom > viewportBottom + 0.5) {
+    return false;
+  }
+  return firstRowVisible || lastRowBottom >= viewportBottom - slack;
 }
 
 /** Keep the oldest HISTORY_WINDOW_MESSAGES durable messages plus every live row (progress and
