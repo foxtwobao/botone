@@ -479,9 +479,17 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
       rpcError(res, 400, "BAD_REQUEST", "Connection, model id and settings are required");
       return true;
     }
-    for (const field of ["contextWindow", "maxTokens", "maxImagesPerPrompt"]) {
-      if (own(settings, field) && (!Number.isInteger(settings[field]) || settings[field] < 1)) {
-        rpcError(res, 400, "BAD_REQUEST", `${field} must be a positive integer`);
+    const integerLimits = {
+      contextWindow: 2_147_483_647,
+      maxTokens: 2_147_483_647,
+      maxImagesPerPrompt: 1000,
+    };
+    for (const [field, max] of Object.entries(integerLimits)) {
+      if (
+        own(settings, field) &&
+        (!Number.isInteger(settings[field]) || settings[field] < 1 || settings[field] > max)
+      ) {
+        rpcError(res, 400, "BAD_REQUEST", `${field} must be an integer between 1 and ${max}`);
         return true;
       }
     }

@@ -75,4 +75,36 @@ describe("Harmony model fixture input validation", () => {
       expect(invoke("/rpc/models/saveModelSettings", input).status).toBe(400);
     }
   });
+
+  it("enforces ModelSettingsSchema upper bounds while allowing empty settings", () => {
+    expect(
+      invoke("/rpc/models/connect", {
+        provider: "openai-compatible",
+        baseUrl: "http://127.0.0.1:9999/v1",
+        modelId: "m",
+      }).status,
+    ).toBe(200);
+    const credentials = JSON.parse(invoke("/rpc/models/credentials", {}).body).json as Array<{
+      id: string;
+    }>;
+    const credentialId = credentials[0]?.id ?? "";
+    expect(credentialId).not.toBe("");
+    for (const settings of [
+      { contextWindow: 2_147_483_648 },
+      { maxTokens: 2_147_483_648 },
+      { maxImagesPerPrompt: 1001 },
+    ]) {
+      expect(
+        invoke("/rpc/models/saveModelSettings", { credentialId, modelId: "m", settings }).status,
+      ).toBe(400);
+    }
+    for (const settings of [
+      {},
+      { contextWindow: 2_147_483_647, maxTokens: 2048, maxImagesPerPrompt: 1000 },
+    ]) {
+      expect(
+        invoke("/rpc/models/saveModelSettings", { credentialId, modelId: "m", settings }).status,
+      ).toBe(200);
+    }
+  });
 });
