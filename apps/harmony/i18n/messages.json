@@ -27,7 +27,9 @@
     "Connecting…": "Connecting…",
     "Save and sign in": "Save and sign in",
     "Authorization was denied": "Authorization was denied",
-    "You do not have permission to manage this server.": "You do not have permission to manage this server."
+    "You do not have permission to manage this server.": "You do not have permission to manage this server.",
+    "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+    "Create {name} OAuth client with this redirect URI, then enter its client ID.": "Create {name} OAuth client with this redirect URI, then enter its client ID."
   },
   "zh-CN": {
     "Included model": "已包含模型",
@@ -57,7 +59,9 @@
     "Connecting…": "正在连接…",
     "Save and sign in": "保存并登录",
     "Authorization was denied": "授权已被拒绝",
-    "You do not have permission to manage this server.": "你没有管理此服务器的权限。"
+    "You do not have permission to manage this server.": "你没有管理此服务器的权限。",
+    "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.": "使用此重定向 URI 创建一个 {name} OAuth Web 客户端，然后输入其客户端 ID 和密钥。",
+    "Create {name} OAuth client with this redirect URI, then enter its client ID.": "使用此重定向 URI 创建一个 {name} OAuth 客户端，然后输入其客户端 ID。"
   },
   "zh-TW": {
     "Included model": "已包含模型",
@@ -87,6 +91,8 @@
     "Connecting…": "正在連線…",
     "Save and sign in": "儲存並登入",
     "Authorization was denied": "授權已被拒絕",
-    "You do not have permission to manage this server.": "你沒有管理此伺服器的權限。"
+    "You do not have permission to manage this server.": "你沒有管理此伺服器的權限。",
+    "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.": "使用此重新導向 URI 建立一個 {name} OAuth Web 用戶端，然後輸入其用戶端 ID 與密鑰。",
+    "Create {name} OAuth client with this redirect URI, then enter its client ID.": "使用此重新導向 URI 建立一個 {name} OAuth 用戶端，然後輸入其用戶端 ID。"
   }
 }

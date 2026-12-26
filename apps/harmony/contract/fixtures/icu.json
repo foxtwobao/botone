@@ -7745,6 +7745,24 @@
     },
     {
       "locale": "en",
+      "msgid": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Create Ada OAuth web client with this redirect URI, then enter its client ID and secret."
+    },
+    {
+      "locale": "en",
+      "msgid": "Create {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "Create {name} OAuth client with this redirect URI, then enter its client ID.",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Create Ada OAuth client with this redirect URI, then enter its client ID."
+    },
+    {
+      "locale": "en",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -15729,6 +15747,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "使用此重定向 URI 创建一个 {name} OAuth Web 客户端，然后输入其客户端 ID 和密钥。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重定向 URI 创建一个 Ada OAuth Web 客户端，然后输入其客户端 ID 和密钥。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Create {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "使用此重定向 URI 创建一个 {name} OAuth 客户端，然后输入其客户端 ID。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重定向 URI 创建一个 Ada OAuth 客户端，然后输入其客户端 ID。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -23710,6 +23746,24 @@
         "price": "value"
       },
       "expected": "試用將結束，今天將從你的卡片扣款 value。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
+      "message": "使用此重新導向 URI 建立一個 {name} OAuth Web 用戶端，然後輸入其用戶端 ID 與密鑰。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重新導向 URI 建立一個 Ada OAuth Web 用戶端，然後輸入其用戶端 ID 與密鑰。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Create {name} OAuth client with this redirect URI, then enter its client ID.",
+      "message": "使用此重新導向 URI 建立一個 {name} OAuth 用戶端，然後輸入其用戶端 ID。",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "使用此重新導向 URI 建立一個 Ada OAuth 用戶端，然後輸入其用戶端 ID。"
     },
     {
       "locale": "zh-TW",

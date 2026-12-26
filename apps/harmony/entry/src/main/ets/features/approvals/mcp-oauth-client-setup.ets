@@ -3,8 +3,11 @@ import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, Field } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
+import { app } from '../../app/app-state';
 import { putClipboard } from '../chat/bubble-clipboard';
 import type { McpOAuthClientValues, McpOAuthServerView } from './mcp-oauth-controller';
+import { MCP_OAUTH_CLIENT_GUIDE_URL, mcpOAuthIssuerHint, mcpOAuthSecretRequirement } from './mcp-oauth-issuers';
+import type { McpOAuthIssuerHint, McpOAuthSecretRequirement } from './mcp-oauth-issuers';
 
 const EMPTY_SERVER: McpOAuthServerView = {
   id: '', slug: '', name: '', description: '', transport: 'streamable_http', endpoint: '', headerKeys: [],
@@ -22,19 +25,50 @@ export struct McpOAuthClientSetup {
   @Event onCancel: () => void = (): void => {};
   @Local clientId: string = '';
   @Local clientSecret: string = '';
-  @Local scope: string = '';
-  @Local authorizationParams: string = '';
   @Local copied: boolean = false;
 
   aboutToAppear(): void {
     this.clientId = this.server.oauthClientId;
   }
 
+  private hint(): McpOAuthIssuerHint | null {
+    return mcpOAuthIssuerHint(this.server.oauthAuthorizationServer);
+  }
+
+  private secretReq(): McpOAuthSecretRequirement {
+    return mcpOAuthSecretRequirement(this.server.oauthAuthorizationServer, this.server.oauthClientId,
+      this.clientId, this.clientSecret);
+  }
+
+  private issuerValues(): Record<string, string | number> {
+    const values: Record<string, string | number> = {};
+    values['name'] = this.hint()?.name ?? '';
+    return values;
+  }
+
+  private instructionsText(): string {
+    const hint = this.hint();
+    if (!hint) return t('Register an OAuth client with this redirect URI, then enter its client ID.');
+    if (hint.requiresClientSecret) {
+      return t('Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.',
+        this.issuerValues());
+    }
+    return t('Create {name} OAuth client with this redirect URI, then enter its client ID.', this.issuerValues());
+  }
+
+  private secretLabel(): string {
+    return this.secretReq().requiresSecret ? t('Client secret') : t('Client secret (optional)');
+  }
+
+  private canSubmit(): boolean {
+    return Boolean(this.clientId.trim()) && !this.secretReq().missingSecret && !this.busy;
+  }
+
   private async save(): Promise<void> {
-    if (this.busy || !this.clientId.trim()) return;
+    if (!this.canSubmit()) return;
     await this.onSave({
-      clientId: this.clientId.trim(), clientSecret: this.clientSecret, scope: this.scope,
-      authorizationParams: this.authorizationParams,
+      clientId: this.clientId.trim(), clientSecret: this.clientSecret, scope: '',
+      authorizationParams: '',
     });
   }
 
@@ -42,9 +76,14 @@ export struct McpOAuthClientSetup {
     this.copied = await putClipboard(this.server.oauthRedirectUri);
   }
 
+  private openIssuerHelp(): void {
+    const url = this.hint()?.helpUrl ?? '';
+    if (url.startsWith('https://')) void app.openExternal(url);
+  }
+
   build() {
     Column({ space: 10 }) {
-      Text(t('Register an OAuth client with this redirect URI, then enter its client ID.'))
+      Text(this.instructionsText())
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
         .width('100%')
@@ -74,28 +113,34 @@ export struct McpOAuthClientSetup {
         .accessibilityText(this.copied ? t('Copied') : t('Copy redirect URI'))
         .onClick((): void => { void this.copyRedirect(); })
       }
+      if (this.hint()?.helpUrl) {
+        Text(t('Create {name} OAuth client', this.issuerValues()))
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().link)
+          .constraintSize({ minHeight: 44 })
+          .accessibilityText(t('Create {name} OAuth client', this.issuerValues()))
+          .onClick((): void => { this.openIssuerHelp(); })
+      }
+      Text(t('Setup guide'))
+        .fontSize(typeScale.secondary.fontSize)
+        .fontColor(appearance.tokens().link)
+        .constraintSize({ minHeight: 44 })
+        .accessibilityText(t('Setup guide'))
+        .onClick((): void => { void app.openExternal(MCP_OAUTH_CLIENT_GUIDE_URL); })
       Field({
         label: t('Client ID'), placeholder: t('Client ID'), value: this.clientId, maxLength: 512,
         disabled: this.busy, onChange: (value: string): void => { this.clientId = value; },
       })
       Field({
-        label: t('Client secret (optional)'), placeholder: t('Client secret (optional)'),
+        label: this.secretLabel(),
+        placeholder: this.secretReq().keepsStoredSecret ? t('Stored encrypted') : this.secretLabel(),
         value: this.clientSecret, secure: true, maxLength: 4096, disabled: this.busy,
         onChange: (value: string): void => { this.clientSecret = value; },
-      })
-      Field({
-        label: t('Scope (optional)'), placeholder: t('Scope (optional)'), value: this.scope,
-        maxLength: 2000, disabled: this.busy, onChange: (value: string): void => { this.scope = value; },
-      })
-      Field({
-        label: t('Authorization parameters (optional)'), placeholder: t('Authorization parameters (optional)'),
-        value: this.authorizationParams, maxLength: 1000, disabled: this.busy,
-        onChange: (value: string): void => { this.authorizationParams = value; },
       })
       Column({ space: 8 }) {
         ActionButton({
           label: this.busy ? t('Connecting…') : t('Save and sign in'), kind: 'primary', busy: this.busy,
-          disabled: !this.clientId.trim(), onTap: (): void => { void this.save(); },
+          disabled: !this.canSubmit(), onTap: (): void => { void this.save(); },
         })
         ActionButton({
           label: t('Cancel'), kind: 'secondary', disabled: this.busy,
