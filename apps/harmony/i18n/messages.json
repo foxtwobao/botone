@@ -6,7 +6,12 @@
     "Save as": "Save as",
     "Note": "Note",
     "OK": "OK",
-    "Markup pin tool": "Pin"
+    "Markup pin tool": "Pin",
+    "Approval scope": "Approval scope",
+    "This Space follows the account.": "This Space follows the account.",
+    "Tool rule": "Tool rule",
+    "App tool": "App tool",
+    "Unavailable Space": "Unavailable Space"
   },
   "zh-CN": {
     "Included model": "已包含模型",
@@ -15,7 +20,12 @@
     "Save as": "另存为",
     "Note": "备注",
     "OK": "确定",
-    "Markup pin tool": "图钉"
+    "Markup pin tool": "图钉",
+    "Approval scope": "审批范围",
+    "This Space follows the account.": "此空间跟随账户设置。",
+    "Tool rule": "工具规则",
+    "App tool": "应用工具",
+    "Unavailable Space": "不可用空间"
   },
   "zh-TW": {
     "Included model": "已包含模型",
@@ -24,6 +34,11 @@
     "Save as": "另存為",
     "Note": "備註",
     "OK": "確定",
-    "Markup pin tool": "圖釘"
+    "Markup pin tool": "圖釘",
+    "Approval scope": "審批範圍",
+    "This Space follows the account.": "此空間跟隨帳戶設定。",
+    "Tool rule": "工具規則",
+    "App tool": "應用工具",
+    "Unavailable Space": "無法使用空間"
   }
 }

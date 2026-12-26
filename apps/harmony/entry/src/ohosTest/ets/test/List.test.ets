@@ -28,6 +28,7 @@ import threadRealtimeTest from './ThreadRealtime.test';
 import consentGateTest from './ConsentGate.test';
 import attachmentsTest from './Attachments.test';
 import artifactsTest from './Artifacts.test';
+import approvalsTest from './Approvals.test';
 import voiceTest from './Voice.test';
 import voiceHostedTest from './VoiceHosted.test';
 import dictationLifecycleTest from './DictationLifecycle.test';
@@ -91,6 +92,8 @@ export default function testsuite() {
   attachmentsTest();
   // B02: Files pagination/versions/deletion and markup replies against the fixture.
   artifactsTest();
+  // B03: approval scopes, modes, rules, MCP decisions and rich ask states against the fixture.
+  approvalsTest();
   rosterRealtimeTest();
   // M8: the group create/update writes against the fixture server.
   groupWriteTest();

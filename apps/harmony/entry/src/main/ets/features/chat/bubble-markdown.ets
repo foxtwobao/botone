@@ -86,7 +86,7 @@ struct InlineRuns {
  * button on the block's corner; a labelled button above the code covers none of it.
  */
 @ComponentV2
-struct CodeBlock {
+export struct CodeBlock {
   /** The code as the block shows it, tabs expanded. */
   @Param code: string = '';
   /** The code as its author wrote it, tabs kept: what the copy button puts on the clipboard. */
