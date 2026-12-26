@@ -12,6 +12,8 @@ import { rpc } from '../../net/rpc';
 import { errorText, RpcError } from '../../net/errors';
 import { AttachmentBlock } from './media-attachments';
 import { MarkdownText } from './bubble-markdown';
+import { ApprovalAskCard } from './approval-card';
+import { McpApprovalCard } from './mcp-approval-card';
 
 /* ------------------------------- cards (M3, unchanged rules) ------------------------------- */
 
@@ -43,7 +45,8 @@ struct AskCard {
           .width('100%')
       }
       if (this.ask.answered) {
-        Text(this.ask.answer ? t('Answered: {answer}', this.answerValues()) : t('Done'))
+        Text(this.ask.expired ? t('Expired') : this.ask.dismissed ? t('Dismissed')
+          : this.ask.answer ? t('Answered: {answer}', this.answerValues()) : t('Done'))
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
       } else if (this.ask.answerable) {
@@ -306,8 +309,15 @@ export struct BlockContent {
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().faintForeground)
         .width('100%')
+    } else if (this.view.kind === 'mcp_approval' && this.view.mcp !== undefined) {
+      McpApprovalCard({ card: this.view.mcp, botId: this.botId, threadId: this.threadId,
+        messageId: this.messageId })
     } else if (this.view.kind === 'ask' && this.view.ask !== null) {
-      AskCard({ ask: this.view.ask!, busy: this.busy, onAnswer: this.onAnswer })
+      if (this.view.ask.approval) {
+        ApprovalAskCard({ ask: this.view.ask, busy: this.busy, onAnswer: this.onAnswer })
+      } else {
+        AskCard({ ask: this.view.ask, busy: this.busy, onAnswer: this.onAnswer })
+      }
     } else if (this.view.kind === 'choice' && this.view.choice !== null) {
       ChoiceCard({ choice: this.view.choice!, botId: this.botId })
     } else if (this.view.kind === 'card') {

@@ -208,7 +208,7 @@ export struct ModelSearchField {
       .backgroundColor(appearance.tokens().card)
       .borderRadius(12)
       .padding({ left: 14, right: 14 })
-      .accessibilityText(t('Search'))
+      .accessibilityText(this.placeholder || t('Search'))
       .onChange((value: string): void => { this.onChange(value); })
   }
 }

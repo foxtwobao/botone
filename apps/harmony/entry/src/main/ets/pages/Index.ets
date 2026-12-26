@@ -23,6 +23,8 @@ import { ModelSettingsPage } from '../features/models/ModelSettingsPage';
 import { ChatModelPage } from '../features/models/ChatModelPage';
 import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
 import { ArtifactPage } from '../features/artifacts/ArtifactPage';
+import { ApprovalsPage } from '../features/approvals/ApprovalsPage';
+import { ApprovalRuleAddPage } from '../features/approvals/ApprovalRuleAddPage';
 import { ImageViewerPage } from '../features/chat/ImageViewerPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
@@ -65,6 +67,10 @@ struct Index {
       })
     } else if (name === 'chatModel') {
       ChatModelPage({ stack: this.stack, botId: route.botId })
+    } else if (name === 'approvals') {
+      ApprovalsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
+    } else if (name === 'approvalRuleAdd') {
+      ApprovalRuleAddPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'artifacts') {
       ArtifactsPage({ stack: this.stack, botId: route.botId })
     } else if (name === 'artifact') {

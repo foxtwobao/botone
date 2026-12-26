@@ -310,6 +310,24 @@ try {
     waitFor("settings after models", ["退出登录", "Sign out"]);
   });
 
+  step("approvals navigation", () => {
+    tapText("Approvals", "审批", "審批");
+    waitFor("approvals page", [
+      "Always allow",
+      "始终允许",
+      "始終允許",
+      "Always ask",
+      "总是询问",
+      "總是詢問",
+    ]);
+    tapText("Add rule", "添加规则", "新增規則", "新增规则");
+    waitFor("approval rule picker", ["Add mcp server"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("approvals after picker", ["Always allow", "始终允许", "始終允許"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after approvals", ["退出登录", "Sign out"]);
+  });
+
   step("artifacts navigation", () => {
     tapText("Artifacts", "产物", "成品");
     waitFor("artifacts page", ["All files", "全部文件", "所有檔案"]);
