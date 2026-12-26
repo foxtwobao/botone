@@ -14,51 +14,46 @@ export interface McpOAuthSecretRequirement {
   missingSecret: boolean;
 }
 
+interface ParsedIssuerUrl {
+  href: string;
+  origin: string;
+}
+
 const META_ADS_ISSUER = 'https://www.facebook.com/ads';
 
-const KNOWN_OAUTH_ISSUERS: Map<string, McpOAuthIssuerHint> = new Map<string, McpOAuthIssuerHint>([
-  [
-    META_ADS_ISSUER,
-    {
-      name: 'Meta Ads',
-      helpUrl:
-        'https://developers.facebook.com/documentation/ads-commerce/ads-ai-connectors/ads-mcp-server/ads-mcp-server-get-started',
-      requiresClientSecret: false,
-    },
-  ],
-  [
-    'https://accounts.google.com',
-    {
-      name: 'Google',
-      helpUrl: 'https://console.cloud.google.com/auth/clients/create',
-      requiresClientSecret: true,
-    },
-  ],
-  [
-    'https://mcp.slack.com',
-    {
-      name: 'Slack',
-      helpUrl: 'https://api.slack.com/apps',
-      requiresClientSecret: true,
-    },
-  ],
-  [
-    'https://mcp.hubspot.com',
-    {
-      name: 'HubSpot',
-      helpUrl: 'https://app.hubspot.com/l/mcp-auth-apps/',
-      requiresClientSecret: true,
-    },
-  ],
-  [
-    'https://app.asana.com',
-    {
-      name: 'Asana',
-      helpUrl: 'https://app.asana.com/0/my-apps',
-      requiresClientSecret: true,
-    },
-  ],
-]);
+const META_HINT: McpOAuthIssuerHint = {
+  name: 'Meta Ads',
+  helpUrl:
+    'https://developers.facebook.com/documentation/ads-commerce/ads-ai-connectors/ads-mcp-server/ads-mcp-server-get-started',
+  requiresClientSecret: false,
+};
+const GOOGLE_HINT: McpOAuthIssuerHint = {
+  name: 'Google',
+  helpUrl: 'https://console.cloud.google.com/auth/clients/create',
+  requiresClientSecret: true,
+};
+const SLACK_HINT: McpOAuthIssuerHint = {
+  name: 'Slack',
+  helpUrl: 'https://api.slack.com/apps',
+  requiresClientSecret: true,
+};
+const HUBSPOT_HINT: McpOAuthIssuerHint = {
+  name: 'HubSpot',
+  helpUrl: 'https://app.hubspot.com/l/mcp-auth-apps/',
+  requiresClientSecret: true,
+};
+const ASANA_HINT: McpOAuthIssuerHint = {
+  name: 'Asana',
+  helpUrl: 'https://app.asana.com/0/my-apps',
+  requiresClientSecret: true,
+};
+
+const KNOWN_OAUTH_ISSUERS: Map<string, McpOAuthIssuerHint> = new Map<string, McpOAuthIssuerHint>();
+KNOWN_OAUTH_ISSUERS.set(META_ADS_ISSUER, META_HINT);
+KNOWN_OAUTH_ISSUERS.set('https://accounts.google.com', GOOGLE_HINT);
+KNOWN_OAUTH_ISSUERS.set('https://mcp.slack.com', SLACK_HINT);
+KNOWN_OAUTH_ISSUERS.set('https://mcp.hubspot.com', HUBSPOT_HINT);
+KNOWN_OAUTH_ISSUERS.set('https://app.asana.com', ASANA_HINT);
 
 function normalizePath(rawPath: string): string {
   if (rawPath === '' || rawPath === '/') return '/';
@@ -77,7 +72,7 @@ function normalizePath(rawPath: string): string {
   return '/' + joined + trailingSlash;
 }
 
-function parseIssuerUrl(value: string): { href: string; origin: string } | null {
+function parseIssuerUrl(value: string): ParsedIssuerUrl | null {
   const trimmed = value.trim();
   const match = /^(https?):\/\/([^\/?#\s]+)([^?#\s]*)?(?:[?#].*)?$/i.exec(trimmed);
   if (!match) return null;
