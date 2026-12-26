@@ -17,27 +17,27 @@ function isPreviewDocument(value: string): boolean {
   return value === 'about:blank' || value === 'about:blank/';
 }
 
-/** The shell may load once; pageBegin locks every later main-frame navigation, including data URLs. */
+/**
+ * Only the exact URL supplied by the host for the current initial load is allowed before pageBegin,
+ * so script navigation during that window cannot pass even with another data:text/html URL.
+ */
 export class SandboxNavigationGate {
-  private initialDocument: boolean = false;
-  private locked: boolean = false;
+  private phase: 'shell' | 'loading' | 'locked' = 'shell';
+  private expectedUrl: string = '';
 
-  beginInitialDocument(): void {
-    this.initialDocument = true;
-    this.locked = false;
+  beginInitialDocument(expectedUrl: string): void {
+    this.expectedUrl = expectedUrl;
+    this.phase = 'loading';
   }
 
   shouldAllowNavigation(value: string): boolean {
-    if (this.locked) return false;
-    return isPreviewDocument(value)
-      || (this.initialDocument && value.toLowerCase().startsWith('data:text/html'));
+    if (this.phase === 'loading') return value === this.expectedUrl;
+    if (this.phase === 'shell') return isPreviewDocument(value);
+    return false;
   }
 
-  pageBegin(value: string): void {
-    if (this.initialDocument || !isPreviewDocument(value)) {
-      this.initialDocument = false;
-      this.locked = true;
-    }
+  pageBegin(): void {
+    this.phase = 'locked';
   }
 }
 

@@ -1,4 +1,5 @@
 import { webview } from '@kit.ArkWeb';
+import { util } from '@kit.ArkTS';
 import { SandboxNavigationGate, shouldBlockSandboxResource, withSandboxedArtifactCsp } from './sandbox';
 
 let cookieHolders = 0;
@@ -63,8 +64,10 @@ export struct SandboxedHtmlPreview {
   private loadDocument(): void {
     if (!this.attached || this.loaded) return;
     try {
-      this.navigation.beginInitialDocument();
-      this.controller.loadData(withSandboxedArtifactCsp(this.html), 'text/html', 'utf-8');
+      const bytes = new util.TextEncoder().encodeInto(withSandboxedArtifactCsp(this.html)) ?? new Uint8Array(0);
+      const url = `data:text/html;base64,${new util.Base64Helper().encodeToStringSync(bytes)}`;
+      this.navigation.beginInitialDocument(url);
+      this.controller.loadUrl(url);
       this.loaded = true;
     } catch (err) {
       this.onFailure();
@@ -101,8 +104,8 @@ export struct SandboxedHtmlPreview {
         // ArkWeb documents null as "continue", while its callback declaration omits null.
         return null!;
       })
-      .onPageBegin((event: OnPageBeginEvent): void => {
-        this.navigation.pageBegin(event.url);
+      .onPageBegin((): void => {
+        this.navigation.pageBegin();
       })
       .onPageEnd((): void => {
         // The initial about:blank load must finish or ArkWeb aborts loadData with ERR_ABORTED.

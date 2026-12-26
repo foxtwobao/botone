@@ -149,6 +149,11 @@ window.openProbe = () => {
       "",
     ),
   });
+  seedArtifact("artifact-sandbox-sync", "artifact-sandbox-sync", {
+    name: "Sandbox sync probe.html",
+    mimeType: "text/html",
+    content: `<!doctype html><html><body><script>try { location.replace("data:text/html," + encodeURIComponent("<script>document.body.textContent='ESCAPED-sync'<\\/script>")); } catch (e) {} try { location.href = "data:text/html," + encodeURIComponent("<script>document.body.textContent='ESCAPED-href'<\\/script>"); } catch (e) {} document.write("ORIGINAL sync survived");</script><p>ORIGINAL sync marker</p></body></html>`,
+  });
   seedArtifact("artifact-notes-v2", "artifact-notes", {
     name: "Release notes.md",
     description: "A Markdown artifact with two versions",

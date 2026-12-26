@@ -161,39 +161,41 @@ describe("Harmony sandbox document rules", () => {
     }
   });
 
-  it("allows the host's initial document once, then rejects every navigation escape", () => {
+  it("allows only the exact host URL before pageBegin and nothing after it", () => {
     const gate = new sandbox.SandboxNavigationGate();
-    const initial = "data:text/html,%3Ch1%3EPreview%3C/h1%3E";
+    const initial = "data:text/html;base64,PGgxPlByZXZpZXc8L2gxPg==";
+    const attacker = "data:text/html,%3Cscript%3EESCAPED%3C/script%3E";
     expect(gate.shouldAllowNavigation("about:blank")).toBe(true);
     expect(gate.shouldAllowNavigation(initial)).toBe(false);
-    expect(gate.shouldAllowNavigation("https://example.com")).toBe(false);
 
-    gate.beginInitialDocument();
+    gate.beginInitialDocument(initial);
     expect(gate.shouldAllowNavigation(initial)).toBe(true);
-    gate.pageBegin(initial);
+    expect(gate.shouldAllowNavigation(initial)).toBe(true);
+    expect(gate.shouldAllowNavigation(attacker)).toBe(false);
+    expect(gate.shouldAllowNavigation("about:blank")).toBe(false);
+
+    gate.pageBegin();
     for (const url of [
       initial,
-      "data:text/html,<script>document.body.textContent='ESCAPED-replace'</script>",
-      "data:text/html,<script>document.body.textContent='ESCAPED-href'</script>",
-      "data:text/html,<script>document.body.textContent='ESCAPED-meta'</script>",
-      "about:blank",
+      attacker,
       "about:srcdoc",
       "https://example.com",
-      "javascript:document.body.textContent='ESCAPED-javascript'",
+      "javascript:document.body.textContent='ESCAPED'",
     ]) {
       expect(gate.shouldAllowNavigation(url)).toBe(false);
     }
   });
 
-  it("permits a host reload without reopening navigation after that document starts", () => {
+  it("permits a host reload for only its new exact URL", () => {
     const gate = new sandbox.SandboxNavigationGate();
-    gate.beginInitialDocument();
-    expect(gate.shouldAllowNavigation("about:blank")).toBe(true);
-    gate.pageBegin("about:blank");
-    expect(gate.shouldAllowNavigation("data:text/html,ESCAPED")).toBe(false);
-    gate.beginInitialDocument();
-    expect(gate.shouldAllowNavigation("data:text/html,fresh")).toBe(true);
-    gate.pageBegin("data:text/html,fresh");
-    expect(gate.shouldAllowNavigation("data:text/html,ESCAPED")).toBe(false);
+    gate.beginInitialDocument("data:text/html;base64,AAAA");
+    gate.pageBegin();
+    expect(gate.shouldAllowNavigation("data:text/html;base64,AAAA")).toBe(false);
+
+    gate.beginInitialDocument("data:text/html;base64,BBBB");
+    expect(gate.shouldAllowNavigation("data:text/html;base64,AAAA")).toBe(false);
+    expect(gate.shouldAllowNavigation("data:text/html;base64,BBBB")).toBe(true);
+    gate.pageBegin();
+    expect(gate.shouldAllowNavigation("data:text/html;base64,BBBB")).toBe(false);
   });
 });
