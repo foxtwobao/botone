@@ -304,6 +304,22 @@ export struct SettingsPage {
                 this.stack.pushPathByName('approvals', route);
               })
               Row() {
+                Text(t('Integrations'))
+                  .fontSize(typeScale.secondary.fontSize)
+                  .fontColor(appearance.tokens().mutedForeground)
+                Blank()
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize('16vp')
+                  .fontColor([appearance.tokens().mutedForeground])
+              }
+              .width('100%')
+              .padding({ top: 12, bottom: 12 })
+              .accessibilityText(t('Integrations'))
+              .onClick((): void => {
+                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
+                this.stack.pushPathByName('integrations', route);
+              })
+              Row() {
                 Text(t('Artifacts'))
                   .fontSize(typeScale.secondary.fontSize)
                   .fontColor(appearance.tokens().mutedForeground)

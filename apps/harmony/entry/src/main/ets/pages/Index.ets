@@ -25,6 +25,10 @@ import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
 import { ArtifactPage } from '../features/artifacts/ArtifactPage';
 import { ApprovalsPage } from '../features/approvals/ApprovalsPage';
 import { ApprovalRuleAddPage } from '../features/approvals/ApprovalRuleAddPage';
+import { IntegrationsPage } from '../features/integrations/catalog/IntegrationsPage';
+import { McpServerPage } from '../features/integrations/mcp/McpServerPage';
+import { McpAccountForm } from '../features/integrations/mcp/McpAccountForm';
+import { ToolSourcePage } from '../features/integrations/sources/ToolSourcePage';
 import { ImageViewerPage } from '../features/chat/ImageViewerPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
@@ -71,6 +75,19 @@ struct Index {
       ApprovalsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'approvalRuleAdd') {
       ApprovalRuleAddPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
+    } else if (name === 'integrations' || name === 'integrationSetup') {
+      // The legacy setup route is an alias, not an extra intermediate page on the stack.
+      IntegrationsPage({
+        stack: this.stack, routeApp: route.app ?? '', spaceId: route.spaceId ?? '', preferredBotId: route.botId,
+      })
+    } else if (name === 'mcpServer') {
+      if (route.accountOf) {
+        McpAccountForm({ stack: this.stack, parentId: route.accountOf, spaceId: route.spaceId ?? '' })
+      } else {
+        McpServerPage({ stack: this.stack, serverId: route.serverId ?? '', spaceId: route.spaceId ?? '' })
+      }
+    } else if (name === 'toolSource') {
+      ToolSourcePage({ stack: this.stack, sourceId: route.sourceId ?? '', spaceId: route.spaceId ?? '' })
     } else if (name === 'artifacts') {
       ArtifactsPage({ stack: this.stack, botId: route.botId })
     } else if (name === 'artifact') {

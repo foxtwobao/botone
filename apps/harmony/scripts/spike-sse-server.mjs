@@ -22,6 +22,12 @@ import {
 import * as auth from "./auth-fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
+import {
+  handleIntegrationsControl,
+  handleIntegrationsPage,
+  handleIntegrationsRpc,
+  resetIntegrationsFixture,
+} from "./integrations/fixture.mjs";
 import { handleMarketControl, handleMarketRpc, resetMarketFixture } from "./market-fixture.mjs";
 import { handleModelsControl, handleModelsRpc, resetModelsFixture } from "./model-fixture.mjs";
 import {
@@ -903,6 +909,7 @@ createServer((req, res) => {
       threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
       resetApprovalsFixture();
+      resetIntegrationsFixture();
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -930,6 +937,8 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleIntegrationsPage(req, res)) return;
+    if (handleIntegrationsControl(req, res, body)) return;
     if (handleApprovalsPage(req, res)) return;
     if (handleApprovalsControl(req, res, body)) return;
     if (handleMarketControl(req, res, body)) return;
@@ -945,6 +954,7 @@ createServer((req, res) => {
     if (req.url === "/rpc/threads/subscribe") return handleThreadSubscribe(req, res, body);
     if (req.url.startsWith("/rpc/threads/")) return handleThreadRpc(req, res, body);
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
+    if (handleIntegrationsRpc(req, res, body)) return;
     if (handleApprovalsRpc(req, res, body)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
     if (handleMarketRpc(req, res, body, bots)) return;

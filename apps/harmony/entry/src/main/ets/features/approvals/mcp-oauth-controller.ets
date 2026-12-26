@@ -221,6 +221,14 @@ export class McpOAuthController {
     }
   }
 
+  /** Adopts an authorization session started by mcp/servers/connect on an app_connect card. */
+  adopt(sessionId: string, authorizationUrl: string): boolean {
+    if (this.state.pending || !sessionId || !authorizationUrl) return false;
+    this.generation += 1;
+    this.publish(false, true, authorizationUrl, sessionId, '', null, false);
+    return true;
+  }
+
   /** Consumes one main-frame callback. State is checked before any completion RPC is sent. */
   async callback(code: string, state: string, error: string, errorDescription: string): Promise<boolean> {
     if (!this.state.open || this.state.pending || !this.state.sessionId) return false;

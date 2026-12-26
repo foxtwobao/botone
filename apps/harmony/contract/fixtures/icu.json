@@ -7763,6 +7763,51 @@
     },
     {
       "locale": "en",
+      "msgid": "Add {name} account",
+      "message": "Add {name} account",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Add Ada account"
+    },
+    {
+      "locale": "en",
+      "msgid": "Everyone in {name} Organization",
+      "message": "Everyone in {name} Organization",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Everyone in Ada Organization"
+    },
+    {
+      "locale": "en",
+      "msgid": "Uninstall {name}?",
+      "message": "Uninstall {name}?",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Uninstall Ada?"
+    },
+    {
+      "locale": "en",
+      "msgid": "{count} accounts",
+      "message": "{count} accounts",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 accounts"
+    },
+    {
+      "locale": "en",
+      "msgid": "{count} spaces",
+      "message": "{count} spaces",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 spaces"
+    },
+    {
+      "locale": "en",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -15765,6 +15810,51 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Add {name} account",
+      "message": "添加 {name} 账户",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "添加 Ada 账户"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Everyone in {name} Organization",
+      "message": "{name} 组织中的所有人",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada 组织中的所有人"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Uninstall {name}?",
+      "message": "卸载 {name}？",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "卸载 Ada？"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{count} accounts",
+      "message": "{count} 个账户",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 个账户"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "{count} spaces",
+      "message": "{count} 个空间",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 个空间"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -23764,6 +23854,51 @@
         "name": "Ada"
       },
       "expected": "使用此重新導向 URI 建立一個 Ada OAuth 用戶端，然後輸入其用戶端 ID。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Add {name} account",
+      "message": "新增 {name} 帳戶",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "新增 Ada 帳戶"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Everyone in {name} Organization",
+      "message": "{name} 組織中的所有人",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada 組織中的所有人"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Uninstall {name}?",
+      "message": "解除安裝 {name}？",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "解除安裝 Ada？"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{count} accounts",
+      "message": "{count} 個帳戶",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 個帳戶"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{count} spaces",
+      "message": "{count} 個空間",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 個空間"
     },
     {
       "locale": "zh-TW",

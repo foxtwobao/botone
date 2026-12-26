@@ -29,6 +29,7 @@ import consentGateTest from './ConsentGate.test';
 import attachmentsTest from './Attachments.test';
 import artifactsTest from './Artifacts.test';
 import approvalsTest from './Approvals.test';
+import integrationsTest from './Integrations.test';
 import voiceTest from './Voice.test';
 import voiceHostedTest from './VoiceHosted.test';
 import dictationLifecycleTest from './DictationLifecycle.test';
@@ -94,6 +95,8 @@ export default function testsuite() {
   artifactsTest();
   // B03: approval scopes, modes, rules, MCP decisions and rich ask states against the fixture.
   approvalsTest();
+  // B04a: integrations, managed OAuth, sources, MCP detail and app_connect controllers.
+  integrationsTest();
   rosterRealtimeTest();
   // M8: the group create/update writes against the fixture server.
   groupWriteTest();

@@ -291,6 +291,40 @@ try {
     waitFor("reply bubble", [REPLY], 15_000);
   });
 
+  step("managed app_connect OAuth in ArkWeb", () => {
+    fixture("/__threadEvent", {
+      botId: "bot-1",
+      type: "thread.message.created",
+      runId: "smoke-app-connect-run",
+      payload: {
+        messageId: "smoke-app-connect",
+        role: "bot",
+        blocks: [
+          {
+            kind: "app_connect",
+            connectorId: "connector-managed",
+            provider: "gmail",
+            name: "Gmail",
+            description: "Search and send email",
+            logo: null,
+            status: "pending",
+          },
+        ],
+      },
+    });
+    waitFor("app_connect card", ["Search and send email"]);
+    // Force a second completion poll after the callback closes ArkWeb. Dismissing the sheet must
+    // not cancel that poll: only a user dismissal while OAuth is still open may cancel it.
+    fixture("/__integrationControl", { holdNextCompletion: true });
+    tapText("Connect", "连接", "連線");
+    waitFor("app_connect connected", ["Connected", "已连接", "已連線"], 20_000);
+    fixture("/__threadEvent", {
+      botId: "bot-1",
+      type: "run.completed",
+      runId: "smoke-app-connect-run",
+    });
+  });
+
   step("settings", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
@@ -301,6 +335,16 @@ try {
     waitFor("settings", ["退出登录", "Sign out"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
+  });
+
+  step("integrations navigation", () => {
+    tapText("Integrations", "集成", "整合");
+    waitFor("integrations catalog", ["Add custom", "添加自定义", "新增自訂項目"]);
+    waitFor("installed managed app", ["Notion"]);
+    waitFor("installed MCP server", ["Shared Research"]);
+    waitFor("custom source", ["Team API"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after integrations", ["退出登录", "Sign out"]);
   });
 
   step("models navigation", () => {
