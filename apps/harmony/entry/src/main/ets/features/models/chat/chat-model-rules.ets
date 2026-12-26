@@ -17,6 +17,12 @@ export interface ChatModelChoice {
   modelLabel?: string;
   images?: boolean;
   connect?: boolean;
+  preserveModelOrder?: boolean;
+}
+
+export interface CollapsedChatModelChoices {
+  visible: ChatModelChoice[];
+  collapsedProviders: string[];
 }
 
 export interface BotModelPatch {
@@ -114,8 +120,9 @@ function connectedChoices(credentials: ModelCredentialView[],
   catalog: ModelCatalogEntryView[]): ChatModelChoice[] {
   const choices: ChatModelChoice[] = [];
   const seen: string[] = [];
-  const add = (choice: ChatModelChoice): void => {
+  const add = (choice: ChatModelChoice, preserveModelOrder?: boolean): void => {
     if (!seen.includes(choice.key)) {
+      if (preserveModelOrder === true) choice.preserveModelOrder = true;
       seen.push(choice.key);
       choices.push(choice);
     }
@@ -154,7 +161,7 @@ function connectedChoices(credentials: ModelCredentialView[],
           const images = served ?? own ?? known;
           if (images !== undefined) choice.images = images;
         }
-        add(choice);
+        add(choice, credential.preserveModelOrder);
       }
       continue;
     }
@@ -167,7 +174,7 @@ function connectedChoices(credentials: ModelCredentialView[],
         provider: credential.provider, modelId: raw, providerLabel: connection,
       };
       if (byConnection) custom.credentialId = credential.id;
-      add(custom);
+      add(custom, credential.preserveModelOrder);
       continue;
     }
     for (const entry of entries) {
@@ -286,6 +293,108 @@ export function botModelState(credentials: ModelCredentialView[], catalog: Model
     pickedModelKey: picked,
     savedThinkingLevel: (level: string): string | null => level === defaultThinking ? null : level,
   };
+}
+
+interface ModelRelease {
+  family: string;
+  version: number[];
+  tagged: boolean;
+  date: number[];
+}
+
+function isYear(part: number): boolean {
+  return part >= 1990 && part <= 2099;
+}
+
+function compareNumbers(left: number[], right: number[]): number {
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index++) {
+    const difference = (left[index] ?? -1) - (right[index] ?? -1);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+function compareReleases(left: ModelRelease, right: ModelRelease): number {
+  return compareNumbers(left.version, right.version) || Number(right.tagged) - Number(left.tagged)
+    || Number(!left.date.length) - Number(!right.date.length) || compareNumbers(left.date, right.date);
+}
+
+/** The same family, version, release-tag and date parsing as the shared model picker. */
+function modelRelease(choice: ChatModelChoice): ModelRelease {
+  const id = (choice.modelId ?? '').toLowerCase();
+  const vendor = id.slice(0, id.lastIndexOf('/') + 1);
+  const local = id.slice(vendor.length);
+  const tagAt = local.indexOf(':');
+  const name = tagAt >= 0 ? local.slice(0, tagAt) : local;
+  const tag = tagAt >= 0 ? local.slice(tagAt + 1) : '';
+  const words: string[] = [];
+  const version: number[] = [];
+  const date: number[] = [];
+  let tagged = false;
+  const parts = name.match(/\d+(?:\.\d+)?[a-z][a-z\d]*|[a-z]+|\d+/g) ?? [];
+  let wordAfterVersion = false;
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index];
+    if (!/^\d+$/.test(part)) {
+      if (part === 'latest' || part === 'preview' || part === 'exp') tagged = true;
+      else words.push(part);
+      if (version.length) wordAfterVersion = true;
+    } else if (date.length || part.length >= 4 || /^0\d/.test(part) || wordAfterVersion
+      || (/^20\d\d$/.test(parts[index + 1] ?? '') && !/^\d+$/.test(parts[index + 2] ?? ''))) {
+      date.push(Number(part));
+    } else {
+      version.push(Number(part));
+    }
+  }
+  return {
+    family: `${choice.provider ?? ''}:${choice.providerLabel ?? ''}:${vendor}${words.join('-')}:${tag}`,
+    version: version, tagged: tagged,
+    date: [...date.filter(isYear), ...date.filter((part: number): boolean => !isYear(part))],
+  };
+}
+
+function modelProviderSection(choice: ChatModelChoice): string {
+  return choice.providerLabel ?? '';
+}
+
+/** Older releases stay behind one Show more row per provider, except the model already in use. */
+export function collapseChatModelChoices(choices: ChatModelChoice[], selectedKey: string,
+  expandedProviders: string[]): CollapsedChatModelChoices {
+  const releases: (ModelRelease | null)[] = choices.map((choice: ChatModelChoice): ModelRelease | null =>
+    choice.preserveModelOrder === true || !choice.modelId || !modelProviderSection(choice)
+      ? null : modelRelease(choice));
+  const newest: ChatModelChoice[] = [];
+  const newestReleases: ModelRelease[] = [];
+  for (let index = 0; index < choices.length; index++) {
+    const release = releases[index];
+    if (release === null) continue;
+    const current = newestReleases.findIndex((item: ModelRelease): boolean =>
+      item.family === release.family);
+    if (current < 0) {
+      newest.push(choices[index]);
+      newestReleases.push(release);
+    } else if (compareReleases(release, newestReleases[current]) > 0) {
+      newest[current] = choices[index];
+      newestReleases[current] = release;
+    }
+  }
+  const visible: ChatModelChoice[] = [];
+  const collapsedProviders: string[] = [];
+  for (let index = 0; index < choices.length; index++) {
+    const choice = choices[index];
+    const release = releases[index];
+    const provider = modelProviderSection(choice);
+    const newestIndex = release === null ? -1 : newestReleases.findIndex((item: ModelRelease): boolean =>
+      item.family === release.family);
+    if (release === null || expandedProviders.includes(provider) || newest[newestIndex] === choice
+      || choice.key === selectedKey) {
+      visible.push(choice);
+    } else if (!collapsedProviders.includes(provider)) {
+      collapsedProviders.push(provider);
+    }
+  }
+  return { visible: visible, collapsedProviders: collapsedProviders };
 }
 
 export function filterChatModelChoices(choices: ChatModelChoice[], query: string): ChatModelChoice[] {

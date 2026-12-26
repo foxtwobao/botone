@@ -27,11 +27,13 @@ export class ChatModelStore {
   @Trace error: string = '';
   @Trace query: string = '';
   private generation: number = 0;
+  private mutation: number = 0;
 
   async load(botId: string): Promise<void> {
     if (!botId) return;
+    this.mutation += 1;
+    this.pending = false;
     if (this.botId !== botId) {
-      this.generation += 1;
       this.botId = botId;
       this.bot = null;
       this.loaded = false;
@@ -39,6 +41,10 @@ export class ChatModelStore {
       this.error = '';
     }
     const generation = ++this.generation;
+    await this.read(botId, generation);
+  }
+
+  private async read(botId: string, generation: number): Promise<void> {
     this.loading = true;
     this.error = '';
     const botBody: Record<string, Object> = {};
@@ -71,6 +77,10 @@ export class ChatModelStore {
     } finally {
       if (generation === this.generation) this.loading = false;
     }
+  }
+
+  private currentMutation(botId: string, generation: number, mutation: number): boolean {
+    return this.botId === botId && this.generation === generation && this.mutation === mutation;
   }
 
   get state() {
@@ -117,13 +127,16 @@ export class ChatModelStore {
     if (state === null || bot === null || this.pending || choice.connect === true) return false;
     const key = state.pickedModelKey(choice.key);
     if (key === undefined) return true;
+    const botId = this.botId;
+    const generation = this.generation;
+    const mutation = ++this.mutation;
     const previous = copyBot(bot);
     const patch = botModelPick(key);
     this.bot = applyModel(bot, patch.modelProvider, patch.modelId, patch.modelCredentialId);
     this.pending = true;
     this.error = '';
     const body: Record<string, Object> = {};
-    body['botId'] = this.botId;
+    body['botId'] = botId;
     body['modelProvider'] = nullable('modelProvider', patch.modelProvider);
     body['modelId'] = nullable('modelId', patch.modelId);
     body['modelCredentialId'] = nullable('modelCredentialId', patch.modelCredentialId);
@@ -132,14 +145,16 @@ export class ChatModelStore {
       await rpc('bots/update', body);
       queryCache.invalidate('bots/get');
       queryCache.invalidate('bots/list');
-      await this.load(this.botId);
-      return true;
+      if (!this.currentMutation(botId, generation, mutation)) return false;
+      await this.read(botId, generation);
+      return this.currentMutation(botId, generation, mutation);
     } catch (err) {
+      if (!this.currentMutation(botId, generation, mutation)) return false;
       this.bot = previous;
       this.error = errorText(err instanceof RpcError ? err : null, t('Could not change the model'));
       return false;
     } finally {
-      this.pending = false;
+      if (this.currentMutation(botId, generation, mutation)) this.pending = false;
     }
   }
 
@@ -147,6 +162,9 @@ export class ChatModelStore {
     const state = this.state;
     const bot = this.bot;
     if (state === null || bot === null || this.pending) return false;
+    const botId = this.botId;
+    const generation = this.generation;
+    const mutation = ++this.mutation;
     const previous = copyBot(bot);
     const saved = state.savedThinkingLevel(level);
     this.bot = copyBot(bot);
@@ -154,19 +172,21 @@ export class ChatModelStore {
     this.pending = true;
     this.error = '';
     const body: Record<string, Object> = {};
-    body['botId'] = this.botId;
+    body['botId'] = botId;
     body['thinkingLevel'] = nullable('thinkingLevel', saved);
     try {
       await rpc('bots/update', body);
       queryCache.invalidate('bots/get');
-      await this.load(this.botId);
-      return true;
+      if (!this.currentMutation(botId, generation, mutation)) return false;
+      await this.read(botId, generation);
+      return this.currentMutation(botId, generation, mutation);
     } catch (err) {
+      if (!this.currentMutation(botId, generation, mutation)) return false;
       this.bot = previous;
       this.error = errorText(err instanceof RpcError ? err : null, t('Could not change the model'));
       return false;
     } finally {
-      this.pending = false;
+      if (this.currentMutation(botId, generation, mutation)) this.pending = false;
     }
   }
 }

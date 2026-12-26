@@ -110,7 +110,6 @@ export class ModelOAuthStore {
     body['scope'] = input.scope;
     body['label'] = input.label;
     body['codePage'] = true;
-    body['surface'] = 'harmony';
     const level = clampCatalogThinkingLevel(input.thinkingLevel, input.thinkingLevels);
     body['thinkingLevel'] = level === null ? this.nullValue('thinkingLevel') : level;
     body['credentialId'] = input.credentialId === null ? this.nullValue('credentialId')

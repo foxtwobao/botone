@@ -154,9 +154,15 @@ export struct ModelsPage {
 
   private movedBotsText(): string {
     const values: Record<string, string | number> = {};
-    values['count'] = modelsPageStore.movedBots;
-    return t('{count, plural, one {# bot now uses the space default.} other {# bots now use the space default.}}',
+    values['moved'] = modelsPageStore.movedBots;
+    return t('{moved, plural, one {# bot now uses the space default.} other {# bots now use the space default.}}',
       values);
+  }
+
+  private failedBotsText(): string {
+    const values: Record<string, string | number> = {};
+    values['failedNames'] = modelsPageStore.failedBots.map((bot): string => bot.name).join(', ');
+    return t('Could not switch {failedNames}. Try again.', values);
   }
 
   private expiryDetail(credential: ModelCredentialView): string {
@@ -203,8 +209,11 @@ export struct ModelsPage {
   providerMenu(credential: ModelCredentialView) {
     Menu() {
       MenuItem({ content: t('Rename') }).onClick((): void => { this.beginRename(credential); })
-      MenuItem({ content: credential.authKind !== 'oauth' ? t('Replace API key') : t('Sign in again') })
-        .onClick((): void => { this.manage(credential); })
+      if (credential.authKind !== 'oauth') {
+        MenuItem({ content: t('Replace API key') }).onClick((): void => { this.manage(credential); })
+      } else if (credential.reconnectRequired === true || credential.signInExpiresAt !== undefined) {
+        MenuItem({ content: t('Sign in again') }).onClick((): void => { this.manage(credential); })
+      }
       MenuItem({ content: t('Disconnect') })
         .onClick((): void => { void this.confirmDisconnect(credential); })
     }
@@ -336,10 +345,17 @@ export struct ModelsPage {
                 Text(t('Bot models')).fontSize(typeScale.secondary.fontSize)
                   .fontColor(appearance.tokens().mutedForeground).width('100%').padding({ left: 4 })
                 if (modelsPageStore.pinnedBots.length > 0) {
-                  ModelSecondaryText({ text: this.pinnedBotsText() })
-                  ModelSettingsRow({ title: modelsPageStore.switchingBots ? t('Switching…')
-                    : t('Use space default'), tinted: true, disabled: modelsPageStore.switchingBots,
-                    onTap: (): void => { this.switchBotsConfirmation(); } })
+                  if (modelsPageStore.failedBots.length > 0) {
+                    ModelSecondaryText({ text: this.failedBotsText(), warning: true })
+                    ModelSettingsRow({ title: modelsPageStore.switchingBots ? t('Switching…') : t('Retry'),
+                      tinted: true, disabled: modelsPageStore.switchingBots,
+                      onTap: (): void => { void modelsPageStore.switchBotsToDefault(); } })
+                  } else {
+                    ModelSecondaryText({ text: this.pinnedBotsText() })
+                    ModelSettingsRow({ title: modelsPageStore.switchingBots ? t('Switching…')
+                      : t('Use space default'), tinted: true, disabled: modelsPageStore.switchingBots,
+                      onTap: (): void => { this.switchBotsConfirmation(); } })
+                  }
                 }
                 if (modelsPageStore.movedBots > 0) {
                   ModelSecondaryText({ text: this.movedBotsText() })

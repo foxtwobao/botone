@@ -9,13 +9,11 @@ import { settingsStore } from '../../stores/settings-store';
 import { modelConnectionsStore, ModelConnectionsStore } from '../../stores/model-connections-store';
 import { modelOAuthStore } from '../../stores/model-oauth-store';
 import type { ModelCatalogEntryView } from '../../contract/decode';
-import { asRecord, readNumber } from '../../contract/decode';
 import type { ModelCredentialView } from '../../contract/decode-models';
 import { providerDisplayName } from './model-providers';
 import type { ProviderChoice } from './model-providers';
 import { closeModelConnection, modelConnectionRequest } from './model-navigation';
 import type { ThreadRoute } from '../chat/thread-route';
-import { rpc } from '../../net/rpc';
 import { putClipboard } from '../chat/bubble-clipboard';
 import { url } from '@kit.ArkTS';
 import { visibleHeaderRows } from './connection/header-rows';
@@ -37,8 +35,6 @@ export struct ModelConnectionPage {
   @Local connectionStore: ModelConnectionsStore = modelConnectionsStore;
   private active: boolean = false;
   private boundRequestId: string = '';
-  private creditAttempt: number = 0;
-  private creditShownFor: string = '';
 
   aboutToAppear(): void {
     this.active = true;
@@ -78,41 +74,7 @@ export struct ModelConnectionPage {
     }
   }
 
-  @Monitor('connectionStore.error')
-  onConnectionError(): void {
-    if (modelConnectionsStore.starterRecoveryAvailable
-      && this.creditShownFor !== modelConnectionsStore.error) {
-      this.creditShownFor = modelConnectionsStore.error;
-      void this.reportStarterShown(modelConnectionsStore.error);
-    }
-  }
-
-  private async reportStarterShown(shownFor: string): Promise<void> {
-    try {
-      const body: Record<string, Object> = {};
-      body['step'] = 'shown';
-      body['surface'] = 'harmony';
-      const value = await rpc('analytics/starterCreditRecovery', body);
-      if (this.creditShownFor !== shownFor) return;
-      const record = asRecord(value);
-      const attempt = record !== null ? readNumber(record, 'attempt') : null;
-      this.creditAttempt = attempt !== null && attempt > 0 ? attempt : 0;
-    } catch (err) {
-      this.creditAttempt = 0;
-    }
-  }
-
-  private async recoverStarterCredits(): Promise<void> {
-    if (this.creditAttempt > 0) {
-      try {
-        const body: Record<string, Object> = {};
-        body['step'] = 'clicked';
-        body['attempt'] = this.creditAttempt;
-        await rpc('analytics/starterCreditRecovery', body);
-      } catch (err) {
-        // Recovery still returns to chat when measurement is unavailable.
-      }
-    }
+  private recoverStarterCredits(): void {
     this.stack.clear();
   }
 
@@ -630,7 +592,7 @@ export struct ModelConnectionPage {
             }
             if (modelConnectionsStore.starterRecoveryAvailable) {
               ActionButton({ label: t('Try with Rakazo credits'), kind: 'secondary',
-                onTap: (): void => { void this.recoverStarterCredits(); } })
+                onTap: (): void => { this.recoverStarterCredits(); } })
             }
             if (modelConnectionsStore.credential !== null) {
               if (this.connectionModels().length >= 6) {
@@ -666,6 +628,7 @@ export struct ModelConnectionPage {
     .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)
     .onBackPressed((): boolean => {
+      if (modelConnectionsStore.busy) return true;
       this.closeRequest();
       return false;
     })

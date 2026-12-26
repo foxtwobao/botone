@@ -3,6 +3,7 @@
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const SPACE = "space-fake";
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const own = (value, key) => Object.hasOwn(value, key);
 
 function seedCatalog() {
@@ -336,6 +337,10 @@ function handleOAuth(req, res, input, me) {
 }
 
 function handleBotModelRpc(req, res, input, bots) {
+  if (typeof input.botId !== "string" || !input.botId.trim()) {
+    rpcError(res, 400, "BAD_REQUEST", "Bot id is required");
+    return true;
+  }
   const bot = bots.find((entry) => entry.id === input.botId);
   if (!bot) {
     rpcError(res, 404, "NOT_FOUND", "Bot not found");
@@ -343,6 +348,34 @@ function handleBotModelRpc(req, res, input, bots) {
   }
   if (req.url === "/rpc/bots/get") {
     json(res, 200, { json: bot });
+    return true;
+  }
+  for (const field of ["modelProvider", "modelId", "modelCredentialId"]) {
+    if (
+      own(input, field) &&
+      input[field] !== null &&
+      (typeof input[field] !== "string" || !input[field].trim())
+    ) {
+      rpcError(res, 400, "BAD_REQUEST", `${field} must be a non-empty string or null`);
+      return true;
+    }
+  }
+  if (
+    own(input, "thinkingLevel") &&
+    input.thinkingLevel !== null &&
+    !THINKING_LEVELS.includes(input.thinkingLevel)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid thinking level");
+    return true;
+  }
+  const hasProvider = own(input, "modelProvider");
+  const hasModel = own(input, "modelId");
+  if (
+    hasProvider !== hasModel ||
+    (hasProvider && (input.modelProvider === null) !== (input.modelId === null)) ||
+    (input.modelCredentialId && !input.modelProvider)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Model provider, model id and connection must agree");
     return true;
   }
   botUpdates.push({ ...input });
@@ -389,11 +422,19 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     return true;
   }
   if (req.url === "/rpc/models/role") {
-    json(res, 200, { json: roles[input.role] ?? roles.main });
+    if (typeof input.role !== "string" || !own(roles, input.role)) {
+      rpcError(res, 400, "BAD_REQUEST", "Unknown model role");
+      return true;
+    }
+    json(res, 200, { json: roles[input.role] });
     return true;
   }
   if (req.url === "/rpc/models/setRole") {
-    const role = input.role in roles ? input.role : "main";
+    if (typeof input.role !== "string" || !own(roles, input.role)) {
+      rpcError(res, 400, "BAD_REQUEST", "Unknown model role");
+      return true;
+    }
+    const role = input.role;
     roleWrites.push({ role, input: { ...input } });
     activeRoleWrites += 1;
     maxActiveRoleWrites = Math.max(maxActiveRoleWrites, activeRoleWrites);
@@ -425,6 +466,43 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     return true;
   }
   if (req.url === "/rpc/models/saveModelSettings") {
+    const settings = input.settings;
+    if (
+      typeof input.credentialId !== "string" ||
+      !input.credentialId.trim() ||
+      typeof input.modelId !== "string" ||
+      !input.modelId.trim() ||
+      typeof settings !== "object" ||
+      settings === null ||
+      Array.isArray(settings)
+    ) {
+      rpcError(res, 400, "BAD_REQUEST", "Connection, model id and settings are required");
+      return true;
+    }
+    for (const field of ["contextWindow", "maxTokens", "maxImagesPerPrompt"]) {
+      if (own(settings, field) && (!Number.isInteger(settings[field]) || settings[field] < 1)) {
+        rpcError(res, 400, "BAD_REQUEST", `${field} must be a positive integer`);
+        return true;
+      }
+    }
+    for (const field of ["images", "reasoning"]) {
+      if (own(settings, field) && typeof settings[field] !== "boolean") {
+        rpcError(res, 400, "BAD_REQUEST", `${field} must be a boolean`);
+        return true;
+      }
+    }
+    if (own(settings, "thinkingLevel") && !THINKING_LEVELS.includes(settings.thinkingLevel)) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid thinking level");
+      return true;
+    }
+    if (
+      settings.maxTokens !== undefined &&
+      settings.contextWindow !== undefined &&
+      settings.maxTokens >= settings.contextWindow
+    ) {
+      rpcError(res, 400, "BAD_REQUEST", "Maximum output tokens must leave room for input");
+      return true;
+    }
     settingsWrites.push({ ...input });
     if (failNextModelSettings) {
       failNextModelSettings = false;

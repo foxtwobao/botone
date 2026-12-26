@@ -706,21 +706,26 @@ export class ModelConnectionsStore {
   async disconnect(): Promise<boolean> {
     const credential = this.credential;
     if (credential === null || this.busy) return false;
+    const session = this.session;
+    const credentialId = credential.id;
     this.pending = 'disconnect';
     this.clearFeedback();
     const body: Record<string, Object> = {};
     body['provider'] = credential.provider;
-    body['credentialId'] = credential.id;
+    body['credentialId'] = credentialId;
     try {
       await rpc('models/disconnect', body, { context: await this.context() });
       queryCache.invalidate('models/credentials');
       queryCache.invalidate('models/list');
       return true;
     } catch (err) {
-      this.error = errorText(err instanceof RpcError ? err : null, t('Could not disconnect this provider'));
+      if (session === this.session && this.credentialId === credentialId) {
+        this.error = errorText(err instanceof RpcError ? err : null, t('Could not disconnect this provider'));
+      }
       return false;
     } finally {
-      this.pending = '';
+      if (session === this.session && this.credentialId === credentialId
+        && this.pending === 'disconnect') this.pending = '';
     }
   }
 

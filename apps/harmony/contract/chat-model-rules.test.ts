@@ -122,4 +122,58 @@ describe("Harmony chat model override", () => {
     expect(chat.composerModelPickerEnabled(false, true)).toBe(false);
     expect(chat.composerModelPickerEnabled(true, false)).toBe(true);
   });
+
+  it("collapses older releases per provider while keeping the selected and ordered models visible", () => {
+    const rows: chatPort.ChatModelChoice[] = [
+      {
+        key: "old",
+        label: "Old",
+        provider: "p",
+        providerLabel: "Maker",
+        modelId: "fake-4-20240101",
+      },
+      {
+        key: "middle",
+        label: "Middle",
+        provider: "p",
+        providerLabel: "Maker",
+        modelId: "fake-4-20250101",
+      },
+      { key: "new", label: "New", provider: "p", providerLabel: "Maker", modelId: "fake-5" },
+      {
+        key: "other-old",
+        label: "Other old",
+        provider: "q",
+        providerLabel: "Other",
+        modelId: "fake-4-20240101",
+      },
+      {
+        key: "other-new",
+        label: "Other new",
+        provider: "q",
+        providerLabel: "Other",
+        modelId: "fake-5",
+      },
+      {
+        key: "ordered",
+        label: "Ordered",
+        provider: "p",
+        providerLabel: "Maker",
+        modelId: "fake-3",
+        preserveModelOrder: true,
+      },
+    ];
+    expect(chat.collapseChatModelChoices(rows, "old", [])).toEqual({
+      visible: [rows[0], rows[2], rows[4], rows[5]],
+      collapsedProviders: ["Maker", "Other"],
+    });
+    expect(chat.collapseChatModelChoices(rows, "old", ["Maker"])).toEqual({
+      visible: [rows[0], rows[1], rows[2], rows[4], rows[5]],
+      collapsedProviders: ["Other"],
+    });
+    expect(chat.collapseChatModelChoices(rows, "old", ["Maker", "Other"])).toEqual({
+      visible: rows,
+      collapsedProviders: [],
+    });
+  });
 });

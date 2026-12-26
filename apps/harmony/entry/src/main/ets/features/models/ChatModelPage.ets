@@ -5,7 +5,7 @@ import { ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
 import { chatModelStore } from '../../stores/chat-model-store';
 import type { ChatModelChoice } from './chat/chat-model-rules';
-import { filterChatModelChoices } from './chat/chat-model-rules';
+import { collapseChatModelChoices, filterChatModelChoices } from './chat/chat-model-rules';
 import { openModelConnection } from './model-navigation';
 import type { ThreadRoute } from '../chat/thread-route';
 import { ModelMenuRow, ModelPageHeader, ModelSearchField, ModelSettingsRow,
@@ -16,14 +16,26 @@ import type { ModelMenuChoice } from './ui/model-controls';
 export struct ChatModelPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param botId: string = '';
+  @Local expandedProviders: string[] = [];
 
   aboutToAppear(): void {
     void chatModelStore.load(this.botId);
   }
 
+  private collapsed() {
+    return collapseChatModelChoices(chatModelStore.choices, chatModelStore.selectedKey,
+      this.expandedProviders);
+  }
+
   private visible(): ChatModelChoice[] {
-    return [...chatModelStore.choices,
+    return [...this.collapsed().visible,
       ...filterChatModelChoices(chatModelStore.connectChoices, chatModelStore.query)];
+  }
+
+  private showMore(provider: string): void {
+    if (!this.expandedProviders.includes(provider)) {
+      this.expandedProviders = [...this.expandedProviders, provider];
+    }
   }
 
   private thinkingChoices(): ModelMenuChoice[] {
@@ -74,7 +86,8 @@ export struct ChatModelPage {
               onTap: (): void => { this.stack.pushPathByName('models', null); } })
               .clip(true).borderRadius(12)
           }
-          if (this.visible().length >= 6 || chatModelStore.query) {
+          if (chatModelStore.choices.length + chatModelStore.connectChoices.length >= 6
+            || chatModelStore.query) {
             ModelSearchField({ value: chatModelStore.query,
               onChange: (value: string): void => { chatModelStore.query = value; } })
           }
@@ -89,6 +102,12 @@ export struct ChatModelPage {
                   onTap: (): void => { this.select(choice); } })
               }
             }, (choice: ChatModelChoice): string => choice.key || 'space-default')
+            ForEach(this.collapsed().collapsedProviders, (provider: string): void => {
+              ListItem() {
+                ModelSettingsRow({ title: t('Show more'), detail: provider, tinted: true,
+                  onTap: (): void => { this.showMore(provider); } })
+              }
+            }, (provider: string): string => `show-more:${provider}`)
             if (this.visible().length === 0) {
               ListItem() {
                 Text(t('No matching models'))

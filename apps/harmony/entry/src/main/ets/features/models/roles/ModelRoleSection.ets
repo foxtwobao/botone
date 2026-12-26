@@ -18,7 +18,7 @@ import { catalogEntryFor, modelDefaultThinkingLevel, modelSettingsEditable,
 import { backupChoiceKey, canAddModelRoleChoice, canMoveModelRoleRow, connectedBackupOptions,
   MAX_MODEL_BACKUPS, modelRoleChoiceKey, modelRoleFallbackPatch, modelRoleListPatch,
   modelRolePrimaryPatch, modelRoleThinkingPatch, organizationChoiceId, organizationChoiceKey,
-  sameModelRoleChoice, withConnectionName } from './model-role-rules';
+  modelRoleOrganizationState, sameModelRoleChoice, withConnectionName } from './model-role-rules';
 import type { ConnectedBackupOption, ModelRolePatch } from './model-role-rules';
 import { ModelSecondaryText, ModelSettingsRow } from '../ui/model-controls';
 import { thinkingLevelLabel } from '../ui/model-controls';
@@ -53,15 +53,29 @@ export struct ModelRoleSection {
       ? [settings.primary, ...settings.backups] : [...(settings?.backups ?? [])];
   }
 
+  private organizationState() {
+    return modelRoleOrganizationState(this.role, this.settings(), modelsPageStore.selectedOrganizationId);
+  }
+
   private hiddenPrimaryCount(): number {
-    return modelsPageStore.selectedOrganizationId !== null && this.settings()?.primary !== null ? 1 : 0;
+    return this.organizationState().hiddenPrimaryCount;
+  }
+
+  private organizationName(): string {
+    const id = this.organizationState().selectedId;
+    return modelsPageStore.organization?.connections.find((entry): boolean => entry.id === id)?.label
+      ?? t('Unavailable organization model');
+  }
+
+  private organizationError(): string {
+    return this.role === 'main' ? modelsPageStore.organizationError : '';
   }
 
   private locked(): boolean {
     const state = this.controller().snapshot();
-    return state.busy || state.stale || !state.settings || modelsPageStore.organizationSaving
-      || (this.role === 'main' && modelsPageStore.organization === null
-        && !modelsPageStore.organizationError);
+    return state.busy || state.stale || !state.settings || (this.role === 'main'
+      && (modelsPageStore.organizationSaving || (modelsPageStore.organization === null
+        && !modelsPageStore.organizationError)));
   }
 
   private catalog(): ModelCatalogEntryView[] {
@@ -374,6 +388,15 @@ export struct ModelRoleSection {
       .bindMenu(this.rowMenu(choice, index))
   }
 
+  @Builder
+  organizationMenu() {
+    Menu() {
+      MenuItem({ content: t('Remove') }).onClick((): void => {
+        void modelsPageStore.selectOrganization(null);
+      })
+    }
+  }
+
   build() {
     Column({ space: 6 }) {
       if (!this.hideHeading) {
@@ -383,22 +406,20 @@ export struct ModelRoleSection {
           .width('100%').padding({ left: 4 })
       }
       Column() {
-        if (modelsPageStore.selectedOrganizationId !== null && this.role === 'main') {
+        if (this.organizationState().selectedId !== null) {
           Row() {
             ModelSettingsRow({
-              title: modelsPageStore.organization?.connections.find((entry): boolean =>
-                entry.id === modelsPageStore.selectedOrganizationId)?.label
-                ?? t('Unavailable organization model'),
+              title: this.organizationName(),
               detail: t('Organization'), number: this.rows().length > 1 ? 1 : 0,
               disabled: this.locked(), onTap: (): void => { this.pick('empty'); },
             }).layoutWeight(1)
             Text('⋯').fontSize(24).fontColor(appearance.tokens().mutedForeground)
               .width(44).height(44).textAlign(TextAlign.Center)
-              .accessibilityText(t('Remove'))
-              .onClick((): void => { void modelsPageStore.selectOrganization(null); })
+              .accessibilityText(this.optionsAccessibility(this.organizationName()))
+              .bindMenu(this.organizationMenu())
           }.width('100%').backgroundColor(appearance.tokens().card)
         }
-        if (this.settings()?.primary === null && modelsPageStore.selectedOrganizationId === null) {
+        if (this.organizationState().showEmptyPrimary) {
           ModelSettingsRow({
             title: this.settings()?.deploymentPrimary != null
               ? this.modelLabel(this.settings()!.deploymentPrimary!) : this.defaultLabel,
@@ -425,17 +446,16 @@ export struct ModelRoleSection {
             }.width('100%').backgroundColor(appearance.tokens().card)
           }
         }, (choice: ModelRoleChoice): string => modelRoleChoiceKey(choice))
-        if ((this.settings()?.primary != null || this.settings()?.deploymentPrimary != null
-          || modelsPageStore.selectedOrganizationId !== null)
+        if (this.organizationState().showFallback
           && (this.settings()?.backups.length ?? 0) < MAX_MODEL_BACKUPS) {
           ModelSettingsRow({ title: t('Add fallback'), tinted: true, disabled: this.locked(),
             onTap: (): void => { this.pick('add'); } })
         }
       }
       .width('100%').clip(true).borderRadius(12)
-      if (this.controller().snapshot().error || modelsPageStore.organizationError) {
+      if (this.controller().snapshot().error || this.organizationError()) {
         ModelSecondaryText({ text: this.controller().snapshot().error
-          ?? modelsPageStore.organizationError, warning: true })
+          || this.organizationError(), warning: true })
         ModelSettingsRow({ title: t('Retry'), disabled: this.controller().snapshot().busy,
           onTap: (): void => { void modelsPageStore.load(); } })
       }

@@ -65,6 +65,36 @@ describe("Harmony ordered model roles", () => {
     expect(rules.canMoveModelRoleRow([a, b], 1, 0, 0, (row) => row === a)).toBe(false);
   });
 
+  it("keeps an organization main model out of independent approval and computer roles", () => {
+    const organization = "organization-main";
+    expect(rules.modelRoleOrganizationState("main", view(a, []), organization)).toEqual({
+      selectedId: organization,
+      hiddenPrimaryCount: 1,
+      showEmptyPrimary: false,
+      showFallback: true,
+    });
+    expect(rules.modelRoleOrganizationState("main", view(null, []), organization)).toEqual({
+      selectedId: organization,
+      hiddenPrimaryCount: 0,
+      showEmptyPrimary: false,
+      showFallback: true,
+    });
+    for (const role of ["approval", "computer"]) {
+      expect(rules.modelRoleOrganizationState(role, view(a, []), organization)).toEqual({
+        selectedId: null,
+        hiddenPrimaryCount: 0,
+        showEmptyPrimary: false,
+        showFallback: true,
+      });
+      expect(rules.modelRoleOrganizationState(role, view(null, []), organization)).toEqual({
+        selectedId: null,
+        hiddenPrimaryCount: 0,
+        showEmptyPrimary: true,
+        showFallback: false,
+      });
+    }
+  });
+
   it("does not let an earlier save response overwrite a newer optimistic order", async () => {
     const first = deferred<ModelRoleView>();
     const second = deferred<ModelRoleView>();

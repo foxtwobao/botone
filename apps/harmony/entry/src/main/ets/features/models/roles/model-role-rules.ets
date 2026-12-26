@@ -16,6 +16,13 @@ export interface ModelRolePatch {
   backups?: ModelRoleChoice[];
 }
 
+export interface ModelRoleOrganizationState {
+  selectedId: string | null;
+  hiddenPrimaryCount: number;
+  showEmptyPrimary: boolean;
+  showFallback: boolean;
+}
+
 export function copyRoleChoice(choice: ModelRoleChoice): ModelRoleChoice {
   const result: ModelRoleChoice = { provider: choice.provider, modelId: choice.modelId };
   if (choice.credentialId !== undefined) result.credentialId = choice.credentialId;
@@ -273,4 +280,17 @@ export function organizationChoiceId(key: string): string | null {
 export function organizationModelsApply(role: string, scope: string,
   overrides: string[] | null): boolean {
   return role === 'main' && (scope === 'space' || (overrides !== null && !overrides.includes('models')));
+}
+
+/** Organization selection replaces only the main role's visible primary slot. */
+export function modelRoleOrganizationState(role: string, settings: ModelRoleView | null,
+  organizationId: string | null): ModelRoleOrganizationState {
+  const selectedId = role === 'main' ? organizationId : null;
+  return {
+    selectedId: selectedId,
+    hiddenPrimaryCount: selectedId !== null && settings?.primary != null ? 1 : 0,
+    showEmptyPrimary: settings?.primary === null && selectedId === null,
+    showFallback: settings?.primary != null || settings?.deploymentPrimary != null
+      || selectedId !== null,
+  };
 }

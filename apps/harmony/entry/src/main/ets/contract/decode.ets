@@ -580,7 +580,9 @@ function decodeSignInSetup(value: Object | undefined): ModelSignInSetupView | nu
   const label = readString(record, 'label');
   const target = readString(record, 'url');
   const note = readOptionalText(record, 'note');
-  if (label === null || target === null || note === undefined) return undefined;
+  if (label === null || target === null || !target.startsWith('https://') || note === undefined) {
+    return undefined;
+  }
   const result: ModelSignInSetupView = { label: label, url: target };
   if (note !== null) result.note = note;
   return result;

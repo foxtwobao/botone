@@ -242,6 +242,10 @@ export class ModelsPageStore {
     return this.bots.filter((bot: BotView): boolean => Boolean(bot.modelProvider && bot.modelId));
   }
 
+  get failedBots(): BotView[] {
+    return this.bots.filter((bot: BotView): boolean => this.failedBotIds.includes(bot.id));
+  }
+
   async selectOrganization(id: string | null): Promise<void> {
     if (this.organizationSaving) return;
     this.organizationSaving = true;
