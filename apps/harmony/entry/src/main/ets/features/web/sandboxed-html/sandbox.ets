@@ -13,8 +13,32 @@ export function withSandboxedArtifactCsp(html: string): string {
   return `${html.slice(0, end)}${meta}${html.slice(end)}`;
 }
 
-export function isSandboxPreviewNavigation(value: string): boolean {
-  return value === 'about:blank' || value === 'about:blank/' || value.toLowerCase().startsWith('data:text/html');
+function isPreviewDocument(value: string): boolean {
+  return value === 'about:blank' || value === 'about:blank/';
+}
+
+/** The shell may load once; pageBegin locks every later main-frame navigation, including data URLs. */
+export class SandboxNavigationGate {
+  private initialDocument: boolean = false;
+  private locked: boolean = false;
+
+  beginInitialDocument(): void {
+    this.initialDocument = true;
+    this.locked = false;
+  }
+
+  shouldAllowNavigation(value: string): boolean {
+    if (this.locked) return false;
+    return isPreviewDocument(value)
+      || (this.initialDocument && value.toLowerCase().startsWith('data:text/html'));
+  }
+
+  pageBegin(value: string): void {
+    if (this.initialDocument || !isPreviewDocument(value)) {
+      this.initialDocument = false;
+      this.locked = true;
+    }
+  }
 }
 
 /** Only inline data and blob media can be subresources; even a CSP bypass cannot fetch a URL. */

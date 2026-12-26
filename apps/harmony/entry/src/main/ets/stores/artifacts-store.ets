@@ -27,7 +27,7 @@ export class ArtifactsStore {
   private offChanges: (() => void) | null = null;
 
   get filtered(): ArtifactView[] {
-    return filterArtifacts(this.items ?? [], this.query, this.activeBotId, this.madeByBots);
+    return filterArtifacts(this.items ?? [], this.query, this.activeBotId);
   }
 
   start(): void {

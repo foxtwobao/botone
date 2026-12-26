@@ -1,5 +1,5 @@
 import { webview } from '@kit.ArkWeb';
-import { isSandboxPreviewNavigation, shouldBlockSandboxResource, withSandboxedArtifactCsp } from './sandbox';
+import { SandboxNavigationGate, shouldBlockSandboxResource, withSandboxedArtifactCsp } from './sandbox';
 
 let cookieHolders = 0;
 let previousThirdPartyCookies = true;
@@ -36,6 +36,7 @@ export struct SandboxedHtmlPreview {
   @Param canvasColor: ResourceColor = Color.White;
   @Event onFailure: () => void = (): void => {};
   private controller: webview.WebviewController = new webview.WebviewController();
+  private navigation: SandboxNavigationGate = new SandboxNavigationGate();
   private attached: boolean = false;
   private loaded: boolean = false;
 
@@ -62,6 +63,7 @@ export struct SandboxedHtmlPreview {
   private loadDocument(): void {
     if (!this.attached || this.loaded) return;
     try {
+      this.navigation.beginInitialDocument();
       this.controller.loadData(withSandboxedArtifactCsp(this.html), 'text/html', 'utf-8');
       this.loaded = true;
     } catch (err) {
@@ -70,7 +72,7 @@ export struct SandboxedHtmlPreview {
   }
 
   private interceptNavigation(value: string): boolean {
-    return !isSandboxPreviewNavigation(value);
+    return !this.navigation.shouldAllowNavigation(value);
   }
 
   build() {
@@ -98,6 +100,9 @@ export struct SandboxedHtmlPreview {
         if (shouldBlockSandboxResource(event.request.getRequestUrl())) return blockedResponse();
         // ArkWeb documents null as "continue", while its callback declaration omits null.
         return null!;
+      })
+      .onPageBegin((event: OnPageBeginEvent): void => {
+        this.navigation.pageBegin(event.url);
       })
       .onPageEnd((): void => {
         // The initial about:blank load must finish or ArkWeb aborts loadData with ERR_ABORTED.

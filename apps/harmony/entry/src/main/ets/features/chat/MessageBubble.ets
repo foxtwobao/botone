@@ -383,6 +383,7 @@ export struct MessageBubble {
         groupId: this.groupId,
         gallery: this.attachments,
         messageId: message.id,
+        threadId: message.threadId,
         onAnswer: (answer: string): void => {
           if (message.role === 'bot') {
             this.onAnswer(message, answer);

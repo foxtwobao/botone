@@ -86,7 +86,7 @@ export default function artifactsTest() {
       expect(store.items!.length).assertEqual(30);
       expect(!!store.nextCursor).assertTrue();
       await store.loadMore();
-      expect(store.items!.length).assertEqual(43);
+      expect(store.items!.length).assertEqual(49);
       expect(store.nextCursor).assertEqual('');
       store.setBot('bot-2');
       await eventually((): boolean => !store.loading && store.items !== null);
@@ -101,6 +101,7 @@ export default function artifactsTest() {
       store.setMadeByBots(true);
       await eventually((): boolean => !store.loading && store.items !== null);
       expect(store.items!.some((item): boolean => item.id === 'artifact-upload')).assertFalse();
+      expect(store.items!.some((item): boolean => item.id === 'artifact-meeting')).assertTrue();
     });
 
     it('keeps_a_failed_delete_and_removes_all_versions_after_success', 0, async () => {
@@ -130,6 +131,14 @@ export default function artifactsTest() {
       expect(store.versions.length).assertEqual(2);
       expect(store.artifact?.version).assertEqual(2);
       expect(store.preview?.text.includes('version = 2')).assertTrue();
+      store.open('artifact-notes-v1', 0, true);
+      await store.load();
+      expect(store.artifact?.id).assertEqual('artifact-notes-v1');
+      expect(store.artifact?.version).assertEqual(1);
+      expect(store.preview?.text.includes('Version one')).assertTrue();
+      store.open('artifact-notes-v2');
+      await store.load();
+      expect(store.artifact?.version).assertEqual(2);
       const delays: Record<string, number> = {};
       delays['artifact-notes-v1'] = 300;
       delays['artifact-notes-v2'] = 0;
@@ -155,6 +164,16 @@ export default function artifactsTest() {
       expect(store.preview?.kind).assertEqual('text');
       expect(store.preview!.text.length).assertEqual(100_002);
       expect(store.preview!.text.endsWith('\n…')).assertTrue();
+      store.open('artifact-long-markdown');
+      await store.load();
+      expect(store.preview?.kind).assertEqual('markdown');
+      expect(store.preview!.text.length).assertEqual(100_002);
+      expect(store.preview!.text.endsWith('\n…')).assertTrue();
+      store.open('artifact-long-html');
+      await store.load();
+      expect(store.artifact!.size > 400_000).assertTrue();
+      expect(store.preview?.kind).assertEqual('html');
+      expect(store.preview!.text.endsWith('<div id="tail">TAIL</div></body></html>')).assertTrue();
       store.open('artifact-empty');
       await cachedArtifactById(context(), 'artifact-empty', 'text/plain');
       await store.load();
@@ -179,9 +198,10 @@ export default function artifactsTest() {
       model.finish(true);
       model.setNote(0, 'Move this');
       const reference: ArtifactRef = { botId: 'bot-1', groupId: '', artifactId: 'artifact-image', mimeType: 'image/png' };
-      expect(await sendImageMarkup(reference, model, 'thread-bot-1-m1', 'marked-test', 'send-test',
-        (): boolean => true)).assertTrue();
-      const sends = (await requests()).filter((request): boolean => request['path'] === '/rpc/threads/send');
+      expect(await sendImageMarkup(reference, model, 'thread-bot-1-m1', 'thread-bot-1',
+        'marked-test', 'send-test', (): boolean => true)).assertTrue();
+      const recorded = await requests();
+      const sends = recorded.filter((request): boolean => request['path'] === '/rpc/threads/send');
       const body = jsonBody(sends[sends.length - 1]['body'] as string);
       const input = asRecord(body['json'])!;
       const ids = input['artifactIds'] as string[];
@@ -191,6 +211,10 @@ export default function artifactsTest() {
       expect(input['replyToMessageId']).assertEqual('thread-bot-1-m1');
       expect(input['text']).assertEqual('1. Move this');
       expect(input['imageHandling']).assertEqual('confirm');
+      expect(input['expectedThreadId']).assertEqual('thread-bot-1');
+      const marks = recorded.filter((request): boolean => request['path'] === '/rpc/artifacts/markUp');
+      const markInput = asRecord(jsonBody(marks[marks.length - 1]['body'] as string)['json'])!;
+      expect(markInput['expectedThreadId']).assertEqual('thread-bot-1');
     });
 
     it('closing_markup_before_send_cleans_the_unsent_copy', 0, async () => {
@@ -201,13 +225,17 @@ export default function artifactsTest() {
       model.finish(true);
       model.setNote(0, 'Pin this');
       const reference: ArtifactRef = { botId: 'bot-1', groupId: '', artifactId: 'artifact-image', mimeType: 'image/png' };
-      expect(await sendImageMarkup(reference, model, 'message-1', 'cancel-marked', 'cancel-send',
+      expect(await sendImageMarkup(reference, model, 'message-1', '', 'cancel-marked', 'cancel-send',
         (): boolean => false)).assertFalse();
       const state = await artifactState();
       const items = state['items'] as Record<string, Object>[];
       expect(items.some((item): boolean => (item['name'] as string).startsWith('Marked '))).assertFalse();
       const after = (await requests()).filter((request): boolean => request['path'] === '/rpc/threads/send').length;
       expect(after).assertEqual(before);
+      const all = await requests();
+      const marks = all.filter((request): boolean => request['path'] === '/rpc/artifacts/markUp');
+      const markInput = asRecord(jsonBody(marks[marks.length - 1]['body'] as string)['json'])!;
+      expect(markInput['expectedThreadId']).assertUndefined();
     });
   });
 }

@@ -107,12 +107,6 @@ export class ImageMarkupModel {
     this.notes = this.notes.slice(0, -1);
   }
 
-  clear(): void {
-    this.marks = [];
-    this.notes = [];
-    this.drawing = null;
-  }
-
   setNote(index: number, value: string): void {
     this.notes = this.notes.map((note: string, at: number): string => at === index ? value : note);
   }

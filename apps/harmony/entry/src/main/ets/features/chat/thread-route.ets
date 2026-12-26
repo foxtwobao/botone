@@ -20,4 +20,5 @@ export interface ThreadRoute {
   gallery?: string;
   mimeType?: string;
   messageId?: string;
+  threadId?: string;
 }

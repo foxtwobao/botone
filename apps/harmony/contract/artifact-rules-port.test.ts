@@ -64,17 +64,18 @@ describe("Harmony artifact rules", () => {
     }
   });
 
-  it("combines query, bot and bot-made filters with normalized text", () => {
+  it("combines query and bot filters without repeating the server's source filter", () => {
     const items = [
       artifact("a", { name: "José.md", description: "Pricing" }),
       artifact("b", { botId: "bot-2", name: "Notes.txt" }),
       artifact("c", { runId: null, name: "José.md" }),
     ];
-    expect(rules.filterArtifacts(items, "JOSÉ", "bot-1", true).map((item) => item.id)).toEqual([
+    expect(rules.filterArtifacts(items, "JOSÉ", "bot-1").map((item) => item.id)).toEqual([
       "a",
+      "c",
     ]);
-    expect(rules.filterArtifacts(items, "", "bot-2", false).map((item) => item.id)).toEqual(["b"]);
-    expect(rules.filterArtifacts(items, "", "", true).map((item) => item.id)).toEqual(["a", "b"]);
+    expect(rules.filterArtifacts(items, "", "bot-2").map((item) => item.id)).toEqual(["b"]);
+    expect(rules.filterArtifacts(items, "", "").map((item) => item.id)).toEqual(["a", "b", "c"]);
   });
 
   it("selects exact and numbered versions and builds a deduplicated media gallery", () => {
@@ -96,7 +97,7 @@ describe("Harmony artifact rules", () => {
     expect(generation.isCurrent(second)).toBe(true);
   });
 
-  it("matches markup geometry, notes, undo and clear behavior", () => {
+  it("matches markup geometry, notes and undo behavior", () => {
     const model = new markup.ImageMarkupModel();
     model.start(markup.imageMarkPointAt(-5, 200, 100, 100));
     model.extend([0.5, 0.5]);
@@ -130,9 +131,6 @@ describe("Harmony artifact rules", () => {
     ]);
     model.undo();
     expect(model.marks.map((mark) => mark.kind)).toEqual(["stroke", "box"]);
-    model.clear();
-    expect(model.marks).toEqual([]);
-    expect(model.notes).toEqual([]);
   });
 });
 
@@ -161,12 +159,41 @@ describe("Harmony sandbox document rules", () => {
     for (const url of ["about:blank", "data:image/png;base64,AA==", "blob:preview"]) {
       expect(sandbox.shouldBlockSandboxResource(url)).toBe(false);
     }
-    expect(sandbox.isSandboxPreviewNavigation("https://example.com")).toBe(false);
-    expect(sandbox.isSandboxPreviewNavigation("file:///etc/passwd")).toBe(false);
-    expect(sandbox.isSandboxPreviewNavigation("about:blank")).toBe(true);
-    expect(sandbox.isSandboxPreviewNavigation("data:text/html,%3Ch1%3EPreview%3C/h1%3E")).toBe(
-      true,
-    );
-    expect(sandbox.isSandboxPreviewNavigation("data:image/png;base64,AA==")).toBe(false);
+  });
+
+  it("allows the host's initial document once, then rejects every navigation escape", () => {
+    const gate = new sandbox.SandboxNavigationGate();
+    const initial = "data:text/html,%3Ch1%3EPreview%3C/h1%3E";
+    expect(gate.shouldAllowNavigation("about:blank")).toBe(true);
+    expect(gate.shouldAllowNavigation(initial)).toBe(false);
+    expect(gate.shouldAllowNavigation("https://example.com")).toBe(false);
+
+    gate.beginInitialDocument();
+    expect(gate.shouldAllowNavigation(initial)).toBe(true);
+    gate.pageBegin(initial);
+    for (const url of [
+      initial,
+      "data:text/html,<script>document.body.textContent='ESCAPED-replace'</script>",
+      "data:text/html,<script>document.body.textContent='ESCAPED-href'</script>",
+      "data:text/html,<script>document.body.textContent='ESCAPED-meta'</script>",
+      "about:blank",
+      "about:srcdoc",
+      "https://example.com",
+      "javascript:document.body.textContent='ESCAPED-javascript'",
+    ]) {
+      expect(gate.shouldAllowNavigation(url)).toBe(false);
+    }
+  });
+
+  it("permits a host reload without reopening navigation after that document starts", () => {
+    const gate = new sandbox.SandboxNavigationGate();
+    gate.beginInitialDocument();
+    expect(gate.shouldAllowNavigation("about:blank")).toBe(true);
+    gate.pageBegin("about:blank");
+    expect(gate.shouldAllowNavigation("data:text/html,ESCAPED")).toBe(false);
+    gate.beginInitialDocument();
+    expect(gate.shouldAllowNavigation("data:text/html,fresh")).toBe(true);
+    gate.pageBegin("data:text/html,fresh");
+    expect(gate.shouldAllowNavigation("data:text/html,ESCAPED")).toBe(false);
   });
 });

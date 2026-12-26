@@ -181,7 +181,7 @@ export struct ArtifactsPage {
           .borderRadius(9)
           .backgroundColor(this.store.madeByBots === bots
             ? appearance.tokens().background : Color.Transparent)
-          .accessibilityText(t('Filter by who made it'))
+          .accessibilityText(bots ? t('Made by bots') : t('All files'))
           .onClick((): void => { this.store.setMadeByBots(bots); })
       }, (bots: boolean): string => bots ? 'bots' : 'all')
     }

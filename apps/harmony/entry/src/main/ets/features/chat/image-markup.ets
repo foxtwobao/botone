@@ -4,6 +4,7 @@ import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
+import { errorText, RpcError } from '../../net/errors';
 import type { ArtifactRef } from '../../net/artifact-cache';
 import { fitImageSize } from '../../thread/attachments';
 import { newClientNonce } from '../../thread/thread-send';
@@ -19,6 +20,7 @@ export struct ImageMarkupEditor {
   @Param path: string = '';
   @Param reference: ArtifactRef = { botId: '', groupId: '', artifactId: '', mimeType: '' };
   @Param messageId: string = '';
+  @Param threadId: string = '';
   @Event onCancel: () => void = (): void => {};
   @Event onSent: () => void = (): void => {};
   @Local revision: number = 0;
@@ -119,12 +121,14 @@ export struct ImageMarkupEditor {
     if (!this.markedNonce) this.markedNonce = newClientNonce();
     if (!this.sendNonce) this.sendNonce = newClientNonce();
     try {
-      const sent = await sendImageMarkup(this.reference, this.model, this.messageId,
+      const sent = await sendImageMarkup(this.reference, this.model, this.messageId, this.threadId,
         this.markedNonce, this.sendNonce, (): boolean => this.active);
       if (sent && this.active) this.onSent();
     } catch (err) {
       if (this.active) {
-        this.getUIContext().showAlertDialog({ title: t('Could not send'), message: t('Try again.'),
+        const error = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
+        this.getUIContext().showAlertDialog({ title: t('Could not send'),
+          message: errorText(error, t('Try again.')),
           confirm: { value: t('OK'), action: (): void => {} } });
       }
     } finally {
@@ -136,7 +140,7 @@ export struct ImageMarkupEditor {
   toolPicker() {
     Row({ space: 4 }) {
       ForEach(['stroke', 'box', 'pin'] as ImageMarkTool[], (tool: ImageMarkTool): void => {
-        Text(tool === 'stroke' ? t('Draw') : tool === 'box' ? t('Box') : t('Pin'))
+        Text(tool === 'stroke' ? t('Draw') : tool === 'box' ? t('Box') : t('Markup pin tool'))
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(this.currentTool === tool ? appearance.tokens().foreground : appearance.tokens().mutedForeground)
           .textAlign(TextAlign.Center)
@@ -267,28 +271,19 @@ export struct ImageMarkupEditor {
         }
         Row({ space: 8 }) {
           this.toolPicker()
-          Text(t('Undo'))
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(appearance.tokens().foreground)
-            .opacity(this.marks.length > 0 && !this.sending ? 1 : 0.4)
-            .accessibilityText(t('Undo'))
-            .onClick((): void => {
-              if (this.marks.length > 0 && !this.sending) {
-                this.model.undo();
-                this.changedMarks();
-              }
-            })
-          Text(t('Clear'))
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(appearance.tokens().foreground)
-            .opacity(this.marks.length > 0 && !this.sending ? 1 : 0.4)
-            .accessibilityText(t('Clear'))
-            .onClick((): void => {
-              if (this.marks.length > 0 && !this.sending) {
-                this.model.clear();
-                this.changedMarks();
-              }
-            })
+          Button({ type: ButtonType.Circle }) {
+            Text('↶').fontSize(22).fontColor(appearance.tokens().foreground)
+          }
+          .width(44)
+          .height(44)
+          .backgroundColor(appearance.tokens().muted)
+          .enabled(this.marks.length > 0 && !this.sending)
+          .opacity(this.marks.length > 0 && !this.sending ? 1 : 0.4)
+          .accessibilityText(t('Undo'))
+          .onClick((): void => {
+            this.model.undo();
+            this.changedMarks();
+          })
         }
         .width('100%')
         Row({ space: 10 }) {

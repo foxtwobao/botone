@@ -29,12 +29,10 @@ export function matchesArtifactQuery(item: ArtifactView, query: string): boolean
   return searchKey(item.name).includes(needle) || searchKey(item.description ?? '').includes(needle);
 }
 
-/** Server filters are repeated locally so a stale or malformed page cannot break the active filter. */
-export function filterArtifacts(items: ArtifactView[], query: string, botId: string,
-  madeByBots: boolean): ArtifactView[] {
+/** The server owns source filtering; locally repeat only the bot and search filters. */
+export function filterArtifacts(items: ArtifactView[], query: string, botId: string): ArtifactView[] {
   return items.filter((item: ArtifactView): boolean =>
-    (!botId || item.botId === botId) && (!madeByBots || item.runId !== null)
-    && matchesArtifactQuery(item, query));
+    (!botId || item.botId === botId) && matchesArtifactQuery(item, query));
 }
 
 /** Image and video families in list order, without duplicate versions. */

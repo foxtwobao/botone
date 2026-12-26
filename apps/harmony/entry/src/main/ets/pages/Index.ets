@@ -73,7 +73,7 @@ struct Index {
     } else if (name === 'image') {
       ImageViewerPage({ stack: this.stack, artifactId: route.artifactId ?? '', name: route.title,
         mimeType: route.mimeType ?? 'image/png', botId: route.botId, groupId: route.groupId,
-        messageId: route.messageId ?? '', gallery: route.gallery ?? '' })
+        messageId: route.messageId ?? '', threadId: route.threadId ?? '', gallery: route.gallery ?? '' })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
     } else if (name === 'market') {

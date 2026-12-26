@@ -349,6 +349,7 @@ export struct AttachmentBlock {
   @Param groupId: string = '';
   @Param gallery: AttachmentView[] = [];
   @Param messageId: string = '';
+  @Param threadId: string = '';
   @Local viewing: boolean = false;
   @Local artifactMode: boolean = false;
   /** '' when there is nothing to say: "Saved" for a moment, a failure until the next save. */
@@ -526,10 +527,11 @@ export struct AttachmentBlock {
   @Builder
   viewer() {
     if (this.artifactMode) {
-      ArtifactPage({ artifactId: this.view.artifactId, presented: true, onClose: (): void => { this.closeViewer(); } })
+      ArtifactPage({ artifactId: this.view.artifactId, exact: true, presented: true,
+        onClose: (): void => { this.closeViewer(); } })
     } else {
       AttachmentViewer({ item: this.viewerItem, gallery: this.viewerGallery, messageId: this.messageId,
-        onClose: (): void => { this.closeViewer(); } })
+        threadId: this.threadId, onClose: (): void => { this.closeViewer(); } })
     }
   }
 }

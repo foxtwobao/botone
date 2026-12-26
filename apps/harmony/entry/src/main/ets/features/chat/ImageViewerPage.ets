@@ -13,6 +13,7 @@ export struct ImageViewerPage {
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param messageId: string = '';
+  @Param threadId: string = '';
   @Param gallery: string = '';
 
   private item(): AttachmentViewerItem {
@@ -35,7 +36,7 @@ export struct ImageViewerPage {
   build() {
     NavDestination() {
       AttachmentViewer({ item: this.item(), gallery: this.pictures(), messageId: this.messageId,
-        onClose: (): void => { if (this.stack.size() > 0) this.stack.pop(); } })
+        threadId: this.threadId, onClose: (): void => { if (this.stack.size() > 0) this.stack.pop(); } })
     }
     .hideTitleBar(true)
     .backgroundColor(Color.Black)

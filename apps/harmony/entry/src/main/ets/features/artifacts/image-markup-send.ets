@@ -8,9 +8,10 @@ import { t } from '../../i18n/i18n';
 
 /** Server-marks a copy, then replies with original and marked copy; false when closed before send. */
 export async function sendImageMarkup(reference: ArtifactRef, model: ImageMarkupModel,
-  messageId: string, markedNonce: string, sendNonce: string,
+  messageId: string, threadId: string, markedNonce: string, sendNonce: string,
   active: () => boolean): Promise<boolean> {
   const markBody = sendTarget(reference.botId, reference.groupId);
+  if (!reference.groupId && threadId) markBody['expectedThreadId'] = threadId;
   markBody['artifactId'] = reference.artifactId;
   markBody['marks'] = model.rpcMarks();
   markBody['clientNonce'] = `${markedNonce}:marked`;
@@ -30,6 +31,7 @@ export async function sendImageMarkup(reference: ArtifactRef, model: ImageMarkup
   const reply = messageId && !messageId.startsWith('progress:') ? messageId : '';
   const body = threadSendBody(reference.botId, reference.groupId, text,
     [reference.artifactId, marked.id], reply, sendNonce, false, '');
+  if (!reference.groupId && threadId) body['expectedThreadId'] = threadId;
   await rpc('threads/send', body);
   return true;
 }

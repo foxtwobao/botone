@@ -53,7 +53,7 @@ describe("Harmony artifact fixture contracts", () => {
     expect(beta.body.items.length).toBeGreaterThan(0);
     expect(beta.body.items.every((item) => item.botId === "bot-2")).toBe(true);
     const botMade = invoke<ArtifactList>("/rpc/artifacts/listSpace", { madeByBots: true });
-    expect(botMade.body.items.every((item) => item.runId !== null)).toBe(true);
+    expect(botMade.body.items.some((item) => item.id === "artifact-meeting")).toBe(true);
     expect(botMade.body.items.some((item) => item.id === "artifact-upload")).toBe(false);
     for (const input of [
       { cursor: "2" },

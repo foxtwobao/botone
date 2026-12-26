@@ -10,9 +10,8 @@ export interface ArtifactPreviewContent {
   text: string;
 }
 
-function readStart(path: string, size: number): string {
-  const length = Math.max(0, Math.min(size, TEXT_PREVIEW_MAX_BYTES));
-  if (length === 0) return '';
+function readText(path: string, length: number): string {
+  if (length <= 0) return '';
   let file: fs.File | null = null;
   try {
     file = fs.openSync(path, fs.OpenMode.READ_ONLY);
@@ -32,12 +31,16 @@ function readStart(path: string, size: number): string {
   }
 }
 
+function readStart(path: string, size: number): string {
+  return readText(path, Math.max(0, Math.min(size, TEXT_PREVIEW_MAX_BYTES)));
+}
+
 /** Whole HTML or nothing; Markdown and text never lay out more than the first 100k characters. */
 export function computeArtifactPreview(artifact: ArtifactView, path: string): ArtifactPreviewContent {
   const kind = artifactPreviewKind(artifact.mimeType);
   if (kind === 'html') {
     return { kind: artifact.size > ATTACHMENT_MAX_BYTES ? 'too-large' : 'html',
-      path: path, text: artifact.size > ATTACHMENT_MAX_BYTES ? '' : readStart(path, artifact.size) };
+      path: path, text: artifact.size > ATTACHMENT_MAX_BYTES ? '' : readText(path, artifact.size) };
   }
   if (kind === 'markdown' || kind === 'text') {
     return { kind: kind, path: path, text: artifactTextPreview(readStart(path, artifact.size)) };

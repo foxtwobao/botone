@@ -21,7 +21,10 @@ export function trackArtifactUpload(req, res) {
 
 const targetOf = (input) => input.groupId ?? input.botId;
 const metadataOf = (artifact) => {
-  const { contentBase64: _, ...metadata } = artifact;
+  const metadata = { ...artifact };
+  delete metadata.contentBase64;
+  // The shared ArtifactSchema uses this field for filtering but does not expose it on the wire.
+  delete metadata.meetingSessionId;
   return metadata;
 };
 
@@ -38,6 +41,7 @@ function seedArtifact(id, familyId, fields) {
       botId: fields.botId ?? "bot-1",
       groupId: null,
       runId: fields.runId === undefined ? "run-fixture" : fields.runId,
+      meetingSessionId: fields.meetingSessionId ?? null,
       name: fields.name,
       description: fields.description ?? null,
       mimeType: fields.mimeType,
@@ -54,24 +58,96 @@ function seedFiles() {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="font:16px system-ui;padding:24px"><h1>Sandbox security probe</h1><pre id="probe" style="white-space:pre-wrap">Script pending</pre><script>
 const lines = [];
 const paint = () => { document.getElementById('probe').textContent = lines.join('\\n'); };
-lines.push('script: ran'); paint();
-try { localStorage.setItem('probe', 'no'); lines.push('storage: available'); } catch { lines.push('storage: blocked'); }
+const report = (label, value) => {
+  const prefix = label + ':';
+  const at = lines.findIndex((line) => line.startsWith(prefix));
+  if (at >= 0) lines[at] = prefix + ' ' + value;
+  else lines.push(prefix + ' ' + value);
+  paint();
+};
+report('script', 'ran');
+document.addEventListener('securitypolicyviolation', (event) => {
+  if (event.blockedURI.includes('probe.css')) report('css-import', 'blocked');
+  if (event.blockedURI.includes('__sandboxBeacon')) report('beacon', 'blocked');
+});
+const style = document.createElement('style');
+style.textContent = "@import url('https://example.com/probe.css');";
+document.head.appendChild(style);
+try { localStorage.setItem('probe', 'no'); report('storage', 'available'); } catch { report('storage', 'blocked'); }
 try {
   document.cookie = 'probe=no';
-  lines.push(document.cookie.includes('probe=no') ? 'cookie: available' : 'cookie: blocked');
-} catch { lines.push('cookie: blocked'); }
-paint();
+  report('cookie', document.cookie.includes('probe=no') ? 'available' : 'blocked');
+} catch { report('cookie', 'blocked'); }
 try {
-  fetch('https://example.com').then(() => { lines.push('network: available'); paint(); }).catch(() => { lines.push('network: blocked'); paint(); });
-} catch { lines.push('network: blocked'); paint(); }
-setTimeout(() => { location.href = 'https://example.com'; }, 250);
-paint();
-</script><p><a href="https://example.com">External navigation probe</a></p></body></html>`;
+  fetch('https://example.com/fetch').then(() => report('fetch', 'available')).catch(() => report('fetch', 'blocked'));
+} catch { report('fetch', 'blocked'); }
+try {
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', 'https://example.com/xhr');
+  xhr.onload = () => report('xhr', 'available');
+  xhr.onerror = () => report('xhr', 'blocked');
+  xhr.send();
+} catch { report('xhr', 'blocked'); }
+try {
+  const socket = new WebSocket('wss://example.com/socket');
+  socket.onopen = () => report('websocket', 'available');
+  socket.onerror = () => report('websocket', 'blocked');
+} catch { report('websocket', 'blocked'); }
+try {
+  report(
+    'beacon',
+    navigator.sendBeacon('http://10.0.2.2:8787/__sandboxBeacon', 'probe') ? 'queued' : 'blocked',
+  );
+} catch { report('beacon', 'blocked'); }
+window.openProbe = () => {
+  const before = location.href;
+  const opened = window.open('http://10.0.2.2:8787/__sandboxWindowOpen');
+  if (!opened) { report('window.open', 'blocked'); return; }
+  report('window.open', 'checking');
+  setTimeout(() => {
+    try {
+      const after = opened.location.href;
+      report('window.open', after === before || after === 'about:blank'
+        ? 'blocked (no external navigation)' : 'url: ' + after.slice(0, 80));
+      opened.close();
+    } catch { report('window.open', 'cross-origin (check server log)'); }
+  }, 500);
+};
+</script><p><a href="https://example.com/link">External navigation probe</a></p><p><a target="_blank" href="https://example.com/new-tab">New tab navigation probe</a></p><p><button onclick="window.openProbe()">window.open probe</button></p></body></html>`;
   seedArtifact("artifact-html", "artifact-html", {
     name: "Sandbox security probe.html",
     description: "Inline script with network, storage and navigation probes",
     mimeType: "text/html",
     content: html,
+  });
+  const attackPage = (label, head, action) =>
+    `<!doctype html><html><head>${head}</head><body style="font:16px system-ui;padding:24px"><pre id="probe">Script pending</pre><script>document.getElementById('probe').textContent='script: ran\\nORIGINAL ${label}';${action}</script></body></html>`;
+  seedArtifact("artifact-sandbox-replace", "artifact-sandbox-replace", {
+    name: "Sandbox replace probe.html",
+    mimeType: "text/html",
+    content: attackPage(
+      "replace",
+      "",
+      `setTimeout(() => { const page = "<script>document.body.textContent='ESCAPED-replace'<\\/script>"; location.replace("data:text/html," + encodeURIComponent(page)); }, 250);`,
+    ),
+  });
+  seedArtifact("artifact-sandbox-href", "artifact-sandbox-href", {
+    name: "Sandbox href probe.html",
+    mimeType: "text/html",
+    content: attackPage(
+      "href",
+      "",
+      `setTimeout(() => { const page = "<script>document.body.textContent='ESCAPED-href'<\\/script>"; location.href = "data:text/html," + encodeURIComponent(page); }, 250);`,
+    ),
+  });
+  seedArtifact("artifact-sandbox-meta", "artifact-sandbox-meta", {
+    name: "Sandbox meta probe.html",
+    mimeType: "text/html",
+    content: attackPage(
+      "meta",
+      `<meta http-equiv="refresh" content="0;url=data:text/html,%3Cscript%3Edocument.body.textContent='ESCAPED-meta'%3C/script%3E">`,
+      "",
+    ),
   });
   seedArtifact("artifact-notes-v2", "artifact-notes", {
     name: "Release notes.md",
@@ -95,6 +171,16 @@ paint();
     description: "More than one hundred thousand characters",
     mimeType: "text/plain",
     content: `Start\n${"0123456789".repeat(10_010)}`,
+  });
+  seedArtifact("artifact-long-markdown", "artifact-long-markdown", {
+    name: "Long preview.md",
+    mimeType: "text/markdown",
+    content: `# Start\n${"m".repeat(100_010)}`,
+  });
+  seedArtifact("artifact-long-html", "artifact-long-html", {
+    name: "Whole long preview.html",
+    mimeType: "text/html",
+    content: `<!doctype html><html><body><div>${"h".repeat(400_100)}</div><div id="tail">TAIL</div></body></html>`,
   });
   seedArtifact("artifact-image", "artifact-image", {
     name: "Pixel.png",
@@ -121,6 +207,13 @@ paint();
     mimeType: "text/plain",
     content: "Uploaded by the current user",
     runId: null,
+  });
+  seedArtifact("artifact-meeting", "artifact-meeting", {
+    name: "Meeting summary.txt",
+    mimeType: "text/plain",
+    content: "Created from a meeting session",
+    runId: null,
+    meetingSessionId: "meeting-fixture",
   });
   seedArtifact("artifact-other-bot", "artifact-other-bot", {
     name: "Beta notes.txt",
@@ -192,7 +285,10 @@ function listSpace(res, input) {
   }
   const rows = [...latest.values()]
     .filter((artifact) => !input.botId || artifact.botId === input.botId)
-    .filter((artifact) => !input.madeByBots || artifact.runId !== null)
+    .filter(
+      (artifact) =>
+        !input.madeByBots || artifact.runId !== null || artifact.meetingSessionId !== null,
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   const limit = input.limit ?? 30;
   const page = rows.slice(offset, offset + limit);

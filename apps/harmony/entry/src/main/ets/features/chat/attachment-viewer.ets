@@ -164,7 +164,7 @@ struct ImageSlide {
               })
               .onActionUpdate((event: GestureEvent): void => {
                 if (this.zoom > MIN_ZOOM) {
-                  this.dragTo(this.dragX + event.offsetX * this.zoom, this.dragY + event.offsetY * this.zoom);
+                  this.dragTo(this.dragX + event.offsetX, this.dragY + event.offsetY);
                 } else {
                   this.dismissY = event.offsetY;
                   this.onDismissDrag(this.dismissY);
@@ -201,6 +201,7 @@ export struct AttachmentViewer {
   @Param item: AttachmentViewerItem = { reference: { botId: '', groupId: '', artifactId: '', mimeType: '' }, name: '' };
   @Param gallery: AttachmentViewerItem[] = [];
   @Param messageId: string = '';
+  @Param threadId: string = '';
   @Event onClose: () => void = (): void => {};
   @Local currentIndex: number = 0;
   @Local path: string = '';
@@ -442,7 +443,7 @@ export struct AttachmentViewer {
       this.header()
       if (this.marking && this.path) {
         ImageMarkupEditor({ path: this.path, reference: this.current.reference, messageId: this.messageId,
-          onCancel: (): void => { this.marking = false; },
+          threadId: this.threadId, onCancel: (): void => { this.marking = false; },
           onSent: (): void => { this.onClose(); } })
           .layoutWeight(1)
       } else if (this.galleryImages) {

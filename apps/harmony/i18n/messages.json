@@ -5,7 +5,8 @@
     "Unavailable model": "Unavailable model",
     "Save as": "Save as",
     "Note": "Note",
-    "OK": "OK"
+    "OK": "OK",
+    "Markup pin tool": "Pin"
   },
   "zh-CN": {
     "Included model": "已包含模型",
@@ -13,7 +14,8 @@
     "Unavailable model": "不可用模型",
     "Save as": "另存为",
     "Note": "备注",
-    "OK": "确定"
+    "OK": "确定",
+    "Markup pin tool": "图钉"
   },
   "zh-TW": {
     "Included model": "已包含模型",
@@ -21,6 +23,7 @@
     "Unavailable model": "無法使用模型",
     "Save as": "另存為",
     "Note": "備註",
-    "OK": "確定"
+    "OK": "確定",
+    "Markup pin tool": "圖釘"
   }
 }

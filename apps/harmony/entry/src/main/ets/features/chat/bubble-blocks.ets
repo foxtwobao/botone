@@ -264,6 +264,7 @@ export struct BlockContent {
   @Param groupId: string = '';
   @Param gallery: AttachmentView[] = [];
   @Param messageId: string = '';
+  @Param threadId: string = '';
   @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
 
   private receiptValues(): Record<string, string | number> {
@@ -298,6 +299,7 @@ export struct BlockContent {
         groupId: this.groupId,
         gallery: this.gallery,
         messageId: this.messageId,
+        threadId: this.threadId,
       })
     } else if (this.view.tier === 'placeholder') {
       Text(unsupportedBlockText(currentLocale()))
