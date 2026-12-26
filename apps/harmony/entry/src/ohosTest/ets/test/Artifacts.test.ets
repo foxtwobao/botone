@@ -86,7 +86,7 @@ export default function artifactsTest() {
       expect(store.items!.length).assertEqual(30);
       expect(!!store.nextCursor).assertTrue();
       await store.loadMore();
-      expect(store.items!.length).assertEqual(50);
+      expect(store.items!.length).assertEqual(52);
       expect(store.nextCursor).assertEqual('');
       store.setBot('bot-2');
       await eventually((): boolean => !store.loading && store.items !== null);

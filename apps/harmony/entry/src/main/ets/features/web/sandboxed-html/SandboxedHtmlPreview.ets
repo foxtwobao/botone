@@ -1,5 +1,4 @@
 import { webview } from '@kit.ArkWeb';
-import { util } from '@kit.ArkTS';
 import { SandboxNavigationGate, shouldBlockSandboxResource, withSandboxedArtifactCsp } from './sandbox';
 
 let cookieHolders = 0;
@@ -17,6 +16,16 @@ function releaseCookieIsolation(): void {
   if (cookieHolders === 0) {
     webview.WebCookieManager.putAcceptThirdPartyCookieEnabled(previousThirdPartyCookies);
   }
+}
+
+function htmlResponse(html: string): WebResourceResponse {
+  const response = new WebResourceResponse();
+  response.setResponseCode(200);
+  response.setReasonMessage('OK');
+  response.setResponseMimeType('text/html');
+  response.setResponseEncoding('utf-8');
+  response.setResponseData(html);
+  return response;
 }
 
 function blockedResponse(): WebResourceResponse {
@@ -38,6 +47,8 @@ export struct SandboxedHtmlPreview {
   @Event onFailure: () => void = (): void => {};
   private controller: webview.WebviewController = new webview.WebviewController();
   private navigation: SandboxNavigationGate = new SandboxNavigationGate();
+  private documents: Map<string, string> = new Map<string, string>();
+  private documentSeq: number = 0;
   private attached: boolean = false;
   private loaded: boolean = false;
 
@@ -64,8 +75,10 @@ export struct SandboxedHtmlPreview {
   private loadDocument(): void {
     if (!this.attached || this.loaded) return;
     try {
-      const bytes = new util.TextEncoder().encodeInto(withSandboxedArtifactCsp(this.html)) ?? new Uint8Array(0);
-      const url = `data:text/html;base64,${new util.Base64Helper().encodeToStringSync(bytes)}`;
+      // Short host-owned URL avoids loadUrl's 2 MiB URL limit; onInterceptRequest serves UTF-8 HTML.
+      this.documentSeq += 1;
+      const url = `botone-artifact://preview/${this.documentSeq}.html`;
+      this.documents.set(url, withSandboxedArtifactCsp(this.html));
       this.navigation.beginInitialDocument(url);
       this.controller.loadUrl(url);
       this.loaded = true;
@@ -100,7 +113,10 @@ export struct SandboxedHtmlPreview {
         return this.interceptNavigation(request.getRequestUrl());
       })
       .onInterceptRequest((event: OnInterceptRequestEvent): WebResourceResponse => {
-        if (shouldBlockSandboxResource(event.request.getRequestUrl())) return blockedResponse();
+        const url = event.request.getRequestUrl();
+        const html = this.documents.get(url);
+        if (event.request.isMainFrame() && html !== undefined) return htmlResponse(html);
+        if (shouldBlockSandboxResource(url)) return blockedResponse();
         // ArkWeb documents null as "continue", while its callback declaration omits null.
         return null!;
       })

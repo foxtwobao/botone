@@ -154,6 +154,19 @@ window.openProbe = () => {
     mimeType: "text/html",
     content: `<!doctype html><html><body><script>try { location.replace("data:text/html," + encodeURIComponent("<script>document.body.textContent='ESCAPED-sync'<\\/script>")); } catch (e) {} try { location.href = "data:text/html," + encodeURIComponent("<script>document.body.textContent='ESCAPED-href'<\\/script>"); } catch (e) {} document.write("ORIGINAL sync survived");</script><p>ORIGINAL sync marker</p></body></html>`,
   });
+  seedArtifact("artifact-sandbox-unicode", "artifact-sandbox-unicode", {
+    name: "Sandbox unicode probe.html",
+    mimeType: "text/html",
+    content: `<!doctype html><html><body style="font:20px system-ui;padding:24px"><p id="txt">中文🙂日本語</p><pre id="probe"></pre><script>const s = document.getElementById('txt').textContent; const cps = [...s].map(c => c.codePointAt(0).toString(16)).join(','); document.getElementById('probe').textContent = cps === '4e2d,6587,1f642,65e5,672c,8a9e' ? 'UNICODE CODEPOINTS OK' : 'UNICODE MISMATCH ' + cps;</script></body></html>`,
+  });
+  seedArtifact("artifact-sandbox-large", "artifact-sandbox-large", {
+    name: "Sandbox large probe.html",
+    mimeType: "text/html",
+    content:
+      `<!doctype html><html><body style="font:24px system-ui;padding:24px"><div id="banner">PENDING</div>` +
+      `<p style="color:#ddd">filler</p>`.repeat(150000) +
+      `<div id="tail">LARGE TAIL MARKER</div><script>const t = document.getElementById('tail'); document.getElementById('banner').textContent = (t && t.textContent === 'LARGE TAIL MARKER') ? 'LARGE TAIL OK >2MiB' : 'LARGE TAIL MISSING';</script></body></html>`,
+  });
   seedArtifact("artifact-notes-v2", "artifact-notes", {
     name: "Release notes.md",
     description: "A Markdown artifact with two versions",
