@@ -28,6 +28,7 @@ import { archivedStore } from '../stores/archived-store';
 import { settingsStore } from '../stores/settings-store';
 import { incomingShare } from '../stores/incoming-share-store';
 import { spaceStore } from '../stores/space-store';
+import { composerModelPickerPreference } from '../stores/composer-model-picker-preference';
 import { outbox } from '../outbox/outbox';
 import { sweepOutbox } from '../outbox/outbox-disk';
 
@@ -88,6 +89,7 @@ export class AppState {
       }
       await appearance.init(context);
       await loadI18n(context);
+      await composerModelPickerPreference.init(context);
       initReturningUser(context);
     } catch (err) {
       this.phase = 'signIn';
@@ -205,16 +207,17 @@ export class AppState {
     }
   }
 
-  /** The forgot-password path: the server's reset page in the system browser. */
-  async openExternal(url: string): Promise<void> {
+  /** Opens an HTTPS page in the system browser and reports whether a browser accepted it. */
+  async openExternal(url: string): Promise<boolean> {
     if (this.context === null) {
-      return;
+      return false;
     }
     const want: Want = { action: 'ohos.want.action.viewData', uri: url };
     try {
       await this.context.startAbility(want);
+      return true;
     } catch (err) {
-      // No browser available: nothing to open, the sign-in screen stays usable.
+      return false;
     }
   }
 

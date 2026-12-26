@@ -39,6 +39,7 @@ import groupRulesTest from './GroupRules.test';
 import groupWriteTest from './GroupWrite.test';
 import modelConnectTest from './ModelConnect.test';
 import modelWriteTest from './ModelWrite.test';
+import modelAdvancedTest from './ModelAdvanced.test';
 import spaceSelectionTest from './SpaceSelection.test';
 import spaceSwitchTest from './SpaceSwitch.test';
 import messageQuoteTest from './MessageQuote.test';
@@ -90,8 +91,9 @@ export default function testsuite() {
   rosterRealtimeTest();
   // M8: the group create/update writes against the fixture server.
   groupWriteTest();
-  // M9: the model connections store against the fixture server.
+  // M9 and B01: connection, settings, role, chat, CLI and OAuth writes against the fixture.
   modelWriteTest();
+  modelAdvancedTest();
   // M14: the market reads and install write against the fixture server.
   marketTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.

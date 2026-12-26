@@ -20,6 +20,7 @@ import { settingsStore } from '../../stores/settings-store';
 import { spaceStore } from '../../stores/space-store';
 import { defaultModelEntry } from '../../stores/model-display';
 import { outbox } from '../../outbox/outbox';
+import type { ThreadRoute } from '../chat/thread-route';
 
 /** Each shipped language named in itself (core APP_LOCALE_LABELS) — product data, not copy.
  * Built by key assignment: ArkTS rejects Record literals with entries (M1 constraint). */
@@ -283,7 +284,8 @@ export struct SettingsPage {
               .width('100%')
               .padding({ top: 12, bottom: 12 })
               .onClick((): void => {
-                this.stack.pushPathByName('models', null);
+                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
+                this.stack.pushPathByName('models', route);
               })
               Row() {
                 Text(t('Voice'))

@@ -143,7 +143,9 @@ export default function modelWriteTest() {
       await store.probe();
       expect(store.error).assertEqual('');
       expect(store.probeModels.join(',')).assertEqual('found-a,found-b');
-      // The first found model fills an empty one, as mobile's probe does.
+      // Discovery leaves the choice to the user, matching Expo's model list.
+      expect(store.modelId).assertEqual('');
+      store.chooseModel('found-a');
       expect(store.modelId).assertEqual('found-a');
       expect(store.connectReady).assertTrue();
       expect(await store.connect()).assertTrue();

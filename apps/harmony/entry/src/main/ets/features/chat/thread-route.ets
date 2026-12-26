@@ -9,4 +9,8 @@ export interface ThreadRoute {
   share?: ShareContent;
   /** M14: the market slug that opened this route; only the marketBot destination reads it. */
   slug?: string;
+  /** B01 model destinations: opaque in-memory request or the connection/model being edited. */
+  requestId?: string;
+  credentialId?: string;
+  modelId?: string;
 }

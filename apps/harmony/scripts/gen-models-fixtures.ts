@@ -58,7 +58,7 @@ export interface ModelsFixture {
   }[];
 }
 
-/** Drops the fields this client deliberately never sends from the recorded expectation. */
+/** Drops fields absent from a legacy M9 draft; the B01 form supplies them explicitly. */
 function harmonyConnect(result: ReturnType<typeof modelConnectRequest>): Record<string, unknown> {
   const expected = JSON.parse(JSON.stringify(result)) as Record<string, unknown>;
   const input = expected.input as Record<string, unknown> | undefined;

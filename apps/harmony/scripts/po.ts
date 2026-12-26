@@ -3,8 +3,14 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parsePoFile } from "@lingui/format-po";
 import { productMessage } from "@rakazo/i18n/product-messages";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const harmonyMessages = JSON.parse(
+  readFileSync(path.resolve(here, "../i18n/messages.json"), "utf8"),
+) as Record<string, Record<string, string>>;
 
 export function readCatalog(localesDir: string, locale: string): Record<string, string> {
   const po = parsePoFile(readFileSync(path.join(localesDir, locale, "messages.po"), "utf8"));
@@ -24,5 +30,5 @@ export function readCatalog(localesDir: string, locale: string): Record<string, 
       contextual[item.msgid] = translation;
     }
   }
-  return { ...contextual, ...plain };
+  return { ...contextual, ...plain, ...(harmonyMessages[locale] ?? {}) };
 }

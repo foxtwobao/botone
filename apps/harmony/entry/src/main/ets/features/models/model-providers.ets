@@ -14,8 +14,10 @@ export function canonicalPiProviderId(provider: string): string {
 }
 
 /** The provider's name for people: the maker's own name when the catalog carries one. */
-export function providerDisplayName(entry: ModelCatalogEntryView): string {
-  return entry.providerName !== null ? entry.providerName : entry.provider;
+export function providerDisplayName(entry: ModelCatalogEntryView, auth?: string): string {
+  const signedIn = entry.auth === 'oauth' || auth === 'oauth' || auth === 'sign-in';
+  return signedIn && entry.subscriptionName !== undefined ? entry.subscriptionName
+    : entry.providerName !== null ? entry.providerName : entry.provider;
 }
 
 /**
@@ -64,12 +66,20 @@ export interface ModelDefaults {
 
 export interface ModelCredentialRef {
   modelId: string | null;
+  displayOnlyModelId?: string;
+  preferenceModelId?: string | null;
+  thinkingLevel?: string | null;
+  accountId?: string;
+  gatewayId?: string;
+  projectId?: string;
+  region?: string;
+  zeroDataRetention?: boolean;
 }
 
 export interface FormModelInput {
   catalog: ModelCatalogEntryView[];
   provider: string;
-  credential: ModelCredentialRef | null;
+  credential: ModelCredentialView | ModelCredentialRef | null;
   defaults: ModelDefaults | null;
   current: string;
 }
@@ -86,7 +96,10 @@ export function connectionFormModelId(input: FormModelInput): string {
   const credential = input.credential;
   const defaults = input.defaults;
   const current = input.current;
-  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID
+    || catalog.some((entry: ModelCatalogEntryView): boolean =>
+      entry.provider === provider && entry.auth === 'cli')) {
+    if (credential?.displayOnlyModelId !== undefined) return credential.preferenceModelId ?? '';
     return credential !== null && credential.modelId !== null ? credential.modelId : '';
   }
   for (const entry of catalog) {
@@ -103,28 +116,57 @@ export function connectionFormModelId(input: FormModelInput): string {
 export interface ProviderChoice {
   id: string;
   name: string;
+  auth?: string;
+  baseUrl?: string;
 }
 
-/** The providers a key connection can be made to: an OAuth-only provider has no key path. */
+export const MAIN_MODEL_PROVIDER_OPTIONS: ProviderChoice[] = [
+  { id: 'openai-codex', name: 'OpenAI Codex' },
+  { id: 'anthropic', name: 'Anthropic', auth: 'sign-in' },
+  { id: 'openai', name: 'OpenAI API' },
+  { id: 'anthropic', name: 'Anthropic API', auth: 'key' },
+  { id: 'openrouter', name: 'OpenRouter' },
+  { id: 'google', name: 'Google' },
+];
+
+const POPULAR_PROVIDERS: string[] = ['openai-codex', 'anthropic', 'openai', 'openrouter', 'google'];
+
+export function popularModelProvidersFirst(providers: ProviderChoice[]): ProviderChoice[] {
+  return [...providers].sort((left: ProviderChoice, right: ProviderChoice): number => {
+    const leftRank = POPULAR_PROVIDERS.indexOf(left.id);
+    const rightRank = POPULAR_PROVIDERS.indexOf(right.id);
+    const leftOrder = leftRank < 0 ? POPULAR_PROVIDERS.length : leftRank;
+    const rightOrder = rightRank < 0 ? POPULAR_PROVIDERS.length : rightRank;
+    return leftOrder - rightOrder || left.name.localeCompare(right.name);
+  });
+}
+
+/** Every provider and hosted compatible preset, popular first. OAuth and CLI stay connectable. */
 export function connectableProviders(catalog: ModelCatalogEntryView[]): ProviderChoice[] {
   const choices: ProviderChoice[] = [];
   for (const entry of catalog) {
-    if (entry.auth === 'oauth') {
-      continue;
-    }
     let known = false;
     for (const choice of choices) {
-      if (choice.id === entry.provider) {
+      if (choice.id === entry.provider && choice.baseUrl === undefined) {
         known = true;
         break;
       }
     }
     if (!known) {
-      const choice: ProviderChoice = { id: entry.provider, name: providerDisplayName(entry) };
+      const choice: ProviderChoice = {
+        id: entry.provider, name: providerDisplayName(entry),
+      };
+      if (entry.auth !== null) choice.auth = entry.auth;
       choices.push(choice);
     }
+    for (const preset of entry.endpointPresets ?? []) {
+      const hosted: ProviderChoice = {
+        id: OPENAI_COMPATIBLE_PROVIDER_ID, name: preset.name, baseUrl: preset.baseUrl,
+      };
+      choices.push(hosted);
+    }
   }
-  return choices;
+  return popularModelProvidersFirst(choices);
 }
 
 /** The catalog label for a connection's model; '' when the catalog does not list it. */

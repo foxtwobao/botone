@@ -1,0 +1,17 @@
+{
+  "en": {
+    "Included model": "Included model",
+    "Custom model": "Custom model",
+    "Unavailable model": "Unavailable model"
+  },
+  "zh-CN": {
+    "Included model": "已包含模型",
+    "Custom model": "自定义模型",
+    "Unavailable model": "不可用模型"
+  },
+  "zh-TW": {
+    "Included model": "已包含模型",
+    "Custom model": "自訂模型",
+    "Unavailable model": "無法使用模型"
+  }
+}

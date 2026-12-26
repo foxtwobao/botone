@@ -211,17 +211,19 @@ export default function modelConnectTest() {
       expect(isDefaultConnection(null, credential)).assertFalse();
     });
 
-    it('offers_only_providers_with_a_key_path', 0, () => {
+    it('offers_api_key_oauth_and_cli_providers', 0, () => {
       const catalog = decodeModelCatalog(JSON.parse('['
         + '{"provider":"keyed","id":"m1","label":"Keyed","auth":"api-key"},'
         + '{"provider":"both","id":"m2","label":"Both","auth":"both"},'
         + '{"provider":"signed","id":"m3","label":"Signed","auth":"oauth"},'
+        + '{"provider":"local","id":"m5","label":"Local CLI","auth":"cli"},'
         + '{"provider":"keyed","id":"m4","label":"Keyed 2","providerName":"Keyed Maker"}]'))!;
       const providers = connectableProviders(catalog);
-      expect(providers.length).assertEqual(2);
-      expect(providers[0].id).assertEqual('keyed');
-      expect(providers[0].name).assertEqual('keyed');
-      expect(providers[1].id).assertEqual('both');
+      expect(providers.length).assertEqual(4);
+      expect(providers.some((provider): boolean => provider.id === 'keyed')).assertTrue();
+      expect(providers.some((provider): boolean => provider.id === 'both')).assertTrue();
+      expect(providers.some((provider): boolean => provider.id === 'signed')).assertTrue();
+      expect(providers.some((provider): boolean => provider.id === 'local')).assertTrue();
     });
   });
 }
