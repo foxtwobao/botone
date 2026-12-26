@@ -46,12 +46,16 @@ export struct ModelPageHeader {
         if (this.actionBusy) {
           LoadingProgress().width(22).height(22).color(appearance.tokens().foreground)
         } else {
-          Text(this.actionLabel)
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(appearance.tokens().link)
-            .opacity(this.actionEnabled ? 1 : 0.5)
-            .accessibilityText(this.actionLabel)
-            .onClick((): void => { if (this.actionEnabled) this.onAction(); })
+          Row() {
+            Text(this.actionLabel)
+              .fontSize(typeScale.body.fontSize)
+              .fontColor(appearance.tokens().link)
+              .opacity(this.actionEnabled ? 1 : 0.5)
+              .accessibilityText(this.actionLabel)
+          }
+          .constraintSize({ minHeight: 44 })
+          .padding({ left: 12, right: 4 })
+          .onClick((): void => { if (this.actionEnabled) this.onAction(); })
         }
       }
     }
@@ -208,7 +212,7 @@ export struct ModelSearchField {
       .backgroundColor(appearance.tokens().card)
       .borderRadius(12)
       .padding({ left: 14, right: 14 })
-      .accessibilityText(t('Search'))
+      .accessibilityText(this.placeholder || t('Search'))
       .onChange((value: string): void => { this.onChange(value); })
   }
 }

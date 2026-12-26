@@ -6,6 +6,8 @@
 // block hides its whole message (it is the wake prompt, not chat content). Decode is per-block:
 // a bad block is a placeholder, never a broken message.
 import { DISMISSED_CHOICE_ANSWER_ID } from './choice-answer';
+import { decodeApprovalAsk } from './approval-view';
+import type { ApprovalAskView } from './approval-view';
 
 /** The render tier a block falls into. */
 export const TIER_FULL = 'full';
@@ -33,6 +35,17 @@ export interface BlockView {
   activity: boolean;
   /** M6 image/file block: the attachment the renderer needs. */
   attachment: AttachmentView | null;
+  /** MCP server connection approval; absent on every other block kind. */
+  mcp?: McpApprovalView;
+}
+
+export interface McpApprovalView {
+  name: string;
+  serverId: string;
+  transport: string;
+  endpoint: string;
+  needsOAuth: boolean;
+  status: string;
 }
 
 /** An image/file block as the media renderer reads it. */
@@ -58,6 +71,7 @@ export interface BlockStep {
 export interface AskActionView {
   id: string;
   label: string;
+  outcome?: string;
 }
 
 export interface AskView {
@@ -70,6 +84,12 @@ export interface AskView {
   textInput: boolean;
   answered: boolean;
   answer: string;
+  detailFormat?: string;
+  detailMarkdown?: boolean;
+  expired?: boolean;
+  dismissed?: boolean;
+  nativeDelivery?: string;
+  approval?: ApprovalAskView;
 }
 
 export interface ChoiceOptionView {
@@ -134,10 +154,12 @@ function askView(block: Record<string, Object>): AskView | null {
   const input = str(block, 'input');
   const protectedCard = input === 'secret' || block['credential'] !== undefined
     || block['oneTimeCode'] !== undefined || block['loginFields'] !== undefined
-    || block['receipt'] !== undefined || block['settingsUpdate'] !== undefined
-    || block['instructionUpdate'] !== undefined || block['replaces'] !== undefined;
-  const status = str(block, 'status');
-  const answered = status === 'answered' || block['dismissed'] === true || block['expired'] === true;
+    || block['settingsUpdate'] !== undefined || block['instructionUpdate'] !== undefined
+    || block['replaces'] !== undefined;
+  const nativeRequestId = str(block, 'nativeRequestId');
+  const nativeDelivery = str(block, 'nativeDelivery');
+  const answered = nativeRequestId ? nativeDelivery === 'delivered'
+    : str(block, 'status') === 'answered' || block['dismissed'] === true || block['expired'] === true;
   const actionsRaw = block['actions'];
   const actions: AskActionView[] = [];
   if (Array.isArray(actionsRaw)) {
@@ -147,13 +169,16 @@ function askView(block: Record<string, Object>): AskView | null {
         const id = str(action, 'id');
         if (id) {
           const view: AskActionView = { id: id, label: str(action, 'label') || id };
+          const outcome = str(action, 'outcome');
+          if (outcome === 'created' || outcome === 'cancelled') view.outcome = outcome;
           actions.push(view);
         }
       }
     }
   }
   const textInput = !protectedCard && (input === '' || input === 'text') && actions.length === 0;
-  const answerable = !answered && !protectedCard && (actions.length > 0 || textInput);
+  const answerable = !answered && !protectedCard && (!nativeRequestId || nativeDelivery === 'pending')
+    && (actions.length > 0 || textInput);
   const view: AskView = {
     text: str(block, 'text'),
     detail: str(block, 'detail'),
@@ -164,6 +189,14 @@ function askView(block: Record<string, Object>): AskView | null {
     // A protected card's answer may be the secret itself, so it never reaches the screen.
     answer: protectedCard ? '' : str(block, 'answer'),
   };
+  const detailFormat = str(block, 'detailFormat');
+  if (detailFormat === 'text' || detailFormat === 'code') view.detailFormat = detailFormat;
+  if (block['detailMarkdown'] === true) view.detailMarkdown = true;
+  if (block['expired'] === true) view.expired = true;
+  if (block['dismissed'] === true) view.dismissed = true;
+  if (nativeDelivery) view.nativeDelivery = nativeDelivery;
+  const approval = decodeApprovalAsk(block);
+  if (approval !== null) view.approval = approval;
   return view;
 }
 
@@ -323,6 +356,26 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.attachment = attachment;
     return view;
   }
+  if (kind === 'mcp_approval') {
+    const name = str(block, 'name');
+    const serverId = str(block, 'serverId');
+    const transport = str(block, 'transport');
+    const endpointValue = block['endpoint'];
+    const status = str(block, 'status') || 'pending';
+    if (name && serverId && transport && typeof block['needsOAuth'] === 'boolean'
+      && (endpointValue === null || typeof endpointValue === 'string')
+      && (status === 'pending' || status === 'connected' || status === 'dismissed')) {
+      const view = emptyView(kind, TIER_FULL);
+      const mcp: McpApprovalView = {
+        name: name, serverId: serverId, transport: transport,
+        endpoint: typeof endpointValue === 'string' ? endpointValue as string : '',
+        needsOAuth: block['needsOAuth'] as boolean, status: status,
+      };
+      view.mcp = mcp;
+      return view;
+    }
+    return emptyView(kind, TIER_PLACEHOLDER);
+  }
   if (kind === 'feedback_receipt') {
     const view = emptyView(kind, TIER_FULL);
     view.text = str(block, 'description');
@@ -331,7 +384,7 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.lines.push(receipt);
     return view;
   }
-  // Everything else — chart, app, page, mcp_approval, import_setup, skill_draft, tool_question,
+  // Everything else — chart, app, page, import_setup, skill_draft, tool_question,
   // call_request, child_bot, connect, app_connect, delivery, and any UNKNOWN kind.
   return emptyView(kind || 'unknown', TIER_PLACEHOLDER);
 }
@@ -364,7 +417,7 @@ export function drawsNothing(blocks: Record<string, Object>[]): boolean {
   return messageBlockViews(blocks).every((view: BlockView): boolean =>
     isQuietView(view) || (view.text.trim() === '' && view.title === ''
       && view.tier !== TIER_PLACEHOLDER && view.kind !== 'feedback_receipt'
-      && view.attachment === null && view.ask === null && view.lines.length === 0
+      && view.attachment === null && view.mcp === undefined && view.ask === null && view.lines.length === 0
       && view.steps.length === 0
       && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID)));
 }

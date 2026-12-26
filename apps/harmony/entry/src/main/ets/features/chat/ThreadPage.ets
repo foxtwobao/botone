@@ -704,15 +704,20 @@ export struct ThreadPage {
         this.atBottom = false;
         this.scroller.scrollToIndex(index + this.renderedHead, true, ScrollAlign.CENTER);
       },
-      onAnswer: (message: LiveMessage, answer: string): void => {
+      onAnswer: async (message: LiveMessage, answer: string): Promise<boolean> => {
         if (message.runId === undefined) {
-          return;
+          this.store.answer.error = t('This approval is no longer active.');
+          return false;
         }
         const input: Record<string, Object> = {};
         input['runId'] = message.runId;
         input['messageId'] = message.id;
         input['answer'] = answer;
-        this.store.answer.run(input);
+        return await this.store.answer.run(input);
+      },
+      onOpenApprovals: (): void => {
+        const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined };
+        this.stack.pushPathByName('approvals', route);
       },
       onRetry: (nonce: string): void => {
         void this.outboxQueue.retry(nonce);

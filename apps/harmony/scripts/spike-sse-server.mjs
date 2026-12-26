@@ -5,6 +5,12 @@
 // voice-fixture.mjs and the artifact routes in artifact-fixture.mjs.
 import { createServer } from "node:http";
 import {
+  handleApprovalsControl,
+  handleApprovalsPage,
+  handleApprovalsRpc,
+  resetApprovalsFixture,
+} from "./approvals/fixture.mjs";
+import {
   attachmentSendPayload,
   collectBody,
   handleArtifactRoute,
@@ -896,6 +902,7 @@ createServer((req, res) => {
       threadStall = null;
       threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
+      resetApprovalsFixture();
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -923,6 +930,8 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleApprovalsPage(req, res)) return;
+    if (handleApprovalsControl(req, res, body)) return;
     if (handleMarketControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
     if (handleVoiceControl(req, res, body)) return;
@@ -936,6 +945,7 @@ createServer((req, res) => {
     if (req.url === "/rpc/threads/subscribe") return handleThreadSubscribe(req, res, body);
     if (req.url.startsWith("/rpc/threads/")) return handleThreadRpc(req, res, body);
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
+    if (handleApprovalsRpc(req, res, body)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
     if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);

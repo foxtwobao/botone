@@ -41,7 +41,7 @@ type Update =
   | { type: "tool"; name: string };
 
 const live = await loadPort<typeof liveBlocksPort>("live-blocks");
-const view = await loadPort<typeof blockViewPort>("block-view", "choice-answer");
+const view = await loadPort<typeof blockViewPort>("block-view", "choice-answer", "approval-view");
 const choice = await loadPort<typeof choiceAnswerPort>("choice-answer");
 
 function fold(blocks: Blocks, update: Update): Blocks {
@@ -175,6 +175,71 @@ describe("harmony block views", () => {
     expect(agent.tier).toBe(view.TIER_TEXT);
     expect(agent.title).toBe("Fix login");
     expect(agent.text).toBe("running");
+  });
+
+  it("decodes MCP approvals and keeps terminal cards visible", () => {
+    const pending = view.blockView({
+      kind: "mcp_approval",
+      name: "Example MCP",
+      serverId: "server-1",
+      transport: "streamable-http",
+      endpoint: "https://example.com/mcp",
+      needsOAuth: true,
+      status: "pending",
+    });
+    expect(pending.tier).toBe(view.TIER_FULL);
+    expect(pending.mcp).toEqual({
+      name: "Example MCP",
+      serverId: "server-1",
+      transport: "streamable-http",
+      endpoint: "https://example.com/mcp",
+      needsOAuth: true,
+      status: "pending",
+    });
+    expect(
+      view.drawsNothing([
+        {
+          kind: "mcp_approval",
+          name: "Example MCP",
+          serverId: "server-1",
+          transport: "stdio",
+          endpoint: null,
+          needsOAuth: false,
+          status: "dismissed",
+        },
+      ]),
+    ).toBe(false);
+    expect(view.blockView({ kind: "mcp_approval", name: "Missing server" }).tier).toBe(
+      view.TIER_PLACEHOLDER,
+    );
+  });
+
+  it("keeps expired and dismissed asks read-only with their exact state", () => {
+    const expired = view.blockView({
+      kind: "ask",
+      text: "Continue?",
+      status: "pending",
+      expired: true,
+      actions: [
+        { id: "allow", label: "Allow" },
+        { id: "deny", label: "Deny" },
+      ],
+    });
+    expect(expired.ask?.answerable).toBe(false);
+    expect(expired.ask?.expired).toBe(true);
+    const dismissed = view.blockView({
+      kind: "ask",
+      text: "Continue?",
+      status: "answered",
+      dismissed: true,
+      answer: "deny",
+      actions: [
+        { id: "allow", label: "Allow" },
+        { id: "deny", label: "Deny" },
+      ],
+    });
+    expect(dismissed.ask?.dismissed).toBe(true);
+    expect(dismissed.ask?.answer).toBe("deny");
   });
 
   it("reads every routine change and cloud agent status through a catalog msgid", () => {
