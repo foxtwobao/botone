@@ -8,7 +8,7 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
 import { isQuietView, messageBlockViews, TIER_ATTACHMENT } from '../../thread/block-view';
-import type { BlockView } from '../../thread/block-view';
+import type { BlockView, AttachmentView } from '../../thread/block-view';
 import { isPageOriginReply, messageMenu, otherAuthor, previewMessageText, replyLabel } from '../../thread/message-text';
 import type { MessageLike, MessageMenu, ReplyAttachment, ReplyPreview } from '../../thread/message-text';
 import { userMentionTargets } from '../../thread/message-mentions';
@@ -187,6 +187,13 @@ export struct MessageBubble {
   @Computed
   get shown(): BlockView[] {
     return this.views.filter((view: BlockView): boolean => !isQuietView(view));
+  }
+
+  /** Every picture in this message, in block order, for the image viewer's pager. */
+  @Computed
+  get attachments(): AttachmentView[] {
+    return this.shown.filter((view: BlockView): boolean => view.tier === TIER_ATTACHMENT
+      && view.attachment !== null).map((view: BlockView): AttachmentView => view.attachment!);
   }
 
   /** The reply's words are still streaming: the row is the open run's and its last drawn block is
@@ -374,6 +381,9 @@ export struct MessageBubble {
         busy: this.busy,
         botId: this.botId,
         groupId: this.groupId,
+        gallery: this.attachments,
+        messageId: message.id,
+        threadId: message.threadId,
         onAnswer: (answer: string): void => {
           if (message.role === 'bot') {
             this.onAnswer(message, answer);

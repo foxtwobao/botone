@@ -27,6 +27,7 @@ import threadStreamTest from './ThreadStream.test';
 import threadRealtimeTest from './ThreadRealtime.test';
 import consentGateTest from './ConsentGate.test';
 import attachmentsTest from './Attachments.test';
+import artifactsTest from './Artifacts.test';
 import voiceTest from './Voice.test';
 import voiceHostedTest from './VoiceHosted.test';
 import dictationLifecycleTest from './DictationLifecycle.test';
@@ -88,6 +89,8 @@ export default function testsuite() {
   threadRealtimeTest();
   consentGateTest();
   attachmentsTest();
+  // B02: Files pagination/versions/deletion and markup replies against the fixture.
+  artifactsTest();
   rosterRealtimeTest();
   // M8: the group create/update writes against the fixture server.
   groupWriteTest();

@@ -119,6 +119,7 @@ function resetRoster() {
 resetRoster();
 resetGroups(bots);
 resetSpaces(bots);
+resetArtifacts();
 
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);

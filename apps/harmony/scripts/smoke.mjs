@@ -310,6 +310,13 @@ try {
     waitFor("settings after models", ["退出登录", "Sign out"]);
   });
 
+  step("artifacts navigation", () => {
+    tapText("Artifacts", "产物", "成品");
+    waitFor("artifacts page", ["All files", "全部文件", "所有檔案"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after artifacts", ["退出登录", "Sign out"]);
+  });
+
   step("sign out", () => {
     tapText("退出登录", "Sign out");
     waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
