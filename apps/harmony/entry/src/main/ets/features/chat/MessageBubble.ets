@@ -153,8 +153,9 @@ export struct MessageBubble {
   /** What your own bubbles wear in this chat: the bot's color in its own chat, else the neutral
    *  one (null). */
   @Param userBubble: BubbleColors | null = null;
-  @Event onAnswer: (message: LiveMessage, answer: string) => void =
-    (_message: LiveMessage, _answer: string): void => {};
+  @Event onAnswer: (message: LiveMessage, answer: string) => Promise<boolean> =
+    (_message: LiveMessage, _answer: string): Promise<boolean> => Promise.resolve(false);
+  @Event onOpenApprovals: () => void = (): void => {};
   @Event onJumpTo: (messageId: string) => void = (_messageId: string): void => {};
   /** M6: the Reply menu entry hands the message to the composer's reply flow. */
   @Event onReply: (message: LiveMessage) => void = (_message: LiveMessage): void => {};
@@ -379,16 +380,16 @@ export struct MessageBubble {
         botMessage: message.role !== 'user',
         color: color,
         busy: this.busy,
+        active: message.runId !== undefined,
         botId: this.botId,
         groupId: this.groupId,
         gallery: this.attachments,
         messageId: message.id,
         threadId: message.threadId,
-        onAnswer: (answer: string): void => {
-          if (message.role === 'bot') {
-            this.onAnswer(message, answer);
-          }
+        onAnswer: (answer: string): Promise<boolean> => {
+          return message.role === 'bot' ? this.onAnswer(message, answer) : Promise.resolve(false);
         },
+        onOpenApprovals: (): void => { this.onOpenApprovals(); },
       })
     }
   }

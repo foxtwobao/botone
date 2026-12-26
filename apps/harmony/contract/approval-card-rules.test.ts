@@ -7,12 +7,15 @@ import {
   MessageBlock,
   OutgoingDraftValues,
   outgoingDraftPresentation,
+  ALLOW_ANY_SITE_ANSWER as SHARED_ALLOW_ANY_SITE_ANSWER,
 } from "@rakazo/contracts";
 import {
+  approvalMenuAnswers as coreApprovalMenuAnswers,
   emailApprovalContent as coreEmailContent,
   settledApprovalTitle as coreTitle,
 } from "@rakazo/core";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type * as approvalPort from "../entry/src/main/ets/thread/approval-view.ets";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -257,5 +260,100 @@ describe("Harmony rich approval decoding", () => {
   it("matches core's settled title unescaping", () => {
     const title = "Allow `shell` \\*now\\*?";
     expect(port.settledApprovalTitle(title)).toBe(coreTitle(title));
+  });
+
+  it("matches z.email on draft recipient boundaries", () => {
+    const addresses = [
+      "ada@example.com",
+      "first.last+tag@example.co.uk",
+      "a_b@example.travel",
+      "a@b.co",
+      "a..b@example.com",
+      "a@example.c",
+      "a@example.123",
+      ".a@example.com",
+      "a.@example.com",
+      "a@example..com",
+      "a@example.c_m",
+      "plainaddress",
+      "ada@example.com\n",
+      "ada@example.com, sam@example.com",
+    ];
+    for (const to of addresses) {
+      const values = { kind: "email", to, subject: "Subject", body: "", replyTo: "" };
+      expect(port.outgoingDraftValid(values), to).toBe(z.email().max(254).safeParse(to).success);
+    }
+  });
+
+  it("adds the shared every-site answer only when upstream exposes it", () => {
+    const fetch = decoded({
+      kind: "ask",
+      text: "Allow fetch?",
+      approvalEffectId: "effect-1",
+      status: "pending",
+      anySite: true,
+      actions: approvalActions,
+    });
+    const without = decoded({
+      kind: "ask",
+      text: "Allow fetch?",
+      approvalEffectId: "effect-1",
+      status: "pending",
+      actions: approvalActions,
+    });
+    expect(port.approvalMenuAnswers(fetch, approvalActions)).toEqual(
+      coreApprovalMenuAnswers({ anySite: true, actions: approvalActions }),
+    );
+    expect(port.approvalMenuAnswers(without, approvalActions)).toEqual([]);
+    const answer = port.approvalMenuAnswers(fetch, approvalActions)[0];
+    expect(answer).toBe(SHARED_ALLOW_ANY_SITE_ANSWER);
+    const input = { botId: "bot-1", runId: "run-1", messageId: "message-1", answer };
+    expect(appContract.threads.answer["~orpc"].inputSchema!.safeParse(input).success).toBe(true);
+  });
+
+  it("closes native expired approvals and bridges outgoing answers before SSE", () => {
+    const native = decoded({
+      kind: "ask",
+      text: "Allow shell?",
+      nativeKind: "permission",
+      nativeRequestId: "request-1",
+      nativeDelivery: "expired",
+      status: "answered",
+      actions: [
+        { id: "allow", label: "Allow" },
+        { id: "deny", label: "Deny" },
+      ],
+    });
+    expect(
+      port.richApprovalCanAnswer({
+        active: true,
+        answerable: false,
+        answered: native.answered,
+        expired: native.expired,
+        dismissed: native.dismissed,
+        nativeDelivery: native.nativeDelivery,
+        instruction: false,
+        hasAnswers: true,
+      }),
+    ).toBe(false);
+
+    const draft = decoded({
+      kind: "ask",
+      text: "Review",
+      status: "pending",
+      outgoingDraft: {
+        source: "Email",
+        values: { kind: "email", to: "ada@example.com", subject: "Hello", body: "Body" },
+        keys: { to: "to", subject: "subject", body: "body" },
+      },
+      actions: approvalActions,
+    });
+    expect(port.outgoingDraftStatus(draft, false, "")).toBe("inactive");
+    expect(port.outgoingDraftStatus(draft, true, "")).toBe("pending");
+    expect(port.outgoingDraftStatus(draft, true, "deny")).toBe("discarded");
+    expect(port.outgoingDraftStatus(draft, true, JSON.stringify({ outgoingDraft: {} }))).toBe(
+      "approved",
+    );
+    expect(port.outgoingDraftStatus(draft, true, "")).toBe("pending");
   });
 });

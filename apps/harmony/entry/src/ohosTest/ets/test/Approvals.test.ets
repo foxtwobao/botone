@@ -11,7 +11,10 @@ import { ApprovalController } from '../../../main/ets/features/approvals/approva
 import { approvalTransport } from '../../../main/ets/features/approvals/approval-transport';
 import { approvalRuleChoices, searchApprovalRuleChoices } from '../../../main/ets/features/approvals/approval-rules';
 import type { ApprovalRuleChoice } from '../../../main/ets/features/approvals/approval-rules';
-import { McpApprovalController, mcpAssignmentInput } from '../../../main/ets/features/approvals/mcp-approval-controller';
+import { McpApprovalController, mcpAssignmentInput, mcpOAuthBeginInput } from '../../../main/ets/features/approvals/mcp-approval-controller';
+import { decodeMcpServers, mcpApprovalSetup, McpOAuthController,
+  mcpOAuthClientUpdateInput } from '../../../main/ets/features/approvals/mcp-oauth-controller';
+import type { McpOAuthSetupResult } from '../../../main/ets/features/approvals/mcp-oauth-controller';
 import { rpc } from '../../../main/ets/net/rpc';
 import { blockView } from '../../../main/ets/thread/block-view';
 import type { AskActionView } from '../../../main/ets/thread/block-view';
@@ -36,6 +39,30 @@ async function control(body: Record<string, Object>): Promise<void> {
 async function approvalsState(): Promise<Record<string, Object>> {
   const response = await getJson(`${BASE}/__approvalState`, {}, 8000, 512 * 1024);
   return jsonBody(response.body);
+}
+
+interface FixtureMcpControllers {
+  assignment: McpApprovalController;
+  oauth: McpOAuthController;
+}
+
+function fixtureMcpControllers(): FixtureMcpControllers {
+  const assignment = new McpApprovalController(async (action: string, body: Record<string, Object>): Promise<void> => {
+    await rpc(action === 'dismiss' ? 'mcp/assignments/dismiss' : 'mcp/assignments/approve', body);
+  });
+  const input = mcpAssignmentInput('bot-1', 'server-1', 'thread-1', 'message-1');
+  const oauth = new McpOAuthController(
+    (procedure: string, body: Record<string, Object>): Promise<Object> => rpc(procedure, body),
+    (): Promise<boolean> => assignment.submit('approve', input),
+    async (error: Object): Promise<McpOAuthSetupResult> => {
+      const servers = decodeMcpServers(await rpc('mcp/servers/list', {}));
+      return mcpApprovalSetup(error, 'server-1', 'https://example.com/mcp', servers);
+    });
+  return { assignment: assignment, oauth: oauth };
+}
+
+function oauthBeginInput(): Record<string, Object> {
+  return mcpOAuthBeginInput('bot-1', 'server-1', 'thread-1', 'message-1', 'https://example.com/mcp');
 }
 
 export default function approvalsTest() {
@@ -139,6 +166,8 @@ export default function approvalsTest() {
       expect(await approved.submit('approve', input)).assertTrue();
       expect(approved.status('pending')).assertEqual('connected');
       expect(approved.status('dismissed')).assertEqual('dismissed');
+      approved.sync('pending');
+      expect(approved.status('pending')).assertEqual('pending');
 
       await control({ 'failNextMcp': true });
       const dismissed = new McpApprovalController(async (action: string, body: Record<string, Object>): Promise<void> => {
@@ -155,6 +184,48 @@ export default function approvalsTest() {
       expect(decisions.length).assertEqual(2);
       expect(decisions[0]['threadId']).assertEqual('thread-1');
       expect(decisions[1]['action']).assertEqual('dismiss');
+    });
+
+    it('completes_fixture_oauth_and_cancels_a_late_callback', 0, async () => {
+      await control({ 'oauthMode': 'required' });
+      const success = fixtureMcpControllers();
+      expect(await success.oauth.begin(oauthBeginInput())).assertTrue();
+      expect(success.oauth.snapshot().open).assertTrue();
+      expect(success.oauth.snapshot().authorizationUrl.includes('/fake-mcp-oauth')).assertTrue();
+      const session = success.oauth.snapshot().sessionId;
+      expect(await success.oauth.callback('fake-code', session, '', '')).assertTrue();
+      expect(success.assignment.status('pending')).assertEqual('connected');
+
+      const cancelled = fixtureMcpControllers();
+      expect(await cancelled.oauth.begin(oauthBeginInput())).assertTrue();
+      const cancelledSession = cancelled.oauth.snapshot().sessionId;
+      cancelled.oauth.cancel();
+      expect(await cancelled.oauth.callback('late-code', cancelledSession, '', '')).assertFalse();
+      const state = await approvalsState();
+      const completions = state['oauthCompletes'] as Record<string, Object>[];
+      const decisions = state['decisions'] as Record<string, Object>[];
+      expect(completions.length).assertEqual(1);
+      expect(decisions.length).assertEqual(1);
+    });
+
+    it('saves_a_required_oauth_client_and_retries_begin', 0, async () => {
+      await control({ 'oauthMode': 'client_required' });
+      const controllers = fixtureMcpControllers();
+      expect(await controllers.oauth.begin(oauthBeginInput())).assertFalse();
+      const server = controllers.oauth.snapshot().setup;
+      expect(server !== null).assertTrue();
+      const update = mcpOAuthClientUpdateInput(server!, {
+        clientId: 'fixture-client', clientSecret: '', scope: 'read', authorizationParams: 'prompt=consent',
+      });
+      expect(await controllers.oauth.saveAndBegin(update, oauthBeginInput())).assertTrue();
+      expect(controllers.oauth.snapshot().open).assertTrue();
+      expect(controllers.oauth.snapshot().setup?.revision).assertEqual(2);
+      controllers.oauth.cancel();
+      const state = await approvalsState();
+      const updates = state['oauthClientUpdates'] as Record<string, Object>[];
+      const begins = state['oauthBegins'] as Record<string, Object>[];
+      expect(updates.length).assertEqual(1);
+      expect(begins.length).assertEqual(2);
     });
 
     it('maps_settled_expired_dismissed_and_rich_ask_states', 0, async () => {

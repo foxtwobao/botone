@@ -25,7 +25,12 @@ const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = path.join(appRoot, "entry/src/main/ets/features/approvals");
 const outDir = mkdtempSync(path.join(tmpdir(), "harmony-approvals-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
-for (const name of ["approval-rules", "approval-controller", "mcp-approval-controller"]) {
+for (const name of [
+  "approval-rules",
+  "approval-controller",
+  "mcp-approval-controller",
+  "mcp-oauth-controller",
+]) {
   writeFileSync(
     path.join(outDir, `${name}.ts`),
     readFileSync(path.join(source, `${name}.ets`), "utf8")
@@ -49,6 +54,9 @@ const { ApprovalController } = (await import(
 const { McpApprovalController, mcpAssignmentInput, mcpOAuthBeginInput } = (await import(
   pathToFileURL(path.join(outDir, "mcp-approval-controller.ts")).href
 )) as typeof mcpPort;
+const oauthPort = (await import(
+  pathToFileURL(path.join(outDir, "mcp-oauth-controller.ts")).href
+)) as typeof import("../entry/src/main/ets/features/approvals/mcp-oauth-controller.ets");
 
 const stamp = "2026-12-27T00:00:00.000Z";
 const rule = (
@@ -270,5 +278,191 @@ describe("Harmony MCP assignment decisions", () => {
     expect(retry.status("pending")).toBe("pending");
     expect(retry.snapshot().error).toBe("try again");
     expect(retry.snapshot().pending).toBe(false);
+  });
+
+  it("fences a late assignment response after the card is cancelled", async () => {
+    const response = deferred<void>();
+    const controller = new McpApprovalController(() => response.promise);
+    const saving = controller.submit("approve", mcpAssignmentInput("bot-1", "server-1", "", ""));
+    controller.cancel();
+    response.resolve();
+    expect(await saving).toBe(false);
+    expect(controller.status("pending")).toBe("pending");
+    expect(controller.snapshot().pending).toBe(false);
+  });
+
+  it("restores Connect when a server terminal card becomes pending again", async () => {
+    const controller = new McpApprovalController(async () => {});
+    await controller.submit("approve", mcpAssignmentInput("bot-1", "server-1", "", ""));
+    expect(controller.status("pending")).toBe("connected");
+    controller.sync("pending");
+    expect(controller.status("pending")).toBe("pending");
+    expect(controller.snapshot().pending).toBe(false);
+  });
+});
+
+const rawOauthServer = (manageable = true, revision = 1) => ({
+  id: "server-1",
+  slug: "example",
+  name: "Example",
+  description: "Fixture",
+  transport: "streamable_http",
+  endpoint: "https://example.com/mcp",
+  headerKeys: ["Authorization"],
+  enabled: true,
+  verbatimResults: false,
+  oauthClientId: null,
+  oauthAuthorizationServer: "https://example.com/oauth",
+  oauthRedirectUri: "https://app.example.com/oauth/callback",
+  revision,
+  manageable,
+});
+
+describe("Harmony MCP OAuth setup and browser lifecycle", () => {
+  const beginInput = () =>
+    mcpOAuthBeginInput("bot-1", "server-1", "thread-1", "message-1", "https://example.com/mcp");
+
+  it("builds a schema-valid client update and keeps unmanageable servers read-only", () => {
+    const server = oauthPort.decodeMcpServer(rawOauthServer())!;
+    const update = oauthPort.mcpOAuthClientUpdateInput(server, {
+      clientId: " client-1 ",
+      clientSecret: "secret",
+      scope: "read write",
+      authorizationParams: "prompt=consent",
+    });
+    expect(appContract.mcp.servers.update["~orpc"].inputSchema!.safeParse(update).success).toBe(
+      true,
+    );
+    expect(update).toMatchObject({
+      id: "server-1",
+      expectedRevision: 1,
+      config: {
+        endpoint: "https://example.com/mcp",
+        headers: { Authorization: "" },
+        oauthClient: {
+          clientId: "client-1",
+          clientSecret: "secret",
+          scope: "read write",
+          authorizationParams: "prompt=consent",
+        },
+      },
+    });
+    const error = { code: "MCP_OAUTH_CLIENT_REQUIRED" };
+    expect(oauthPort.mcpApprovalSetup(error, server.id, server.endpoint, [server]).server).toEqual(
+      server,
+    );
+    const readOnly = oauthPort.decodeMcpServer(rawOauthServer(false))!;
+    expect(oauthPort.mcpApprovalSetup(error, server.id, server.endpoint, [readOnly])).toEqual({
+      server: null,
+      readOnly: true,
+    });
+  });
+
+  it("completes a valid callback, maps denial, and rejects a bad state without completing", async () => {
+    const calls: Array<{ procedure: string; input: Record<string, Object> }> = [];
+    let approvals = 0;
+    const controller = new oauthPort.McpOAuthController(
+      async (procedure, input) => {
+        calls.push({ procedure, input });
+        if (procedure === "mcp/oauth/begin") {
+          return {
+            status: "authorization_required",
+            sessionId: "session-1",
+            authorizationUrl: "https://example.com/authorize",
+          };
+        }
+        return { ok: true };
+      },
+      async () => {
+        approvals += 1;
+        return true;
+      },
+      async () => ({ server: null, readOnly: false }),
+    );
+    expect(await controller.begin(beginInput())).toBe(true);
+    expect(controller.snapshot().open).toBe(true);
+    expect(await controller.callback("code-1", "session-1", "", "")).toBe(true);
+    expect(approvals).toBe(1);
+    expect(calls.map((call) => call.procedure)).toEqual(["mcp/oauth/begin", "mcp/oauth/complete"]);
+
+    await controller.begin(beginInput());
+    expect(await controller.callback("", "session-1", "access_denied", "")).toBe(false);
+    expect(controller.snapshot().error).toBe(oauthPort.MCP_OAUTH_DENIED);
+    expect(calls.filter((call) => call.procedure === "mcp/oauth/complete")).toHaveLength(1);
+
+    await controller.begin(beginInput());
+    const before = calls.length;
+    expect(await controller.callback("code-1", "wrong-state", "", "")).toBe(false);
+    expect(controller.snapshot().error).toBe(oauthPort.MCP_OAUTH_INVALID);
+    expect(calls).toHaveLength(before);
+    expect(approvals).toBe(1);
+  });
+
+  it("cancels an in-flight begin and ignores its late callback", async () => {
+    const started = deferred<{ status: string; sessionId: string; authorizationUrl: string }>();
+    let completions = 0;
+    let approvals = 0;
+    const controller = new oauthPort.McpOAuthController(
+      async (procedure) => {
+        if (procedure === "mcp/oauth/begin") return started.promise;
+        completions += 1;
+        return { ok: true };
+      },
+      async () => {
+        approvals += 1;
+        return true;
+      },
+      async () => ({ server: null, readOnly: false }),
+    );
+    const beginning = controller.begin(beginInput());
+    controller.cancel();
+    started.resolve({
+      status: "authorization_required",
+      sessionId: "session-1",
+      authorizationUrl: "https://example.com/authorize",
+    });
+    expect(await beginning).toBe(false);
+    expect(controller.snapshot().open).toBe(false);
+    expect(await controller.callback("late-code", "session-1", "", "")).toBe(false);
+    expect(completions).toBe(0);
+    expect(approvals).toBe(0);
+  });
+
+  it("opens client setup for the required error and retries OAuth after saving", async () => {
+    const server = oauthPort.decodeMcpServer(rawOauthServer())!;
+    const update = oauthPort.mcpOAuthClientUpdateInput(server, {
+      clientId: "client-1",
+      clientSecret: "",
+      scope: "read",
+      authorizationParams: "",
+    });
+    const procedures: string[] = [];
+    const controller = new oauthPort.McpOAuthController(
+      async (procedure) => {
+        procedures.push(procedure);
+        if (procedure === "mcp/servers/update") return rawOauthServer(true, 2);
+        if (
+          procedure === "mcp/oauth/begin" &&
+          procedures.filter((item) => item === procedure).length === 1
+        ) {
+          throw Object.assign(new Error("Register an OAuth client"), {
+            code: "MCP_OAUTH_CLIENT_REQUIRED",
+          });
+        }
+        return {
+          status: "authorization_required",
+          sessionId: "session-2",
+          authorizationUrl: "https://example.com/authorize",
+        };
+      },
+      async () => true,
+      async (error) => oauthPort.mcpApprovalSetup(error, server.id, server.endpoint, [server]),
+    );
+    expect(await controller.begin(beginInput())).toBe(false);
+    expect(controller.snapshot().setup).toEqual(server);
+    expect(await controller.saveAndBegin(update, beginInput())).toBe(true);
+    expect(controller.snapshot().open).toBe(true);
+    expect(controller.snapshot().setup?.revision).toBe(2);
+    expect(procedures).toEqual(["mcp/oauth/begin", "mcp/servers/update", "mcp/oauth/begin"]);
   });
 });

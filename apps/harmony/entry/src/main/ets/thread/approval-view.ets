@@ -1,5 +1,8 @@
 // Rich ask-card decoding and state, aligned with the contracts' ask block and mobile card helpers.
 // Kept independent from ArkUI so settled/expired states and outgoing payloads can be port-tested.
+// Verbatim zod 4.6.7's practical email expression, used by z.email() in OutgoingDraftValues.
+const ZOD_EMAIL = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+
 export interface ApprovalActionState {
   id: string;
   label: string;
@@ -77,6 +80,7 @@ export interface ApprovalAskView {
   answer: string;
   nativeDelivery: string;
   site: string;
+  anySite: boolean;
   detailFormat: string;
   detailMarkdown: boolean;
   detailCode: boolean;
@@ -244,6 +248,7 @@ export function decodeApprovalAsk(block: Record<string, Object>): ApprovalAskVie
     answer: text(block['answer']),
     nativeDelivery: text(block['nativeDelivery']),
     site: text(block['site']),
+    anySite: block['anySite'] === true,
     detailFormat: text(block['detailFormat']),
     detailMarkdown: block['detailMarkdown'] === true && text(block['detailFormat']) !== 'code'
       && block['approvalEffectId'] === undefined && block['instructionUpdate'] === undefined,
@@ -312,10 +317,40 @@ export function visibleReceiptItems(items: ReceiptItemView[], labels: string[]):
   });
 }
 
+export const ALLOW_ANY_SITE_ANSWER = 'always_any_site';
+
+/** Answers in the title menu, matching core approvalMenuAnswers. */
+export function approvalMenuAnswers(approval: ApprovalAskView,
+  actions: ApprovalActionState[]): string[] {
+  if (!actions.some((action: ApprovalActionState): boolean => action.id === 'always')) return [];
+  const answers: string[] = [];
+  if (approval.routine !== null || approval.email !== null) answers.push('always');
+  if (approval.anySite) answers.push(ALLOW_ANY_SITE_ANSWER);
+  return answers;
+}
+
+export interface RichApprovalAnswerability {
+  active: boolean;
+  answerable: boolean;
+  answered: boolean;
+  expired: boolean;
+  dismissed: boolean;
+  nativeDelivery: string;
+  instruction: boolean;
+  hasAnswers: boolean;
+}
+
+/** Native requests answer only while pending; instruction edits are the one protected-card exception. */
+export function richApprovalCanAnswer(input: RichApprovalAnswerability): boolean {
+  const nativePending = !input.nativeDelivery || input.nativeDelivery === 'pending';
+  return input.active && !input.answered && !input.expired && !input.dismissed && nativePending
+    && (input.answerable || input.instruction) && input.hasAnswers;
+}
+
 export function outgoingDraftValid(values: OutgoingDraftValuesView): boolean {
   if (values.body.length > 16000 || values.subject.length > 998 || /[\r\n]/.test(values.subject)) return false;
   if (values.kind === 'email') {
-    return values.to.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.to)
+    return values.to.length <= 254 && ZOD_EMAIL.test(values.to)
       && (values.subject.trim().length > 0 || values.body.trim().length > 0);
   }
   if (values.kind === 'message') {

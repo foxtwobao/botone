@@ -263,12 +263,15 @@ export struct BlockContent {
   /** The ink of a plain-text block: the bubble's own, since a person's message is not a bot's. */
   @Param color: string = '';
   @Param busy: boolean = false;
+  @Param active: boolean = false;
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param gallery: AttachmentView[] = [];
   @Param messageId: string = '';
   @Param threadId: string = '';
-  @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
+  @Event onAnswer: (answer: string) => Promise<boolean> = (_answer: string): Promise<boolean> =>
+    Promise.resolve(false);
+  @Event onOpenApprovals: () => void = (): void => {};
 
   private receiptValues(): Record<string, string | number> {
     const values: Record<string, string | number> = { '0': this.view.lines[0]?.v ?? '' };
@@ -314,7 +317,8 @@ export struct BlockContent {
         messageId: this.messageId })
     } else if (this.view.kind === 'ask' && this.view.ask !== null) {
       if (this.view.ask.approval) {
-        ApprovalAskCard({ ask: this.view.ask, busy: this.busy, onAnswer: this.onAnswer })
+        ApprovalAskCard({ ask: this.view.ask, active: this.active, busy: this.busy,
+          onAnswer: this.onAnswer, onOpenApprovals: this.onOpenApprovals })
       } else {
         AskCard({ ask: this.view.ask, busy: this.busy, onAnswer: this.onAnswer })
       }

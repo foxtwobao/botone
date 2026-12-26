@@ -60,13 +60,31 @@ struct ApprovalRuleRow {
     }
   }
 
+  private optionsAccessibility(): string {
+    const values: Record<string, string | number> = { 'name': ruleTitle(this.rule) };
+    return t('{name} options', values);
+  }
+
   build() {
-    ModelSettingsRow({
-      title: ruleTitle(this.rule),
-      detail: approvalRulePath(this.rule),
-      disabled: this.disabled,
-    })
-      .bindMenu(this.menu)
+    Row() {
+      ModelSettingsRow({
+        title: ruleTitle(this.rule),
+        detail: approvalRulePath(this.rule),
+        disabled: this.disabled,
+      })
+        .layoutWeight(1)
+        .bindMenu(this.menu)
+      Text('⋯')
+        .fontSize(24)
+        .fontColor(appearance.tokens().mutedForeground)
+        .width(44)
+        .height(44)
+        .textAlign(TextAlign.Center)
+        .accessibilityText(this.optionsAccessibility())
+        .bindMenu(this.menu)
+    }
+    .width('100%')
+    .backgroundColor(appearance.tokens().card)
   }
 }
 

@@ -8,9 +8,10 @@ import { app } from '../../app/app-state';
 import { rpc } from '../../net/rpc';
 import { errorText, RpcError } from '../../net/errors';
 import type { AskActionView, AskView } from '../../thread/block-view';
-import { approvalAnswerKind, emailApprovalContent, isApprovalAccepted, outgoingDraftAnswer,
-  outgoingDraftStatus, outgoingDraftValid, selectedApprovalAnswer, settledApprovalTitle,
-  undoInstructionInput, undoSettingsInput, visibleReceiptItems } from '../../thread/approval-view';
+import { ALLOW_ANY_SITE_ANSWER, approvalAnswerKind, approvalMenuAnswers, emailApprovalContent,
+  isApprovalAccepted, outgoingDraftAnswer, outgoingDraftStatus, outgoingDraftValid, richApprovalCanAnswer,
+  selectedApprovalAnswer, settledApprovalTitle, undoInstructionInput, undoSettingsInput,
+  visibleReceiptItems } from '../../thread/approval-view';
 import type { ApprovalAskView, AskReceiptView, EmailEnvelopeView, OutgoingDraftValuesView,
   OutgoingDraftView, ReceiptItemView, RoutineChangeView, RoutineUpdateView } from '../../thread/approval-view';
 import { CodeBlock, MarkdownText } from './bubble-markdown';
@@ -338,11 +339,15 @@ struct ChangeUndoCard {
 struct OutgoingDraftCard {
   @Param ask: AskView = { text: '', detail: '', actions: [], answerable: false, textInput: false,
     answered: false, answer: '' };
+  @Param active: boolean = false;
   @Param busy: boolean = false;
-  @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
+  @Event onAnswer: (answer: string) => Promise<boolean> = (_answer: string): Promise<boolean> =>
+    Promise.resolve(false);
   @Local to: string = '';
   @Local subject: string = '';
   @Local body: string = '';
+  @Local submitted: string = '';
+  @Local failure: string = '';
 
   aboutToAppear(): void {
     const draft = this.ask.approval?.outgoingDraft;
@@ -362,11 +367,23 @@ struct OutgoingDraftCard {
   }
 
   private status(): string {
-    return this.ask.approval ? outgoingDraftStatus(this.ask.approval, this.ask.answerable, '') : 'inactive';
+    return this.ask.approval ? outgoingDraftStatus(this.ask.approval,
+      this.active && this.ask.answerable, this.submitted) : 'inactive';
   }
 
   private shown(): OutgoingDraftValuesView {
     return this.ask.answered ? this.draft()?.values ?? this.currentValues() : this.currentValues();
+  }
+
+  private async submit(answer: string): Promise<void> {
+    if (this.busy || this.status() !== 'pending' || !this.active) return;
+    this.submitted = answer;
+    this.failure = '';
+    const ok = await this.onAnswer(answer);
+    if (!ok) {
+      this.submitted = '';
+      this.failure = t('Couldn’t submit the draft');
+    }
   }
 
   build() {
@@ -445,11 +462,11 @@ struct OutgoingDraftCard {
             disabled: !outgoingDraftValid(this.currentValues()),
             onTap: (): void => {
               const current = this.currentValues();
-              if (outgoingDraftValid(current) && !this.busy) this.onAnswer(outgoingDraftAnswer(current));
+              if (outgoingDraftValid(current) && !this.busy) void this.submit(outgoingDraftAnswer(current));
             },
           })
           ActionButton({ label: t('Discard'), kind: 'secondary', busy: this.busy, onTap: (): void => {
-            if (!this.busy) this.onAnswer('deny');
+            if (!this.busy) void this.submit('deny');
           } })
         }
         .width('100%')
@@ -463,6 +480,7 @@ struct OutgoingDraftCard {
           .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
       }
+      if (this.failure) ErrorText({ message: this.failure })
     }
     .width('100%')
     .padding(14)
@@ -475,8 +493,11 @@ struct OutgoingDraftCard {
 export struct ApprovalAskCard {
   @Param ask: AskView = { text: '', detail: '', actions: [], answerable: false, textInput: false,
     answered: false, answer: '' };
+  @Param active: boolean = false;
   @Param busy: boolean = false;
-  @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
+  @Event onAnswer: (answer: string) => Promise<boolean> = (_answer: string): Promise<boolean> =>
+    Promise.resolve(false);
+  @Event onOpenApprovals: () => void = (): void => {};
   @Local editing: boolean = false;
   @Local instructions: string = '';
 
@@ -486,15 +507,51 @@ export struct ApprovalAskCard {
 
   private canAnswer(): boolean {
     const approval = this.ask.approval;
-    return !this.ask.answered && approval !== null && approval !== undefined && !approval.settings
-      && !approval.instruction?.undoVersionId && this.ask.nativeDelivery !== 'submitted'
-      && (this.ask.actions.length > 0 || approval.outgoingDraft !== null);
+    if (approval === null || approval === undefined || approval.settings
+      || approval.instruction?.undoVersionId) return false;
+    return richApprovalCanAnswer({
+      active: this.active,
+      answerable: this.ask.answerable,
+      answered: this.ask.answered,
+      expired: this.ask.expired === true,
+      dismissed: this.ask.dismissed === true,
+      nativeDelivery: this.ask.nativeDelivery ?? '',
+      instruction: approval.instruction !== null,
+      hasAnswers: this.ask.actions.length > 0 || approval.outgoingDraft !== null,
+    });
+  }
+
+  private menuAnswers(): string[] {
+    return this.ask.approval ? approvalMenuAnswers(this.ask.approval, this.ask.actions) : [];
+  }
+
+  private inlineActions(): AskActionView[] {
+    const menu = this.menuAnswers();
+    return this.ask.actions.filter((action: AskActionView): boolean => !menu.includes(action.id));
+  }
+
+  private menuLabel(answer: string): string {
+    if (answer === ALLOW_ANY_SITE_ANSWER) return t('Allow every site');
+    const action = this.ask.actions.find((candidate: AskActionView): boolean => candidate.id === answer);
+    return action ? actionLabel(this.ask, action) : answer;
   }
 
   private status(): string {
-    if (this.ask.expired) return t('Expired');
-    if (this.ask.dismissed) return t('Dismissed');
+    if (this.ask.expired || this.ask.nativeDelivery === 'expired') return t('Expired');
+    if (this.ask.dismissed || this.ask.nativeDelivery === 'dismissed') return t('Dismissed');
     return this.ask.approval ? answerLabel(this.ask.approval, this.ask.actions) : t('Answered');
+  }
+
+  @Builder
+  approvalMenu() {
+    Menu() {
+      ForEach(this.menuAnswers(), (answer: string): void => {
+        MenuItem({ content: this.menuLabel(answer) })
+          .onClick((): void => { if (!this.busy && this.canAnswer()) void this.onAnswer(answer); })
+      }, (answer: string): string => answer)
+      MenuItem({ content: t('Approval settings…') })
+        .onClick((): void => { this.onOpenApprovals(); })
+    }
   }
 
   @Builder
@@ -522,16 +579,30 @@ export struct ApprovalAskCard {
     if (this.ask.approval?.settled) {
       SettledApprovalCard({ ask: this.ask })
     } else if (this.ask.approval?.outgoingDraft) {
-      OutgoingDraftCard({ ask: this.ask, busy: this.busy, onAnswer: this.onAnswer })
+      OutgoingDraftCard({ ask: this.ask, active: this.active, busy: this.busy, onAnswer: this.onAnswer })
     } else if (this.ask.approval?.settings || this.ask.approval?.instruction?.undoVersionId) {
       ChangeUndoCard({ approval: this.ask.approval })
     } else {
       Column({ space: 10 }) {
         if (this.ask.text) {
-          Text(this.ask.text)
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(this.ask.answered ? appearance.tokens().mutedForeground : appearance.tokens().foreground)
-            .width('100%')
+          Row({ space: 4 }) {
+            Text(this.ask.text)
+              .fontSize(typeScale.body.fontSize)
+              .fontColor(this.ask.answered ? appearance.tokens().mutedForeground : appearance.tokens().foreground)
+              .layoutWeight(1)
+            if (this.canAnswer() && this.ask.approval?.isApproval && !this.ask.approval.instruction) {
+              Text('⋯')
+                .fontSize(24)
+                .fontColor(appearance.tokens().foreground)
+                .width(44)
+                .height(44)
+                .textAlign(TextAlign.Center)
+                .accessibilityText(t('More approval options'))
+                .bindMenu(this.approvalMenu)
+            }
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
         }
         this.detail()
         if (this.ask.approval?.instruction && this.editing) {
@@ -542,7 +613,8 @@ export struct ApprovalAskCard {
             .fontColor(appearance.tokens().foreground)
             .padding(10)
         }
-        if (this.ask.answered || this.ask.expired || this.ask.dismissed) {
+        if (this.ask.answered || this.ask.expired || this.ask.dismissed
+          || this.ask.nativeDelivery === 'expired' || this.ask.nativeDelivery === 'dismissed') {
           Text(this.status())
             .fontSize(typeScale.secondary.fontSize)
             .fontColor(this.ask.approval?.answer === 'deny' ? appearance.tokens().mutedForeground
@@ -554,23 +626,23 @@ export struct ApprovalAskCard {
                 if (this.editing) {
                   const payload: Record<string, Object> = {};
                   payload['instructions'] = this.instructions;
-                  this.onAnswer(JSON.stringify(payload));
-                } else this.onAnswer('allow');
+                  void this.onAnswer(JSON.stringify(payload));
+                } else void this.onAnswer('allow');
               } })
               ActionButton({ label: this.editing ? t('Cancel') : t('Edit'), kind: 'secondary', busy: this.busy,
                 onTap: (): void => { if (!this.busy) this.editing = !this.editing; } })
               ActionButton({ label: t('Dismiss'), kind: 'secondary', busy: this.busy, onTap: (): void => {
-                if (!this.busy) this.onAnswer('deny');
+                if (!this.busy) void this.onAnswer('deny');
               } })
             }
             .width('100%')
           } else {
-            ForEach(this.ask.actions, (action: AskActionView): void => {
+            ForEach(this.inlineActions(), (action: AskActionView): void => {
               ActionButton({
                 label: actionLabel(this.ask, action),
                 kind: action.id === 'allow' || action.id === 'always' ? 'primary' : 'secondary',
                 busy: this.busy,
-                onTap: (): void => { if (!this.busy) this.onAnswer(action.id); },
+                onTap: (): void => { if (!this.busy) void this.onAnswer(action.id); },
               })
             }, (action: AskActionView): string => action.id)
           }

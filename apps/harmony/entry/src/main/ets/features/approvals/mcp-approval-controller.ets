@@ -37,6 +37,7 @@ export function mcpOAuthBeginInput(botId: string, serverId: string, threadId: st
 
 export class McpApprovalController {
   private send: McpApprovalSend;
+  private generation: number = 0;
   private state: McpApprovalState = { localStatus: 'pending', pending: false, error: '' };
   private listeners: Set<() => void> = new Set<() => void>();
 
@@ -59,20 +60,37 @@ export class McpApprovalController {
   }
 
   status(serverStatus: string): string {
-    return serverStatus === 'connected' || serverStatus === 'dismissed' ? serverStatus : this.state.localStatus;
+    return serverStatus && serverStatus !== 'pending' ? serverStatus : this.state.localStatus;
+  }
+
+  /** A terminal card can become pending again when its assignment is removed on the server. */
+  sync(serverStatus: string): void {
+    if (serverStatus && serverStatus !== 'pending') return;
+    if (this.state.localStatus === 'connected' || this.state.localStatus === 'dismissed') {
+      this.publish('pending', false, '');
+    }
   }
 
   async submit(action: string, input: Record<string, Object>): Promise<boolean> {
     if (this.state.pending || this.state.localStatus !== 'pending'
       || (action !== 'approve' && action !== 'dismiss')) return false;
+    const generation = this.generation;
     this.publish('pending', true, '');
     try {
       await this.send(action, input);
+      if (generation !== this.generation) return false;
       this.publish(action === 'approve' ? 'connected' : 'dismissed', false, '');
       return true;
     } catch (error) {
+      if (generation !== this.generation) return false;
       this.publish('pending', false, error instanceof Error ? error.message : 'Could not complete action');
       return false;
     }
+  }
+
+  /** Leaving the card fences a late decision response from restoring a terminal local override. */
+  cancel(): void {
+    this.generation += 1;
+    this.publish('pending', false, '');
   }
 }

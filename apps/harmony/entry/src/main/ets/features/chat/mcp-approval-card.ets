@@ -7,10 +7,23 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
 import { rpc } from '../../net/rpc';
-import { asRecord } from '../../contract/decode';
 import { errorText, RpcError } from '../../net/errors';
 import type { McpApprovalView } from '../../thread/block-view';
 import { McpApprovalController, mcpAssignmentInput, mcpOAuthBeginInput } from '../approvals/mcp-approval-controller';
+import {
+  decodeMcpServers,
+  MCP_OAUTH_DENIED,
+  MCP_OAUTH_INVALID,
+  mcpApprovalSetup,
+  McpOAuthController,
+  mcpOAuthClientUpdateInput,
+} from '../approvals/mcp-oauth-controller';
+import type {
+  McpOAuthClientValues,
+  McpOAuthSetupResult,
+  McpOAuthState,
+} from '../approvals/mcp-oauth-controller';
+import { McpOAuthClientSetup } from '../approvals/mcp-oauth-client-setup';
 
 @ComponentV2
 export struct McpApprovalCard {
@@ -20,15 +33,15 @@ export struct McpApprovalCard {
   @Param threadId: string = '';
   @Param messageId: string = '';
   @Local revision: number = 0;
-  @Local oauthOpen: boolean = false;
-  @Local oauthPending: boolean = false;
-  @Local oauthUrl: string = '';
-  @Local oauthError: string = '';
-  private oauthSession: string = '';
   private webController: webview.WebviewController = new webview.WebviewController();
   private controller: McpApprovalController = new McpApprovalController(
     (action: string, input: Record<string, Object>): Promise<void> => this.sendDecision(action, input));
+  private oauth: McpOAuthController = new McpOAuthController(
+    (procedure: string, input: Record<string, Object>): Promise<Object> => rpc(procedure, input),
+    (): Promise<boolean> => this.controller.submit('approve', this.input()),
+    (error: Object): Promise<McpOAuthSetupResult> => this.loadSetup(error));
   private offController: (() => void) | null = null;
+  private offOAuth: (() => void) | null = null;
   private active: boolean = false;
   private intercepted: boolean = false;
 
@@ -37,22 +50,50 @@ export struct McpApprovalCard {
     this.offController = this.controller.subscribe((): void => {
       if (this.active) this.revision += 1;
     });
+    this.offOAuth = this.oauth.subscribe((): void => {
+      if (this.active) this.revision += 1;
+    });
   }
 
   aboutToDisappear(): void {
     this.active = false;
     this.offController?.();
     this.offController = null;
-    this.clearIncognitoJar();
+    this.offOAuth?.();
+    this.offOAuth = null;
+    this.closeOAuth();
+  }
+
+  @Monitor('card.status')
+  onCardStatus(): void {
+    this.controller.sync(this.card.status);
+    this.closeOAuth();
+  }
+
+  @Monitor('card.serverId')
+  onCardServer(): void {
+    this.controller.sync('pending');
+    this.closeOAuth();
+    this.oauth.clearSetup();
   }
 
   private async sendDecision(action: string, input: Record<string, Object>): Promise<void> {
     await rpc(action === 'dismiss' ? 'mcp/assignments/dismiss' : 'mcp/assignments/approve', input);
   }
 
+  private async loadSetup(error: Object): Promise<McpOAuthSetupResult> {
+    const servers = decodeMcpServers(await rpc('mcp/servers/list', {}));
+    return mcpApprovalSetup(error, this.card.serverId, this.card.endpoint, servers);
+  }
+
+  private oauthState(): McpOAuthState {
+    void this.revision;
+    return this.oauth.snapshot();
+  }
+
   private busy(): boolean {
     void this.revision;
-    return this.oauthPending || this.controller.snapshot().pending;
+    return this.oauth.snapshot().pending || this.controller.snapshot().pending;
   }
 
   private status(): string {
@@ -62,50 +103,37 @@ export struct McpApprovalCard {
 
   private failure(): string {
     void this.revision;
-    return this.oauthError || this.controller.snapshot().error;
+    const failure = this.oauth.snapshot().error || this.controller.snapshot().error;
+    if (!failure) return '';
+    if (failure === MCP_OAUTH_DENIED) return t('Authorization was denied');
+    if (failure === MCP_OAUTH_INVALID) return t('Could not sign in');
+    return errorText(new RpcError(failure), t('Could not approve this server'));
   }
 
   private input(): Record<string, Object> {
     return mcpAssignmentInput(this.botId, this.card.serverId, this.threadId, this.messageId);
   }
 
-  private async submit(action: string): Promise<void> {
-    if (this.busy() || this.status() !== 'pending' || !this.botId) return;
-    this.oauthError = '';
-    if (action === 'approve' && this.card.needsOAuth) {
-      await this.beginOAuth();
-      return;
-    }
-    const ok = await this.controller.submit(action, this.input());
-    if (!ok && this.controller.snapshot().error === '') {
-      this.oauthError = t('Could not complete action');
-    }
+  private beginInput(): Record<string, Object> {
+    return mcpOAuthBeginInput(this.botId, this.card.serverId, this.threadId, this.messageId, this.card.endpoint);
   }
 
-  private async beginOAuth(): Promise<void> {
-    if (!this.threadId || !this.messageId) return;
-    this.oauthPending = true;
-    this.oauthError = '';
-    try {
-      const result = asRecord(await rpc('mcp/oauth/begin', mcpOAuthBeginInput(this.botId, this.card.serverId,
-        this.threadId, this.messageId, this.card.endpoint)));
-      const status = result?.['status'];
-      if (status === 'already_connected' || status === 'authorization_not_requested') {
-        this.oauthPending = false;
-        await this.controller.submit('approve', this.input());
-        return;
-      }
-      if (status !== 'authorization_required' || typeof result?.['authorizationUrl'] !== 'string'
-        || typeof result?.['sessionId'] !== 'string') throw new RpcError(t('Could not sign in'));
-      this.oauthSession = result['sessionId'] as string;
-      this.oauthUrl = result['authorizationUrl'] as string;
+  private async submit(action: string): Promise<void> {
+    if (this.busy() || this.status() !== 'pending' || !this.botId) return;
+    if (action === 'approve' && this.card.needsOAuth) {
+      if (!this.threadId || !this.messageId) return;
       this.intercepted = false;
-      this.oauthOpen = true;
-    } catch (error) {
-      this.oauthError = errorText(error instanceof RpcError ? error : null, t('Could not approve this server'));
-    } finally {
-      this.oauthPending = false;
+      await this.oauth.begin(this.beginInput());
+      return;
     }
+    await this.controller.submit(action, this.input());
+  }
+
+  private async saveClient(values: McpOAuthClientValues): Promise<boolean> {
+    const server = this.oauth.snapshot().setup;
+    if (server === null) return false;
+    this.intercepted = false;
+    return await this.oauth.saveAndBegin(mcpOAuthClientUpdateInput(server, values), this.beginInput());
   }
 
   private isCallback(target: string): boolean {
@@ -121,45 +149,27 @@ export struct McpApprovalCard {
     if (!this.isCallback(target)) return false;
     if (mainFrame && !this.intercepted) {
       this.intercepted = true;
-      void this.completeOAuth(target);
+      const params = url.URL.parseURL(target).params;
+      this.stopWeb();
+      this.clearIncognitoJar();
+      void this.oauth.callback(params.get('code') ?? '', params.get('state') ?? '',
+        params.get('error') ?? '', params.get('error_description') ?? '');
     }
     return true;
   }
 
-  private async completeOAuth(target: string): Promise<void> {
-    this.oauthOpen = false;
-    this.oauthPending = true;
-    this.clearIncognitoJar();
+  private stopWeb(): void {
     try {
-      const params = url.URL.parseURL(target).params;
-      const state = params.get('state') ?? '';
-      const code = params.get('code') ?? '';
-      if (state !== this.oauthSession) throw new RpcError(t('Could not sign in'));
-      if (!code) {
-        const reason = params.get('error') ?? '';
-        if (reason && reason !== 'access_denied') {
-          throw new RpcError(params.get('error_description') ?? t('Could not sign in'));
-        }
-        return;
-      }
-      const input: Record<string, Object> = {};
-      input['sessionId'] = this.oauthSession;
-      input['code'] = code;
-      input['state'] = state;
-      const completed = asRecord(await rpc('mcp/oauth/complete', input));
-      if (typeof completed?.['cardError'] === 'string' && completed['cardError']) {
-        throw new RpcError(completed['cardError'] as string);
-      }
-      await this.controller.submit('approve', this.input());
+      this.webController.stop();
     } catch (error) {
-      this.oauthError = errorText(error instanceof RpcError ? error : null, t('Could not sign in'));
-    } finally {
-      this.oauthPending = false;
+      // The sheet's WebView may already be destroyed after navigation away.
     }
   }
 
   private closeOAuth(): void {
-    this.oauthOpen = false;
+    this.oauth.cancel();
+    this.controller.cancel();
+    this.stopWeb();
     this.clearIncognitoJar();
   }
 
@@ -173,7 +183,7 @@ export struct McpApprovalCard {
 
   @Builder
   oauthSheet() {
-    Web({ src: this.oauthUrl, controller: this.webController, incognitoMode: true })
+    Web({ src: this.oauthState().authorizationUrl, controller: this.webController, incognitoMode: true })
       .onLoadIntercept((event: OnLoadInterceptEvent): boolean =>
         this.intercept(event.data.getRequestUrl(), event.data.isMainFrame()))
       .onOverrideUrlLoading((request: WebResourceRequest): boolean =>
@@ -217,7 +227,7 @@ export struct McpApprovalCard {
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
-      if (this.status() === 'pending') {
+      if (this.status() === 'pending' && !this.oauthState().setup) {
         Row({ space: 8 }) {
           ActionButton({
             label: t('Connect'), kind: 'primary', busy: this.busy(),
@@ -231,7 +241,21 @@ export struct McpApprovalCard {
           } })
         }
         .width('100%')
-      } else if (this.status() === 'dismissed') {
+      }
+      if (this.status() === 'pending' && this.oauthState().setup && this.threadId && this.messageId) {
+        McpOAuthClientSetup({
+          server: this.oauthState().setup!, busy: this.busy(),
+          onSave: (values: McpOAuthClientValues): Promise<boolean> => this.saveClient(values),
+          onCancel: (): void => { this.oauth.clearSetup(); },
+        })
+      }
+      if (this.status() === 'pending' && this.oauthState().setupReadOnly) {
+        Text(t('You do not have permission to manage this server.'))
+          .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().mutedForeground)
+          .width('100%')
+      }
+      if (this.status() === 'dismissed') {
         Text(t('Dismissed. Reconnect anytime from MCP settings.'))
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
@@ -244,7 +268,7 @@ export struct McpApprovalCard {
     .backgroundColor(appearance.tokens().card)
     .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
-    .bindSheet(this.oauthOpen, this.oauthSheet(), {
+    .bindSheet(this.oauthState().open, this.oauthSheet(), {
       height: SheetSize.LARGE,
       showClose: true,
       onWillDismiss: (action: DismissSheetAction): void => {

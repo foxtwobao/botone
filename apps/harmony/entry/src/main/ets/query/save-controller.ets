@@ -45,9 +45,9 @@ export class SaveController {
     }
   }
 
-  run(input: Record<string, Object>): void {
+  run(input: Record<string, Object>): Promise<boolean> {
     if (this.inFlight) {
-      return;
+      return Promise.resolve(false);
     }
     this.inFlight = true;
     this.pending = true;
@@ -64,18 +64,19 @@ export class SaveController {
       return rpc(proc, body, { context: context, timeoutMs: timeoutMs, cancellation: cancellation });
     };
     const stale = this.options.stale ?? [];
-    void (async (): Promise<void> => {
+    return (async (): Promise<void> => {
       await this.options.save(input, send);
       for (const proc of stale) {
         queryCache.invalidate(proc);
       }
-    })().then((): void => {
+    })().then((): boolean => {
       this.inFlight = false;
       this.pending = false;
       if (currentScope() === scope) {
         this.options.onSaved?.();
       }
-    }, (err: Object): void => {
+      return true;
+    }, (err: Object): boolean => {
       this.inFlight = false;
       this.pending = false;
       const error = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
@@ -83,6 +84,7 @@ export class SaveController {
       if (currentScope() === scope) {
         this.options.onFailed?.(error);
       }
+      return false;
     });
   }
 }

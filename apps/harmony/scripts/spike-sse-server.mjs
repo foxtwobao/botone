@@ -6,6 +6,7 @@
 import { createServer } from "node:http";
 import {
   handleApprovalsControl,
+  handleApprovalsPage,
   handleApprovalsRpc,
   resetApprovalsFixture,
 } from "./approvals/fixture.mjs";
@@ -929,6 +930,7 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleApprovalsPage(req, res)) return;
     if (handleApprovalsControl(req, res, body)) return;
     if (handleMarketControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
