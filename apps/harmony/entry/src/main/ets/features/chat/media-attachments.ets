@@ -8,9 +8,11 @@ import { currentLocale, t } from '../../i18n/i18n';
 import { currentScope } from '../../query/query-cache';
 import { cachedArtifactPath } from '../../net/artifact-cache';
 import type { ArtifactRef } from '../../net/artifact-cache';
-import { artifactTypeLabel, fitImageSize, formatFileSize, isAttachmentAudioMimeType, isInlineImageMimeType } from '../../thread/attachments';
+import { artifactTypeLabel, artifactPreviewKind, fitImageSize, formatFileSize, isAttachmentAudioMimeType, isInlineImageMimeType } from '../../thread/attachments';
 import type { AttachmentView } from '../../thread/block-view';
 import { AttachmentViewer, saveFile } from './attachment-viewer';
+import type { AttachmentViewerItem } from './attachment-viewer';
+import { ArtifactPage } from '../artifacts/ArtifactPage';
 
 export function localImageUri(path: string): string {
   try {
@@ -345,7 +347,10 @@ export struct AttachmentBlock {
   @Param view: AttachmentView = { kind: 'image', artifactId: '', name: '', mimeType: '', size: -1 };
   @Param botId: string = '';
   @Param groupId: string = '';
+  @Param gallery: AttachmentView[] = [];
+  @Param messageId: string = '';
   @Local viewing: boolean = false;
+  @Local artifactMode: boolean = false;
   /** '' when there is nothing to say: "Saved" for a moment, a failure until the next save. */
   @Local saveStatus: string = '';
   @Local saveFailed: boolean = false;
@@ -428,6 +433,33 @@ export struct AttachmentBlock {
     return this.view.name || t(this.view.kind === 'image' ? 'Image' : 'File');
   }
 
+  @Computed
+  get viewerItem(): AttachmentViewerItem {
+    return { reference: this.reference, name: this.label };
+  }
+
+  @Computed
+  get viewerGallery(): AttachmentViewerItem[] {
+    const views = this.gallery.length > 0 ? this.gallery : [this.view];
+    const items = views.filter((entry: AttachmentView): boolean => !!entry.artifactId
+      && isInlineImageMimeType(entry.mimeType)).map((entry: AttachmentView): AttachmentViewerItem => ({
+      reference: { botId: this.botId, groupId: this.groupId, artifactId: entry.artifactId, mimeType: entry.mimeType },
+      name: entry.name || t('Image'),
+    }));
+    return items.length > 1 && items.some((entry: AttachmentViewerItem): boolean =>
+      entry.reference.artifactId === this.view.artifactId) ? items : [];
+  }
+
+  private openArtifact(): void {
+    this.artifactMode = true;
+    this.viewing = true;
+  }
+
+  private closeViewer(): void {
+    this.viewing = false;
+    this.artifactMode = false;
+  }
+
   build() {
     Column() {
       if (this.view.artifactId && this.kind === 'image') {
@@ -473,7 +505,9 @@ export struct AttachmentBlock {
             return;
           }
           if (this.kind === 'file') {
-            void this.save();
+            const preview = artifactPreviewKind(this.view.mimeType);
+            if (preview === 'html' || preview === 'markdown' || preview === 'text') this.openArtifact();
+            else void this.save();
           } else {
             this.viewing = true;
           }
@@ -491,7 +525,11 @@ export struct AttachmentBlock {
 
   @Builder
   viewer() {
-    AttachmentViewer({ reference: this.reference, name: this.label, kind: this.kind,
-      onClose: (): void => { this.viewing = false; } })
+    if (this.artifactMode) {
+      ArtifactPage({ artifactId: this.view.artifactId, presented: true, onClose: (): void => { this.closeViewer(); } })
+    } else {
+      AttachmentViewer({ item: this.viewerItem, gallery: this.viewerGallery, messageId: this.messageId,
+        onClose: (): void => { this.closeViewer(); } })
+    }
   }
 }

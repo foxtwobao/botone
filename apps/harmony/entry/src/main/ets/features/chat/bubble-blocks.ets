@@ -6,7 +6,7 @@ import { ActionButton } from '../../uikit/controls';
 import { currentLocale, t } from '../../i18n/i18n';
 import { answerElsewhereHint, unsupportedBlockText } from '../../i18n/harmony-strings';
 import { cloudAgentStatusMsgid, routineEventMsgid } from '../../thread/block-view';
-import type { AskActionView, AskView, BlockLine, BlockView, ChoiceOptionView, ChoiceView } from '../../thread/block-view';
+import type { AskActionView, AskView, AttachmentView, BlockLine, BlockView, ChoiceOptionView, ChoiceView } from '../../thread/block-view';
 import { choiceRequest, DISMISSED_CHOICE_ANSWER_ID } from '../../thread/choice-answer';
 import { rpc } from '../../net/rpc';
 import { errorText, RpcError } from '../../net/errors';
@@ -262,6 +262,8 @@ export struct BlockContent {
   @Param busy: boolean = false;
   @Param botId: string = '';
   @Param groupId: string = '';
+  @Param gallery: AttachmentView[] = [];
+  @Param messageId: string = '';
   @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
 
   private receiptValues(): Record<string, string | number> {
@@ -294,6 +296,8 @@ export struct BlockContent {
         view: this.view.attachment,
         botId: this.botId,
         groupId: this.groupId,
+        gallery: this.gallery,
+        messageId: this.messageId,
       })
     } else if (this.view.tier === 'placeholder') {
       Text(unsupportedBlockText(currentLocale()))

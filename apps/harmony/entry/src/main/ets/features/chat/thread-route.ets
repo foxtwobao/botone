@@ -13,4 +13,11 @@ export interface ThreadRoute {
   requestId?: string;
   credentialId?: string;
   modelId?: string;
+  /** B02: artifacts list bot filter; detail version/deep link and its media gallery. */
+  artifactId?: string;
+  version?: number;
+  exact?: boolean;
+  gallery?: string;
+  mimeType?: string;
+  messageId?: string;
 }

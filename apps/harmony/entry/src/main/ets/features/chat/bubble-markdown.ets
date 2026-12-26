@@ -44,6 +44,7 @@ struct InlineRuns {
   @Param style: TextStyle = typeScale.body;
   /** The weight unmarked runs take (headings draw bold). */
   @Param weight: FontWeight = FontWeight.Normal;
+  @Param selectable: boolean = false;
 
   build() {
     Text() {
@@ -65,6 +66,7 @@ struct InlineRuns {
       }, (run: TextRun, index: number): string => `${index}:${run.text}:${run.href}`)
     }
     .lineHeight(this.style.lineHeight)
+    .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
     .onClick((): void => {
       // The Text itself swallows taps that reach no span.
     })
@@ -89,6 +91,7 @@ struct CodeBlock {
   @Param code: string = '';
   /** The code as its author wrote it, tabs kept: what the copy button puts on the clipboard. */
   @Param copyCode: string = '';
+  @Param selectable: boolean = false;
   @Local copied: boolean = false;
   private restoreTimer: number = -1;
   /** False once the block is gone: the clipboard may still answer a copy started before. */
@@ -137,6 +140,7 @@ struct CodeBlock {
           .fontFamily('monospace')
           .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().foreground)
+          .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
@@ -161,16 +165,18 @@ struct MarkdownNode {
   @Param depth: number = 0;
   /** True for a message's first block: it opens no gap above itself. */
   @Param lead: boolean = false;
+  @Param selectable: boolean = false;
 
   @Builder
   nodeBody(node: MdNode, marker: string, ordered: boolean) {
     if (node.type === 'doc') {
       // The document and other containers hand each child its own node.
       ForEach(node.children, (child: MdNode, index: number): void => {
-        MarkdownNode({ node: child, color: this.color, depth: this.depth + 1, lead: index === 0 })
+        MarkdownNode({ node: child, color: this.color, depth: this.depth + 1, lead: index === 0,
+          selectable: this.selectable })
       }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text.slice(0, 40)}`)
     } else if (node.type === 'p') {
-      InlineRuns({ node: node, color: this.color, style: typeScale.body })
+      InlineRuns({ node: node, color: this.color, style: typeScale.body, selectable: this.selectable })
     } else if (node.type === 'h') {
       // A heading opens a wider gap above itself than the gap under it, so the levels read apart
       // from each other and from the paragraph under them.
@@ -179,20 +185,22 @@ struct MarkdownNode {
         color: this.color,
         style: headingStyle(node.level),
         weight: FontWeight.Bold,
+        selectable: this.selectable,
       })
         .margin({ top: this.lead ? 0 : HEADING_GAP })
     } else if (node.type === 'codeblock') {
       // A fence with nothing in it (a stray closing fence) draws nothing, as mobile's code list
       // leaves it out.
       if (node.text.trim() !== '') {
-        CodeBlock({ code: node.text, copyCode: node.copyText })
+        CodeBlock({ code: node.text, copyCode: node.copyText, selectable: this.selectable })
       }
     } else if (node.type === 'blockquote' || node.type === 'quote' || node.type === 'admonition') {
       // The bar is the quote's own left border, so it is as tall as the quote whatever that is
       // (a separate bar would need a share of a height the quote itself defines).
       Column({ space: BLOCK_GAP }) {
         ForEach(node.children, (child: MdNode): void => {
-          MarkdownNode({ node: child, color: appearance.tokens().mutedForeground, depth: this.depth + 1 })
+          MarkdownNode({ node: child, color: appearance.tokens().mutedForeground, depth: this.depth + 1,
+            selectable: this.selectable })
         }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text}`)
       }
       .width('100%')
@@ -233,7 +241,7 @@ struct MarkdownNode {
             }
             Column({ space: BLOCK_GAP }) {
               ForEach(item.children, (child: MdNode): void => {
-                MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
+                MarkdownNode({ node: child, color: this.color, depth: this.depth + 1, selectable: this.selectable })
               }, (child: MdNode, childIndex: number): string => `${childIndex}:${child.type}:${child.text}`)
             }
             .layoutWeight(1)
@@ -249,7 +257,7 @@ struct MarkdownNode {
       // Reached only outside a list (the parser wraps items): read as its children.
       Column({ space: BLOCK_GAP }) {
         ForEach(node.children, (child: MdNode): void => {
-          MarkdownNode({ node: child, color: this.color, depth: this.depth + 1 })
+          MarkdownNode({ node: child, color: this.color, depth: this.depth + 1, selectable: this.selectable })
         }, (child: MdNode, index: number): string => `${index}:${child.type}`)
       }
       .alignItems(HorizontalAlign.Start)
@@ -265,6 +273,7 @@ struct MarkdownNode {
                   color: this.color,
                   style: typeScale.secondary,
                   weight: cell.type === 'th' ? FontWeight.Bold : FontWeight.Normal,
+                  selectable: this.selectable,
                 })
                   .layoutWeight(1)
                   .padding({ left: 6, right: 6, top: 8, bottom: 8 })
@@ -302,7 +311,7 @@ struct MarkdownNode {
           }
         })
     } else {
-      InlineRuns({ node: node, color: this.color, style: typeScale.body })
+      InlineRuns({ node: node, color: this.color, style: typeScale.body, selectable: this.selectable })
     }
   }
 
@@ -323,6 +332,7 @@ struct MarkdownNode {
 export struct MarkdownText {
   @Param text: string = '';
   @Param color: string = '';
+  @Param selectable: boolean = false;
   @Local tree: MdNode | null = null;
 
   aboutToAppear(): void {
@@ -340,7 +350,7 @@ export struct MarkdownText {
 
   build() {
     Column({ space: BLOCK_GAP }) {
-      MarkdownNode({ node: this.tree, color: this.color })
+      MarkdownNode({ node: this.tree, color: this.color, selectable: this.selectable })
     }
     .alignItems(HorizontalAlign.Start)
   }

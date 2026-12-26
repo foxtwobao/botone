@@ -21,6 +21,9 @@ import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
 import { ModelPickerPage } from '../features/models/ModelPickerPage';
 import { ModelSettingsPage } from '../features/models/ModelSettingsPage';
 import { ChatModelPage } from '../features/models/ChatModelPage';
+import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
+import { ArtifactPage } from '../features/artifacts/ArtifactPage';
+import { ImageViewerPage } from '../features/chat/ImageViewerPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
@@ -62,6 +65,15 @@ struct Index {
       })
     } else if (name === 'chatModel') {
       ChatModelPage({ stack: this.stack, botId: route.botId })
+    } else if (name === 'artifacts') {
+      ArtifactsPage({ stack: this.stack, botId: route.botId })
+    } else if (name === 'artifact') {
+      ArtifactPage({ stack: this.stack, artifactId: route.artifactId ?? '', version: route.version ?? 0,
+        exact: route.exact === true, gallery: route.gallery ?? '' })
+    } else if (name === 'image') {
+      ImageViewerPage({ stack: this.stack, artifactId: route.artifactId ?? '', name: route.title,
+        mimeType: route.mimeType ?? 'image/png', botId: route.botId, groupId: route.groupId,
+        messageId: route.messageId ?? '', gallery: route.gallery ?? '' })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
     } else if (name === 'market') {

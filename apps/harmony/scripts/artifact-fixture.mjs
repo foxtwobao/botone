@@ -1,10 +1,12 @@
-// Attachment RPC fixture used by the Harmony device suite and the walkthrough.
+// Attachment and Files RPC fixture used by the Harmony device suite and the walkthrough.
 import { createHash } from "node:crypto";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const artifacts = new Map();
+const families = new Map();
 const nonces = new Map();
 const inFlightUploads = new Set();
+const artifactCalls = [];
 let nextId = 0;
 let uploadControl = {};
 
@@ -18,6 +20,115 @@ export function trackArtifactUpload(req, res) {
 }
 
 const targetOf = (input) => input.groupId ?? input.botId;
+const metadataOf = (artifact) => {
+  const { contentBase64: _, ...metadata } = artifact;
+  return metadata;
+};
+
+function putArtifact(artifact, familyId = artifact.id) {
+  artifacts.set(artifact.id, artifact);
+  families.set(artifact.id, familyId);
+}
+
+function seedArtifact(id, familyId, fields) {
+  const content = Buffer.from(fields.content ?? "", "utf8");
+  putArtifact(
+    {
+      id,
+      botId: fields.botId ?? "bot-1",
+      groupId: null,
+      runId: fields.runId === undefined ? "run-fixture" : fields.runId,
+      name: fields.name,
+      description: fields.description ?? null,
+      mimeType: fields.mimeType,
+      contentBase64: content.toString("base64"),
+      size: content.length,
+      version: fields.version ?? 1,
+      createdAt: fields.createdAt ?? new Date(Date.now() - 60_000).toISOString(),
+    },
+    familyId,
+  );
+}
+
+function seedFiles() {
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="font:16px system-ui;padding:24px"><h1>Sandbox security probe</h1><pre id="probe" style="white-space:pre-wrap">Script pending</pre><script>
+const lines = [];
+const paint = () => { document.getElementById('probe').textContent = lines.join('\\n'); };
+lines.push('script: ran'); paint();
+try { localStorage.setItem('probe', 'no'); lines.push('storage: available'); } catch { lines.push('storage: blocked'); }
+try {
+  document.cookie = 'probe=no';
+  lines.push(document.cookie.includes('probe=no') ? 'cookie: available' : 'cookie: blocked');
+} catch { lines.push('cookie: blocked'); }
+paint();
+try {
+  fetch('https://example.com').then(() => { lines.push('network: available'); paint(); }).catch(() => { lines.push('network: blocked'); paint(); });
+} catch { lines.push('network: blocked'); paint(); }
+setTimeout(() => { location.href = 'https://example.com'; }, 250);
+paint();
+</script><p><a href="https://example.com">External navigation probe</a></p></body></html>`;
+  seedArtifact("artifact-html", "artifact-html", {
+    name: "Sandbox security probe.html",
+    description: "Inline script with network, storage and navigation probes",
+    mimeType: "text/html",
+    content: html,
+  });
+  seedArtifact("artifact-notes-v2", "artifact-notes", {
+    name: "Release notes.md",
+    description: "A Markdown artifact with two versions",
+    mimeType: "text/markdown",
+    version: 2,
+    content:
+      "# Release notes\n\n- Sandboxed **HTML** preview\n- Selectable text\n\n```ts\nconst version = 2;\n```\n",
+    createdAt: new Date(Date.now() - 120_000).toISOString(),
+  });
+  seedArtifact("artifact-notes-v1", "artifact-notes", {
+    name: "Release notes.md",
+    description: "A Markdown artifact with two versions",
+    mimeType: "text/markdown",
+    version: 1,
+    content: "# Release notes\n\nVersion one.\n",
+    createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+  });
+  seedArtifact("artifact-long", "artifact-long", {
+    name: "Long preview.txt",
+    description: "More than one hundred thousand characters",
+    mimeType: "text/plain",
+    content: `Start\n${"0123456789".repeat(10_010)}`,
+  });
+  seedArtifact("artifact-image", "artifact-image", {
+    name: "Pixel.png",
+    description: "A one-pixel PNG",
+    mimeType: "image/png",
+    content: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZrS8AAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  seedArtifact("artifact-pdf", "artifact-pdf", {
+    name: "Document.pdf",
+    description: "PDF fixture",
+    mimeType: "application/pdf",
+    content: "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n",
+  });
+  seedArtifact("artifact-empty", "artifact-empty", {
+    name: "Empty.txt",
+    mimeType: "text/plain",
+    content: "",
+  });
+  seedArtifact("artifact-upload", "artifact-upload", {
+    name: "My upload.txt",
+    mimeType: "text/plain",
+    content: "Uploaded by the current user",
+    runId: null,
+  });
+  seedArtifact("artifact-other-bot", "artifact-other-bot", {
+    name: "Beta notes.txt",
+    botId: "bot-2",
+    mimeType: "text/plain",
+    content: "Made by Beta",
+  });
+}
 
 export function resetArtifacts() {
   for (const { req, res } of inFlightUploads) {
@@ -26,23 +137,157 @@ export function resetArtifacts() {
   }
   inFlightUploads.clear();
   artifacts.clear();
+  families.clear();
   nonces.clear();
+  artifactCalls.length = 0;
   nextId = 0;
   uploadControl = {};
+  seedFiles();
 }
 
-function handleArtifactRpc(req, res, body) {
-  const input = JSON.parse(body).json;
-  const target = targetOf(input);
-  if (bearer(req) !== "fake-token" || !target) {
-    return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
+function validId(value) {
+  return typeof value === "string" && value.length > 0 && !value.includes("\0");
+}
+
+function readArtifact(res, artifact, id) {
+  if (!artifact) return rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
+  if (uploadControl.failReadId === id) {
+    return rpcError(res, 503, "UNAVAILABLE", "Artifact read unavailable");
   }
-  if (req.url.endsWith("/get")) {
-    const artifact = artifacts.get(input.artifactId);
-    return artifact && targetOf(artifact) === target
-      ? json(res, 200, { json: artifact })
-      : rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
+  const delay = Math.min(2_000, Number(uploadControl.readDelays?.[id]) || 0);
+  if (delay <= 0) return json(res, 200, { json: artifact });
+  const timer = setTimeout(() => json(res, 200, { json: artifact }), delay);
+  res.once("close", () => clearTimeout(timer));
+}
+
+function listSpace(res, input) {
+  if (uploadControl.failNextList) {
+    uploadControl.failNextList = false;
+    return rpcError(res, 503, "UNAVAILABLE", "Artifact list unavailable");
   }
+  if (input.botId !== undefined && !validId(input.botId)) {
+    return rpcError(res, 400, "BAD_REQUEST", "Invalid bot filter");
+  }
+  if (input.madeByBots !== undefined && typeof input.madeByBots !== "boolean") {
+    return rpcError(res, 400, "BAD_REQUEST", "Invalid source filter");
+  }
+  if (
+    input.limit !== undefined &&
+    (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 60)
+  ) {
+    return rpcError(res, 400, "BAD_REQUEST", "Invalid page size");
+  }
+  let offset = 0;
+  if (input.cursor !== undefined) {
+    if (typeof input.cursor !== "string" || !/^offset:[1-9][0-9]*$/.test(input.cursor)) {
+      return rpcError(res, 400, "BAD_REQUEST", "Invalid cursor");
+    }
+    offset = Number(input.cursor.slice(7));
+  }
+  const latest = new Map();
+  for (const artifact of artifacts.values()) {
+    const familyId = families.get(artifact.id);
+    const current = latest.get(familyId);
+    if (!current || artifact.version > current.version) latest.set(familyId, artifact);
+  }
+  const rows = [...latest.values()]
+    .filter((artifact) => !input.botId || artifact.botId === input.botId)
+    .filter((artifact) => !input.madeByBots || artifact.runId !== null)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  const limit = input.limit ?? 30;
+  const page = rows.slice(offset, offset + limit);
+  const items = page.map((artifact) => ({
+    ...metadataOf(artifact),
+    versionCount: [...families.values()].filter((id) => id === families.get(artifact.id)).length,
+  }));
+  return json(res, 200, {
+    json: { items, nextCursor: offset + limit < rows.length ? `offset:${offset + limit}` : null },
+  });
+}
+
+function listVersions(res, input) {
+  if (!validId(input.familyId)) return rpcError(res, 400, "BAD_REQUEST", "Invalid family");
+  const familyId = families.get(input.familyId);
+  if (!familyId) return rpcError(res, 404, "NOT_FOUND", "Artifact unavailable");
+  const versions = [...artifacts.values()]
+    .filter(
+      (artifact) =>
+        families.get(artifact.id) === familyId && artifact.id !== uploadControl.hideVersionId,
+    )
+    .sort((a, b) => b.version - a.version)
+    .map(metadataOf);
+  return json(res, 200, { json: versions });
+}
+
+function removeFamily(res, input) {
+  if (!validId(input.artifactId)) return rpcError(res, 400, "BAD_REQUEST", "Invalid artifact");
+  const familyId = families.get(input.artifactId);
+  if (!familyId) return rpcError(res, 404, "NOT_FOUND", "Artifact unavailable");
+  if (uploadControl.failDeleteId === input.artifactId) {
+    return rpcError(res, 503, "UNAVAILABLE", "Artifact delete unavailable");
+  }
+  for (const [id, family] of [...families]) {
+    if (family !== familyId) continue;
+    families.delete(id);
+    artifacts.delete(id);
+  }
+  for (const [key, artifact] of [...nonces]) {
+    if (!artifacts.has(artifact.id)) nonces.delete(key);
+  }
+  return json(res, 200, { json: { ok: true } });
+}
+
+function validMarks(marks) {
+  if (!Array.isArray(marks) || marks.length < 1 || marks.length > 20) return false;
+  const point = (value) =>
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+  return marks.every((mark) => {
+    if (!mark || typeof mark !== "object") return false;
+    if (mark.kind === "pin") return point(mark.at);
+    if (mark.kind === "box") return point(mark.from) && point(mark.to);
+    return (
+      mark.kind === "stroke" &&
+      Array.isArray(mark.points) &&
+      mark.points.length >= 2 &&
+      mark.points.length <= 500 &&
+      mark.points.every(point)
+    );
+  });
+}
+
+function markUp(res, input) {
+  const original = artifacts.get(input.artifactId);
+  if (
+    !validId(input.artifactId) ||
+    typeof input.clientNonce !== "string" ||
+    !input.clientNonce ||
+    input.clientNonce.length > 200 ||
+    input.clientNonce.includes("\0") ||
+    !validMarks(input.marks)
+  ) {
+    return rpcError(res, 400, "BAD_REQUEST", "Invalid image markup");
+  }
+  if (!original || targetOf(original) !== targetOf(input)) {
+    return rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
+  }
+  const key = JSON.stringify([targetOf(input), input.clientNonce]);
+  const saved = nonces.get(key);
+  if (saved) return json(res, 200, { json: metadataOf(saved) });
+  const marked = {
+    ...original,
+    id: `attachment-${++nextId}`,
+    name: `Marked ${original.name}`,
+    version: 1,
+    createdAt: new Date().toISOString(),
+  };
+  putArtifact(marked);
+  nonces.set(key, marked);
+  return json(res, 200, { json: metadataOf(marked) });
+}
+
+function createArtifact(res, input) {
   const { name, mimeType, contentBase64, clientNonce } = input;
   const bytes = typeof contentBase64 === "string" ? Buffer.from(contentBase64, "base64") : null;
   if (!name || !mimeType || !bytes?.length || bytes.toString("base64") !== contentBase64) {
@@ -51,7 +296,7 @@ function handleArtifactRpc(req, res, body) {
   if (uploadControl.failName === name) {
     return rpcError(res, 503, "UNAVAILABLE", "Upload unavailable");
   }
-  const key = JSON.stringify([target, clientNonce]);
+  const key = JSON.stringify([targetOf(input), clientNonce]);
   const saved = clientNonce ? nonces.get(key) : undefined;
   const artifact = saved ?? {
     id: `attachment-${++nextId}`,
@@ -66,18 +311,42 @@ function handleArtifactRpc(req, res, body) {
     version: 1,
     createdAt: new Date().toISOString(),
   };
-  artifacts.set(artifact.id, artifact);
+  putArtifact(artifact);
   if (clientNonce) nonces.set(key, artifact);
-  const { contentBase64: _, ...metadata } = artifact;
   const delay = Math.min(30_000, Number(uploadControl.delay) || 0);
-  if (delay <= 0) return json(res, 200, { json: metadata });
-  const timer = setTimeout(() => json(res, 200, { json: metadata }), delay);
-  // A client that cancels mid-wait half-opens the socket; ending it releases the connection
-  // both sides, so the emulator's network stack cannot leak it into later tests' way.
+  if (delay <= 0) return json(res, 200, { json: metadataOf(artifact) });
+  const timer = setTimeout(() => json(res, 200, { json: metadataOf(artifact) }), delay);
   res.once("close", () => {
     clearTimeout(timer);
     res.destroy();
   });
+}
+
+function handleArtifactRpc(req, res, body) {
+  const input = JSON.parse(body).json;
+  if (bearer(req) !== "fake-token") return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
+  const proc = req.url.slice("/rpc/artifacts/".length);
+  artifactCalls.push({
+    proc,
+    input: proc === "create" ? { ...input, contentBase64: undefined } : input,
+  });
+  if (proc === "listSpace") return listSpace(res, input);
+  if (proc === "listVersions") return listVersions(res, input);
+  if (proc === "getById") {
+    if (!validId(input.artifactId)) return rpcError(res, 400, "BAD_REQUEST", "Invalid artifact");
+    return readArtifact(res, artifacts.get(input.artifactId), input.artifactId);
+  }
+  if (proc === "remove") return removeFamily(res, input);
+  if (!targetOf(input)) return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
+  if (proc === "get") {
+    const artifact = artifacts.get(input.artifactId);
+    return artifact && targetOf(artifact) === targetOf(input)
+      ? readArtifact(res, artifact, input.artifactId)
+      : rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
+  }
+  if (proc === "markUp") return markUp(res, input);
+  if (proc === "create") return createArtifact(res, input);
+  return rpcError(res, 404, "NOT_FOUND", "Unknown artifact procedure");
 }
 
 /** True while the cancel test wants the upload body read slowly (see the server's walker). */
@@ -99,19 +368,35 @@ export function collectBody(req, add) {
 
 function controlArtifactFixture(res, body) {
   uploadControl = JSON.parse(body || "{}");
+  const extraCount = Math.max(0, Math.min(100, Number(uploadControl.extraCount) || 0));
+  for (let index = 0; index < extraCount; index++) {
+    seedArtifact(`artifact-bulk-${index}`, `artifact-bulk-${index}`, {
+      name: `Bulk ${String(index + 1).padStart(2, "0")}.txt`,
+      mimeType: "text/plain",
+      content: `Bulk artifact ${index + 1}`,
+      createdAt: new Date(Date.now() - 86_400_000 - index * 1_000).toISOString(),
+    });
+  }
   return json(res, 200, { json: { ok: true } });
 }
 
 /** The fixture's attachment routes; false when the request is none of them. */
 export function handleArtifactRoute(req, res, body) {
   if (req.url === "/__artifactControl") controlArtifactFixture(res, body);
-  else if (req.url.startsWith("/rpc/artifacts/")) handleArtifactRpc(req, res, body);
+  else if (req.url === "/__artifactState") {
+    json(res, 200, {
+      json: {
+        calls: artifactCalls,
+        items: [...artifacts.values()].map(metadataOf),
+      },
+    });
+  } else if (req.url.startsWith("/rpc/artifacts/")) handleArtifactRpc(req, res, body);
   else return false;
   return true;
 }
 
 /** The request log keeps an upload's metadata, not its bytes: their length and digest stand in,
- * so a test comparing logged bodies still proves the bytes themselves were identical. */
+ *  so a test comparing logged bodies still proves the bytes themselves were identical. */
 export function loggedBody(path, body) {
   if (path !== "/rpc/artifacts/create") return body;
   const input = JSON.parse(body).json;

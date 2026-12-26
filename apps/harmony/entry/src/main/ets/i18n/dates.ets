@@ -1,7 +1,7 @@
 // Localized dates (design §6.6): the row times and thread day separators both format through
 // cached Intl formatters in the active UI locale — ports of mobile's formatThreadTime and core's
 // formatTimeSeparator, fixture-aligned against the real references (contract/fixtures/dates.json).
-import { currentLocale } from './i18n';
+import { currentLocale, t } from './i18n';
 
 /** The date locale for the active UI locale — mobile's dateLocaleForUi (en reads en-US). */
 function dateLocale(): string {
@@ -64,6 +64,31 @@ function clockTime(date: Date): string {
   const cycle: HourCycle = HOUR_CYCLES[currentLocale()] ?? 'h12';
   const options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hourCycle: cycle };
   return formatter(timeFormats, dateLocale(), options, `${dateLocale()}#${cycle}`).format(date);
+}
+
+/** "5m ago" for the last week, then a short date, matching mobile's formatActivityRelativeTime. */
+export function formatActivityRelativeTime(iso: string, now: number): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.floor((now - date.getTime()) / 1000);
+  const values: Record<string, string | number> = {};
+  if (seconds < 60) return t('just now');
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    values['count'] = minutes;
+    return t('{count}m ago', values);
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    values['count'] = hours;
+    return t('{count}h ago', values);
+  }
+  const days = Math.floor(hours / 24);
+  if (days < 7) {
+    values['count'] = days;
+    return t('{count}d ago', values);
+  }
+  return shortDateFormat(dateLocale(), !sameYear(date, now)).format(date);
 }
 
 /** Row time, ported from mobile formatThreadTime: today a localized clock, yesterday its label,
