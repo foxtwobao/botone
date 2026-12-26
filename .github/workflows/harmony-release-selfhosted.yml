@@ -1,8 +1,9 @@
 name: BotONE HarmonyOS release (self-hosted)
 
-# Manual-only build of the signed HarmonyOS HAP on the personal macOS ARM64 runner registered to
-# this repository, using the DevEco Studio installed on that machine (HARMONY_DEVECO_STUDIO_PATH
-# repository variable, default ~/Applications/DevEco-Studio.app).
+# Manual-only build of the signed HarmonyOS release HAP on the repository's self-hosted Linux
+# runner (the same machine that builds the unsigned HAP in harmony.yml), using its HarmonyOS
+# command-line-tools install (HARMONY_CMDLINE_TOOLS_PATH repository variable). A macOS DevEco
+# Studio install is also accepted if the runner labels point at one via HARMONY_CI_RUNNER.
 # Deliberately manual only and main only: never add pull_request or push triggers here, because
 # a public repository must not run untrusted code on a self-hosted machine, and this workflow
 # holds the release signing secrets.
@@ -15,7 +16,7 @@ permissions:
   contents: read
 
 # Workflow-level so `uses:` actions inherit them too: direct connections to GitHub and
-# nodejs.org download hosts time out from this runner's network (same as the desktop workflow).
+# nodejs.org download hosts time out from this runner's network (same as harmony.yml).
 env:
   HTTPS_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
   HTTP_PROXY: ${{ vars.RUNNER_PROXY_URL || 'http://127.0.0.1:7897' }}
@@ -23,8 +24,8 @@ env:
 
 jobs:
   build:
-    name: Signed HAP
-    runs-on: [self-hosted, macOS, ARM64]
+    name: Signed release HAP
+    runs-on: ${{ vars.HARMONY_CI_RUNNER && fromJSON(vars.HARMONY_CI_RUNNER) || fromJSON('["self-hosted","Linux","X64"]') }}
     timeout-minutes: 60
     steps:
       # Before the checkout, so code from any other ref never reaches this machine.
@@ -39,29 +40,50 @@ jobs:
         with:
           persist-credentials: false
       # Fail at once, before the long dependency install, when the toolchain is absent.
-      - name: Locate DevEco Studio and its bundled SDK
+      # Mirrors harmony.yml's toolchain lookup (DevEco Studio on macOS or command-line-tools on Linux).
+      - name: Locate the HarmonyOS toolchain and signer
         id: deveco
         env:
           STUDIO_PATH: ${{ vars.HARMONY_DEVECO_STUDIO_PATH }}
+          CLT_PATH: ${{ vars.HARMONY_CMDLINE_TOOLS_PATH }}
         run: |
           set -euo pipefail
+          if [ ! -d apps/harmony ]; then
+            echo "::error::This ref has no apps/harmony."
+            exit 1
+          fi
           studio="${STUDIO_PATH:-$HOME/Applications/DevEco-Studio.app}"
-          if [ ! -d "$studio/Contents/sdk" ]; then
-            echo "::error::DevEco Studio with its bundled SDK was not found at $studio. Install it there (a symlink to another volume works), or set the HARMONY_DEVECO_STUDIO_PATH repository variable."
-            exit 1
-          fi
-          # Resolve symlinks so every tool reports one toolchain root.
-          studio="$(cd "$studio" && pwd -P)"
-          echo "path=$studio" >> "$GITHUB_OUTPUT"
-          # hap-sign-tool is a jar, and this machine may have no java on PATH: prefer Studio's own runtime.
-          if [ -x "$studio/Contents/jbr/Contents/Home/bin/java" ]; then
-            echo "java_bin=$studio/Contents/jbr/Contents/Home/bin" >> "$GITHUB_OUTPUT"
-          elif command -v java > /dev/null; then
-            echo "java_bin=$(dirname "$(command -v java)")" >> "$GITHUB_OUTPUT"
+          if [ -d "$studio/Contents/sdk" ]; then
+            studio="$(cd "$studio" && pwd -P)"
+            echo "path=$studio" >> "$GITHUB_OUTPUT"
+            sdk="$studio/sdk"
+          elif [ -n "$CLT_PATH" ] && [ -d "$CLT_PATH/sdk" ]; then
+            clt="$(cd "$CLT_PATH" && pwd -P)"
+            echo "clt=$clt" >> "$GITHUB_OUTPUT"
+            sdk="$clt/sdk"
           else
-            echo "::error::No Java runtime for hap-sign-tool was found in DevEco Studio or on PATH."
+            echo "::error::No HarmonyOS toolchain found. Set HARMONY_CMDLINE_TOOLS_PATH (or HARMONY_DEVECO_STUDIO_PATH)."
             exit 1
           fi
+          sdk="$(cd "$sdk" && pwd -P)"
+          sign_tool="$sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar"
+          if [ ! -f "$sign_tool" ]; then
+            sign_tool="$(find "$sdk" -type f -name hap-sign-tool.jar -print -quit)"
+          fi
+          if [ -z "$sign_tool" ] || [ ! -f "$sign_tool" ]; then
+            echo "::error::hap-sign-tool.jar was not found under $sdk."
+            exit 1
+          fi
+          echo "sign_tool=$sign_tool" >> "$GITHUB_OUTPUT"
+          if command -v java > /dev/null; then
+            java_bin="$(dirname "$(command -v java)")"
+          elif ls /usr/lib/jvm/*/bin/java > /dev/null 2>&1; then
+            java_bin="$(dirname "$(ls -d /usr/lib/jvm/*/bin/java | head -1)")"
+          else
+            echo "::error::No Java runtime for hap-sign-tool was found on PATH or in /usr/lib/jvm."
+            exit 1
+          fi
+          echo "java_bin=$java_bin" >> "$GITHUB_OUTPUT"
       # Self-hosted runners have no node preinstalled, so every node step must come
       # after setup-node. No GitHub Actions cache: the machine keeps its own pnpm store.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -79,9 +101,10 @@ jobs:
         run: pnpm --filter @rakazo/harmony harmony:codegen
       # The committed build profile has no signing configuration, so this package is unsigned,
       # exactly like the pull-request build in harmony.yml. The next step signs it.
-      - name: Build unsigned HAP
+      - name: Build unsigned release HAP
         env:
           DEVECO_CLI_STUDIO_PATH: ${{ steps.deveco.outputs.path }}
+          DEVECO_CLI_CLT_PATH: ${{ steps.deveco.outputs.clt }}
           DEVECO_CLI_DISABLE_TELEMETRY: "1"
         run: |
           set -euo pipefail
@@ -91,8 +114,8 @@ jobs:
           test -s entry/build/default/outputs/default/entry-default-unsigned.hap
       - name: Sign and verify the HAP
         env:
-          DEVECO_STUDIO: ${{ steps.deveco.outputs.path }}
           JAVA_BIN: ${{ steps.deveco.outputs.java_bin }}
+          SIGN_TOOL: ${{ steps.deveco.outputs.sign_tool }}
           HARMONY_KEYSTORE_BASE64: ${{ secrets.HARMONY_KEYSTORE_BASE64 }}
           HARMONY_KEYSTORE_PASSWORD: ${{ secrets.HARMONY_KEYSTORE_PASSWORD }}
           HARMONY_KEY_ALIAS: ${{ secrets.HARMONY_KEY_ALIAS }}
@@ -103,7 +126,7 @@ jobs:
           set -euo pipefail
           export PATH="$JAVA_BIN:$PATH"
           node .github/builds/sign-harmony-hap.mjs \
-            "$DEVECO_STUDIO/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar" \
+            "$SIGN_TOOL" \
             apps/harmony/entry/build/default/outputs/default/entry-default-unsigned.hap \
             apps/harmony/entry/build/default/outputs/default/entry-default-signed.hap
       - name: Retain signed HarmonyOS package
