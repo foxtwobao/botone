@@ -4,6 +4,9 @@ name: BotONE HarmonyOS release (self-hosted)
 # runner (the same machine that builds the unsigned HAP in harmony.yml), using its HarmonyOS
 # command-line-tools install (HARMONY_CMDLINE_TOOLS_PATH repository variable). A macOS DevEco
 # Studio install is also accepted if the runner labels point at one via HARMONY_CI_RUNNER.
+# Signing uses a HarmonyOS "指定设备发布" (internal-test release) profile containing tester device
+# UDIDs and the release certificate. After upload to Pgyer, the same P12 is bound to that build so
+# Pgyer can sign the installation manifest.json5.
 # Deliberately manual only and main only: never add pull_request or push triggers here, because
 # a public repository must not run untrusted code on a self-hosted machine, and this workflow
 # holds the release signing secrets.
@@ -96,8 +99,10 @@ jobs:
           # The HarmonyOS package needs no Electron binary, so skip its download entirely.
           export ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm_config_prefer_offline=true
           pnpm install --frozen-lockfile
-      # No RAKAZO_DEV_PLAIN_HTTP_HOSTS here: a release package must not reach plain-HTTP dev tunnels.
+      # Uses the repository variable (not hardcoded); leave it unset for HTTPS-only builds. Same as harmony.yml.
       - name: Generate tokens, catalogs and fixture constants
+        env:
+          RAKAZO_DEV_PLAIN_HTTP_HOSTS: ${{ vars.RAKAZO_DEV_PLAIN_HTTP_HOSTS }}
         run: pnpm --filter @rakazo/harmony harmony:codegen
       # The committed build profile has no signing configuration, so this package is unsigned,
       # exactly like the pull-request build in harmony.yml. The next step signs it.
@@ -147,6 +152,40 @@ jobs:
           appFilePath: apps/harmony/entry/build/default/outputs/default/entry-default-signed.hap
           downloadFileName: botone-harmony-${{ github.run_number }}.hap
           buildUpdateDescription: Signed release build ${{ github.run_number }}
+      # Pgyer signs the HarmonyOS installation manifest.json5 with the same P12 the HAP was signed with.
+      # Without this binding, Pgyer's HarmonyOS page refuses installation ("尚未完成 HarmonyOS 安装配置").
+      - name: Bind P12 to Pgyer build
+        env:
+          PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
+          PGYER_BUILD_KEY: ${{ steps.pgyer.outputs.buildKey }}
+          HARMONY_KEYSTORE_BASE64: ${{ secrets.HARMONY_KEYSTORE_BASE64 }}
+          HARMONY_KEYSTORE_PASSWORD: ${{ secrets.HARMONY_KEYSTORE_PASSWORD }}
+          HARMONY_KEY_PASSWORD: ${{ secrets.HARMONY_KEY_PASSWORD }}
+          HARMONY_KEY_ALIAS: ${{ secrets.HARMONY_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const form = new FormData();
+          form.append('_api_key', process.env.PGYER_API_KEY);
+          form.append('buildKey', process.env.PGYER_BUILD_KEY);
+          form.append('password', process.env.HARMONY_KEYSTORE_PASSWORD);
+          form.append('keyPassword', process.env.HARMONY_KEY_PASSWORD);
+          form.append('keyAlias', process.env.HARMONY_KEY_ALIAS);
+          const p12Bytes = Buffer.from(process.env.HARMONY_KEYSTORE_BASE64, 'base64');
+          form.append('file', new Blob([p12Bytes]), 'botone-release.p12');
+          const res = await fetch('https://upload.pgyer.com/apiv2/app/uploadHarmonyCert', {
+            method: 'POST',
+            body: form,
+            signal: AbortSignal.timeout(60_000),
+          });
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch { throw new Error('Pgyer P12 bind returned non-JSON HTTP ' + res.status); }
+          if (!res.ok || json.code !== 0 || (json.message && String(json.message).trim() !== '')) {
+            throw new Error('Pgyer P12 bind failed: HTTP ' + res.status + ' code=' + json.code + ' message=' + (json.message || '(none)'));
+          }
+          console.log('Pgyer P12 bound to build ' + process.env.PGYER_BUILD_KEY);
+          JS
       - name: Print Pgyer install links
         env:
           PGYER_URL: ${{ steps.pgyer.outputs.appPgyerURL }}
