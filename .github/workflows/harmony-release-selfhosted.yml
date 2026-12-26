@@ -137,6 +137,24 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      # Official PGYER upload action (HarmonyOS .hap supported); uses only PGYER_API_KEY and never sees
+      # the keystore passwords, which are scoped to the signing step above.
+      - name: Upload signed HAP to Pgyer
+        id: pgyer
+        uses: PGYER/pgyer-upload-app-action@0a4203d98890749163ae0fb710f4378dbbfd6334 # v2
+        with:
+          _api_key: ${{ secrets.PGYER_API_KEY }}
+          appFilePath: apps/harmony/entry/build/default/outputs/default/entry-default-signed.hap
+          downloadFileName: botone-harmony-${{ github.run_number }}.hap
+          buildUpdateDescription: Signed release build ${{ github.run_number }}
+      - name: Print Pgyer install links
+        env:
+          PGYER_URL: ${{ steps.pgyer.outputs.appPgyerURL }}
+          PGYER_QR: ${{ steps.pgyer.outputs.buildQRCodeURL }}
+        run: |
+          set -euo pipefail
+          echo "Pgyer download page: $PGYER_URL"
+          echo "Pgyer QR code image: $PGYER_QR"
       # The script already removes its material; this covers a step cancelled or killed mid-run.
       - name: Remove signing material
         if: always()
