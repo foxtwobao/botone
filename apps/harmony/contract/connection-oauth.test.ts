@@ -51,7 +51,6 @@ const appConnect = (await import(
 
 const authorizationUrl =
   "https://provider.example.com/authorize?redirect_uri=https%3A%2F%2Fapp.example.com%2Fintegrations%2Fcallback";
-const callback = "https://app.example.com/integrations/callback";
 const connectedRow = {
   id: "connection-1",
   connectorId: "connector-managed",
@@ -61,129 +60,208 @@ const connectedRow = {
   capabilities: [],
   createdAt: "2026-12-27T00:00:00.000Z",
 };
+const beginInput = {
+  connectorId: "connector-managed",
+  provider: "gmail",
+  displayName: "Gmail",
+};
+const open = async () => true;
 
 describe("Harmony managed connection OAuth", () => {
-  it("accepts only exact deployment callback URLs and parses provider errors", () => {
-    const callbacks = connection.connectionOAuthCallbacks(
-      authorizationUrl,
-      "https://api.example.com",
-    );
-    expect(callbacks).toEqual(["https://api.example.com/integrations/callback", callback]);
-    expect(
-      connection.connectionOAuthCallbackMatches(`${callback}?code=fake&state=fake`, callbacks),
-    ).toBe(true);
-    expect(
-      connection.connectionOAuthCallbackMatches(
-        "https://evil.example.com/integrations/callback?code=fake",
-        callbacks,
-      ),
-    ).toBe(false);
-    expect(
-      connection.connectionOAuthCallbackMatches(
-        "https://app.example.com/integrations/callback/other",
-        callbacks,
-      ),
-    ).toBe(false);
-    expect(
-      connection.connectionOAuthCallbacks("https://provider.example.com", "http://10.0.2.2:8787"),
-    ).toEqual(["http://10.0.2.2:8787/integrations/callback"]);
-    expect(
-      connection.connectionOAuthCallbacks(
-        "https://provider.example.com",
-        "http://evil.example.com",
-      ),
-    ).toEqual([]);
-    expect(connection.connectionOAuthCallbackError(`${callback}?error=access_denied`)).toBe(
-      "access_denied",
-    );
-  });
-
-  it("closes a verified callback and publishes only the server-connected row", async () => {
+  it("opens the system browser and publishes only a server-connected row", async () => {
     let completes = 0;
-    const controller = new connection.ConnectionOAuthController(async (procedure, input) => {
-      if (procedure === "connections/begin") {
-        expect(appContract.connections.begin["~orpc"].inputSchema.safeParse(input).success).toBe(
+    let opened = "";
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure, input) => {
+        if (procedure === "connections/begin") {
+          expect(appContract.connections.begin["~orpc"].inputSchema.safeParse(input).success).toBe(
+            true,
+          );
+          return { connectionId: "connection-1", authorizationUrl };
+        }
+        expect(procedure).toBe("connections/complete");
+        expect(appContract.connections.complete["~orpc"].inputSchema.safeParse(input).success).toBe(
           true,
         );
-        return { connectionId: "connection-1", authorizationUrl };
-      }
-      expect(procedure).toBe("connections/complete");
-      expect(appContract.connections.complete["~orpc"].inputSchema.safeParse(input).success).toBe(
-        true,
-      );
-      completes += 1;
-      return completes === 1 ? { ...connectedRow, status: "pending" } : connectedRow;
-    });
-    expect(
-      await controller.begin(
-        "connections/begin",
-        {
-          connectorId: "connector-managed",
-          provider: "gmail",
-          displayName: "Gmail",
-        },
-        "https://app.example.com",
-      ),
-    ).toBe(true);
-    expect(controller.callback(`${callback}?code=fake&state=server-owned`)).toBe(true);
+        completes += 1;
+        return completes === 1 ? { ...connectedRow, status: "pending" } : connectedRow;
+      },
+      async (url) => {
+        opened = url;
+        return true;
+      },
+      null,
+      async () => true,
+    );
+    expect(await controller.begin("connections/begin", beginInput)).toBe(true);
+    expect(opened).toBe(authorizationUrl);
     expect(await controller.settled()).toBe(true);
     expect(controller.snapshot().status).toBe("connected");
     expect(controller.snapshot().row?.status).toBe("connected");
     expect(completes).toBe(2);
   });
 
-  it("cancels a denied callback and its outstanding timer without another completion", async () => {
+  it("reports a browser open failure without starting completion polling", async () => {
     let completes = 0;
-    const controller = new connection.ConnectionOAuthController(async (procedure) => {
-      if (procedure === "connections/begin")
-        return { connectionId: "connection-1", authorizationUrl };
-      completes += 1;
-      return { ...connectedRow, status: "pending" };
-    });
-    await controller.begin(
-      "connections/begin",
-      { provider: "gmail", displayName: "Gmail" },
-      "https://app.example.com",
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: "connection-1", authorizationUrl };
+        completes += 1;
+        return connectedRow;
+      },
+      async () => false,
     );
-    expect(controller.callback(`${callback}?error=access_denied`)).toBe(true);
-    expect(await controller.settled()).toBe(false);
-    expect(controller.snapshot().error).toBe(connection.CONNECTION_OAUTH_DENIED);
-    expect(completes).toBe(1);
-  });
-
-  it("isolates a late begin response and a late callback from a cancelled generation", async () => {
-    const started = deferred<Record<string, object>>();
-    let completes = 0;
-    const controller = new connection.ConnectionOAuthController(async (procedure) => {
-      if (procedure === "connections/begin") return started.promise;
-      completes += 1;
-      return connectedRow;
-    });
-    const beginning = controller.begin(
-      "connections/begin",
-      { provider: "gmail", displayName: "Gmail" },
-      "https://app.example.com",
-    );
-    controller.cancel();
-    started.resolve({ connectionId: "connection-1", authorizationUrl });
-    expect(await beginning).toBe(false);
-    expect(controller.snapshot().open).toBe(false);
-    expect(controller.callback(`${callback}?code=late`)).toBe(false);
+    expect(await controller.begin("connections/begin", beginInput)).toBe(false);
+    expect(controller.snapshot().error).toBe(connection.CONNECTION_OAUTH_OPEN_FAILED);
+    expect(controller.snapshot().status).toBe("idle");
     expect(completes).toBe(0);
   });
 
-  it("does not let a late completion overwrite a newer cancelled attempt", async () => {
+  it("keeps the catalog timeout pending after 45 completion reads", async () => {
+    let completes = 0;
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: "connection-1", authorizationUrl };
+        completes += 1;
+        return { ...connectedRow, status: "pending" };
+      },
+      open,
+      null,
+      async () => true,
+    );
+    await controller.begin("connections/begin", beginInput);
+    expect(await controller.settled()).toBe(false);
+    expect(controller.snapshot().status).toBe(connection.CONNECTION_OAUTH_PENDING);
+    expect(controller.snapshot().slow).toBe(false);
+    expect(completes).toBe(45);
+  });
+
+  it("connects a prompt during its initial 60-read window", async () => {
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: "connection-1", authorizationUrl };
+        return connectedRow;
+      },
+      open,
+      null,
+      async () => true,
+    );
+    await controller.begin("connections/begin", beginInput, true);
+    expect(await controller.settled()).toBe(true);
+    expect(controller.snapshot().slow).toBe(false);
+  });
+
+  it("keeps a slow prompt alive and completes on a later foreground read", async () => {
+    const slow = deferred<void>();
+    const registered = deferred<void>();
+    const initialReturn = deferred<void>();
+    let back = () => {};
+    let ready = false;
+    let returnReads = 0;
+    let subscriptions = 0;
+    let controller: connectionPort.ConnectionOAuthController;
+    controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: "connection-1", authorizationUrl };
+        if (controller.snapshot().slow) {
+          returnReads += 1;
+          if (returnReads === 3) initialReturn.resolve();
+        }
+        return ready ? connectedRow : { ...connectedRow, status: "pending" };
+      },
+      open,
+      (read) => {
+        back = read;
+        registered.resolve();
+        return () => {
+          subscriptions += 1;
+        };
+      },
+      async () => true,
+    );
+    controller.subscribe(() => {
+      if (controller.snapshot().slow) slow.resolve();
+    });
+    await controller.begin("connections/begin", beginInput, true);
+    await slow.promise;
+    await registered.promise;
+    await initialReturn.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+    ready = true;
+    back();
+    expect(await controller.settled()).toBe(true);
+    expect(controller.snapshot().status).toBe("connected");
+    expect(returnReads).toBeGreaterThan(3);
+    expect(subscriptions).toBe(1);
+  });
+
+  it("cancels a slow prompt, its foreground listener and all later reads", async () => {
+    const registered = deferred<void>();
+    const slow = deferred<void>();
+    let back = () => {};
+    let completes = 0;
+    let subscriptions = 0;
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: "connection-1", authorizationUrl };
+        completes += 1;
+        return { ...connectedRow, status: "pending" };
+      },
+      open,
+      (read) => {
+        back = read;
+        registered.resolve();
+        return () => {
+          subscriptions += 1;
+        };
+      },
+      async () => true,
+    );
+    controller.subscribe(() => {
+      if (controller.snapshot().slow) slow.resolve();
+    });
+    await controller.begin("connections/begin", beginInput, true);
+    await slow.promise;
+    await registered.promise;
+    controller.cancel();
+    expect(await controller.settled()).toBe(false);
+    const afterCancel = completes;
+    back();
+    await Promise.resolve();
+    expect(completes).toBe(afterCancel);
+    expect(subscriptions).toBe(1);
+    expect(controller.snapshot().status).toBe("idle");
+  });
+
+  it("isolates late begin and completion responses from a cancelled generation", async () => {
+    const started = deferred<Record<string, object>>();
+    let opened = 0;
+    const beginningController = new connection.ConnectionOAuthController(
+      async () => started.promise,
+      async () => {
+        opened += 1;
+        return true;
+      },
+    );
+    const beginning = beginningController.begin("connections/begin", beginInput);
+    beginningController.cancel();
+    started.resolve({ connectionId: "connection-1", authorizationUrl });
+    expect(await beginning).toBe(false);
+    expect(opened).toBe(0);
+
     const completing = deferred<Record<string, object>>();
     const controller = new connection.ConnectionOAuthController(async (procedure) => {
       if (procedure === "connections/begin")
         return { connectionId: "connection-1", authorizationUrl };
       return completing.promise;
-    });
-    await controller.begin(
-      "connections/begin",
-      { provider: "gmail", displayName: "Gmail" },
-      "https://app.example.com",
-    );
+    }, open);
+    await controller.begin("connections/begin", beginInput);
     const settled = controller.settled();
     controller.cancel();
     completing.resolve(connectedRow);

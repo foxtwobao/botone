@@ -5,7 +5,9 @@ import { ActionButton, ErrorText } from '../../../uikit/controls';
 import { t } from '../../../i18n/i18n';
 import { MARKET_CATEGORY_SALES } from '../../../i18n/harmony-strings';
 import { currentApiBase } from '../../../net/server-store';
-import { selectedSpaceId } from '../../../net/session';
+import { loadLastBotId } from '../../../net/last-bot';
+import { currentSessionGeneration, currentSpaceSelectionGeneration, selectedSpaceId } from '../../../net/session';
+import { app } from '../../../app/app-state';
 import type { ThreadRoute } from '../../chat/thread-route';
 import { asRecord } from '../../../contract/decode';
 import { decodeAppPermissionTools } from '../../../contract/decode-integrations';
@@ -49,7 +51,8 @@ import { IntegrationDetail } from '../detail/IntegrationDetail';
 import { SourceForm } from '../sources/SourceForm';
 import { beginSourceForm } from '../sources/source-form-rules';
 import type { SourceFormState } from '../sources/source-form-rules';
-import { IntegrationNavigationRow } from './integration-controls';
+import { IntegrationNavigationRow, IntegrationCompactButton } from './integration-controls';
+import { notifyCatalogAppConnected } from './connection-actions';
 import { McpOAuthController, decodeMcpServers, mcpApprovalSetup } from '../../approvals/mcp-oauth-controller';
 import type { McpOAuthSetupResult, McpOAuthState } from '../../approvals/mcp-oauth-controller';
 import { mcpServerOAuthBeginInput } from '../mcp/mcp-server-controller';
@@ -76,7 +79,8 @@ export struct IntegrationsPage {
   @Local actionError: string = '';
   private actingSpaceId: string = '';
   private controller: IntegrationController = new IntegrationController(integrationSender(this.spaceId), this.spaceId);
-  private connection: ConnectionOAuthController = new ConnectionOAuthController(integrationSender(this.spaceId));
+  private connection: ConnectionOAuthController = new ConnectionOAuthController(integrationSender(this.spaceId),
+    async (authorizationUrl: string): Promise<boolean> => await app.openExternal(authorizationUrl));
   private mcpOAuth: McpOAuthController = new McpOAuthController(
     (procedure: string, input: Record<string, Object>): Promise<Object> => integrationSender(this.spaceId)(procedure, input),
     async (): Promise<boolean> => await this.controller.load(),
@@ -89,6 +93,8 @@ export struct IntegrationsPage {
   private toolsGeneration: number = 0;
   private searchTimer: number = -1;
   private routeConsumed: boolean = false;
+  private visitGeneration: number = 0;
+  private connectionGeneration: number = 0;
   private active: boolean = false;
   private off: (() => void) | null = null;
   private offConnection: (() => void) | null = null;
@@ -96,6 +102,7 @@ export struct IntegrationsPage {
 
   aboutToAppear(): void {
     this.active = true;
+    this.visitGeneration += 1;
     this.actingSpaceId = this.spaceId || selectedSpaceId();
     if (this.off === null) {
       this.off = this.controller.subscribe((): void => {
@@ -123,6 +130,8 @@ export struct IntegrationsPage {
 
   aboutToDisappear(): void {
     this.active = false;
+    this.visitGeneration += 1;
+    this.connectionGeneration += 1;
     this.off?.();
     this.off = null;
     this.offConnection?.();
@@ -181,6 +190,7 @@ export struct IntegrationsPage {
     this.toolsGeneration += 1;
     this.tools = [];
     this.toolsError = '';
+    this.connectionGeneration += 1;
     this.connection.cancel();
     this.connectingKey = '';
   }
@@ -205,23 +215,47 @@ export struct IntegrationsPage {
     }
   }
 
-  private async finishConnection(): Promise<void> {
-    await this.connection.settled();
+  private async finishConnection(item: ConnectionCatalogItemView, target: string,
+    isCurrent: () => boolean, focused: () => boolean): Promise<void> {
+    const connected = await this.connection.settled();
+    if (!isCurrent()) return;
     this.connectingKey = '';
+    const connectionId = this.connectionState().connectionId;
     await this.controller.load();
+    if (!isCurrent()) return;
+    if (connected) {
+      void notifyCatalogAppConnected(integrationSender(this.spaceId), async (): Promise<string> =>
+        this.preferredBotId || await loadLastBotId(app.me?.userId ?? '', this.actingSpaceId, currentApiBase()),
+      item, target !== 'me' ? connectionId : '', isCurrent, focused);
+    } else if (this.connectionState().status === 'pending' && focused()) {
+      this.getUIContext().showAlertDialog({
+        title: t('Connection pending'),
+        message: target === 'me' ? t('Finish connecting in the browser, then refresh this page.')
+          : t('Finish connecting in the browser. If the connection stays pending, select Reconnect.'),
+        confirm: { value: t('OK'), action: (): void => {} },
+      });
+    }
   }
 
   private async connect(item: ConnectionCatalogItemView, target: string, reconnectId: string): Promise<void> {
-    if (this.connectionState().pending) return;
+    if (this.connectingKey || this.connectionState().pending) this.connection.cancel();
+    const generation = ++this.connectionGeneration;
+    const visit = this.visitGeneration;
+    const session = currentSessionGeneration();
+    const spaceSelection = currentSpaceSelectionGeneration();
+    const focused = (): boolean => this.active && visit === this.visitGeneration;
+    const isCurrent = (): boolean => generation === this.connectionGeneration && focused()
+      && session === currentSessionGeneration() && spaceSelection === currentSpaceSelectionGeneration();
     this.connectingKey = `${item.connectorId}:${item.slug}`;
+    this.actionError = '';
     const procedure = this.controller.connectionProcedure(target, reconnectId);
     const input = this.controller.connectionBegin(item, target, reconnectId);
-    const started = await this.connection.begin(procedure, input, currentApiBase());
-    if (started && this.connectionState().open) await this.finishConnection();
-    else {
-      this.connectingKey = '';
-      if (this.connectionState().status === 'connected') await this.controller.load();
+    const started = await this.connection.begin(procedure, input);
+    if (!started) {
+      if (isCurrent()) this.connectingKey = '';
+      return;
     }
+    await this.finishConnection(item, target, isCurrent, focused);
   }
 
   private nameValues(name: string): Record<string, string | number> {
@@ -316,6 +350,12 @@ export struct IntegrationsPage {
     if (!this.query.trim() && !this.category) return false;
     const serverMatch = this.state().servers.some((server: McpServerIntegrationView): boolean => matchesWordPrefixes(`${server.name} ${server.description}`, this.query));
     return this.filteredApps().length === 0 && this.directPresets().length === 0 && !serverMatch;
+  }
+
+  private showPublicSearch(): boolean {
+    const query = this.query.trim();
+    if (this.category || !publicMcpCatalogQuery(query, '').eligible) return false;
+    return this.searchRequested !== query || this.state().searching || Boolean(this.state().searchError);
   }
 
   private changeQuery(value: string): void {
@@ -434,7 +474,7 @@ export struct IntegrationsPage {
   private connectionFailure(): string {
     const failure = this.connectionState().error;
     if (failure === 'oauth_denied') return t('Authorization was denied');
-    if (failure === 'oauth_invalid') return t('Could not sign in');
+    if (failure === 'oauth_invalid' || failure === 'oauth_open_failed') return t('Could not sign in');
     return failure;
   }
 
@@ -459,18 +499,9 @@ export struct IntegrationsPage {
   }
 
   @Builder
-  connectionSheet() {
-    IntegrationOAuthSheet({
-      authorizationUrl: this.connectionState().authorizationUrl, callbacks: this.connection.callbackUrls(),
-      onCallback: (target: string): void => { this.connection.callback(target); },
-      onCancel: (): void => { this.connection.cancel(); this.connectingKey = ''; },
-    })
-  }
-
-  @Builder
   mcpSheet() {
     IntegrationOAuthSheet({
-      authorizationUrl: this.mcpState().authorizationUrl, deepLinkHost: 'mcp-oauth',
+      authorizationUrl: this.mcpState().authorizationUrl,
       onCallback: (target: string): void => {
         const params = url.URL.parseURL(target).params;
         void this.mcpOAuth.callback(params.get('code') ?? '', params.get('state') ?? '',
@@ -556,6 +587,12 @@ export struct IntegrationsPage {
                   onShowMore: (): void => { this.visibleCount += CONNECTION_CATALOG_PAGE_SIZE; },
                 })
                 // B04b inserts PluginCatalogSection here, with its own marketplace query and paging state.
+                if (this.showPublicSearch()) {
+                  IntegrationCompactButton({ label: t('Search public MCP directory'), disabled: this.state().searching,
+                    onTap: (): void => {
+                      if (!this.state().searching) void this.searchPublic(this.query);
+                    } })
+                }
                 if (this.noLocalMatch() && !this.state().searching && this.publicServers().length === 0) {
                   ModelSecondaryText({ text: t('No apps match your search.') })
                 }
@@ -594,16 +631,6 @@ export struct IntegrationsPage {
       .height('100%')
       .padding({ left: 20, right: 20, top: 12 })
       .backgroundColor(appearance.tokens().background)
-      .bindSheet(this.connectionState().open, this.connectionSheet(), {
-        height: SheetSize.LARGE, showClose: true,
-        onWillDismiss: (action: DismissSheetAction): void => {
-          if (this.connectionState().open) {
-            this.connection.cancel();
-            this.connectingKey = '';
-          }
-          action.dismiss();
-        },
-      })
       .bindSheet(this.mcpState().open, this.mcpSheet(), {
         height: SheetSize.LARGE, showClose: true,
         onWillDismiss: (action: DismissSheetAction): void => {

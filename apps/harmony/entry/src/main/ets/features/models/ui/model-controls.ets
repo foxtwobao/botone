@@ -6,6 +6,7 @@ import { t } from '../../../i18n/i18n';
 export interface ModelMenuChoice {
   key: string;
   label: string;
+  disabled?: boolean;
 }
 
 export function thinkingLevelLabel(level: string): string {
@@ -158,8 +159,8 @@ export struct ModelMenuRow {
           .selected(this.selected === choice.key)
           .selectIcon(true)
           .contentFontColor(appearance.tokens().foreground)
-          .enabled(!this.disabled)
-          .onClick((): void => { this.onSelect(choice.key); })
+          .enabled(!this.disabled && !choice.disabled)
+          .onClick((): void => { if (!this.disabled && !choice.disabled) this.onSelect(choice.key); })
       }, (choice: ModelMenuChoice): string => choice.key)
     }
   }

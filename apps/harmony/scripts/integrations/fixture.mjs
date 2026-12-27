@@ -27,6 +27,8 @@ let deviceOutcome;
 let assignments;
 let catalogSize;
 let holdNextCompletion;
+let mcpBeginStatus;
+let permissionMode;
 
 const seedCatalog = () => [
   {
@@ -162,6 +164,8 @@ export function resetIntegrationsFixture() {
   ready = new Set(["conn-notion"]);
   oauthOutcome = "success";
   holdNextCompletion = false;
+  mcpBeginStatus = "required";
+  permissionMode = "ask";
   devicePolls = new Map();
   deviceOutcome = "success";
   assignments = [];
@@ -571,8 +575,11 @@ function handleMcp(req, res, input) {
       (input.expectedEndpoint !== undefined && input.expectedEndpoint !== server.endpoint)
     )
       return bad(res, "invalid MCP OAuth begin");
-    const sessionId = `integration-session-${++sequence}`;
     writes.push({ procedure: req.url, input });
+    if (mcpBeginStatus === "not_requested") {
+      return ok(res, { json: { status: "authorization_not_requested" } });
+    }
+    const sessionId = `integration-session-${++sequence}`;
     return ok(res, {
       json: {
         status: "authorization_required",
@@ -674,7 +681,7 @@ export function handleIntegrationsRpc(req, res, body) {
     return ok(res, {
       json: {
         target: { scope: "account", spaceId: "space-fake" },
-        mode: "ask",
+        mode: permissionMode,
         rules: currentApprovalRules("account"),
       },
     });
@@ -740,6 +747,7 @@ export function handleIntegrationsRpc(req, res, body) {
     )
       return bad(res, "invalid catalog search");
     const query = input.query.trim().toLowerCase();
+    writes.push({ procedure: req.url, input });
     const results =
       query.includes("public") || query.includes("example")
         ? [
@@ -895,6 +903,10 @@ export function handleIntegrationsControl(req, res, body) {
     if (input.readyConnection) ready.add(input.readyConnection);
     if (typeof input.holdNextCompletion === "boolean")
       holdNextCompletion = input.holdNextCompletion;
+    if (["required", "not_requested"].includes(input.mcpBeginStatus))
+      mcpBeginStatus = input.mcpBeginStatus;
+    if (["ask", "never", "auto"].includes(input.permissionMode))
+      permissionMode = input.permissionMode;
     return ok(res, { ok: true });
   }
   if (req.url === "/__integrationState") {

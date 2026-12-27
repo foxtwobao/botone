@@ -1,24 +1,35 @@
-// Managed app OAuth. The provider returns to the deployment's HTTPS /integrations/callback;
-// the backend owns OAuth state. The client completes only by polling its own connectionId.
+// Managed app OAuth uses the system browser. The backend owns OAuth state; the client completes
+// only by polling its own connectionId. Catalog attempts stop as pending; chat attempts resume on
+// foreground, matching connectCatalogItem and waitForSignIn.
 import { decodeConnections } from '../../../contract/decode-integrations';
 import type { ConnectionView } from '../../../contract/decode-integrations';
 
-export const CONNECTION_OAUTH_DENIED = 'oauth_denied';
 export const CONNECTION_OAUTH_INVALID = 'oauth_invalid';
 export const CONNECTION_OAUTH_PENDING = 'pending';
-const POLL_ATTEMPTS: number = 45;
+export const CONNECTION_OAUTH_OPEN_FAILED = 'oauth_open_failed';
+const CATALOG_POLL_ATTEMPTS: number = 45;
+const PROMPT_SIGN_IN_ATTEMPTS: number = 60;
+const RETURN_READ_ATTEMPTS: number = 3;
 const POLL_MS: number = 2000;
 
 export type ConnectionOAuthSend = (procedure: string, input: Record<string, Object>) => Promise<Object>;
+export type ConnectionOAuthOpen = (authorizationUrl: string) => Promise<boolean>;
+export type ConnectionOAuthWhenBack = (read: () => void) => () => void;
+export type ConnectionOAuthWait = (milliseconds: number) => Promise<boolean>;
 
 export interface ConnectionOAuthState {
   pending: boolean;
-  open: boolean;
   authorizationUrl: string;
   connectionId: string;
   status: string;
   error: string;
   row: ConnectionView | null;
+  slow: boolean;
+}
+
+interface ConnectionReadResult {
+  row: ConnectionView | null;
+  missing: boolean;
 }
 
 function record(value: Object | undefined): Record<string, Object> | null {
@@ -34,50 +45,6 @@ function errorMessage(error: Object): string {
   return error instanceof Error ? error.message : CONNECTION_OAUTH_INVALID;
 }
 
-function queryValue(target: string, wanted: string): string {
-  const queryAt = target.indexOf('?');
-  if (queryAt < 0) return '';
-  const end = target.indexOf('#', queryAt);
-  const query = target.slice(queryAt + 1, end >= 0 ? end : target.length);
-  for (const pair of query.split('&')) {
-    const at = pair.indexOf('=');
-    const key = at >= 0 ? pair.slice(0, at) : pair;
-    if (key !== wanted) continue;
-    try {
-      return decodeURIComponent((at >= 0 ? pair.slice(at + 1) : '').replace(/\+/g, ' '));
-    } catch (error) {
-      return '';
-    }
-  }
-  return '';
-}
-
-function validWebCallback(value: string): boolean {
-  if (!/^https?:\/\/[^\/?#\s]+\/integrations\/callback$/.test(value) || value.includes('@')) return false;
-  if (value.startsWith('https://')) return true;
-  return /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?\/integrations\/callback$/.test(value);
-}
-
-/** Exact callback origins: the current deployment and a provider-declared redirect_uri, if present. */
-export function connectionOAuthCallbacks(authorizationUrl: string, apiBase: string): string[] {
-  const out: string[] = [];
-  const origin = /^(https?:\/\/[^\/?#\s]+)/.exec(apiBase.trim())?.[1] ?? '';
-  const own = origin ? `${origin}/integrations/callback` : '';
-  if (validWebCallback(own)) out.push(own);
-  const redirect = queryValue(authorizationUrl, 'redirect_uri');
-  if (validWebCallback(redirect) && !out.includes(redirect)) out.push(redirect);
-  return out;
-}
-
-export function connectionOAuthCallbackMatches(target: string, callbacks: string[]): boolean {
-  return callbacks.some((callback: string): boolean => target === callback
-    || target.startsWith(`${callback}?`) || target.startsWith(`${callback}#`));
-}
-
-export function connectionOAuthCallbackError(target: string): string {
-  return queryValue(target, 'error');
-}
-
 /** Builds begin/reconnect input without inventing fields absent from the managed connection schema. */
 export function connectionBeginInput(connectorId: string, provider: string,
   displayName: string): Record<string, Object> {
@@ -90,19 +57,27 @@ export function connectionBeginInput(connectorId: string, provider: string,
 
 export class ConnectionOAuthController {
   private send: ConnectionOAuthSend;
+  private openExternal: ConnectionOAuthOpen;
+  private whenBack: ConnectionOAuthWhenBack | null;
+  private injectedWait: ConnectionOAuthWait | null;
   private generation: number = 0;
   private listeners: Set<() => void> = new Set<() => void>();
-  private callbacks: string[] = [];
-  private callbackReceived: boolean = false;
   private timer: number = -1;
   private wake: ((completed: boolean) => void) | null = null;
   private run: Promise<boolean> | null = null;
+  private offBack: (() => void) | null = null;
+  private returnResolve: ((connected: boolean) => void) | null = null;
+  private returnReading: boolean = false;
   private state: ConnectionOAuthState = {
-    pending: false, open: false, authorizationUrl: '', connectionId: '', status: 'idle', error: '', row: null,
+    pending: false, authorizationUrl: '', connectionId: '', status: 'idle', error: '', row: null, slow: false,
   };
 
-  constructor(send: ConnectionOAuthSend) {
+  constructor(send: ConnectionOAuthSend, openExternal: ConnectionOAuthOpen,
+    whenBack: ConnectionOAuthWhenBack | null = null, wait: ConnectionOAuthWait | null = null) {
     this.send = send;
+    this.openExternal = openExternal;
+    this.whenBack = whenBack;
+    this.injectedWait = wait;
   }
 
   snapshot(): ConnectionOAuthState {
@@ -119,21 +94,21 @@ export class ConnectionOAuthController {
     for (const listener of this.listeners) listener();
   }
 
-  private current(connectionId: string, status: string, open: boolean, authorizationUrl: string,
-    pending: boolean, error: string = '', row: ConnectionView | null = this.state.row): ConnectionOAuthState {
+  private current(connectionId: string, status: string, authorizationUrl: string,
+    pending: boolean, error: string = '', row: ConnectionView | null = this.state.row,
+    slow: boolean = false): ConnectionOAuthState {
     return {
-      pending: pending, open: open, authorizationUrl: authorizationUrl, connectionId: connectionId,
-      status: status, error: error, row: row,
+      pending: pending, authorizationUrl: authorizationUrl, connectionId: connectionId,
+      status: status, error: error, row: row, slow: slow,
     };
   }
 
-  async begin(procedure: string, input: Record<string, Object>, apiBase: string): Promise<boolean> {
-    if (this.state.pending) return false;
+  async begin(procedure: string, input: Record<string, Object>, prompt: boolean = false): Promise<boolean> {
     this.cancelTimer();
+    this.stopReturn();
     const generation = ++this.generation;
-    this.callbackReceived = false;
-    this.callbacks = [];
-    this.publish(this.current('', 'starting', false, '', true, '', null));
+    this.run = null;
+    this.publish(this.current('', 'starting', '', true, '', null));
     try {
       const started = record(await this.send(procedure, input));
       if (generation !== this.generation) return false;
@@ -141,53 +116,113 @@ export class ConnectionOAuthController {
       const rawUrl = started?.['authorizationUrl'];
       const authorizationUrl = typeof rawUrl === 'string' ? rawUrl as string : '';
       if (!connectionId || (rawUrl !== null && typeof rawUrl !== 'string')) throw new Error(CONNECTION_OAUTH_INVALID);
-      this.callbacks = connectionOAuthCallbacks(authorizationUrl, apiBase);
-      this.publish(this.current(connectionId, 'pending', Boolean(authorizationUrl), authorizationUrl, true));
-      this.run = this.poll(generation, connectionId);
+      this.publish(this.current(connectionId, 'pending', authorizationUrl, true));
+      if (authorizationUrl) {
+        let opened = false;
+        try {
+          opened = await this.openExternal(authorizationUrl);
+        } catch (error) {
+          throw new Error(CONNECTION_OAUTH_OPEN_FAILED);
+        }
+        if (generation !== this.generation) return false;
+        if (!opened) throw new Error(CONNECTION_OAUTH_OPEN_FAILED);
+      }
+      this.run = this.poll(generation, connectionId, prompt);
       if (!authorizationUrl) return await this.run;
       return true;
     } catch (error) {
       if (generation !== this.generation) return false;
-      this.publish(this.current('', 'idle', false, '', false, errorMessage(error as Object), null));
+      this.publish(this.current('', 'idle', '', false, errorMessage(error as Object), null));
       return false;
     }
   }
 
-  private async poll(generation: number, connectionId: string): Promise<boolean> {
-    for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt += 1) {
+  private async read(connectionId: string): Promise<ConnectionReadResult> {
+    try {
+      const input: Record<string, Object> = {};
+      input['connectionId'] = connectionId;
+      const rows = decodeConnections([await this.send('connections/complete', input)]);
+      return { row: rows?.[0] ?? null, missing: false };
+    } catch (error) {
+      const code = text((error as Record<string, Object>)['code']);
+      return { row: null, missing: code === 'NOT_FOUND' };
+    }
+  }
+
+  private async poll(generation: number, connectionId: string, prompt: boolean): Promise<boolean> {
+    const attempts = prompt ? PROMPT_SIGN_IN_ATTEMPTS : CATALOG_POLL_ATTEMPTS;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       if (generation !== this.generation) return false;
-      try {
-        const input: Record<string, Object> = {};
-        input['connectionId'] = connectionId;
-        const rows = decodeConnections([await this.send('connections/complete', input)]);
-        const row = rows?.[0] ?? null;
-        if (generation !== this.generation) return false;
-        if (row?.status === 'connected') {
-          this.publish(this.current(connectionId, 'connected', false, '', false, '', row));
-          return true;
-        }
-        if (row?.status === 'revoked') {
-          this.publish(this.current(connectionId, 'idle', false, '', false, '', row));
-          return false;
-        }
-      } catch (error) {
-        const code = text((error as Record<string, Object>)['code']);
-        if (code === 'NOT_FOUND' && generation === this.generation) {
-          this.publish(this.current(connectionId, 'idle', false, '', false));
-          return false;
-        }
+      const result = await this.read(connectionId);
+      if (generation !== this.generation) return false;
+      if (result.row?.status === 'connected') {
+        this.publish(this.current(connectionId, 'connected', '', false, '', result.row));
+        return true;
       }
-      if (attempt + 1 < POLL_ATTEMPTS) {
+      if (result.missing || result.row?.status === 'revoked') {
+        this.publish(this.current(connectionId, 'idle', '', false, '', result.row));
+        return false;
+      }
+      if (attempt + 1 < attempts) {
         const proceeded = await this.delay();
         if (!proceeded || generation !== this.generation) return false;
       }
     }
     if (generation !== this.generation) return false;
-    this.publish(this.current(connectionId, CONNECTION_OAUTH_PENDING, false, '', false));
-    return false;
+    if (!prompt) {
+      this.publish(this.current(connectionId, CONNECTION_OAUTH_PENDING, '', false));
+      return false;
+    }
+    // A slow chat sign-in stays alive, but its button is available to start a replacement attempt.
+    this.publish(this.current(connectionId, CONNECTION_OAUTH_PENDING, '', false, '', this.state.row, true));
+    return await this.waitForReturn(generation, connectionId);
+  }
+
+  private waitForReturn(generation: number, connectionId: string): Promise<boolean> {
+    return new Promise<boolean>((resolve: (connected: boolean) => void): void => {
+      this.returnResolve = resolve;
+      const read = (): void => { void this.readOnReturn(generation, connectionId); };
+      this.offBack = this.whenBack !== null ? this.whenBack(read) : null;
+      // The browser may have closed while the final timed read was still in flight.
+      read();
+    });
+  }
+
+  private async readOnReturn(generation: number, connectionId: string): Promise<void> {
+    if (this.returnReading || generation !== this.generation) return;
+    this.returnReading = true;
+    for (let attempt = 0; attempt < RETURN_READ_ATTEMPTS; attempt += 1) {
+      const result = await this.read(connectionId);
+      if (generation !== this.generation) return;
+      if (result.row?.status === 'connected') {
+        this.settleReturn(generation, connectionId, true, result.row);
+        return;
+      }
+      if (result.missing || result.row?.status === 'revoked') {
+        this.settleReturn(generation, connectionId, false, result.row);
+        return;
+      }
+      if (attempt + 1 < RETURN_READ_ATTEMPTS && !await this.delay()) return;
+    }
+    this.returnReading = false;
+  }
+
+  private settleReturn(generation: number, connectionId: string, connected: boolean,
+    row: ConnectionView | null): void {
+    if (generation !== this.generation) return;
+    const resolve = this.returnResolve;
+    const offBack = this.offBack;
+    this.returnResolve = null;
+    this.offBack = null;
+    this.returnReading = false;
+    offBack?.();
+    this.publish(connected ? this.current(connectionId, 'connected', '', false, '', row)
+      : this.current(connectionId, 'idle', '', false, '', row));
+    resolve?.(connected);
   }
 
   private delay(): Promise<boolean> {
+    if (this.injectedWait !== null) return this.injectedWait(POLL_MS);
     return new Promise<boolean>((resolve: (value: boolean) => void): void => {
       this.wake = resolve;
       this.timer = setTimeout((): void => {
@@ -206,38 +241,24 @@ export class ConnectionOAuthController {
     if (wake !== null) wake(false);
   }
 
-  /** A callback only closes the browser; the in-flight completion poll verifies the server row. */
-  callback(target: string): boolean {
-    if (!this.state.open || this.callbackReceived || !connectionOAuthCallbackMatches(target, this.callbacks)) {
-      return false;
-    }
-    this.callbackReceived = true;
-    const error = connectionOAuthCallbackError(target);
-    if (error) {
-      const denied = error === 'access_denied';
-      const connectionId = this.state.connectionId;
-      this.cancel();
-      this.publish(this.current(connectionId, 'idle', false, '', false,
-        denied ? CONNECTION_OAUTH_DENIED : CONNECTION_OAUTH_INVALID));
-      return true;
-    }
-    this.publish(this.current(this.state.connectionId, this.state.status, false, '', this.state.pending));
-    return true;
+  private stopReturn(): void {
+    const offBack = this.offBack;
+    const resolve = this.returnResolve;
+    this.offBack = null;
+    this.returnResolve = null;
+    this.returnReading = false;
+    offBack?.();
+    resolve?.(false);
   }
 
   settled(): Promise<boolean> {
     return this.run ?? Promise.resolve(this.state.status === 'connected');
   }
 
-  callbackUrls(): string[] {
-    return [...this.callbacks];
-  }
-
   cancel(): void {
     this.generation += 1;
     this.cancelTimer();
-    this.callbackReceived = false;
-    this.callbacks = [];
-    this.publish(this.current('', 'idle', false, '', false, '', null));
+    this.stopReturn();
+    this.publish(this.current('', 'idle', '', false, '', null));
   }
 }

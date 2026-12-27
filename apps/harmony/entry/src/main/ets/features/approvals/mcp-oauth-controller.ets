@@ -3,6 +3,7 @@
 export const MCP_OAUTH_CLIENT_REQUIRED = 'MCP_OAUTH_CLIENT_REQUIRED';
 export const MCP_OAUTH_DENIED = 'oauth_denied';
 export const MCP_OAUTH_INVALID = 'oauth_invalid';
+export const MCP_OAUTH_NOT_REQUESTED = 'authorization_not_requested';
 
 export interface McpOAuthServerView {
   id: string;
@@ -46,6 +47,7 @@ export interface McpOAuthState {
 export type McpOAuthSend = (procedure: string, input: Record<string, Object>) => Promise<Object>;
 export type McpOAuthApprove = () => Promise<boolean>;
 export type McpOAuthLoadSetup = (error: Object) => Promise<McpOAuthSetupResult>;
+export type McpOAuthNotRequested = 'approve' | 'error';
 
 function record(value: Object | undefined): Record<string, Object> | null {
   return value !== undefined && value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -180,7 +182,8 @@ export class McpOAuthController {
     for (const listener of this.listeners) listener();
   }
 
-  async begin(input: Record<string, Object>): Promise<boolean> {
+  async begin(input: Record<string, Object>,
+    onAuthorizationNotRequested: McpOAuthNotRequested = 'approve'): Promise<boolean> {
     if (this.state.pending) return false;
     const generation = ++this.generation;
     this.publish(true, false, '', '', '', this.state.setup, false);
@@ -188,7 +191,10 @@ export class McpOAuthController {
       const result = record(await this.send('mcp/oauth/begin', input));
       if (generation !== this.generation) return false;
       const status = text(result?.['status']);
-      if (status === 'already_connected' || status === 'authorization_not_requested') {
+      if (status === MCP_OAUTH_NOT_REQUESTED && onAuthorizationNotRequested === 'error') {
+        throw new Error(MCP_OAUTH_NOT_REQUESTED);
+      }
+      if (status === 'already_connected' || status === MCP_OAUTH_NOT_REQUESTED) {
         const approved = await this.approve();
         if (generation !== this.generation) return false;
         this.publish(false, false, '', '', '');
@@ -269,7 +275,8 @@ export class McpOAuthController {
   }
 
   /** Saves the client at the shown revision, then starts a fresh browser attempt. */
-  async saveAndBegin(updateInput: Record<string, Object>, beginInput: Record<string, Object>): Promise<boolean> {
+  async saveAndBegin(updateInput: Record<string, Object>, beginInput: Record<string, Object>,
+    onAuthorizationNotRequested: McpOAuthNotRequested = 'approve'): Promise<boolean> {
     if (this.state.pending) return false;
     const generation = ++this.generation;
     this.publish(true, false, '', '', '');
@@ -277,7 +284,7 @@ export class McpOAuthController {
       const saved = decodeMcpServer(await this.send('mcp/servers/update', updateInput));
       if (generation !== this.generation) return false;
       this.publish(false, false, '', '', '', saved ?? this.state.setup, false);
-      return await this.begin(beginInput);
+      return await this.begin(beginInput, onAuthorizationNotRequested);
     } catch (error) {
       if (generation === this.generation) {
         this.publish(false, false, '', '', errorMessage(error as Object));

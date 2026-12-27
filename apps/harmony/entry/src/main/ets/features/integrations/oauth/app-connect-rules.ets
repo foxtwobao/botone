@@ -79,6 +79,37 @@ function nullAccountName(): Object {
   return value['addName'];
 }
 
+export interface AppConnectAccountRuleInput {
+  parentId: string;
+  accountId: string;
+  missingAccount: boolean;
+  explicitAdding: boolean;
+  existing: boolean;
+  accountName: string;
+  editClient: boolean;
+  useExisting: boolean;
+}
+
+export interface AppConnectAccountRuleState {
+  adding: boolean;
+  missingName: boolean;
+  requestAccountId: string;
+  createAccount: boolean;
+}
+
+/** useAppConnectAccount: a saved parent signs in directly until Add another is explicitly chosen. */
+export function appConnectAccountState(input: AppConnectAccountRuleInput): AppConnectAccountRuleState {
+  const adding = !input.accountId && (input.explicitAdding || input.existing);
+  const createAccount = adding && !input.editClient && !input.useExisting;
+  return {
+    adding: adding,
+    missingName: (Boolean(input.parentId) && input.missingAccount && !adding)
+      || (adding && !input.existing && !input.accountName.trim()),
+    requestAccountId: createAccount || input.useExisting ? input.parentId : input.accountId || input.parentId,
+    createAccount: createAccount,
+  };
+}
+
 export function appMcpConnectInput(preset: McpSourcePresetView, endpoint: string,
   block: AppConnectBlockView, botId: string, threadId: string, messageId: string,
   accountId: string, addName: string, editClient: boolean, offerSetup: boolean,

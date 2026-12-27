@@ -12,6 +12,8 @@ import { KeyboardAvoidMode } from '@kit.ArkUI';
 import type { common } from '@kit.AbilityKit';
 import { currentScope } from '../../query/query-cache';
 import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../../net/session';
+import { currentApiBase } from '../../net/server-store';
+import { saveLastBotId } from '../../net/last-bot';
 import { attachmentMaxBytes, attachmentMaxCount } from '../../thread/attachments';
 import { importAttachmentSources, pickAttachmentSources, removeTemporaryFile } from '../../thread/attachment-files';
 import type { AttachmentSource, DraftAttachment } from '../../thread/attachment-files';
@@ -180,6 +182,9 @@ export struct ThreadPage {
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     this.scope = currentScope();
     this.sourceSpace = this.route?.spaceId ?? selectedSpaceId();
+    if (this.botId) {
+      void saveLastBotId(this.botId, this.sourceSpace, app.me?.userId ?? '', currentApiBase());
+    }
     this.offSession = subscribeSession((): void => this.sessionChanged());
     this.offSpace = subscribeSpaceSelection((): void => this.sessionChanged());
     this.offConsent = installConsentDialog();

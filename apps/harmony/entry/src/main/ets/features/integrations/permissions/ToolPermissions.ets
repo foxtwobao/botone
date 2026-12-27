@@ -26,9 +26,9 @@ struct ToolPermissionRow {
 
   private choices(): ModelMenuChoice[] {
     const choices: ModelMenuChoice[] = [{ key: 'default', label: t('Default') }];
-    choices.push({ key: 'always_allow', label: t('Allow') });
-    choices.push({ key: 'require_approval', label: t('Ask') });
-    choices.push({ key: 'deny', label: t('Block') });
+    choices.push({ key: 'always_allow', label: t('Allow'), disabled: appToolPermissionDisabled(this.mode, 'always_allow') });
+    choices.push({ key: 'require_approval', label: t('Ask'), disabled: appToolPermissionDisabled(this.mode, 'require_approval') });
+    choices.push({ key: 'deny', label: t('Block'), disabled: appToolPermissionDisabled(this.mode, 'deny') });
     return choices;
   }
 

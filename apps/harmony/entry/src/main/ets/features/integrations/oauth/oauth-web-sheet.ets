@@ -1,29 +1,23 @@
-// Shared incognito OAuth Web sheet. Managed apps match exact web callback URLs; MCP matches only
-// rakazo://mcp-oauth. Programmatic closure after a callback is not a user cancellation.
+// MCP custom-scheme OAuth only. Managed apps use the system browser and server-side completion.
+// Temporary until Want deep-link routing (batch B09).
 import { webview } from '@kit.ArkWeb';
 import { url } from '@kit.ArkTS';
-import { connectionOAuthCallbackMatches } from './connection-oauth';
 
 @ComponentV2
 export struct IntegrationOAuthSheet {
   @Param authorizationUrl: string = '';
-  @Param callbacks: string[] = [];
-  @Param deepLinkHost: string = '';
   @Event onCallback: (target: string) => void = (_target: string): void => {};
   @Event onCancel: () => void = (): void => {};
   private controller: webview.WebviewController = new webview.WebviewController();
   private intercepted: boolean = false;
 
   private matches(target: string): boolean {
-    if (this.deepLinkHost) {
-      try {
-        const parsed = url.URL.parseURL(target);
-        return parsed.protocol.toLowerCase() === 'rakazo:' && parsed.host === this.deepLinkHost;
-      } catch (error) {
-        return false;
-      }
+    try {
+      const parsed = url.URL.parseURL(target);
+      return parsed.protocol.toLowerCase() === 'rakazo:' && parsed.host === 'mcp-oauth';
+    } catch (error) {
+      return false;
     }
-    return connectionOAuthCallbackMatches(target, this.callbacks);
   }
 
   private intercept(target: string, mainFrame: boolean): boolean {

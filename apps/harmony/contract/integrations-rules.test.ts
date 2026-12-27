@@ -12,6 +12,7 @@ import {
   nextCatalogAccountLabel as coreNextLabel,
   matchesWordPrefixes as corePrefixes,
   presetAuth as corePresetAuth,
+  appToolPermissionChoices as coreToolChoices,
   appToolPermissionRequest as coreToolRequest,
 } from "@rakazo/core";
 import { afterAll, describe, expect, it } from "vitest";
@@ -21,6 +22,7 @@ import type {
   McpServerIntegrationView,
 } from "../entry/src/main/ets/contract/decode-integrations.ets";
 import type * as catalogPort from "../entry/src/main/ets/features/integrations/catalog/catalog-rules.ets";
+import type * as actionsPort from "../entry/src/main/ets/features/integrations/catalog/connection-actions.ets";
 import type * as mcpPort from "../entry/src/main/ets/features/integrations/mcp/mcp-rules.ets";
 import type * as appConnectPort from "../entry/src/main/ets/features/integrations/oauth/app-connect-rules.ets";
 import type * as permissionPort from "../entry/src/main/ets/features/integrations/permissions/tool-permission-rules.ets";
@@ -59,6 +61,10 @@ writeFileSync(
     "./catalog-rules.ts",
   ),
 );
+writeFileSync(
+  path.join(outDir, "connection-actions.ts"),
+  readFileSync(path.join(featureRoot, "catalog/connection-actions.ets"), "utf8"),
+);
 const catalog = (await import(
   pathToFileURL(path.join(outDir, "catalog-rules.ts")).href
 )) as typeof catalogPort;
@@ -72,6 +78,9 @@ const permissions = (await import(
 const appConnect = (await import(
   pathToFileURL(path.join(outDir, "app-connect-rules.ts")).href
 )) as typeof appConnectPort;
+const actions = (await import(
+  pathToFileURL(path.join(outDir, "connection-actions.ts")).href
+)) as typeof actionsPort;
 
 const stamp = "2026-12-27T00:00:00.000Z";
 const app = (slug: string, name = slug): ConnectionCatalogItemView => ({
@@ -208,6 +217,107 @@ describe("Harmony connection catalog ports", () => {
       eligible: false,
       requested: false,
     });
+  });
+});
+
+describe("Harmony catalog connection notifications", () => {
+  it("sends schema-valid personal and organization notifications only for the current visit", async () => {
+    const calls: Array<{ procedure: string; input: Record<string, unknown> }> = [];
+    const send = async (procedure: string, input: Record<string, unknown>) => {
+      calls.push({ procedure, input });
+      return { ok: true };
+    };
+    const item = app("gmail", "Gmail");
+    expect(
+      await actions.notifyCatalogAppConnected(
+        send,
+        async () => "bot-1",
+        item,
+        "",
+        () => true,
+        () => true,
+      ),
+    ).toBe(true);
+    expect(calls[0].procedure).toBe("onboarding/appConnected");
+    expect(calls[0].input).toEqual({
+      botId: "bot-1",
+      provider: "gmail",
+      connectorId: "connector-managed",
+    });
+    expect(schema("onboarding", "appConnected").safeParse(calls[0].input).success).toBe(true);
+
+    expect(
+      await actions.notifyCatalogAppConnected(
+        send,
+        async () => "bot-1",
+        item,
+        "connection-org",
+        () => true,
+        () => true,
+      ),
+    ).toBe(true);
+    expect(calls[1].input).toMatchObject({ organizationConnectionId: "connection-org" });
+    expect(schema("onboarding", "appConnected").safeParse(calls[1].input).success).toBe(true);
+
+    expect(
+      await actions.notifyCatalogAppConnected(
+        send,
+        async () => "",
+        item,
+        "",
+        () => true,
+        () => true,
+      ),
+    ).toBe(false);
+    expect(
+      await actions.notifyCatalogAppConnected(
+        send,
+        async () => "bot-1",
+        item,
+        "",
+        () => false,
+        () => true,
+      ),
+    ).toBe(false);
+    expect(
+      await actions.notifyCatalogAppConnected(
+        send,
+        async () => "bot-1",
+        item,
+        "",
+        () => true,
+        () => false,
+      ),
+    ).toBe(false);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("keeps notification failure best-effort", async () => {
+    const item = app("gmail", "Gmail");
+    expect(
+      await actions.notifyCatalogAppConnected(
+        async () => {
+          throw new Error("offline");
+        },
+        async () => "bot-1",
+        item,
+        "",
+        () => true,
+        () => true,
+      ),
+    ).toBe(false);
+    expect(
+      await actions.notifyCatalogAppConnected(
+        async () => ({}),
+        async () => {
+          throw new Error("storage unavailable");
+        },
+        item,
+        "",
+        () => true,
+        () => true,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -353,6 +463,20 @@ describe("Harmony app tool permission ports", () => {
     expect(schema("approvalRules", "remove").safeParse(remove.input).success).toBe(true);
     expect(permissions.appToolPermissionRequest("missing", "default", rules, target)).toBeNull();
   });
+  it("matches core choice disabling in Never ask and loaded modes", () => {
+    for (const mode of ["never", "ask", "auto", undefined] as const) {
+      const choices = coreToolChoices(mode);
+      for (const choice of choices) {
+        expect(permissions.appToolPermissionDisabled(mode ?? "", choice.permission)).toBe(
+          choice.disabled,
+        );
+      }
+    }
+    expect(permissions.appToolPermissionDisabled("never", "default")).toBe(false);
+    expect(permissions.appToolPermissionDisabled("never", "deny")).toBe(false);
+    expect(permissions.appToolPermissionDisabled("never", "always_allow")).toBe(true);
+    expect(permissions.appToolPermissionDisabled("never", "require_approval")).toBe(true);
+  });
 });
 
 describe("Harmony custom source and app card request ports", () => {
@@ -421,6 +545,129 @@ describe("Harmony custom source and app card request ports", () => {
       "space-fake",
     ]);
     expect(schema("availability", "set").safeParse(availability).success).toBe(true);
+  });
+
+  it("uses a disconnected parent directly and creates an account only after explicit Add another", () => {
+    const base = {
+      parentId: "server-parent",
+      accountId: "",
+      missingAccount: false,
+      explicitAdding: false,
+      existing: false,
+      accountName: "",
+      editClient: false,
+      useExisting: false,
+    };
+    const direct = appConnect.appConnectAccountState(base);
+    expect(direct).toEqual({
+      adding: false,
+      missingName: false,
+      requestAccountId: "server-parent",
+      createAccount: false,
+    });
+    const form = appConnect.mcpPresetFormState(oauthPreset, "", "");
+    const block = {
+      kind: "app_connect",
+      connectorId: "mcp_preset",
+      provider: "fixture-oauth",
+      name: "Fixture OAuth",
+      description: "",
+      logo: null,
+      status: "pending",
+      organizationConnectionId: "",
+      accountParentId: "server-parent",
+      accountServerId: "",
+    };
+    const directInput = appConnect.appMcpConnectInput(
+      oauthPreset,
+      form.endpoint,
+      block,
+      "bot-1",
+      "thread-1",
+      "message-1",
+      direct.requestAccountId,
+      "",
+      false,
+      true,
+      direct.createAccount,
+    );
+    expect(directInput.account).toEqual({ id: "server-parent" });
+    expect(schema("mcp.servers", "connect").safeParse(directInput).success).toBe(true);
+    expect(appConnect.appConnectAccountState({ ...base, missingAccount: true }).missingName).toBe(
+      true,
+    );
+
+    expect(appConnect.appConnectAccountState({ ...base, explicitAdding: true }).missingName).toBe(
+      true,
+    );
+    const adding = appConnect.appConnectAccountState({
+      ...base,
+      explicitAdding: true,
+      accountName: "Work",
+    });
+    expect(adding).toMatchObject({ adding: true, missingName: false, createAccount: true });
+    const addInput = appConnect.appMcpConnectInput(
+      oauthPreset,
+      form.endpoint,
+      block,
+      "bot-1",
+      "thread-1",
+      "message-1",
+      adding.requestAccountId,
+      "Work",
+      false,
+      true,
+      adding.createAccount,
+    );
+    expect(addInput.account).toEqual({ id: "server-parent", addName: "Work" });
+    expect(schema("mcp.servers", "connect").safeParse(addInput).success).toBe(true);
+
+    const connectedParent = appConnect.appConnectAccountState({ ...base, existing: true });
+    expect(connectedParent).toMatchObject({
+      adding: true,
+      missingName: false,
+      createAccount: true,
+    });
+    const optionalNameInput = appConnect.appMcpConnectInput(
+      oauthPreset,
+      form.endpoint,
+      block,
+      "bot-1",
+      "thread-1",
+      "message-1",
+      connectedParent.requestAccountId,
+      "",
+      false,
+      true,
+      connectedParent.createAccount,
+    );
+    expect(optionalNameInput.account).toEqual({ id: "server-parent", addName: null });
+    expect(schema("mcp.servers", "connect").safeParse(optionalNameInput).success).toBe(true);
+
+    const existing = appConnect.appConnectAccountState({
+      ...base,
+      existing: true,
+      useExisting: true,
+    });
+    expect(existing).toMatchObject({
+      adding: true,
+      createAccount: false,
+      requestAccountId: "server-parent",
+    });
+    const existingInput = appConnect.appMcpConnectInput(
+      oauthPreset,
+      form.endpoint,
+      block,
+      "bot-1",
+      "thread-1",
+      "message-1",
+      existing.requestAccountId,
+      "",
+      false,
+      true,
+      existing.createAccount,
+    );
+    expect(existingInput.account).toEqual({ id: "server-parent" });
   });
 
   it("builds managed, organization and preset app_connect requests accepted by their schemas", () => {

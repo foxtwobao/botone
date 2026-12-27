@@ -6,7 +6,7 @@ import { typeScale } from '../../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../../uikit/controls';
 import { t } from '../../../i18n/i18n';
 import { app } from '../../../app/app-state';
-import { currentApiBase } from '../../../net/server-store';
+import { foreground } from '../../../realtime/foreground';
 import { asRecord } from '../../../contract/decode';
 import {
   decodeConnections,
@@ -25,6 +25,7 @@ import { ConnectionOAuthController } from './connection-oauth';
 import type { ConnectionOAuthState } from './connection-oauth';
 import {
   DeviceFlowController,
+  appConnectAccountState,
   appConnectedInput,
   appConnectRequest,
   appPresetCardOnServer,
@@ -33,9 +34,10 @@ import {
   mcpPresetFormState,
   mcpPresetInstallInput,
 } from './app-connect-rules';
-import type { DeviceFlowState, McpPresetFormState } from './app-connect-rules';
+import type { DeviceFlowState, McpPresetFormState, AppConnectAccountRuleInput,
+  AppConnectAccountRuleState } from './app-connect-rules';
 import { IntegrationOAuthSheet } from './oauth-web-sheet';
-import { McpOAuthController, decodeMcpServer, decodeMcpServers, mcpApprovalSetup, mcpOAuthClientUpdateInput } from '../../approvals/mcp-oauth-controller';
+import { McpOAuthController, MCP_OAUTH_NOT_REQUESTED, decodeMcpServer, decodeMcpServers, mcpApprovalSetup, mcpOAuthClientUpdateInput } from '../../approvals/mcp-oauth-controller';
 import type { McpOAuthClientValues, McpOAuthServerView, McpOAuthSetupResult, McpOAuthState } from '../../approvals/mcp-oauth-controller';
 import { McpOAuthClientSetup } from '../../approvals/mcp-oauth-client-setup';
 import { mcpOAuthBeginInput } from '../../approvals/mcp-approval-controller';
@@ -67,7 +69,11 @@ export struct AppConnectCard {
   @Local connections: ConnectionView[] = [];
   @Local accountServers: McpServerIntegrationView[] = [];
   @Local accountsLoaded: boolean = false;
-  private connection: ConnectionOAuthController = new ConnectionOAuthController(integrationSender(''));
+  private connection: ConnectionOAuthController = new ConnectionOAuthController(integrationSender(''),
+    async (authorizationUrl: string): Promise<boolean> => await app.openExternal(authorizationUrl),
+    (read: () => void): (() => void) => foreground.subscribe((isForeground: boolean): void => {
+      if (isForeground) read();
+    }));
   private device: DeviceFlowController = new DeviceFlowController(
     (procedure: string, input: Record<string, Object>): Promise<Object> => integrationSender('')(procedure, input));
   private mcpOAuth: McpOAuthController = new McpOAuthController(
@@ -83,6 +89,7 @@ export struct AppConnectCard {
   private offConnection: (() => void) | null = null;
   private offDevice: (() => void) | null = null;
   private offMcp: (() => void) | null = null;
+  private managedGeneration: number = 0;
 
   aboutToAppear(): void {
     this.active = true;
@@ -116,9 +123,7 @@ export struct AppConnectCard {
     this.offDevice = null;
     this.offMcp?.();
     this.offMcp = null;
-    this.connection.cancel();
-    this.device.cancel();
-    this.mcpOAuth.cancel();
+    this.cancelAttempts();
   }
 
   @Monitor('card')
@@ -131,6 +136,7 @@ export struct AppConnectCard {
   }
 
   private cancelAttempts(): void {
+    this.managedGeneration += 1;
     this.connection.cancel();
     this.device.cancel();
     this.mcpOAuth.cancel();
@@ -242,12 +248,21 @@ export struct AppConnectCard {
     return this.savedAccount()?.name ?? '';
   }
 
+  private accountRules(editClient: boolean = false, useExisting: boolean = false): AppConnectAccountRuleState {
+    const input: AppConnectAccountRuleInput = {
+      parentId: this.card.accountParentId, accountId: this.accountId(), missingAccount: this.missingAccount(),
+      explicitAdding: this.addingAccount, existing: this.existingAccount() !== null, accountName: this.accountName,
+      editClient: editClient, useExisting: useExisting,
+    };
+    return appConnectAccountState(input);
+  }
+
   private showAccountName(): boolean {
-    return this.addingAccount || (Boolean(this.card.accountParentId) && !this.accountId() && this.existingAccount() === null);
+    return this.accountRules().adding;
   }
 
   private missingAccountName(): boolean {
-    return this.showAccountName() && this.existingAccount() === null && !this.accountName.trim();
+    return this.accountRules().missingName;
   }
 
   private canEditOAuth(): boolean {
@@ -257,7 +272,8 @@ export struct AppConnectCard {
   }
 
   private busy(): boolean {
-    return this.actionPending || this.connectionState().pending || this.deviceState().pending || this.mcpState().pending;
+    return ((this.actionPending || this.connectionState().pending) && !this.connectionState().slow)
+      || this.deviceState().pending || this.mcpState().pending;
   }
 
   private presetCardOnServer(): boolean {
@@ -265,8 +281,8 @@ export struct AppConnectCard {
   }
 
   private async completeCard(): Promise<boolean> {
-    // Fixed preset OAuth carries the card context through mcp/servers/connect. Other flows must
-    // explicitly mark the chat card connected, including managed apps, device flow and token install.
+    // Every caller has server proof: already_connected, a cardError-free OAuth completion, or a
+    // successful device/token install. Fixed preset OAuth has already marked this card on server.
     if (!this.presetCardOnServer()) {
       await integrationSender('')('onboarding/appConnected', appConnectedInput(this.botId, this.threadId, this.card, this.messageId));
     }
@@ -277,18 +293,24 @@ export struct AppConnectCard {
 
   private async startManaged(): Promise<void> {
     if (this.busy() || !this.threadId || !this.canAuthorize()) return;
+    const generation = ++this.managedGeneration;
     this.actionPending = true;
     this.actionError = '';
     try {
       const request = appConnectRequest(this.card);
-      await this.connection.begin(request.procedure, request.input, currentApiBase());
-      if (await this.connection.settled() && this.connectionState().status === 'connected') {
+      if (await this.connection.begin(request.procedure, request.input, true)
+        && generation === this.managedGeneration
+        && await this.connection.settled()
+        && generation === this.managedGeneration
+        && this.connectionState().status === 'connected') {
         await this.completeCard();
       }
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : t('Could not authorize this app');
+      if (generation === this.managedGeneration) {
+        this.actionError = error instanceof Error ? error.message : t('Could not authorize this app');
+      }
     } finally {
-      this.actionPending = false;
+      if (generation === this.managedGeneration) this.actionPending = false;
     }
   }
 
@@ -329,10 +351,10 @@ export struct AppConnectCard {
     this.actionPending = true;
     this.actionError = '';
     try {
-      const create = this.showAccountName() && !editClient && !useExisting;
-      const accountId = create ? this.card.accountParentId : useExisting ? this.card.accountParentId : this.accountId();
+      const account = this.accountRules(editClient, useExisting);
       const input = appMcpConnectInput(preset, this.formState().endpoint, this.card, this.botId, this.threadId,
-        this.messageId, accountId, create ? this.accountName.trim() : '', editClient, true, create);
+        this.messageId, account.requestAccountId, account.createAccount ? this.accountName.trim() : '',
+        editClient, true, account.createAccount);
       const result = asRecord(await integrationSender('')('mcp/servers/connect', input));
       const server = decodeMcpServer(result?.['server']);
       if (server !== null) {
@@ -368,7 +390,7 @@ export struct AppConnectCard {
     const begin = mcpOAuthBeginInput(this.botId, server.id, this.threadId, this.messageId, server.endpoint);
     const card = asRecord(begin['card']);
     if (card !== null) card['appProvider'] = this.card.provider;
-    return await this.mcpOAuth.saveAndBegin(update, begin);
+    return await this.mcpOAuth.saveAndBegin(update, begin, 'error');
   }
 
   private async installPreset(): Promise<void> {
@@ -402,6 +424,8 @@ export struct AppConnectCard {
   private failure(): string {
     const failure = this.actionError || this.connectionState().error || this.mcpState().error || this.deviceState().error;
     if (failure === 'oauth_denied') return t('Authorization was denied');
+    if (failure === MCP_OAUTH_NOT_REQUESTED) return t('This server did not request browser authorization.');
+    if (failure === 'oauth_open_failed') return t('Could not sign in');
     if (failure === 'oauth_invalid') return t('Could not sign in');
     if (failure === 'denied') return t('Sign-in cancelled. Try again.');
     if (failure === 'expired') return t('Sign-in expired. Try again.');
@@ -413,18 +437,9 @@ export struct AppConnectCard {
   }
 
   @Builder
-  connectionSheet() {
-    IntegrationOAuthSheet({
-      authorizationUrl: this.connectionState().authorizationUrl, callbacks: this.connection.callbackUrls(),
-      onCallback: (target: string): void => { this.connection.callback(target); },
-      onCancel: (): void => { this.connection.cancel(); },
-    })
-  }
-
-  @Builder
   mcpSheet() {
     IntegrationOAuthSheet({
-      authorizationUrl: this.mcpState().authorizationUrl, deepLinkHost: 'mcp-oauth',
+      authorizationUrl: this.mcpState().authorizationUrl,
       onCallback: (target: string): void => {
         const params = url.URL.parseURL(target).params;
         void this.mcpOAuth.callback(params.get('code') ?? '', params.get('state') ?? '',
@@ -484,9 +499,12 @@ export struct AppConnectCard {
           }
           .width('100%')
         }, (account: McpServerIntegrationView): string => account.id)
-        if (this.existingAccount() !== null && !this.addingAccount) {
-          IntegrationCompactButton({ label: t('Add another account'), disabled: this.busy(),
-            onTap: (): void => { this.addingAccount = true; } })
+        if (!this.accountId() && this.existingAccount() === null) {
+          IntegrationCompactButton({ label: this.addingAccount ? t('Cancel') : t('Add another'), disabled: this.busy(),
+            onTap: (): void => {
+              this.addingAccount = !this.addingAccount;
+              if (!this.addingAccount) this.accountName = '';
+            } })
         }
         if (this.showAccountName()) {
           Field({
@@ -578,13 +596,6 @@ export struct AppConnectCard {
     .backgroundColor(appearance.tokens().card)
     .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
-    .bindSheet(this.connectionState().open, this.connectionSheet(), {
-      height: SheetSize.LARGE, showClose: true,
-      onWillDismiss: (action: DismissSheetAction): void => {
-        if (this.connectionState().open) this.connection.cancel();
-        action.dismiss();
-      },
-    })
     .bindSheet(this.mcpState().open, this.mcpSheet(), {
       height: SheetSize.LARGE, showClose: true,
       onWillDismiss: (action: DismissSheetAction): void => {

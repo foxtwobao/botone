@@ -232,7 +232,7 @@ export struct McpServerPage {
   @Builder
   oauthSheet() {
     IntegrationOAuthSheet({
-      authorizationUrl: this.oauthState().authorizationUrl, deepLinkHost: 'mcp-oauth',
+      authorizationUrl: this.oauthState().authorizationUrl,
       onCallback: (target: string): void => {
         const params = url.URL.parseURL(target).params;
         void this.oauth.callback(params.get('code') ?? '', params.get('state') ?? '',

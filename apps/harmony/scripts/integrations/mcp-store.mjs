@@ -48,6 +48,13 @@ export function resetIntegrationMcpStore() {
       health: { status: "ok", message: null, toolCount: 2, checkedAt: stamp },
       availability: { allSpaces: true, spaceIds: ["space-fake"] },
     }),
+    makeIntegrationServer("server-parent", {
+      slug: "saved-oauth",
+      name: "Saved OAuth",
+      endpoint: "https://oauth.example.com/mcp",
+      oauthClientId: "saved-client",
+      oauthStatus: "none",
+    }),
     makeIntegrationServer("server-stdio", {
       slug: "local-command",
       name: "Local Command",
