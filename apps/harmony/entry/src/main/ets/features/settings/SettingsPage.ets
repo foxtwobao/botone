@@ -15,6 +15,7 @@ import { app } from '../../app/app-state';
 import { signOut } from '../../net/auth';
 import { errorText, RpcError } from '../../net/errors';
 import { currentApiBase } from '../../net/server-store';
+import { selectedSpaceId } from '../../net/session';
 import { displaySavedServer } from '../../net/endpoint';
 import { settingsStore } from '../../stores/settings-store';
 import { spaceStore } from '../../stores/space-store';
@@ -316,7 +317,9 @@ export struct SettingsPage {
               .padding({ top: 12, bottom: 12 })
               .accessibilityText(t('Integrations'))
               .onClick((): void => {
-                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
+                const route: ThreadRoute = {
+                  botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
+                };
                 this.stack.pushPathByName('integrations', route);
               })
               Row() {
@@ -332,7 +335,9 @@ export struct SettingsPage {
               .padding({ top: 12, bottom: 12 })
               .accessibilityText(t('Skills'))
               .onClick((): void => {
-                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
+                const route: ThreadRoute = {
+                  botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
+                };
                 this.stack.pushPathByName('skills', route);
               })
               Row() {

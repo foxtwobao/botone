@@ -4,6 +4,7 @@ import { typeScale } from '../../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../../uikit/controls';
 import { t } from '../../../i18n/i18n';
 import { app } from '../../../app/app-state';
+import { selectedSpaceId } from '../../../net/session';
 import type { CapabilityInstallView, PluginEntryView } from '../../../contract/decode-integrations';
 import type { SkillDirectoryEntryView } from '../../../contract/decode-plugins';
 import type { AgentSkillEntryView } from '../../../contract/decode-skills';
@@ -100,18 +101,20 @@ export struct SkillsPage {
 
   private openSkills(params: PluginOpenParams): void {
     params.skillsOnly = true;
-    this.stack.pushPathByName('plugin', pluginThreadRoute(params, this.spaceId));
+    this.stack.pushPathByName('plugin', pluginThreadRoute(params, this.spaceId || selectedSpaceId()));
   }
 
   private openSkill(skill: AgentSkillEntryView): void {
     const route: ThreadRoute = {
-      botId: '', groupId: '', title: skill.name, spaceId: this.spaceId || undefined, skillId: skill.id,
+      botId: '', groupId: '', title: skill.name, spaceId: this.spaceId || selectedSpaceId() || undefined, skillId: skill.id,
     };
     this.stack.pushPathByName('skill', route);
   }
 
   private newSkill(): void {
-    const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.spaceId || undefined };
+    const route: ThreadRoute = {
+      botId: '', groupId: '', title: '', spaceId: this.spaceId || selectedSpaceId() || undefined,
+    };
     this.stack.pushPathByName('skill', route);
   }
 
@@ -122,7 +125,8 @@ export struct SkillsPage {
   private skillSetDetail(install: CapabilityInstallView, params: PluginOpenParams): string {
     if (install.organization) return t('Organization');
     if (params.description) return params.description;
-    const count = Math.max(0, pluginSkillCount(install));
+    const count = pluginSkillCount(install);
+    if (count === null) return '';
     const values: Record<string, string | number> = {};
     values['count'] = count;
     return count === 1 ? t('1 skill') : t('{count} skills', values);
@@ -130,6 +134,7 @@ export struct SkillsPage {
 
   private showEmpty(): boolean {
     return this.state().loaded && !this.state().loading && !this.state().browseError
+      && this.state().unavailableRegistries.length === 0
       && Boolean(this.state().query.trim()) && !this.waitingForDirectory() && !this.state().directoryError
       && this.packs().length === 0 && this.directoryResults().length === 0;
   }

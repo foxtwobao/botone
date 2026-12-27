@@ -2,16 +2,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract, CapabilityInstallSchema } from "@rakazo/contracts";
 import {
   browsablePlugins as upstreamBrowse,
   skillDirectoryQuery as upstreamDirectoryQuery,
   filterPlugins as upstreamFilter,
+  installedPluginParts as upstreamInstalledParts,
   pluginInstallInput as upstreamInstallInput,
   skillPacks as upstreamSkillPacks,
   sortOwnSkills as upstreamSortOwnSkills,
 } from "@rakazo/core";
 import { afterAll, describe, expect, it } from "vitest";
+import type * as integrationDecodePort from "../entry/src/main/ets/contract/decode-integrations.ets";
 import type { PluginEntryView } from "../entry/src/main/ets/contract/decode-integrations.ets";
 import type * as pluginDecodePort from "../entry/src/main/ets/contract/decode-plugins.ets";
 import type * as skillDecodePort from "../entry/src/main/ets/contract/decode-skills.ets";
@@ -62,6 +64,12 @@ const controllers = await loadPort<typeof controllersPort>(
 const pluginDecoder = await loadPort<typeof pluginDecodePort>(
   "contract/decode-plugins",
   "contract/decode",
+);
+const integrationDecoder = await loadPort<typeof integrationDecodePort>(
+  "contract/decode-integrations",
+  "contract/decode",
+  "contract/decode-approvals",
+  "contract/decode-plugins",
 );
 const skillDecoder = await loadPort<typeof skillDecodePort>(
   "contract/decode-skills",
@@ -348,5 +356,84 @@ describe("Harmony skills search and editor rules", () => {
     expect(skills.skillDeleteAction(readOnly as never)).toBe("remove");
     expect(skills.skillDeleteAction({ ...readOnly, source: "plugin" } as never)).toBe("");
     expect(skillDecoder.decodeAgentSkill({ ...readOnly, content: 42 })).toBeNull();
+  });
+});
+
+describe("partial and legacy plugin install decoding", () => {
+  const baseRow = (config: Record<string, unknown>) => ({
+    id: "install-partial",
+    kind: "plugin",
+    name: "Research Tools",
+    source: "https://github.com/acme/research",
+    version: "1.2.3",
+    digest: null,
+    secretConfigured: false,
+    config,
+    createdAt: "2026-12-27T00:00:00.000Z",
+  });
+
+  it("keeps schema-valid legacy configs with partial or missing parts", () => {
+    const partial = baseRow({ parts: ["skills"] });
+    expect(CapabilityInstallSchema.safeParse(partial).success).toBe(true);
+    const rows = integrationDecoder.decodeCapabilityInstalls([partial]);
+    expect(rows).not.toBeNull();
+    expect(rows).toHaveLength(1);
+    expect(rows![0].plugin).toBeNull();
+    expect(rows![0].parts).toEqual(["skills"]);
+    expect(plugins.installedPluginParts(rows![0])).toEqual(upstreamInstalledParts(partial.config));
+    expect(plugins.pluginSkillCount(rows![0])).toBeNull();
+
+    const connectorOnly = baseRow({ parts: ["connector"] });
+    expect(CapabilityInstallSchema.safeParse(connectorOnly).success).toBe(true);
+    const connectorRows = integrationDecoder.decodeCapabilityInstalls([connectorOnly])!;
+    expect(plugins.installedPluginParts(connectorRows[0])).toEqual(
+      upstreamInstalledParts(connectorOnly.config),
+    );
+    expect(plugins.pluginSkillCount(connectorRows[0])).toBe(0);
+
+    const legacy = baseRow({});
+    expect(CapabilityInstallSchema.safeParse(legacy).success).toBe(true);
+    const legacyRows = integrationDecoder.decodeCapabilityInstalls([legacy])!;
+    expect(legacyRows[0].plugin).toBeNull();
+    expect(plugins.installedPluginParts(legacyRows[0])).toEqual(
+      upstreamInstalledParts(legacy.config),
+    );
+
+    const oddParts = baseRow({ parts: ["unknown-part"] });
+    expect(CapabilityInstallSchema.safeParse(oddParts).success).toBe(true);
+    const oddRows = integrationDecoder.decodeCapabilityInstalls([oddParts])!;
+    expect(plugins.installedPluginParts(oddRows[0])).toEqual(
+      upstreamInstalledParts(oddParts.config),
+    );
+
+    expect(integrationDecoder.decodeCapabilityInstalls([{ ...partial, id: "" }])).toBeNull();
+    expect(integrationDecoder.decodeCapabilityInstalls([{ ...partial, kind: "bogus" }])).toBeNull();
+  });
+
+  it("reports known skill counts only when preview skills are available", () => {
+    const view = integrationDecoder.decodeCapabilityInstalls([baseRow({ parts: ["skills"] })])![0];
+    const withPreview = {
+      ...view,
+      plugin: {
+        format: "plugin",
+        name: "Research Tools",
+        version: "1.2.3",
+        description: "",
+        author: "",
+        homepage: "",
+        repository: "",
+        license: "",
+        keywords: [],
+        resolvedSha: "",
+        pinnedSource: "",
+        installedSource: "",
+        digest: "",
+        skills: [{ name: "research-search", description: "Search" }],
+        mcpServers: [],
+        skipped: [],
+        builtinNames: [],
+      },
+    };
+    expect(plugins.pluginSkillCount(withPreview)).toBe(1);
   });
 });

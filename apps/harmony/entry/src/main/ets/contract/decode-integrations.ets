@@ -213,11 +213,11 @@ export interface CapabilityInstallView {
   parts: string[] | null;
 }
 
-function pluginParts(row: Record<string, Object>): string[] | null | undefined {
+function pluginParts(row: Record<string, Object>): string[] | undefined {
   const config = asRecord(row['config']);
   if (config?.['parts'] === undefined) return undefined;
   const parts = strings(config['parts']);
-  if (parts === null || parts.some((part: string): boolean => part !== 'connector' && part !== 'skills')) return null;
+  if (parts === null || parts.some((part: string): boolean => part !== 'connector' && part !== 'skills')) return undefined;
   return parts;
 }
 
@@ -232,7 +232,7 @@ export function decodeCapabilityInstalls(value: Object | undefined): CapabilityI
     const plugin = kind === 'plugin' ? decodePluginPreview(row?.['config']) : null;
     if (row === null || !text(row, 'id') || !text(row, 'name') || !text(row, 'source')
       || (kind !== 'skill' && kind !== 'plugin' && kind !== 'mcp' && kind !== 'api' && kind !== 'graphql'
-        && kind !== 'connection') || available === null || parts === null || (kind === 'plugin' && plugin === null)) return null;
+        && kind !== 'connection') || available === null) return null;
     const view: CapabilityInstallView = {
       id: text(row, 'id'), kind: kind, name: text(row, 'name'), source: text(row, 'source'),
       organization: row['organization'] === true, manageable: row['manageable'] !== false,

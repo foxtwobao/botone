@@ -359,17 +359,20 @@ export struct IntegrationsPage {
   }
 
   private openPlugin(entry: PluginEntryView): void {
-    this.stack.pushPathByName('plugin', pluginThreadRoute(pluginEntryParams(entry), this.spaceId, this.preferredBotId));
+    this.stack.pushPathByName('plugin',
+      pluginThreadRoute(pluginEntryParams(entry), this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
   }
 
   private openBrand(brand: PluginBrandView): void {
     this.stack.pushPathByName('plugin',
-      pluginThreadRoute(managedPluginParams(brand.entry, brand.item), this.spaceId, this.preferredBotId));
+      pluginThreadRoute(managedPluginParams(brand.entry, brand.item),
+        this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
   }
 
   private openInstalledPlugin(install: CapabilityInstallView): void {
     this.stack.pushPathByName('plugin',
-      pluginThreadRoute(installedPluginParams(install, this.state().entries), this.spaceId, this.preferredBotId));
+      pluginThreadRoute(installedPluginParams(install, this.state().entries),
+        this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
   }
 
   private filteredApps(): ConnectionCatalogItemView[] {

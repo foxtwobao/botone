@@ -135,8 +135,8 @@ export class IntegrationController {
       }
       let organizations: OrganizationView[] = [];
       let activeOrganizationId = '';
-      let entries: PluginEntryView[] = [];
-      let unavailableRegistries: string[] = [];
+      let entries: PluginEntryView[] = this.state.entries;
+      let unavailableRegistries: string[] = this.state.unavailableRegistries;
       let spaceAccess: McpSpaceAccessView | null = null;
       try {
         const raw = await this.send('organizations/list', {});
@@ -149,10 +149,12 @@ export class IntegrationController {
         const input: Record<string, Object> = {};
         input['query'] = '';
         const marketplace = decodeMarketplaceCatalog(await this.send('marketplace/catalog', input));
-        entries = marketplace?.entries ?? [];
-        unavailableRegistries = marketplace?.unavailableRegistries ?? ['unavailable'];
+        if (marketplace !== null) {
+          entries = marketplace.entries;
+          unavailableRegistries = marketplace.unavailableRegistries;
+        }
       } catch (error) {
-        unavailableRegistries = ['unavailable'];
+        // Keep the last seen marketplace entries when a refresh fails.
       }
       try {
         spaceAccess = decodeMcpSpaceAccess(await this.send('mcp/servers/spaceAccess', {}));

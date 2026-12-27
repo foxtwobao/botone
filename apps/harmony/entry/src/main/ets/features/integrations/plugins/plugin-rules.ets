@@ -145,11 +145,11 @@ export function installedPluginParts(install: CapabilityInstallView): string[] {
   return install.parts ?? ['connector', 'skills'];
 }
 
-export function pluginSkillCount(install: CapabilityInstallView): number {
+export function pluginSkillCount(install: CapabilityInstallView): number | null {
   if (install.kind !== 'plugin') return 0;
   const parts = installedPluginParts(install);
   if (!parts.includes('skills')) return 0;
-  return install.plugin?.skills.length ?? (install.parts !== null ? -1 : 0);
+  return install.plugin ? install.plugin.skills.length : null;
 }
 
 export function selectPluginInstall(installs: CapabilityInstallView[], sources: string[], installId: string,
