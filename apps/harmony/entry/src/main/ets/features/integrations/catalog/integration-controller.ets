@@ -152,9 +152,12 @@ export class IntegrationController {
         if (marketplace !== null) {
           entries = marketplace.entries;
           unavailableRegistries = marketplace.unavailableRegistries;
+        } else if (unavailableRegistries.length === 0) {
+          unavailableRegistries = ['unavailable'];
         }
       } catch (error) {
-        // Keep the last seen marketplace entries when a refresh fails.
+        // Keep last seen entries on refresh failure, but surface the failure flag for Retry.
+        if (unavailableRegistries.length === 0) unavailableRegistries = ['unavailable'];
       }
       try {
         spaceAccess = decodeMcpSpaceAccess(await this.send('mcp/servers/spaceAccess', {}));

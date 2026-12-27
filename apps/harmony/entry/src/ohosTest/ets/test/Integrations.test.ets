@@ -101,6 +101,16 @@ export default function integrationsTest() {
       expect(await controller.load()).assertTrue();
       expect(controller.snapshot().entries.length).assertEqual(firstCount);
       expect(controller.snapshot().entries[0].name).assertEqual(firstName);
+      expect(controller.snapshot().unavailableRegistries.length > 0).assertTrue();
+
+      failMarket = true;
+      const firstFailController = new IntegrationController(wrappedSend, 'space-fake');
+      expect(await firstFailController.load()).assertTrue();
+      expect(firstFailController.snapshot().unavailableRegistries.length > 0).assertTrue();
+      failMarket = false;
+      expect(await firstFailController.load()).assertTrue();
+      expect(firstFailController.snapshot().unavailableRegistries.length).assertEqual(0);
+      expect(firstFailController.snapshot().entries.length).assertEqual(firstCount);
     });
 
     it('scoped_last_bot_requires_matching_space_id', 0, async () => {

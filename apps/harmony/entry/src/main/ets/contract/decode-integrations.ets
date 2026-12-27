@@ -211,6 +211,7 @@ export interface CapabilityInstallView {
   availability?: AvailabilityView | null;
   plugin: PluginPreviewView | null;
   parts: string[] | null;
+  savedSkillCount?: number | null;
 }
 
 function pluginParts(row: Record<string, Object>): string[] | undefined {
@@ -219,6 +220,20 @@ function pluginParts(row: Record<string, Object>): string[] | undefined {
   const parts = strings(config['parts']);
   if (parts === null || parts.some((part: string): boolean => part !== 'connector' && part !== 'skills')) return undefined;
   return parts;
+}
+
+function savedSkillCount(row: Record<string, Object>): number | null {
+  const config = asRecord(row['config']);
+  const raw = config?.['skills'];
+  if (!Array.isArray(raw)) return null;
+  for (const item of raw as Object[]) {
+    const skill = asRecord(item);
+    if (skill === null || typeof skill['name'] !== 'string' || typeof skill['description'] !== 'string') return null;
+    const files = skill['files'];
+    if (files !== undefined
+      && (!Array.isArray(files) || (files as Object[]).some((file: Object): boolean => typeof file !== 'string'))) return null;
+  }
+  return (raw as Object[]).length;
 }
 
 export function decodeCapabilityInstalls(value: Object | undefined): CapabilityInstallView[] | null {
@@ -238,6 +253,7 @@ export function decodeCapabilityInstalls(value: Object | undefined): CapabilityI
       organization: row['organization'] === true, manageable: row['manageable'] !== false,
       plugin: plugin, parts: parts ?? null,
     };
+    view.savedSkillCount = savedSkillCount(row);
     if (available !== undefined) view.availability = available;
     out.push(view);
   }

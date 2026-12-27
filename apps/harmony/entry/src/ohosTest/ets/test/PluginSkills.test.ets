@@ -237,5 +237,40 @@ export default function pluginSkillsTest() {
       }
       expect(refused).assertTrue();
     });
+    it('partial_config_plugin_detail_loads_preview_fallback', 0, async () => {
+    const realSend = integrationSender('space-fake');
+    const base = new IntegrationController(realSend, 'space-fake');
+    track((): void => { base.cancel(); });
+    expect(await base.load()).assertTrue();
+    const entry = base.snapshot().entries.find((item): boolean => item.id === 'fixture:research')!;
+    const partialConfig: Record<string, Object> = {};
+    partialConfig['parts'] = ['skills'];
+    const partialRow: Record<string, Object> = {};
+    partialRow['id'] = 'partial-install-1';
+    partialRow['kind'] = 'plugin';
+    partialRow['name'] = entry.name;
+    partialRow['source'] = entry.source;
+    partialRow['organization'] = false;
+    partialRow['manageable'] = true;
+    partialRow['createdAt'] = '2026-12-27T00:00:00.000Z';
+    partialRow['config'] = partialConfig;
+    const wrappedSend = async (procedure: string, input: Record<string, Object>): Promise<Object> => {
+      const raw = await realSend(procedure, input);
+      if (procedure === 'capabilities/list' && Array.isArray(raw)) {
+        return [partialRow, ...(raw as Object[])] as Object[];
+      }
+      return raw;
+    };
+    const params = pluginEntryParams(entry);
+    params.installId = 'partial-install-1';
+    const controller = new PluginController(wrappedSend, params, 'space-fake', 'bot-1');
+    track((): void => { controller.cancel(); });
+    expect(await controller.load()).assertTrue();
+    expect(controller.install()?.id).assertEqual('partial-install-1');
+    expect(controller.snapshot().preview !== null).assertTrue();
+    expect(controller.details().detail !== null).assertTrue();
+    expect(controller.details().detail?.skills.length).assertEqual(2);
+    expect(controller.details().parts.join(',')).assertEqual('skills');
   });
+});
 }

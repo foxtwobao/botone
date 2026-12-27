@@ -234,7 +234,8 @@ export class PluginController {
 
   async loadPreview(): Promise<boolean> {
     const generation = ++this.previewGeneration;
-    if (this.install() !== null) {
+    const currentInstall = this.install();
+    if (currentInstall !== null && currentInstall.plugin !== null) {
       this.state.preview = null;
       this.state.previewLoading = false;
       this.publish();

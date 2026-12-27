@@ -147,9 +147,11 @@ export function installedPluginParts(install: CapabilityInstallView): string[] {
 
 export function pluginSkillCount(install: CapabilityInstallView): number | null {
   if (install.kind !== 'plugin') return 0;
-  const parts = installedPluginParts(install);
-  if (!parts.includes('skills')) return 0;
-  return install.plugin ? install.plugin.skills.length : null;
+  const parts = install.parts;
+  if (parts !== null && !parts.includes('skills')) return 0;
+  if (typeof install.savedSkillCount === 'number') return install.savedSkillCount;
+  if (install.plugin) return install.plugin.skills.length;
+  return parts !== null ? null : 0;
 }
 
 export function selectPluginInstall(installs: CapabilityInstallView[], sources: string[], installId: string,

@@ -9,6 +9,7 @@ import {
   filterPlugins as upstreamFilter,
   installedPluginParts as upstreamInstalledParts,
   pluginInstallInput as upstreamInstallInput,
+  pluginSkillCount as upstreamSkillCount,
   skillPacks as upstreamSkillPacks,
   sortOwnSkills as upstreamSortOwnSkills,
 } from "@rakazo/core";
@@ -435,5 +436,42 @@ describe("partial and legacy plugin install decoding", () => {
       },
     };
     expect(plugins.pluginSkillCount(withPreview)).toBe(1);
+  });
+});
+
+describe("pluginSkillCount upstream parity", () => {
+  it("matches upstream pluginSkillCount across partial config combinations", () => {
+    const configs: Record<string, unknown>[] = [
+      {},
+      { parts: ["skills"] },
+      { parts: ["connector"] },
+      { parts: ["unknown"] },
+      {
+        parts: ["skills"],
+        skills: [
+          { name: "a", description: "A" },
+          { name: "b", description: "B" },
+        ],
+      },
+      { skills: [{ name: "a", description: "A" }] },
+      { skills: [{ name: "missing-description" }] },
+      { skills: [{ name: "a", description: "A", files: ["ref.md"] }] },
+    ];
+    for (const config of configs) {
+      const input = {
+        id: "install-1",
+        kind: "plugin",
+        name: "Plugin",
+        source: "https://github.com/acme/plugin",
+        version: null,
+        digest: null,
+        secretConfigured: false,
+        config,
+        createdAt: "2026-12-27T00:00:00.000Z",
+      };
+      const parsed = CapabilityInstallSchema.parse(input);
+      const rows = integrationDecoder.decodeCapabilityInstalls([input])!;
+      expect(plugins.pluginSkillCount(rows[0])).toBe(upstreamSkillCount(parsed));
+    }
   });
 });
