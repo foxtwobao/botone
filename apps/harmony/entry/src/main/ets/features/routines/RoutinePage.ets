@@ -587,6 +587,7 @@ export struct RoutinePage {
             .padding({ bottom: 32 })
           }
           .layoutWeight(1)
+          .align(Alignment.Top)
           .scrollBar(BarState.Auto)
         } else if (this.routine() !== null) {
           Scroll() {
@@ -597,6 +598,7 @@ export struct RoutinePage {
             .padding({ bottom: 32 })
           }
           .layoutWeight(1)
+          .align(Alignment.Top)
         } else if (this.missingError()) {
           Column({ space: 16 }) {
             ErrorText({ message: this.missingError() })

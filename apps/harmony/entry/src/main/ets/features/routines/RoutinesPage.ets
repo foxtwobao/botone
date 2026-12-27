@@ -149,6 +149,7 @@ export struct RoutinesPage {
             .padding({ bottom: 28 })
           }
           .layoutWeight(1)
+          .align(Alignment.Top)
         } else if (this.state().loading) {
           Row() {
             LoadingProgress().width(30).height(30).color(appearance.tokens().foreground)
