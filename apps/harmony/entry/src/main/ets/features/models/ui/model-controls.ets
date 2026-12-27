@@ -88,6 +88,7 @@ export struct ModelSettingsRow {
   @Param tinted: boolean = false;
   @Param destructive: boolean = false;
   @Param disabled: boolean = false;
+  @Param interactive: boolean = true;
   @Event onTap: () => void = (): void => {};
 
   build() {
@@ -138,7 +139,7 @@ export struct ModelSettingsRow {
     .backgroundColor(appearance.tokens().card)
     .opacity(this.disabled ? 0.5 : 1)
     .accessibilityText(this.detail ? `${this.title}, ${this.detail}` : this.title)
-    .onClick((): void => { if (!this.disabled) this.onTap(); })
+    .onClick(this.interactive ? ((): void => { if (!this.disabled) this.onTap(); }) : undefined)
   }
 }
 
@@ -166,7 +167,7 @@ export struct ModelMenuRow {
   }
 
   build() {
-    ModelSettingsRow({ title: this.label, value: this.value, chevron: true, disabled: this.disabled })
+    ModelSettingsRow({ title: this.label, value: this.value, chevron: true, disabled: this.disabled, interactive: false })
       .bindMenu(this.menu)
   }
 }

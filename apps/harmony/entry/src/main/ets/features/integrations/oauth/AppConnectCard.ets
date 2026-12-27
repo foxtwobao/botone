@@ -26,6 +26,7 @@ import type { ConnectionOAuthState } from './connection-oauth';
 import {
   DeviceFlowController,
   appConnectAccountState,
+  appConnectParentState,
   appConnectedInput,
   appConnectRequest,
   appPresetCardOnServer,
@@ -35,7 +36,7 @@ import {
   mcpPresetInstallInput,
 } from './app-connect-rules';
 import type { DeviceFlowState, McpPresetFormState, AppConnectAccountRuleInput,
-  AppConnectAccountRuleState } from './app-connect-rules';
+  AppConnectAccountRuleState, AppConnectParentState } from './app-connect-rules';
 import { IntegrationOAuthSheet } from './oauth-web-sheet';
 import { McpOAuthController, MCP_OAUTH_NOT_REQUESTED, decodeMcpServer, decodeMcpServers, mcpApprovalSetup, mcpOAuthClientUpdateInput } from '../../approvals/mcp-oauth-controller';
 import type { McpOAuthClientValues, McpOAuthServerView, McpOAuthSetupResult, McpOAuthState } from '../../approvals/mcp-oauth-controller';
@@ -69,6 +70,7 @@ export struct AppConnectCard {
   @Local connections: ConnectionView[] = [];
   @Local accountServers: McpServerIntegrationView[] = [];
   @Local accountsLoaded: boolean = false;
+  @Local accountsLoading: boolean = false;
   private connection: ConnectionOAuthController = new ConnectionOAuthController(integrationSender(''),
     async (authorizationUrl: string): Promise<boolean> => await app.openExternal(authorizationUrl),
     (read: () => void): (() => void) => foreground.subscribe((isForeground: boolean): void => {
@@ -184,7 +186,7 @@ export struct AppConnectCard {
   private async loadAccounts(): Promise<void> {
     if (!this.card.accountParentId && !this.card.accountServerId) return;
     this.accountError = '';
-    this.accountsLoaded = false;
+    this.accountsLoading = true;
     try {
       const decoded = decodeIntegrationServers(await integrationSender('')('mcp/servers/list', {}));
       if (decoded === null) throw new Error(t('Could not load MCP servers'));
@@ -193,6 +195,8 @@ export struct AppConnectCard {
       if (this.card.accountServerId && this.createdServerId === this.card.accountServerId) this.createdServerId = '';
     } catch (error) {
       this.accountError = error instanceof Error ? error.message : t('Could not load MCP servers');
+    } finally {
+      this.accountsLoading = false;
     }
   }
 
@@ -224,6 +228,27 @@ export struct AppConnectCard {
 
   private missingAccount(): boolean {
     return this.accountsLoaded && Boolean(this.boundAccountId()) && this.savedAccount() === null;
+  }
+
+  private parentState(): AppConnectParentState {
+    return appConnectParentState({
+      parentId: this.card.accountParentId,
+      boundAccountId: this.boundAccountId(),
+      accountsLoaded: this.accountsLoaded,
+      accountsLoading: this.accountsLoading,
+    });
+  }
+
+  private needsParent(): boolean {
+    return this.parentState().needsParent;
+  }
+
+  private loadingParent(): boolean {
+    return this.parentState().loadingParent;
+  }
+
+  private retryParent(): boolean {
+    return this.parentState().retryParent;
   }
 
   private accountId(): string {
@@ -292,7 +317,7 @@ export struct AppConnectCard {
   }
 
   private async startManaged(): Promise<void> {
-    if (this.busy() || !this.threadId || !this.canAuthorize()) return;
+    if (this.busy() || !this.threadId || !this.canAuthorize() || this.needsParent()) return;
     const generation = ++this.managedGeneration;
     this.actionPending = true;
     this.actionError = '';
@@ -347,7 +372,7 @@ export struct AppConnectCard {
 
   private async startMcpOAuth(editClient: boolean, useExisting: boolean): Promise<void> {
     const preset = this.preset;
-    if (preset === null || this.busy() || !this.threadId || !this.messageId || this.missingAccountName()) return;
+    if (preset === null || this.busy() || !this.threadId || !this.messageId || this.missingAccountName() || this.needsParent()) return;
     this.actionPending = true;
     this.actionError = '';
     try {
@@ -410,7 +435,7 @@ export struct AppConnectCard {
   }
 
   private authorize(): void {
-    if (this.busy() || this.status() === 'connected' || !this.threadId || !this.canAuthorize() || this.missingAccountName()) return;
+    if (this.busy() || this.status() === 'connected' || !this.threadId || !this.canAuthorize() || this.missingAccountName() || this.needsParent()) return;
     if (this.card.connectorId !== 'mcp_preset') {
       void this.startManaged();
       return;
@@ -478,61 +503,100 @@ export struct AppConnectCard {
       }
       .width('100%')
       if (this.status() !== 'connected' && this.canAuthorize() && this.threadId) {
-        if (this.accountError) {
-          ErrorText({ message: this.accountError })
-          IntegrationCompactButton({ label: t('Retry loading accounts'), onTap: (): void => { void this.loadAccounts(); } })
-        }
-        ForEach(this.connectedAccounts(), (account: McpServerIntegrationView): void => {
-          Row({ space: 8 }) {
-            Text(account.name)
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().foreground)
-              .layoutWeight(1)
-            if (account.id === this.existingAccount()?.id) {
-              IntegrationCompactButton({ label: t('Use existing'), disabled: this.busy(),
-                onTap: (): void => { void this.startMcpOAuth(false, true); } })
-            } else {
-              Text(t('Connected'))
-                .fontSize(typeScale.secondary.fontSize)
-                .fontColor(appearance.tokens().success)
+        if (this.setupServer === null) {
+          if (this.retryParent()) {
+            ErrorText({ message: this.accountError })
+            ActionButton({
+              label: t('Retry loading accounts'), kind: 'primary', busy: false, disabled: false,
+              onTap: (): void => { void this.loadAccounts(); },
+            })
+          } else {
+            if (this.formState().needsUrl) {
+              Field({
+                label: t('Server URL'), placeholder: this.preset?.urlPlaceholder || 'https://example.com/mcp',
+                value: this.endpointUrl, disabled: this.busy(),
+                onChange: (value: string): void => { this.endpointUrl = value; },
+              })
             }
+            if (this.formState().needsToken) {
+              Field({
+                label: this.preset?.credentialHelpUrl ? t('Personal access token') : t('Bearer token'),
+                value: this.token, secure: true, disabled: this.busy(),
+                onChange: (value: string): void => { this.token = value; },
+              })
+            }
+            if (this.preset?.connectHint) {
+              Text(this.preset!.connectHint)
+                .fontSize(typeScale.secondary.fontSize)
+                .fontColor(appearance.tokens().mutedForeground)
+                .width('100%')
+            }
+            if (this.preset?.credentialHelpUrl && this.formState().needsToken) {
+              IntegrationCompactButton({ label: t('Create a personal access token'), onTap: (): void => {
+                void app.openExternal(this.preset!.credentialHelpUrl);
+              } })
+            }
+            ActionButton({
+              label: this.busy() ? t('Connecting…') : this.showAccountName() ? t('Add account')
+                : this.card.organizationConnectionId ? t('Reconnect')
+                : this.card.accountParentId ? t('Sign in') : t('Connect'),
+              kind: 'primary', busy: this.busy(),
+              disabled: this.loadingParent() || this.missingAccountName() || (this.card.connectorId === 'mcp_preset'
+                && (!this.formState().canSubmit || this.preset === null)),
+              onTap: (): void => { this.authorize(); },
+            })
           }
-          .width('100%')
-        }, (account: McpServerIntegrationView): string => account.id)
-        if (!this.accountId() && this.existingAccount() === null) {
-          IntegrationCompactButton({ label: this.addingAccount ? t('Cancel') : t('Add another'), disabled: this.busy(),
-            onTap: (): void => {
-              this.addingAccount = !this.addingAccount;
-              if (!this.addingAccount) this.accountName = '';
-            } })
         }
-        if (this.showAccountName()) {
-          Field({
-            label: t('Account name'), placeholder: this.existingAccount() !== null ? t('Account name (optional)') : t('Account name'),
-            value: this.accountName, maxLength: 60, disabled: this.busy(),
-            onChange: (name: string): void => { this.accountName = name; },
-          })
-        }
-        if (this.canEditOAuth()) {
-          IntegrationCompactButton({ label: t('Edit OAuth client'), disabled: this.busy(),
-            onTap: (): void => { void this.startMcpOAuth(true, false); } })
-        }
-        if (this.deviceState().userCode) {
-          Row({ space: 10 }) {
-            Text(this.deviceState().userCode)
-              .fontSize(typeScale.headline.fontSize)
-              .fontColor(appearance.tokens().foreground)
-              .layoutWeight(1)
-            IntegrationCompactButton({ label: this.deviceCopied ? t('Copied') : t('Copy'),
-              onTap: (): void => { void this.copyDeviceCode(); } })
-            IntegrationCompactButton({ label: t('Open'), onTap: (): void => {
-              void app.openExternal(this.deviceState().verificationUri);
-            } })
+        if (!this.needsParent()) {
+          if (this.accountError) {
+            ErrorText({ message: this.accountError })
+            IntegrationCompactButton({ label: t('Retry loading accounts'), onTap: (): void => { void this.loadAccounts(); } })
           }
-          .width('100%')
-          .padding(10)
-          .backgroundColor(appearance.tokens().secondary)
-          .borderRadius(10)
+          ForEach(this.connectedAccounts(), (account: McpServerIntegrationView): void => {
+            Row({ space: 8 }) {
+              Text(account.name)
+                .fontSize(typeScale.secondary.fontSize)
+                .fontColor(appearance.tokens().foreground)
+                .layoutWeight(1)
+              if (account.id === this.existingAccount()?.id) {
+                IntegrationCompactButton({ label: t('Use existing'), disabled: this.busy(),
+                  onTap: (): void => { void this.startMcpOAuth(false, true); } })
+              } else {
+                Text(t('Connected'))
+                  .fontSize(typeScale.secondary.fontSize)
+                  .fontColor(appearance.tokens().success)
+              }
+            }
+            .width('100%')
+          }, (account: McpServerIntegrationView): string => account.id)
+          if (this.showAccountName()) {
+            Field({
+              label: t('Account name'), placeholder: this.existingAccount() !== null ? t('Account name (optional)') : t('Account name'),
+              value: this.accountName, maxLength: 60, disabled: this.busy(),
+              onChange: (name: string): void => { this.accountName = name; },
+            })
+          }
+          if (this.canEditOAuth()) {
+            IntegrationCompactButton({ label: t('Edit OAuth client'), disabled: this.busy(),
+              onTap: (): void => { void this.startMcpOAuth(true, false); } })
+          }
+          if (this.deviceState().userCode) {
+            Row({ space: 10 }) {
+              Text(this.deviceState().userCode)
+                .fontSize(typeScale.headline.fontSize)
+                .fontColor(appearance.tokens().foreground)
+                .layoutWeight(1)
+              IntegrationCompactButton({ label: this.deviceCopied ? t('Copied') : t('Copy'),
+                onTap: (): void => { void this.copyDeviceCode(); } })
+              IntegrationCompactButton({ label: t('Open'), onTap: (): void => {
+                void app.openExternal(this.deviceState().verificationUri);
+              } })
+            }
+            .width('100%')
+            .padding(10)
+            .backgroundColor(appearance.tokens().secondary)
+            .borderRadius(10)
+          }
         }
         if (this.setupReadOnly) {
           Text(t('You do not have permission to manage this server.'))
@@ -546,41 +610,13 @@ export struct AppConnectCard {
             onSave: (values: McpOAuthClientValues): Promise<boolean> => this.saveSetup(values),
             onCancel: (): void => { this.setupServer = null; this.mcpOAuth.clearSetup(); },
           })
-        } else {
-          if (this.formState().needsUrl) {
-            Field({
-              label: t('Server URL'), placeholder: this.preset?.urlPlaceholder || 'https://example.com/mcp',
-              value: this.endpointUrl, disabled: this.busy(),
-              onChange: (value: string): void => { this.endpointUrl = value; },
-            })
-          }
-          if (this.formState().needsToken) {
-            Field({
-              label: this.preset?.credentialHelpUrl ? t('Personal access token') : t('Bearer token'),
-              value: this.token, secure: true, disabled: this.busy(),
-              onChange: (value: string): void => { this.token = value; },
-            })
-          }
-          if (this.preset?.connectHint) {
-            Text(this.preset!.connectHint)
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().mutedForeground)
-              .width('100%')
-          }
-          if (this.preset?.credentialHelpUrl && this.formState().needsToken) {
-            IntegrationCompactButton({ label: t('Create a personal access token'), onTap: (): void => {
-              void app.openExternal(this.preset!.credentialHelpUrl);
+        }
+        if (!this.needsParent() && this.setupServer === null && !this.accountId() && this.existingAccount() === null) {
+          IntegrationCompactButton({ label: this.addingAccount ? t('Cancel') : t('Add another'), disabled: this.busy(),
+            onTap: (): void => {
+              this.addingAccount = !this.addingAccount;
+              if (!this.addingAccount) this.accountName = '';
             } })
-          }
-          ActionButton({
-            label: this.busy() ? t('Connecting…') : this.showAccountName() ? t('Add account')
-              : this.card.organizationConnectionId ? t('Reconnect')
-              : this.card.accountParentId ? t('Sign in') : t('Connect'),
-            kind: 'primary', busy: this.busy(),
-            disabled: this.missingAccountName() || (this.card.connectorId === 'mcp_preset'
-              && (!this.formState().canSubmit || this.preset === null)),
-            onTap: (): void => { this.authorize(); },
-          })
         }
         if (this.connectionState().status === 'pending') {
           Text(t('Connection pending'))

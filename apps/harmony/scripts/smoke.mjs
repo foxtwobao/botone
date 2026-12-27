@@ -385,6 +385,10 @@ try {
     }
     tapText("Add another", "再添加一个", "再新增一個");
     waitFor("explicit account name", ["Account name", "账户名称", "帳號名稱"]);
+    for (let attempt = 0; attempt < 3 && !findNode("Cancel", "取消"); attempt += 1) {
+      sh("hdc shell uitest uiInput swipe 660 1750 660 950 300");
+      sleep(400);
+    }
     tapText("Cancel", "取消");
     waitFor("direct parent sign-in restored", ["Sign in", "登录", "登入"]);
     if (findNode("Account name", "账户名称", "帳號名稱")) {

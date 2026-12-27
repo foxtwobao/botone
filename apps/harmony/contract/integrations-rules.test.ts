@@ -547,6 +547,49 @@ describe("Harmony custom source and app card request ports", () => {
     expect(schema("availability", "set").safeParse(availability).success).toBe(true);
   });
 
+  it("blocks parent sign-in until accounts load and offers Retry on load failure", () => {
+    expect(
+      appConnect.appConnectParentState({
+        parentId: "",
+        boundAccountId: "",
+        accountsLoaded: false,
+        accountsLoading: false,
+      }),
+    ).toEqual({ needsParent: false, loadingParent: false, retryParent: false });
+    expect(
+      appConnect.appConnectParentState({
+        parentId: "server-parent",
+        boundAccountId: "",
+        accountsLoaded: false,
+        accountsLoading: true,
+      }),
+    ).toEqual({ needsParent: true, loadingParent: true, retryParent: false });
+    expect(
+      appConnect.appConnectParentState({
+        parentId: "server-parent",
+        boundAccountId: "",
+        accountsLoaded: false,
+        accountsLoading: false,
+      }),
+    ).toEqual({ needsParent: true, loadingParent: false, retryParent: true });
+    expect(
+      appConnect.appConnectParentState({
+        parentId: "server-parent",
+        boundAccountId: "",
+        accountsLoaded: true,
+        accountsLoading: false,
+      }),
+    ).toEqual({ needsParent: false, loadingParent: false, retryParent: false });
+    expect(
+      appConnect.appConnectParentState({
+        parentId: "server-parent",
+        boundAccountId: "server-child",
+        accountsLoaded: false,
+        accountsLoading: true,
+      }).needsParent,
+    ).toBe(false);
+  });
+
   it("uses a disconnected parent directly and creates an account only after explicit Add another", () => {
     const base = {
       parentId: "server-parent",

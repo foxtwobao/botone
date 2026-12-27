@@ -110,6 +110,26 @@ export function appConnectAccountState(input: AppConnectAccountRuleInput): AppCo
   };
 }
 
+export interface AppConnectParentStateInput {
+  parentId: string;
+  boundAccountId: string;
+  accountsLoaded: boolean;
+  accountsLoading: boolean;
+}
+
+export interface AppConnectParentState {
+  needsParent: boolean;
+  loadingParent: boolean;
+  retryParent: boolean;
+}
+
+/** Upstream needsParent / loadingParent / retryParent: before the first successful read finishes, never sign in directly. */
+export function appConnectParentState(input: AppConnectParentStateInput): AppConnectParentState {
+  const needsParent = Boolean(input.parentId) && !input.boundAccountId && !input.accountsLoaded;
+  const retryParent = needsParent && !input.accountsLoading;
+  return { needsParent, loadingParent: needsParent && !retryParent, retryParent };
+}
+
 export function appMcpConnectInput(preset: McpSourcePresetView, endpoint: string,
   block: AppConnectBlockView, botId: string, threadId: string, messageId: string,
   accountId: string, addName: string, editClient: boolean, offerSetup: boolean,

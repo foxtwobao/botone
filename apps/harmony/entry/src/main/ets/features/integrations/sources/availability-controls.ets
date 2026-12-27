@@ -44,7 +44,7 @@ export struct NamedMultiPicker {
   }
 
   build() {
-    ModelSettingsRow({ title: this.label, value: this.summary(), chevron: true, disabled: this.disabled })
+    ModelSettingsRow({ title: this.label, value: this.summary(), chevron: true, disabled: this.disabled, interactive: false })
       .bindMenu(this.menu)
   }
 }

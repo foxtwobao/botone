@@ -71,6 +71,7 @@ struct ApprovalRuleRow {
         title: ruleTitle(this.rule),
         detail: approvalRulePath(this.rule),
         disabled: this.disabled,
+        interactive: false,
       })
         .layoutWeight(1)
         .bindMenu(this.menu)

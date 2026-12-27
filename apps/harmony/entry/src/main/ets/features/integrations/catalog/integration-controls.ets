@@ -60,7 +60,7 @@ export struct IntegrationCompactButton {
           .fontColor(this.destructive ? appearance.tokens().destructive : appearance.tokens().foreground)
       }
     }
-    .constraintSize({ minWidth: 76, minHeight: 36 })
+    .constraintSize({ minWidth: 76, minHeight: 44 })
     .padding({ left: 12, right: 12 })
     .backgroundColor(appearance.tokens().muted)
     .enabled(!this.disabled && !this.busy)

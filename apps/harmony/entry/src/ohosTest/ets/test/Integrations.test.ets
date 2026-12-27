@@ -30,6 +30,7 @@ import {
 import {
   DeviceFlowController,
   appConnectAccountState,
+  appConnectParentState,
   appMcpConnectInput,
   mcpPresetFormState,
 } from '../../../main/ets/features/integrations/oauth/app-connect-rules';
@@ -295,6 +296,18 @@ export default function integrationsTest() {
       const existing = appConnectAccountState(base);
       expect(existing.createAccount).assertFalse();
       expect(existing.requestAccountId).assertEqual(parent.id);
+
+      const loading = appConnectParentState({
+        parentId: parent.id, boundAccountId: '', accountsLoaded: false, accountsLoading: true,
+      });
+      expect(loading.needsParent).assertTrue();
+      expect(loading.loadingParent).assertTrue();
+      expect(loading.retryParent).assertFalse();
+      const failed = appConnectParentState({
+        parentId: parent.id, boundAccountId: '', accountsLoaded: false, accountsLoading: false,
+      });
+      expect(failed.loadingParent).assertFalse();
+      expect(failed.retryParent).assertTrue();
     });
 
     it('rejects_not_requested_after_client_setup_without_completing_the_app_card', 0, async () => {
