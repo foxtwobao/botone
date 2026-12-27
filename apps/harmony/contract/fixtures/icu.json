@@ -7799,6 +7799,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{count} skills",
+      "message": "{count} skills",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 skills"
+    },
+    {
+      "locale": "en",
       "msgid": "{count} spaces",
       "message": "{count} spaces",
       "values": {
@@ -15846,6 +15855,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{count} skills",
+      "message": "{count} 个技能",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 个技能"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{count} spaces",
       "message": "{count} 个空间",
       "values": {
@@ -23890,6 +23908,15 @@
         "count": 3
       },
       "expected": "3 個帳戶"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "{count} skills",
+      "message": "{count} 個技能",
+      "values": {
+        "count": 3
+      },
+      "expected": "3 個技能"
     },
     {
       "locale": "zh-TW",

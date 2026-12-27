@@ -26,6 +26,10 @@ import { ArtifactPage } from '../features/artifacts/ArtifactPage';
 import { ApprovalsPage } from '../features/approvals/ApprovalsPage';
 import { ApprovalRuleAddPage } from '../features/approvals/ApprovalRuleAddPage';
 import { IntegrationsPage } from '../features/integrations/catalog/IntegrationsPage';
+import { PluginPage } from '../features/integrations/plugins/PluginPage';
+import { pluginOpenParams } from '../features/integrations/plugins/plugin-navigation';
+import { SkillsPage } from '../features/integrations/skills/SkillsPage';
+import { SkillPage } from '../features/integrations/skills/SkillPage';
 import { McpServerPage } from '../features/integrations/mcp/McpServerPage';
 import { McpAccountForm } from '../features/integrations/mcp/McpAccountForm';
 import { ToolSourcePage } from '../features/integrations/sources/ToolSourcePage';
@@ -80,6 +84,18 @@ struct Index {
       IntegrationsPage({
         stack: this.stack, routeApp: route.app ?? '', spaceId: route.spaceId ?? '', preferredBotId: route.botId,
       })
+    } else if (name === 'plugin') {
+      if (route.source && route.installedSource && route.title) {
+        PluginPage({
+          stack: this.stack, request: pluginOpenParams(route), spaceId: route.spaceId ?? '', preferredBotId: route.botId,
+        })
+      } else {
+        IntegrationsPage({ stack: this.stack, routeApp: '', spaceId: route.spaceId ?? '', preferredBotId: route.botId })
+      }
+    } else if (name === 'skills') {
+      SkillsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
+    } else if (name === 'skill') {
+      SkillPage({ stack: this.stack, skillId: route.skillId ?? '', spaceId: route.spaceId ?? '' })
     } else if (name === 'mcpServer') {
       if (route.accountOf) {
         McpAccountForm({ stack: this.stack, parentId: route.accountOf, spaceId: route.spaceId ?? '' })

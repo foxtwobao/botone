@@ -30,6 +30,7 @@ import attachmentsTest from './Attachments.test';
 import artifactsTest from './Artifacts.test';
 import approvalsTest from './Approvals.test';
 import integrationsTest from './Integrations.test';
+import pluginSkillsTest from './PluginSkills.test';
 import voiceTest from './Voice.test';
 import voiceHostedTest from './VoiceHosted.test';
 import dictationLifecycleTest from './DictationLifecycle.test';
@@ -97,6 +98,8 @@ export default function testsuite() {
   approvalsTest();
   // B04a: integrations, managed OAuth, sources, MCP detail and app_connect controllers.
   integrationsTest();
+  // B04b: plugin preview/parts, skill directory search and SKILL.md CRUD against the fixture.
+  pluginSkillsTest();
   rosterRealtimeTest();
   // M8: the group create/update writes against the fixture server.
   groupWriteTest();

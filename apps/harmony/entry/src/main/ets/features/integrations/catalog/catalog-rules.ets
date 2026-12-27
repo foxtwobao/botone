@@ -12,8 +12,6 @@ import type {
 export const CONNECTION_CATALOG_PAGE_SIZE: number = 60;
 export const PUBLIC_MCP_SEARCH_DEBOUNCE_MS: number = 300;
 const FEATURED_IDS: string[] = ['gmail', 'google-calendar', 'google-drive', 'slack', 'notion'];
-const CATEGORY_ORDER: string[] = ['productivity', 'communication', 'sales', 'marketing', 'finance', 'people',
-  'design', 'code', 'data', 'ops'];
 
 function normalized(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -225,11 +223,6 @@ export function pluginBrands(catalog: ConnectionCatalogItemView[], entries: Plug
     if (entry !== undefined) out.push({ item: item, entry: entry });
   }
   return out;
-}
-
-export function pluginCategories(brands: PluginBrandView[]): string[] {
-  return CATEGORY_ORDER.filter((category: string): boolean => brands
-    .some((brand: PluginBrandView): boolean => brand.entry.category === category));
 }
 
 export function filterPluginBrands(brands: PluginBrandView[], query: string, category: string,

@@ -2,8 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { app } from '../../../main/ets/app/app-state';
-import { initServerStore, switchServer } from '../../../main/ets/net/server-store';
-import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
+import { currentApiBase, initServerStore, switchServer } from '../../../main/ets/net/server-store';
+import { clearSessionToken, saveSessionToken, selectedSpaceId, setSelectedSpace } from '../../../main/ets/net/session';
 import { getJson, parseJsonObject, postJson } from '../../../main/ets/net/http';
 import { asRecord } from '../../../main/ets/contract/decode';
 import { rpc } from '../../../main/ets/net/rpc';
@@ -82,6 +82,51 @@ export default function integrationsTest() {
       await clearLastBot();
       await clearSessionToken();
       setSelectedSpace('');
+    });
+
+    it('keeps_last_seen_plugin_catalog_when_marketplace_refresh_fails', 0, async () => {
+      const realSend = integrationSender('space-fake');
+      let failMarket = false;
+      const wrappedSend = (procedure: string, input: Record<string, Object>): Promise<Object> => {
+        if (failMarket && procedure === 'marketplace/catalog') return Promise.reject(new Error('registry offline'));
+        return realSend(procedure, input);
+      };
+      const controller = new IntegrationController(wrappedSend, 'space-fake');
+      expect(await controller.load()).assertTrue();
+      const firstCount = controller.snapshot().entries.length;
+      const firstName = firstCount > 0 ? controller.snapshot().entries[0].name : '';
+      expect(firstCount > 0).assertTrue();
+
+      failMarket = true;
+      expect(await controller.load()).assertTrue();
+      expect(controller.snapshot().entries.length).assertEqual(firstCount);
+      expect(controller.snapshot().entries[0].name).assertEqual(firstName);
+      expect(controller.snapshot().unavailableRegistries.length > 0).assertTrue();
+
+      failMarket = true;
+      const firstFailController = new IntegrationController(wrappedSend, 'space-fake');
+      expect(await firstFailController.load()).assertTrue();
+      expect(firstFailController.snapshot().unavailableRegistries.length > 0).assertTrue();
+      failMarket = false;
+      expect(await firstFailController.load()).assertTrue();
+      expect(firstFailController.snapshot().unavailableRegistries.length).assertEqual(0);
+      expect(firstFailController.snapshot().entries.length).assertEqual(firstCount);
+    });
+
+    it('scoped_last_bot_requires_matching_space_id', 0, async () => {
+      const userId = app.me?.userId ?? 'fake-user';
+      const apiBase = currentApiBase();
+      setSelectedSpace('space-second');
+      try {
+        expect(selectedSpaceId()).assertEqual('space-second');
+        expect(await saveLastBotId('bot-space-two', selectedSpaceId(), userId, apiBase)).assertTrue();
+        expect(await loadLastBotId(userId, selectedSpaceId(), apiBase)).assertEqual('bot-space-two');
+        expect(await loadLastBotId(userId, '', apiBase)).assertEqual('');
+        expect(await loadLastBotId(userId, 'space-fake', apiBase)).assertEqual('');
+      } finally {
+        await clearLastBot();
+        setSelectedSpace('space-fake');
+      }
     });
 
     it('loads_the_real_catalog_searches_public_servers_and_creates_scoped_sources', 0, async () => {

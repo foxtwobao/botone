@@ -43,6 +43,26 @@ export struct ConnectorIcon {
 }
 
 @ComponentV2
+export struct SkillIcon {
+  @Param name: string = '';
+  @Param dimension: number = 36;
+
+  build() {
+    Row() {
+      SymbolGlyph($r('sys.symbol.doc'))
+        .fontSize('18vp')
+        .fontColor([appearance.tokens().foreground])
+    }
+    .width(this.dimension)
+    .height(this.dimension)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(appearance.tokens().secondary)
+    .borderRadius(10)
+    .accessibilityText(this.name)
+  }
+}
+
+@ComponentV2
 export struct IntegrationCompactButton {
   @Param label: string = '';
   @Param busy: boolean = false;
@@ -123,6 +143,7 @@ export struct IntegrationNavigationRow {
   @Param detail: string = '';
   @Param value: string = '';
   @Param logo: string = '';
+  @Param skill: boolean = false;
   @Param chevron: boolean = true;
   @Param clickable: boolean = true;
   @Param disabled: boolean = false;
@@ -130,7 +151,8 @@ export struct IntegrationNavigationRow {
 
   build() {
     Row({ space: 12 }) {
-      if (this.title) ConnectorIcon({ logo: this.logo, name: this.title, dimension: 36 })
+      if (this.title && this.skill) SkillIcon({ name: this.title })
+      else if (this.title) ConnectorIcon({ logo: this.logo, name: this.title, dimension: 36 })
       Column({ space: 3 }) {
         Text(this.title)
           .fontSize(typeScale.body.fontSize)

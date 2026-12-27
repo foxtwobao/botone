@@ -19,6 +19,7 @@ import type {
   McpSourcePresetView,
   NamedChoiceView,
   CapabilityInstallView,
+  PluginEntryView,
 } from '../../../contract/decode-integrations';
 import { ModelMenuRow, ModelPageHeader, ModelSearchField, ModelSecondaryText } from '../../models/ui/model-controls';
 import type { ModelMenuChoice } from '../../models/ui/model-controls';
@@ -37,7 +38,6 @@ import {
   filterPluginBrands,
   matchesWordPrefixes,
   pluginBrands,
-  pluginCategories,
   presetsOutsideCatalog,
   publicMcpCatalogQuery,
 } from './catalog-rules';
@@ -47,6 +47,17 @@ import type { ConnectionOAuthState } from '../oauth/connection-oauth';
 import { IntegrationOAuthSheet } from '../oauth/oauth-web-sheet';
 import { InstalledAppsSection } from './InstalledAppsSection';
 import { ConnectionCatalogSection } from './ConnectionCatalogSection';
+import { PluginCatalogSection } from './PluginCatalogSection';
+import {
+  browsablePlugins,
+  filterPlugins,
+  installedPluginParams,
+  managedPluginParams,
+  pluginCatalogCategories,
+  pluginEntryParams,
+  PLUGIN_PAGE_SIZE,
+} from '../plugins/plugin-rules';
+import { pluginThreadRoute } from '../plugins/plugin-navigation';
 import { IntegrationDetail } from '../detail/IntegrationDetail';
 import { SourceForm } from '../sources/SourceForm';
 import { beginSourceForm } from '../sources/source-form-rules';
@@ -68,6 +79,7 @@ export struct IntegrationsPage {
   @Local query: string = '';
   @Local category: string = '';
   @Local visibleCount: number = CONNECTION_CATALOG_PAGE_SIZE;
+  @Local pluginCount: number = PLUGIN_PAGE_SIZE;
   @Local openAppKey: string = '';
   @Local adding: boolean = false;
   @Local form: SourceFormState = beginSourceForm('mcp');
@@ -302,20 +314,71 @@ export struct IntegrationsPage {
     return category;
   }
 
+  private pluginEntries(): PluginEntryView[] {
+    return browsablePlugins(this.state().entries, this.controller.mergedCatalog()).plugins;
+  }
+
+  private brands(): PluginBrandView[] {
+    return pluginBrands(this.controller.mergedCatalog(), this.state().entries);
+  }
+
+  private pluginMatches(): PluginEntryView[] {
+    return filterPlugins(this.pluginEntries(), this.query, this.category,
+      (category: string): string => this.categoryLabel(category));
+  }
+
+  private brandMatches(): PluginBrandView[] {
+    return filterPluginBrands(this.brands(), this.query, this.category, this.categoryLabel(this.category));
+  }
+
+  private installedSources(): string[] {
+    return this.state().installs.filter((item: CapabilityInstallView): boolean => item.kind === 'plugin')
+      .map((item: CapabilityInstallView): string => item.source);
+  }
+
+  private connectedBrands(): string[] {
+    return this.brands().filter((brand: PluginBrandView): boolean => brand.item.connected
+      || catalogItemAccounts(this.state().connections, brand.item)
+        .some((row: ConnectionView): boolean => row.organization || row.status === 'connected'))
+      .map((brand: PluginBrandView): string => `${brand.item.connectorId}:${brand.item.slug}`);
+  }
+
+  private openInstalledApp(item: ConnectionCatalogItemView): void {
+    const brand = this.brands().find((candidate: PluginBrandView): boolean =>
+      candidate.item.connectorId === item.connectorId && candidate.item.slug === item.slug);
+    if (brand !== undefined) this.openBrand(brand);
+    else this.openDetail(item);
+  }
+
   private categoryChoices(): ModelMenuChoice[] {
     const choices: ModelMenuChoice[] = [{ key: '', label: t('All') }];
-    const brands = pluginBrands(this.controller.mergedCatalog(), this.state().entries);
-    for (const category of pluginCategories(brands)) choices.push({ key: category, label: this.categoryLabel(category) });
+    const brands = this.brands();
+    const entries = [...this.pluginEntries(), ...brands.map((brand: PluginBrandView): PluginEntryView => brand.entry)];
+    for (const category of pluginCatalogCategories(entries)) choices.push({ key: category, label: this.categoryLabel(category) });
     return choices;
+  }
+
+  private openPlugin(entry: PluginEntryView): void {
+    this.stack.pushPathByName('plugin',
+      pluginThreadRoute(pluginEntryParams(entry), this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
+  }
+
+  private openBrand(brand: PluginBrandView): void {
+    this.stack.pushPathByName('plugin',
+      pluginThreadRoute(managedPluginParams(brand.entry, brand.item),
+        this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
+  }
+
+  private openInstalledPlugin(install: CapabilityInstallView): void {
+    this.stack.pushPathByName('plugin',
+      pluginThreadRoute(installedPluginParams(install, this.state().entries),
+        this.actingSpaceId || this.spaceId || selectedSpaceId(), this.preferredBotId));
   }
 
   private filteredApps(): ConnectionCatalogItemView[] {
     const catalog = this.controller.mergedCatalog();
     const matches = filterConnectionCatalogItems(catalog, this.query);
-    if (this.category) {
-      return filterPluginBrands(pluginBrands(catalog, this.state().entries), this.query, this.category,
-        this.categoryLabel(this.category)).map((brand: PluginBrandView): ConnectionCatalogItemView => brand.item);
-    }
+    if (this.category) return [];
     if (this.query.trim()) return matches;
     const connected = new Set<string>();
     for (const item of catalog) {
@@ -348,8 +411,10 @@ export struct IntegrationsPage {
 
   private noLocalMatch(): boolean {
     if (!this.query.trim() && !this.category) return false;
-    const serverMatch = this.state().servers.some((server: McpServerIntegrationView): boolean => matchesWordPrefixes(`${server.name} ${server.description}`, this.query));
-    return this.filteredApps().length === 0 && this.directPresets().length === 0 && !serverMatch;
+    const serverMatch = !this.category && this.state().servers.some((server: McpServerIntegrationView): boolean =>
+      matchesWordPrefixes(`${server.name} ${server.description}`, this.query));
+    return this.filteredApps().length === 0 && this.directPresets().length === 0 && !serverMatch
+      && this.pluginMatches().length === 0 && this.brandMatches().length === 0;
   }
 
   private showPublicSearch(): boolean {
@@ -361,6 +426,7 @@ export struct IntegrationsPage {
   private changeQuery(value: string): void {
     this.query = value;
     this.visibleCount = CONNECTION_CATALOG_PAGE_SIZE;
+    this.pluginCount = PLUGIN_PAGE_SIZE;
     this.closeDetail();
     this.searchRequested = '';
     if (this.searchTimer >= 0) clearTimeout(this.searchTimer);
@@ -554,16 +620,21 @@ export struct IntegrationsPage {
                   ModelMenuRow({
                     label: t('Category'), value: this.category ? this.categoryLabel(this.category) : t('All'),
                     choices: this.categoryChoices(), selected: this.category,
-                    onSelect: (key: string): void => { this.category = key; this.visibleCount = CONNECTION_CATALOG_PAGE_SIZE; },
+                    onSelect: (key: string): void => {
+                      this.category = key;
+                      this.visibleCount = CONNECTION_CATALOG_PAGE_SIZE;
+                      this.pluginCount = PLUGIN_PAGE_SIZE;
+                    },
                   })
                 }
                 if (!this.query.trim() && !this.category) {
                   InstalledAppsSection({
                     catalog: this.controller.mergedCatalog(), connections: this.state().connections, servers: this.state().servers,
-                    installs: this.state().installs, spaceAccess: this.state().spaceAccess, disabled: Boolean(this.state().busy),
-                    onOpenApp: (item: ConnectionCatalogItemView): void => { this.openDetail(item); },
+                    installs: this.state().installs, entries: this.state().entries, spaceAccess: this.state().spaceAccess, disabled: Boolean(this.state().busy),
+                    onOpenApp: (item: ConnectionCatalogItemView): void => { this.openInstalledApp(item); },
                     onOpenServer: (id: string): void => { this.openServer(id); },
                     onOpenSource: (id: string): void => { this.openSource(id); },
+                    onOpenPlugin: (install: CapabilityInstallView): void => { this.openInstalledPlugin(install); },
                     onAvailability: (id: string, all: boolean, ids: string[]): void => { void this.changeAvailability(id, all, ids); },
                   })
                 }
@@ -586,7 +657,19 @@ export struct IntegrationsPage {
                   },
                   onShowMore: (): void => { this.visibleCount += CONNECTION_CATALOG_PAGE_SIZE; },
                 })
-                // B04b inserts PluginCatalogSection here, with its own marketplace query and paging state.
+                PluginCatalogSection({
+                  loading: this.state().loading && this.state().loaded, failed: this.state().unavailableRegistries.length > 0,
+                  filtering: Boolean(this.query.trim() || this.category), pluginMatches: this.pluginMatches(),
+                  brandMatches: this.brandMatches(), pluginCount: this.pluginCount, plugins: this.pluginEntries(),
+                  categories: this.categoryChoices().slice(1).map((choice: ModelMenuChoice): string => choice.key),
+                  installedSources: this.installedSources(), connectedBrands: this.connectedBrands(),
+                  categoryText: (category: string): string => this.categoryLabel(category),
+                  onRetry: (): void => { void this.controller.load(); },
+                  onShowMore: (): void => { this.pluginCount += PLUGIN_PAGE_SIZE; },
+                  onViewCategory: (category: string): void => { this.category = category; this.pluginCount = PLUGIN_PAGE_SIZE; },
+                  onOpenPlugin: (entry: PluginEntryView): void => { this.openPlugin(entry); },
+                  onOpenBrand: (brand: PluginBrandView): void => { this.openBrand(brand); },
+                })
                 if (this.showPublicSearch()) {
                   IntegrationCompactButton({ label: t('Search public MCP directory'), disabled: this.state().searching,
                     onTap: (): void => {
