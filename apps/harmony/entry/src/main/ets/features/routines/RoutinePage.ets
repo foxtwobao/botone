@@ -3,6 +3,7 @@ import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
 import { currentLocale, t } from '../../i18n/i18n';
+import { errorText } from '../../net/errors';
 import type { RoutineView } from '../../contract/decode-routines';
 import {
   ModelMenuRow,
@@ -24,6 +25,7 @@ import {
   emptyRoutineDraft,
   formatRoutineEnd,
   removeRoutineTrigger,
+  RoutineEditSession,
   routineCanEnd,
   routineCopy,
   routineDefaultEndDay,
@@ -38,6 +40,7 @@ import {
   routineWebTriggerKeys,
 } from './routine-rules';
 import type { MobileRoutineDraft, RoutineSaveRequest } from './routine-rules';
+import { parseBotEmailName, suggestedEmailName } from './routine-email-rules';
 import { routineCronLabels, routineTranslate, routineWebTriggerLabel } from './routine-presenters';
 import { cronFromPreset, deviceTimeZone } from './routine-schedule';
 import type { CronPreset } from './routine-schedule';
@@ -57,15 +60,20 @@ export struct RoutinePage {
   @Local saveError: string = '';
   @Local savedRoutineId: string = '';
   @Local zone: string = 'UTC';
+  @Local emailName: string = '';
+  @Local claiming: boolean = false;
+  @Local claimError: string = '';
   @Local draft: MobileRoutineDraft = emptyRoutineDraft();
   private prepared: boolean = false;
   private active: boolean = false;
+  private editSession: RoutineEditSession = new RoutineEditSession();
   private controller: RoutinesController = new RoutinesController(integrationSender(this.spaceId), this.botId);
   private off: (() => void) | null = null;
 
   aboutToAppear(): void {
     this.active = true;
     this.zone = deviceTimeZone();
+    if (!this.emailName) this.emailName = suggestedEmailName(this.botName);
     if (this.off === null) {
       this.off = this.controller.subscribe((): void => {
         if (!this.active) return;
@@ -124,18 +132,34 @@ export struct RoutinePage {
     void this.controller.loadAuxiliary();
   }
 
+  @Monitor('routineId', 'copyOf')
+  onRouteChange(): void {
+    this.editSession.clear();
+    this.editing = false;
+    this.prepared = false;
+    this.savedRoutineId = '';
+    this.saveError = '';
+    this.claimError = '';
+    this.draft = emptyRoutineDraft();
+    this.prepareNew();
+  }
+
   private startEdit(): void {
     const routine = this.routine();
     if (routine === null) return;
-    this.draft = draftFromRoutine(routine);
+    this.editSession.start(routine);
+    this.draft = draftFromRoutine(this.editSession.value(routine.id)!);
     this.prepared = true;
     this.saveError = '';
+    this.claimError = '';
     this.editing = true;
     this.controller.clearActionError();
     void this.controller.loadAuxiliary();
   }
 
   private cancel(): void {
+    this.editSession.clear();
+    this.claimError = '';
     if (this.creating()) this.stack.pop();
     else {
       this.editing = false;
@@ -145,24 +169,31 @@ export struct RoutinePage {
 
   private showEditor(): boolean {
     return this.editing && Boolean(this.botId) && (this.creating() || this.routine() !== null)
-      && (this.creating() || this.routine()?.editable !== false);
+      && (this.creating() || this.routine()?.editable !== false)
+      && (!this.editSession.active() || this.editSession.matches(this.currentId()));
+  }
+
+  private editBase(): RoutineView | null {
+    if (this.editSession.active()) return this.editSession.value(this.currentId());
+    return this.routine();
   }
 
   private source(): RoutineView | null {
-    return this.routine() ?? this.template();
+    return this.editBase() ?? this.template();
   }
 
   private dirty(): boolean {
     void this.revision;
-    return routineDraftChanged(this.draft, this.routine());
+    return routineDraftChanged(this.draft, this.editBase());
   }
 
   private awaitingAddress(): boolean {
-    return Boolean(this.draft.emailSenders) && !this.routine()?.emailSenders && !this.state().email?.address;
+    return Boolean(this.draft.emailSenders) && !this.editBase()?.emailSenders && !this.state().email?.address;
   }
 
   private canSave(): boolean {
-    return this.dirty() && !this.saving && !this.awaitingAddress();
+    return this.dirty() && !this.saving && !this.awaitingAddress()
+      && (!this.editSession.active() || this.editSession.matches(this.currentId()));
   }
 
   private localError(error: string): string {
@@ -174,14 +205,16 @@ export struct RoutinePage {
 
   private async save(): Promise<void> {
     if (!this.canSave() || this.saving) return;
-    const request: RoutineSaveRequest = routineSaveRequest(this.draft, this.routine(), this.botId, this.zone, this.template());
+    const base = this.editBase();
+    const template = this.template();
+    const request: RoutineSaveRequest = routineSaveRequest(this.draft, base, this.botId, this.zone, template);
     if (request.kind === 'error') {
       this.saveError = this.localError(request.error);
       return;
     }
     this.saving = true;
     this.saveError = '';
-    const result = await this.controller.save(this.draft, this.routine(), this.template(), this.zone);
+    const result = await this.controller.save(this.draft, base, template, this.zone);
     if (!this.active) return;
     this.saving = false;
     if (!result.ok) {
@@ -189,6 +222,7 @@ export struct RoutinePage {
         || result.error === 'cron' ? this.localError(result.error) : result.error;
       return;
     }
+    this.editSession.clear();
     if (result.unchanged) {
       this.cancel();
       return;
@@ -199,7 +233,7 @@ export struct RoutinePage {
   }
 
   private confirmDelete(): void {
-    const target = this.routine();
+    const target = this.editBase();
     if (target === null || this.state().deleting) return;
     const title = target.name.trim() ? t('Delete "{name}"?', routineTextValue('name', target.name)) : t('Delete this routine?');
     this.getUIContext().showAlertDialog({
@@ -271,7 +305,7 @@ export struct RoutinePage {
 
   private repeats(): boolean {
     const kept = this.kept();
-    return !routineScheduleLocked(this.routine()) && routineCanEnd(this.draft.schedules.map(cronFromPreset),
+    return !routineScheduleLocked(this.editBase()) && routineCanEnd(this.draft.schedules.map(cronFromPreset),
       kept.watch !== null, routineDraftEventTriggered(this.draft, this.source()));
   }
 
@@ -279,7 +313,7 @@ export struct RoutinePage {
     const kept = this.kept();
     const choices: ModelMenuChoice[] = [];
     if (kept.watch === null) choices.push({ key: 'schedule', label: t('On a schedule') });
-    if (this.state().email?.address && !this.draft.emailSenders) {
+    if (this.state().email !== null && !this.draft.emailSenders) {
       choices.push({ key: 'email', label: t('Email') });
     }
     if (!kept.messageProvider) {
@@ -349,8 +383,40 @@ export struct RoutinePage {
     });
   }
 
+  private claimAddressLabel(): string {
+    const domain = this.state().email?.domain ?? '';
+    const address = `${this.emailName.trim().toLowerCase()}@${domain}`;
+    return t('Claim {address}', routineTextValue('address', address));
+  }
+
+  private claimProblem(problem: string): string {
+    if (problem === 'length') return t('Use 2 to 64 characters');
+    if (problem === 'taken') return t("That address isn't available");
+    return t('Use letters, numbers, dots, dashes or underscores');
+  }
+
+  private async claimEmail(): Promise<void> {
+    if (this.claiming || !this.state().email?.domain) return;
+    const parsed = parseBotEmailName(this.emailName);
+    if (parsed.problem) {
+      this.claimError = this.claimProblem(parsed.problem);
+      return;
+    }
+    this.claiming = true;
+    this.claimError = '';
+    try {
+      await this.controller.claimEmailAddress(parsed.name);
+      this.claimError = '';
+    } catch (error) {
+      this.claimError = errorText(error, t("That address isn't available"));
+    } finally {
+      this.claiming = false;
+      this.revision += 1;
+    }
+  }
+
   private showComputer(): boolean {
-    const base = this.routine();
+    const base = this.editBase();
     return base?.useComputer !== undefined && !base.inChat && this.kept().watch === null
       && !routineDraftEventTriggered(this.draft, this.source());
   }
@@ -438,9 +504,9 @@ export struct RoutinePage {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      if (!routineScheduleLocked(this.routine()) || routineWebTriggerKeys(this.kept()).length > 0) {
+      if (!routineScheduleLocked(this.editBase()) || routineWebTriggerKeys(this.kept()).length > 0) {
         ModelSectionLabel({ label: t('When to run') })
-        if (!routineScheduleLocked(this.routine())) {
+        if (!routineScheduleLocked(this.editBase())) {
           ForEach(this.draft.schedules, (schedule: CronPreset, index: number): void => {
             RoutineScheduleEditor({
               value: schedule,
@@ -479,7 +545,7 @@ export struct RoutinePage {
             })
           }
         }
-        if (!routineScheduleLocked(this.routine()) && this.addChoices().length > 0) {
+        if (!routineScheduleLocked(this.editBase()) && this.addChoices().length > 0) {
           ModelMenuRow({
             label: t('Add trigger'), value: '', selected: '', choices: this.addChoices(),
             onSelect: (key: string): void => {
@@ -494,6 +560,23 @@ export struct RoutinePage {
         ModelSectionLabel({ label: t('When an email arrives') })
         if (this.state().email?.address) {
           ModelSettingsRow({ title: this.state().email!.address!, interactive: false })
+        } else if (this.state().email?.domain) {
+          Field({
+            label: t('Email address'), placeholder: t('Email address'), value: this.emailName,
+            email: true, disabled: this.claiming,
+            onChange: (name: string): void => {
+              this.emailName = name;
+              this.claimError = '';
+              this.revision += 1;
+            },
+            onSubmit: (): void => { void this.claimEmail(); },
+          })
+          ModelSettingsRow({
+            title: this.claimAddressLabel(), tinted: true,
+            disabled: this.claiming || !this.emailName.trim(),
+            onTap: (): void => { void this.claimEmail(); },
+          })
+          ErrorText({ message: this.claimError })
         }
         if (this.state().email?.domain && this.state().ownerDomain) {
           ModelMenuRow({
@@ -526,7 +609,7 @@ export struct RoutinePage {
           },
         })
       }
-      if (!(this.draft.useComputer ?? this.routine()?.useComputer)) {
+      if (!(this.draft.useComputer ?? this.editBase()?.useComputer)) {
         ModelToggleRow({
           label: t('Remember reported and skipped items'), value: Boolean(this.draft.rememberItems),
           onChange: (rememberItems: boolean): void => {
@@ -537,7 +620,7 @@ export struct RoutinePage {
       }
       if (this.showComputer()) {
         ModelToggleRow({
-          label: t('Use my computer'), value: this.draft.useComputer ?? this.routine()!.useComputer!,
+          label: t('Use my computer'), value: this.draft.useComputer ?? this.editBase()!.useComputer!,
           onChange: (useComputer: boolean): void => {
             this.draft = routineDraftWith(this.draft, { useComputer: useComputer });;
             this.revision += 1;
@@ -624,6 +707,7 @@ export struct RoutinePage {
       .padding({ left: 16, right: 16, top: 12 })
       .backgroundColor(appearance.tokens().background)
     }
+    .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)
     .onBackPressed((): boolean => {
       if (this.showEditor()) {

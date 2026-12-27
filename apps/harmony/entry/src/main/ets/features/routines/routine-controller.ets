@@ -7,6 +7,7 @@ import { t } from '../../i18n/i18n';
 import {
   decodeAccountEmail,
   decodeBotEmail,
+  decodeClaimedEmailAddress,
   decodeMessagingInstallations,
   decodeMessagingStatus,
   decodeRoutine,
@@ -71,6 +72,10 @@ export class RoutinesController {
   private botId: string;
   private request: number = 0;
   private auxiliaryRequest: number = 0;
+  private listGeneration: number = 0;
+  private writesInFlight: number = 0;
+  private readInFlight: boolean = false;
+  private reloadPending: boolean = false;
   private listeners: Set<() => void> = new Set();
   private offChange: (() => void) | null = null;
   private offForeground: (() => void) | null = null;
@@ -128,28 +133,56 @@ export class RoutinesController {
   cancel(): void {
     this.request += 1;
     this.auxiliaryRequest += 1;
+    this.listGeneration += 1;
+    this.readInFlight = false;
+    this.patch({ loading: false });
     this.offChange?.();
     this.offChange = null;
     this.offForeground?.();
     this.offForeground = null;
   }
 
+  private beginWrite(): void {
+    if (this.readInFlight) this.reloadPending = true;
+    this.writesInFlight += 1;
+    this.request += 1;
+    this.listGeneration += 1;
+    this.readInFlight = false;
+    this.patch({ loading: false });
+  }
+
+  private endWrite(): void {
+    this.writesInFlight -= 1;
+    this.listGeneration += 1;
+    if (this.writesInFlight > 0 || !this.reloadPending) return;
+    this.reloadPending = false;
+    void this.load();
+  }
+
   async load(): Promise<boolean> {
     if (!this.botId) return false;
+    if (this.writesInFlight > 0) {
+      this.reloadPending = true;
+      return false;
+    }
     const request = ++this.request;
+    const generation = this.listGeneration;
+    this.readInFlight = true;
     this.patch({ loading: true, error: '' });
     const input: Record<string, Object> = {};
     input['botId'] = this.botId;
     try {
       const routines = decodeRoutines(await this.send('routines/list', input));
-      if (request !== this.request) return false;
+      if (request !== this.request || generation !== this.listGeneration || this.writesInFlight > 0) return false;
+      this.readInFlight = false;
       if (routines === null) throw new Error(t('Something went wrong. Try again.'));
       this.patch({
         routines: routines, loading: false, loaded: true, readSinceShown: true, failedSinceShown: false,
       });
       return true;
     } catch (error) {
-      if (request !== this.request) return false;
+      if (request !== this.request || generation !== this.listGeneration || this.writesInFlight > 0) return false;
+      this.readInFlight = false;
       this.patch({
         loading: false, error: errorText(error, t('Could not load routines')), failedSinceShown: true,
       });
@@ -202,6 +235,7 @@ export class RoutinesController {
   async setActive(routine: RoutineView, active: boolean): Promise<boolean> {
     if (this.state.pendingActive.includes(routine.id)) return false;
     const before = routine.active;
+    this.beginWrite();
     this.patch({
       pendingActive: [...this.state.pendingActive, routine.id], actionError: '',
       routines: this.state.routines.map((row: RoutineView): RoutineView =>
@@ -226,6 +260,7 @@ export class RoutinesController {
       return false;
     } finally {
       this.patch({ pendingActive: this.state.pendingActive.filter((id: string): boolean => id !== routine.id) });
+      this.endWrite();
     }
   }
 
@@ -239,6 +274,7 @@ export class RoutinesController {
       return { ok: true, created: false, unchanged: true, error: '', routine: base };
     }
     this.patch({ actionError: '' });
+    this.beginWrite();
     try {
       if (draft.webhookEnabled === true && base?.webhookEnabled !== true) {
         const input: Record<string, Object> = {};
@@ -259,11 +295,14 @@ export class RoutinesController {
       const message = errorText(error, t('Could not save routine'));
       this.patch({ actionError: message });
       return { ok: false, created: false, unchanged: false, error: message, routine: null };
+    } finally {
+      this.endWrite();
     }
   }
 
   async remove(routineId: string): Promise<boolean> {
     if (this.state.deleting) return false;
+    this.beginWrite();
     this.patch({ deleting: true, actionError: '' });
     const input: Record<string, Object> = {};
     input['routineId'] = routineId;
@@ -276,7 +315,23 @@ export class RoutinesController {
       return false;
     } finally {
       this.patch({ deleting: false });
+      this.endWrite();
     }
+  }
+
+  async claimEmailAddress(name: string): Promise<string> {
+    const email = this.state.email;
+    if (email === null) throw new Error(t('Something went wrong. Try again.'));
+    const input: Record<string, Object> = {};
+    input['botId'] = this.botId;
+    input['name'] = name;
+    const address = decodeClaimedEmailAddress(await this.send('bots/claimEmailAddress', input));
+    if (!address) throw new Error(t('Something went wrong. Try again.'));
+    // A read that started before the claim must not make the claimed address disappear.
+    this.auxiliaryRequest += 1;
+    const claimed: BotEmailView = { domain: email.domain, address: address };
+    this.patch({ email: claimed, auxiliaryError: '' });
+    return address;
   }
 
   async runNow(routineId: string): Promise<RoutineTestRunView | null> {
@@ -314,6 +369,7 @@ export class RoutineRunsController {
     runs: [], loading: false, loadingOlder: false, loaded: false, error: '', nextCursor: null,
   };
   private request: number = 0;
+  private olderRequest: number = 0;
   private listeners: Set<() => void> = new Set();
   private offChange: (() => void) | null = null;
   private offForeground: (() => void) | null = null;
@@ -365,6 +421,8 @@ export class RoutineRunsController {
 
   cancel(): void {
     this.request += 1;
+    this.olderRequest += 1;
+    this.patch({ loading: false, loadingOlder: false });
     this.offChange?.();
     this.offChange = null;
     this.offForeground?.();
@@ -374,39 +432,42 @@ export class RoutineRunsController {
   async load(): Promise<boolean> {
     if (!this.routineId) return false;
     const request = ++this.request;
-    this.patch({ loading: true, error: '' });
+    this.olderRequest += 1;
+    this.patch({ loading: true, loadingOlder: false, error: '' });
     const input = JSON.parse(JSON.stringify(routineHistoryPage(this.routineId, null))) as Record<string, Object>;
     try {
       const history = decodeRoutineHistory(await this.send('routines/history', input));
       if (request !== this.request) return false;
       if (history === null) throw new Error(t('Something went wrong. Try again.'));
+      // A refresh owns the cursor chain, including one started while an older page was in flight.
+      this.olderRequest += 1;
       this.pages = [history];
       this.publishPages(history.nextCursor);
-      this.patch({ loading: false });
+      this.patch({ loading: false, loadingOlder: false });
       return true;
     } catch (error) {
       if (request !== this.request) return false;
-      this.patch({ loading: false, error: errorText(error, t('Could not load run history')) });
+      this.patch({ loading: false, loadingOlder: false, error: errorText(error, t('Could not load run history')) });
       return false;
     }
   }
 
   async loadOlder(): Promise<boolean> {
     const cursor = this.pages[this.pages.length - 1]?.nextCursor ?? null;
-    if (cursor === null || this.state.loadingOlder) return false;
-    const request = ++this.request;
+    if (cursor === null || this.state.loading || this.state.loadingOlder) return false;
+    const olderRequest = ++this.olderRequest;
     this.patch({ loadingOlder: true, error: '' });
     const input = JSON.parse(JSON.stringify(routineHistoryPage(this.routineId, cursor))) as Record<string, Object>;
     try {
       const history = decodeRoutineHistory(await this.send('routines/history', input));
-      if (request !== this.request) return false;
+      if (olderRequest !== this.olderRequest) return false;
       if (history === null) throw new Error(t('Something went wrong. Try again.'));
       this.pages = [...this.pages, history];
       this.publishPages(history.nextCursor);
       this.patch({ loadingOlder: false });
       return true;
     } catch (error) {
-      if (request !== this.request) return false;
+      if (olderRequest !== this.olderRequest) return false;
       this.patch({ loadingOlder: false, error: errorText(error, t('Could not load run history')) });
       return false;
     }

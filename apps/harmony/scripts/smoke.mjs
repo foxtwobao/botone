@@ -357,7 +357,7 @@ try {
     shot("routine-detail");
   });
 
-  step("routine editor menu and Run now", () => {
+  step("routine editor menu", () => {
     tapText("Edit routine", "编辑例行任务", "編輯例行任務");
     waitFor("schedule editor", ["How often", "频率", "頻率"]);
     tapText("How often", "频率", "頻率");
@@ -397,6 +397,46 @@ try {
       sleep(700);
       waitFor("routine read view after trigger capture", ["Run history", "运行记录", "執行紀錄"]);
     }
+  });
+
+  step("routine email claim and Run now", () => {
+    routineUpdate({ routineId: "market-routine-market-topic-watch-1", emailSenders: null });
+    fixture("/__routineControl", { emailBotId: "market-topic-watch", emailAddress: null });
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(700);
+    waitFor("routine list before email claim", ["Weekly digest"]);
+    tapText("Weekly digest");
+    waitFor("routine detail before email claim", ["Run history", "运行记录", "執行紀錄"]);
+    tapText("Edit routine", "编辑例行任务", "編輯例行任務");
+    waitFor("routine editor for email claim", ["Edit routine", "编辑例行任务", "編輯例行任務"]);
+    sh("hdc shell uitest uiInput swipe 540 1300 540 650 350");
+    sleep(500);
+    tapText("Add trigger", "添加触发器", "新增觸發器");
+    tapText("Email", "邮件", "電子郵件", "邮箱", "電子信箱");
+    sh("hdc shell uitest uiInput swipe 540 1400 540 600 350");
+    sleep(500);
+    waitFor("email claim form", [
+      "Claim topic-watch@example.com",
+      "认领 topic-watch@example.com",
+      "認領 topic-watch@example.com",
+    ]);
+    shot("routine-email-claim");
+    tapText(
+      "Claim topic-watch@example.com",
+      "认领 topic-watch@example.com",
+      "認領 topic-watch@example.com",
+    );
+    waitFor("claimed email address", ["topic-watch@example.com"]);
+    shot("routine-email-claimed");
+    tapText("Save", "保存", "儲存");
+    waitFor("routine read view after email claim", ["Run history", "运行记录", "執行紀錄"]);
+    waitForRoutine("claimed email trigger saved", (state) => {
+      const update = state.writes.filter((row) => row.procedure === "/rpc/routines/update").at(-1);
+      return (
+        state.emails["market-topic-watch"]?.address === "topic-watch@example.com" &&
+        update?.input.emailSenders === "owner"
+      );
+    });
     tapText("Run now", "立即运行", "立即執行");
     waitForRoutine("successful manual run", (state) =>
       (state.runs["market-routine-market-topic-watch-1"] ?? []).some(
@@ -729,6 +769,18 @@ try {
         tapText("Weekly digest");
         waitFor(`${name} routine detail`, ["Run history", "运行记录", "執行紀錄"]);
         shot(`routine-detail-${name}`);
+        tapText("Edit routine", "编辑例行任务", "編輯例行任務");
+        waitFor(`${name} routine editor`, ["Edit routine", "编辑例行任务", "編輯例行任務"]);
+        shot(`routine-edit-${name}`);
+        if (name === "dark") {
+          sh("hdc shell uitest uiInput swipe 540 1300 540 650 350");
+          sleep(500);
+          waitFor("dark routine triggers", ["Webhook", "Email", "邮件", "電子郵件"]);
+          shot("routine-triggers");
+        }
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        sleep(700);
+        waitFor(`${name} routine detail after edit`, ["Run history", "运行记录", "執行紀錄"]);
         for (let index = 0; index < 4; index += 1) {
           sh('hdc shell "uitest uiInput keyEvent Back"');
           sleep(700);

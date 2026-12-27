@@ -271,6 +271,11 @@ export function decodeBotEmail(json: Object | null): BotEmailView | null {
   return view;
 }
 
+export function decodeClaimedEmailAddress(json: Object | null): string | null {
+  const record = asRecord(json);
+  return record === null ? null : readString(record, 'address');
+}
+
 export interface MessagingIdentityView {
   botId: string;
   provider: string;

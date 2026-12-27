@@ -90,6 +90,7 @@ export struct RoutineRunsPage {
           .width('100%')
       }
       .layoutWeight(1)
+      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')

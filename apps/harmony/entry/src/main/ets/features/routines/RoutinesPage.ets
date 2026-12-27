@@ -191,6 +191,7 @@ export struct RoutinesPage {
       .padding({ left: 16, right: 16, top: 12 })
       .backgroundColor(appearance.tokens().background)
     }
+    .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)
   }
 }

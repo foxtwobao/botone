@@ -96,6 +96,7 @@ describe("Harmony routine decoders stay bound to real appContract schemas", () =
       "routines.testRun",
       "routines.history",
       "bots.emailAddress",
+      "bots.claimEmailAddress",
       "bots.ensureWebhookSecret",
       "messaging.status",
       "messaging.installations.list",
@@ -165,6 +166,15 @@ describe("Harmony routine decoders stay bound to real appContract schemas", () =
       domain: "example.com",
       address: "alpha@example.com",
     });
+    const unclaimed = { domain: "example.com", address: null };
+    expect(procedure("bots.emailAddress").outputSchema.safeParse(unclaimed).success).toBe(true);
+    expect(decoder.decodeBotEmail(unclaimed)).toEqual(unclaimed);
+    const claim = { botId: "bot-1", name: "topic-watch" };
+    const claimed = { address: "topic-watch@example.com" };
+    expect(procedure("bots.claimEmailAddress").inputSchema.safeParse(claim).success).toBe(true);
+    expect(procedure("bots.claimEmailAddress").outputSchema.safeParse(claimed).success).toBe(true);
+    expect(decoder.decodeClaimedEmailAddress(claimed)).toBe(claimed.address);
+    expect(decoder.decodeClaimedEmailAddress({ address: null })).toBeNull();
     const messaging = {
       enabled: true,
       providers: ["slack"],

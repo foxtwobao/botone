@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import {
+  appContract,
+  parseBotEmailName as upstreamParseBotEmailName,
+  suggestedEmailName as upstreamSuggestedEmailName,
+} from "@rakazo/contracts";
 import {
   ENGLISH_CRON_LABELS,
   botChatApps as upstreamBotChatApps,
@@ -28,6 +32,7 @@ import {
 import { routineSaveRequest as upstreamSaveRequest } from "@rakazo/mobile/lib/routines/routine-draft.js";
 import { afterAll, describe, expect, it } from "vitest";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode-routines.ets";
+import type * as emailPort from "../entry/src/main/ets/features/routines/routine-email-rules.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/routines/routine-rules.ets";
 import type * as schedulePort from "../entry/src/main/ets/features/routines/routine-schedule.ets";
 
@@ -54,6 +59,7 @@ const rules = await loadPort<typeof rulesPort>(
   "features/routines/routine-schedule",
 );
 const decoder = await loadPort<typeof decoderPort>("contract/decode-routines", "contract/decode");
+const email = await loadPort<typeof emailPort>("features/routines/routine-email-rules");
 
 function schema(pathname: string) {
   const value = pathname
@@ -249,6 +255,40 @@ describe("Harmony routine draft and write rules match Expo", () => {
     expect(update.body).toEqual({ routineId: "routine-daily", name: "Renamed brief" });
   });
 
+  it("freezes the edit baseline across external refreshes and clears it on cancel", () => {
+    const initial = view(rawRoutine());
+    const session = new rules.RoutineEditSession();
+    session.start(initial);
+    const draft = rules.draftFromRoutine(session.value(initial.id)!);
+    const refreshed = view(
+      rawRoutine(initial.id, {
+        prompt: "Edited elsewhere",
+        crons: ["0 10 * * *"],
+        active: false,
+      }),
+    );
+    expect(refreshed.prompt).toBe("Edited elsewhere");
+    expect(session.value(refreshed.id)).toEqual(initial);
+    draft.name = "Renamed";
+    const update = rules.routineSaveRequest(
+      draft,
+      session.value(refreshed.id),
+      "bot-1",
+      "UTC",
+      null,
+    );
+    expect(update.kind).toBe("update");
+    expect(update.body).toEqual({ routineId: initial.id, name: "Renamed" });
+    expect(update.body).not.toHaveProperty("prompt");
+    expect(update.body).not.toHaveProperty("crons");
+    expect(update.body).not.toHaveProperty("active");
+    expect(schema("routines.update").safeParse(update.body).success).toBe(true);
+    expect(session.value("another-routine")).toBeNull();
+    session.clear();
+    expect(session.active()).toBe(false);
+    expect(session.value(initial.id)).toBeNull();
+  });
+
   it("preserves every web-only trigger on unrelated edits and removes only the chosen one", () => {
     const base = rawRoutine("routine-watch", {
       crons: [],
@@ -366,6 +406,48 @@ describe("Harmony routine draft and write rules match Expo", () => {
       kind: "error",
       error: "cron",
     });
+  });
+});
+
+describe("Harmony bot email names match the shared contract", () => {
+  it("suggests the same claimable local part as Expo", () => {
+    for (const name of [
+      "Research Helper",
+      "Müller's Bot!",
+      "  Zoë  ",
+      "研究",
+      "Support Bot",
+      "A",
+      "Al",
+      "a".repeat(80),
+    ]) {
+      expect(email.suggestedEmailName(name)).toBe(upstreamSuggestedEmailName(name));
+    }
+  });
+
+  it("normalizes valid names and reports length, character and reserved-name problems", () => {
+    for (const raw of [
+      " Scout ",
+      "a",
+      "a".repeat(65),
+      "not ok!",
+      "double..dot",
+      "postmaster",
+      "support.ts",
+      "rakazobot",
+      "helper",
+      "admiral",
+      "scout-team",
+      "my-support",
+    ]) {
+      const expected = upstreamParseBotEmailName(raw);
+      const actual = email.parseBotEmailName(raw);
+      expect(actual.problem || undefined).toBe(expected.problem);
+      expect(actual.name || undefined).toBe(expected.name);
+      expect(
+        schema("bots.claimEmailAddress").safeParse({ botId: "bot-1", name: raw }).success,
+      ).toBe(!expected.problem);
+    }
   });
 });
 

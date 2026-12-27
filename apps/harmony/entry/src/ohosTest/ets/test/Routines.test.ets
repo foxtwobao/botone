@@ -9,7 +9,10 @@ import { getJson, parseJsonObject, postJson } from '../../../main/ets/net/http';
 import { asRecord } from '../../../main/ets/contract/decode';
 import { rpc } from '../../../main/ets/net/rpc';
 import { integrationSender } from '../../../main/ets/features/integrations/catalog/integration-transport';
+import type { IntegrationSend } from '../../../main/ets/features/integrations/catalog/integration-transport';
 import { RoutinesController, RoutineRunsController } from '../../../main/ets/features/routines/routine-controller';
+import { decodeRoutine } from '../../../main/ets/contract/decode-routines';
+import type { RoutineView } from '../../../main/ets/contract/decode-routines';
 import {
   addRoutineTrigger,
   draftFromRoutine,
@@ -17,6 +20,7 @@ import {
   routineDraftEventTriggered,
   routineRunDestination,
   routineScheduleLocked,
+  RoutineEditSession,
 } from '../../../main/ets/features/routines/routine-rules';
 import type { MobileRoutineDraft } from '../../../main/ets/features/routines/routine-rules';
 import { routineEventMsgid } from '../../../main/ets/thread/block-view';
@@ -41,6 +45,50 @@ async function control(jsonBody: string): Promise<void> {
 
 function dailyPreset() {
   return defaultCronPreset();
+}
+
+class ObjectDeferred {
+  promise: Promise<Object>;
+  private resolveValue: (value: Object) => void = (_value: Object): void => {};
+
+  constructor() {
+    this.promise = new Promise<Object>((resolve: (value: Object) => void): void => {
+      this.resolveValue = resolve;
+    });
+  }
+
+  resolve(value: Object): void {
+    this.resolveValue(value);
+  }
+}
+
+function routineJson(id: string, active: boolean): Object {
+  return JSON.parse(`{"id":"${id}","botId":"bot-1","name":"${id}","prompt":"Do it",` +
+    `"crons":["0 9 * * *"],"timezone":"UTC","active":${active},"notify":true,"inChat":false,` +
+    `"webhookEnabled":false,"githubEnabled":false,"messageProvider":null,"emailSenders":null,` +
+    `"eventFilters":{},"watch":null,"lastRunAt":null,"nextRunAt":null,"endsAt":null,` +
+    `"createdAt":"2026-12-20T09:00:00.000Z"}`) as Object;
+}
+
+function routineView(id: string, active: boolean): RoutineView {
+  const routine = decodeRoutine(routineJson(id, active));
+  if (routine === null) throw new Error('test routine does not decode');
+  return routine;
+}
+
+function historyJson(ids: string[], hasNext: boolean): Object {
+  const rows = ids.map((id: string): string => `{"id":"${id}","botId":"bot-1","groupId":null,` +
+    `"status":"completed","error":null,"createdAt":"2026-12-27T09:00:00.000Z",` +
+    `"startedAt":"2026-12-27T09:00:00.000Z","lateSince":null,` +
+    `"completedAt":"2026-12-27T09:01:00.000Z","messageId":null}`).join(',');
+  const last = ids[ids.length - 1] ?? '';
+  const cursor = hasNext ? `{"id":"${last}","createdAt":"2026-12-27T09:00:00.000Z"}` : 'null';
+  return JSON.parse(`{"runs":[${rows}],"nextCursor":${cursor}}`) as Object;
+}
+
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
 export default function routinesTest() {
@@ -274,6 +322,227 @@ export default function routinesTest() {
         refused = true;
       }
       expect(refused).assertTrue();
+    });
+
+    it('freezes_the_edit_baseline_when_an_external_refresh_replaces_the_routine', 0, async () => {
+      const controller = new RoutinesController(integrationSender('space-fake'), 'bot-1');
+      track((): void => { controller.cancel(); });
+      expect(await controller.load()).assertTrue();
+      const initial = controller.routine('routine-daily')!;
+      const session = new RoutineEditSession();
+      session.start(initial);
+      const draft = draftFromRoutine(session.value(initial.id)!);
+      draft.name = 'Renamed';
+      const external: Record<string, Object> = {};
+      external['routineId'] = initial.id;
+      external['prompt'] = 'Edited elsewhere';
+      external['crons'] = ['0 10 * * *'];
+      external['active'] = false;
+      await rpc('routines/update', external);
+      expect(await controller.load()).assertTrue();
+      expect(controller.routine(initial.id)!.prompt).assertEqual('Edited elsewhere');
+      const saved = await controller.save(draft, session.value(initial.id), null, 'UTC');
+      expect(saved.ok).assertTrue();
+      const state = await routineState();
+      const writes = state['writes'] as Record<string, Object>[];
+      const input = writes.filter((row): boolean => row['procedure'] === '/rpc/routines/update').pop()!['input'] as Record<string, Object>;
+      expect(input['routineId']).assertEqual(initial.id);
+      expect(input['name']).assertEqual('Renamed');
+      expect(input['prompt']).assertUndefined();
+      expect(input['crons']).assertUndefined();
+      expect(input['active']).assertUndefined();
+      expect(saved.routine!.prompt).assertEqual('Edited elsewhere');
+      expect(saved.routine!.crons.join(',')).assertEqual('0 10 * * *');
+      expect(saved.routine!.active).assertFalse();
+      session.clear();
+      expect(session.active()).assertFalse();
+      expect(session.value(initial.id)).assertNull();
+    });
+
+    it('claims_a_missing_email_address_and_saves_an_email_trigger', 0, async () => {
+      await control('{"emailBotId":"bot-1","emailAddress":null}');
+      const controller = new RoutinesController(integrationSender('space-fake'), 'bot-1');
+      track((): void => { controller.cancel(); });
+      expect(await controller.load()).assertTrue();
+      expect(await controller.loadAuxiliary()).assertTrue();
+      expect(controller.snapshot().email!.domain).assertEqual('example.com');
+      expect(controller.snapshot().email!.address).assertNull();
+      let refused = false;
+      try {
+        const invalid: Record<string, Object> = {};
+        invalid['botId'] = 'bot-1';
+        invalid['name'] = 'not ok!';
+        await rpc('bots/claimEmailAddress', invalid);
+      } catch {
+        refused = true;
+      }
+      expect(refused).assertTrue();
+      expect(await controller.claimEmailAddress('claimed-alpha')).assertEqual('claimed-alpha@example.com');
+      expect(controller.snapshot().email!.address).assertEqual('claimed-alpha@example.com');
+      const base = controller.routine('routine-computer')!;
+      const draft = addRoutineTrigger(draftFromRoutine(base), 'email');
+      const saved = await controller.save(draft, base, null, 'UTC');
+      expect(saved.ok).assertTrue();
+      expect(saved.routine!.emailSenders).assertEqual('owner');
+      const state = await routineState();
+      const emails = state['emails'] as Record<string, Object>;
+      expect((emails['bot-1'] as Record<string, Object>)['address']).assertEqual('claimed-alpha@example.com');
+      const writes = state['writes'] as Record<string, Object>[];
+      const input = writes.filter((row): boolean => row['procedure'] === '/rpc/routines/update').pop()!['input'] as Record<string, Object>;
+      expect(input['emailSenders']).assertEqual('owner');
+    });
+
+    it('does_not_let_an_older_list_read_roll_back_a_successful_active_write', 0, async () => {
+      const stale = new ObjectDeferred();
+      const write = new ObjectDeferred();
+      const refresh = new ObjectDeferred();
+      const initialRows = [routineJson('daily', true), routineJson('computer', false)] as Object;
+      const updatedRows = [routineJson('daily', false), routineJson('computer', false)] as Object;
+      let reads = 0;
+      const send: IntegrationSend = (procedure: string, _input: Record<string, Object>): Promise<Object> => {
+        if (procedure === 'routines/list') {
+          reads += 1;
+          if (reads === 1) return Promise.resolve(initialRows);
+          if (reads === 2) return stale.promise;
+          return refresh.promise;
+        }
+        if (procedure === 'routines/update') return write.promise;
+        throw new Error(`unexpected ${procedure}`);
+      };
+      const controller = new RoutinesController(send, 'bot-1');
+      track((): void => { controller.cancel(); });
+      expect(await controller.load()).assertTrue();
+      const staleRead = controller.load();
+      const toggling = controller.setActive(controller.routine('daily')!, false);
+      expect(controller.routine('daily')!.active).assertFalse();
+      write.resolve(routineJson('daily', false));
+      expect(await toggling).assertTrue();
+      expect(reads).assertEqual(3);
+      stale.resolve(initialRows);
+      expect(await staleRead).assertFalse();
+      expect(controller.routine('daily')!.active).assertFalse();
+      refresh.resolve(updatedRows);
+      await flushMicrotasks();
+      expect(controller.snapshot().loading).assertFalse();
+      expect(controller.routine('daily')!.active).assertFalse();
+    });
+
+    it('does_not_resurrect_a_deleted_row_when_an_older_list_read_arrives', 0, async () => {
+      const stale = new ObjectDeferred();
+      const write = new ObjectDeferred();
+      const refresh = new ObjectDeferred();
+      const initialRows = [routineJson('daily', true), routineJson('computer', false)] as Object;
+      const updatedRows = [routineJson('computer', false)] as Object;
+      let reads = 0;
+      const send: IntegrationSend = (procedure: string, _input: Record<string, Object>): Promise<Object> => {
+        if (procedure === 'routines/list') {
+          reads += 1;
+          if (reads === 1) return Promise.resolve(initialRows);
+          if (reads === 2) return stale.promise;
+          return refresh.promise;
+        }
+        if (procedure === 'routines/remove') return write.promise;
+        throw new Error(`unexpected ${procedure}`);
+      };
+      const controller = new RoutinesController(send, 'bot-1');
+      track((): void => { controller.cancel(); });
+      expect(await controller.load()).assertTrue();
+      const staleRead = controller.load();
+      const removing = controller.remove('daily');
+      write.resolve(JSON.parse('{"ok":true}') as Object);
+      expect(await removing).assertTrue();
+      expect(controller.routine('daily')).assertNull();
+      expect(reads).assertEqual(3);
+      stale.resolve(initialRows);
+      expect(await staleRead).assertFalse();
+      expect(controller.routine('daily')).assertNull();
+      refresh.resolve(updatedRows);
+      await flushMicrotasks();
+      expect(controller.routine('daily')).assertNull();
+      expect(controller.routine('computer') !== null).assertTrue();
+    });
+
+    it('coalesces_reads_during_overlapping_writes_without_leaking_a_reload', 0, async () => {
+      const stale = new ObjectDeferred();
+      const dailyWrite = new ObjectDeferred();
+      const computerWrite = new ObjectDeferred();
+      const refresh = new ObjectDeferred();
+      const initialRows = [routineJson('daily', true), routineJson('computer', false)] as Object;
+      const updatedRows = [routineJson('daily', false), routineJson('computer', true)] as Object;
+      let reads = 0;
+      const send: IntegrationSend = (procedure: string, input: Record<string, Object>): Promise<Object> => {
+        if (procedure === 'routines/list') {
+          reads += 1;
+          if (reads === 1) return Promise.resolve(initialRows);
+          if (reads === 2) return stale.promise;
+          if (reads === 3) return refresh.promise;
+          return Promise.resolve(updatedRows);
+        }
+        if (procedure === 'routines/update') {
+          return input['routineId'] === 'daily' ? dailyWrite.promise : computerWrite.promise;
+        }
+        throw new Error(`unexpected ${procedure}`);
+      };
+      const controller = new RoutinesController(send, 'bot-1');
+      track((): void => { controller.cancel(); });
+      expect(await controller.load()).assertTrue();
+      const staleRead = controller.load();
+      const daily = controller.setActive(controller.routine('daily')!, false);
+      const computer = controller.setActive(controller.routine('computer')!, true);
+      expect(await controller.load()).assertFalse();
+      expect(reads).assertEqual(2);
+      dailyWrite.resolve(routineJson('daily', false));
+      expect(await daily).assertTrue();
+      expect(reads).assertEqual(2);
+      stale.resolve(initialRows);
+      expect(await staleRead).assertFalse();
+      expect(controller.routine('daily')!.active).assertFalse();
+      expect(controller.routine('computer')!.active).assertTrue();
+      computerWrite.resolve(routineJson('computer', true));
+      expect(await computer).assertTrue();
+      expect(reads).assertEqual(3);
+      refresh.resolve(updatedRows);
+      await flushMicrotasks();
+      expect(reads).assertEqual(3);
+      expect(controller.routine('daily')!.active).assertFalse();
+      expect(controller.routine('computer')!.active).assertTrue();
+      expect(await controller.load()).assertTrue();
+      expect(reads).assertEqual(4);
+    });
+
+    it('resets_older_pagination_on_refresh_and_ignores_the_late_old_page', 0, async () => {
+      const oldPage = new ObjectDeferred();
+      const refreshedPage = new ObjectDeferred();
+      const newOlderPage = new ObjectDeferred();
+      let calls = 0;
+      const send: IntegrationSend = (procedure: string, _input: Record<string, Object>): Promise<Object> => {
+        if (procedure !== 'routines/history') throw new Error(`unexpected ${procedure}`);
+        calls += 1;
+        if (calls === 1) return Promise.resolve(historyJson(['initial'], true));
+        if (calls === 2) return oldPage.promise;
+        if (calls === 3) return refreshedPage.promise;
+        return newOlderPage.promise;
+      };
+      const history = new RoutineRunsController(send, 'routine-daily');
+      track((): void => { history.cancel(); });
+      expect(await history.load()).assertTrue();
+      const staleOlder = history.loadOlder();
+      expect(history.snapshot().loadingOlder).assertTrue();
+      const refreshing = history.load();
+      refreshedPage.resolve(historyJson(['fresh'], true));
+      expect(await refreshing).assertTrue();
+      expect(history.snapshot().loadingOlder).assertFalse();
+      const nextOlder = history.loadOlder();
+      expect(history.snapshot().loadingOlder).assertTrue();
+      oldPage.resolve(historyJson(['stale-old'], false));
+      expect(await staleOlder).assertFalse();
+      expect(history.snapshot().loadingOlder).assertTrue();
+      expect(history.snapshot().runs.map((run): string => run.id).join(',')).assertEqual('fresh');
+      newOlderPage.resolve(historyJson(['fresh-older'], false));
+      expect(await nextOlder).assertTrue();
+      expect(history.snapshot().loadingOlder).assertFalse();
+      expect(history.snapshot().runs.map((run): string => run.id).join(',')).assertEqual('fresh,fresh-older');
+      expect(history.snapshot().nextCursor).assertNull();
     });
 
     it('maps_every_routine_event_to_the_upstream_msgid', 0, async () => {

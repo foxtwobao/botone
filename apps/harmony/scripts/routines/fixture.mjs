@@ -1,5 +1,6 @@
 // B05 in-memory routines, runs and auxiliary messaging/email RPCs. All ids are fake probes.
 import { createRequire } from "node:module";
+import { BotEmailNameSchema } from "@rakazo/contracts/bot-email";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 
 const require = createRequire(new URL("../../../../packages/core/package.json", import.meta.url));
@@ -19,6 +20,7 @@ const RUN_STATUSES = new Set([
 let routines = [];
 let runs = new Map();
 let writes = [];
+let emails = new Map();
 let failReads = false;
 let failWrites = false;
 let historyError = false;
@@ -177,10 +179,23 @@ function seedRuns() {
   return byRoutine;
 }
 
+function seedEmails() {
+  return new Map([
+    ["bot-1", { domain: "example.com", address: "alpha@example.com" }],
+    ["bot-2", { domain: "example.com", address: "beta@example.com" }],
+    ["market-topic-watch", { domain: "example.com", address: "topic-watch@example.com" }],
+  ]);
+}
+
+function emailFor(botId) {
+  return emails.get(botId) ?? { domain: "example.com", address: "beta@example.com" };
+}
+
 export function resetRoutinesFixture() {
   routines = seedRoutines();
   runs = seedRuns();
   writes = [];
+  emails = seedEmails();
   failReads = false;
   failWrites = false;
   historyError = false;
@@ -287,6 +302,7 @@ export function handleRoutinesRpc(req, res, body) {
   if (
     !path.startsWith("/rpc/routines/") &&
     path !== "/rpc/bots/emailAddress" &&
+    path !== "/rpc/bots/claimEmailAddress" &&
     path !== "/rpc/bots/ensureWebhookSecret" &&
     path !== "/rpc/messaging/status" &&
     path !== "/rpc/messaging/installations/list"
@@ -310,15 +326,28 @@ export function handleRoutinesRpc(req, res, body) {
   const input = JSON.parse(body || "{}").json ?? {};
   if (path === "/rpc/bots/emailAddress") {
     if (typeof input.botId !== "string" || !input.botId) return bad(res, "botId is required");
-    const name =
-      input.botId === "bot-1"
-        ? "alpha"
-        : input.botId === "market-topic-watch"
-          ? "topic-watch"
-          : "beta";
-    json(res, 200, {
-      json: { domain: "example.com", address: `${name}@example.com`, allowedRecipients: [] },
-    });
+    json(res, 200, { json: { ...emailFor(input.botId), allowedRecipients: [] } });
+    return true;
+  }
+  if (path === "/rpc/bots/claimEmailAddress") {
+    if (typeof input.botId !== "string" || !input.botId) return bad(res, "botId is required");
+    const parsed = BotEmailNameSchema.safeParse(input.name);
+    if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid email name");
+    const current = emailFor(input.botId);
+    if (!current.domain) return bad(res, "This server does not receive email");
+    if (current.address !== null) {
+      rpcError(res, 409, "CONFLICT", "This bot already has an address.");
+      return true;
+    }
+    const address = `${parsed.data}@${current.domain}`;
+    const taken = [...emails.values()].some((email) => email.address === address);
+    if (taken) {
+      rpcError(res, 409, "CONFLICT", "That address isn't available");
+      return true;
+    }
+    emails.set(input.botId, { domain: current.domain, address });
+    writes.push({ procedure: path, input: { botId: input.botId, name: parsed.data } });
+    json(res, 200, { json: { address } });
     return true;
   }
   if (path === "/rpc/messaging/status") {
@@ -559,6 +588,12 @@ export function handleRoutinesControl(req, res, body) {
     if (typeof input.nextTestStatus === "string" && RUN_STATUSES.has(input.nextTestStatus)) {
       nextTestStatus = input.nextTestStatus;
     }
+    if (
+      typeof input.emailBotId === "string" &&
+      (typeof input.emailAddress === "string" || input.emailAddress === null)
+    ) {
+      emails.set(input.emailBotId, { domain: "example.com", address: input.emailAddress });
+    }
     if (typeof input.scheduleDelayed === "boolean") {
       const routine = routines.find((row) => row.id === "routine-daily");
       if (routine) routine.scheduleDelayed = input.scheduleDelayed;
@@ -571,6 +606,7 @@ export function handleRoutinesControl(req, res, body) {
       routines: routines.map(publicRoutine),
       runs: Object.fromEntries(runs),
       writes,
+      emails: Object.fromEntries(emails),
       failReads,
       failWrites,
       historyError,

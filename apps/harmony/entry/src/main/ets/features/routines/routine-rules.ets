@@ -156,6 +156,34 @@ export function routineActiveCopy(routine: RoutineView, active: boolean): Routin
   return copy;
 }
 
+/** The routine as Edit opened it; later list refreshes never change the save comparison base. */
+export class RoutineEditSession {
+  private id: string = '';
+  private base: RoutineView | null = null;
+
+  start(routine: RoutineView): void {
+    this.id = routine.id;
+    this.base = JSON.parse(JSON.stringify(routine)) as RoutineView;
+  }
+
+  clear(): void {
+    this.id = '';
+    this.base = null;
+  }
+
+  matches(routineId: string): boolean {
+    return this.base !== null && this.id === routineId;
+  }
+
+  active(): boolean {
+    return this.base !== null;
+  }
+
+  value(routineId: string): RoutineView | null {
+    return this.matches(routineId) ? this.base : null;
+  }
+}
+
 export function emptyRoutineDraft(): MobileRoutineDraft {
   return {
     name: '', prompt: '', schedules: [], emailSenders: null, active: true, timezone: null, endsOn: '',
