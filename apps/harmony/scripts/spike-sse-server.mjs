@@ -36,6 +36,11 @@ import {
   takeDropSendResponse,
   takeSendFailureSpec,
 } from "./outbox-fixture.mjs";
+import {
+  handleRoutinesControl,
+  handleRoutinesRpc,
+  resetRoutinesFixture,
+} from "./routines/fixture.mjs";
 import { handleSpaceRoute, resetSpaces } from "./space-fixture.mjs";
 import {
   handleVoiceControl,
@@ -132,6 +137,7 @@ resetRoster();
 resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
+resetRoutinesFixture();
 
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);
@@ -910,6 +916,7 @@ createServer((req, res) => {
       resetModelsFixture(ME);
       resetApprovalsFixture();
       resetIntegrationsFixture();
+      resetRoutinesFixture();
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -942,6 +949,7 @@ createServer((req, res) => {
     if (handleApprovalsPage(req, res)) return;
     if (handleApprovalsControl(req, res, body)) return;
     if (handleMarketControl(req, res, body)) return;
+    if (handleRoutinesControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
     if (handleVoiceControl(req, res, body)) return;
     if (handleGroupsControl(req, res, body)) return;
@@ -957,6 +965,7 @@ createServer((req, res) => {
     if (handleIntegrationsRpc(req, res, body)) return;
     if (handleApprovalsRpc(req, res, body)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
+    if (handleRoutinesRpc(req, res, body)) return;
     if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);
     if (req.url.startsWith("/api/auth/")) return auth.handleAuth(req, res, body);

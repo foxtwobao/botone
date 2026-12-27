@@ -10,6 +10,7 @@
 // emulator (hdc list targets), devecocli on PATH, and the app installed. The app follows the
 // system language, so every assertion accepts the zh-CN and en strings of the same msgid.
 import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import process from "node:process";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
@@ -18,6 +19,7 @@ const PASSWORD = "good";
 const MESSAGE = "smoke hello";
 const REPLY = "smoke reply";
 const MARKET_BOT = "Topic Watch";
+const SHOT_DIR = process.env.B05_SHOT_DIR;
 
 const run = (file, args, opts = {}) =>
   execFileSync(file, args, {
@@ -27,6 +29,27 @@ const run = (file, args, opts = {}) =>
     ...opts,
   });
 const sh = (cmd) => run("/bin/sh", ["-c", cmd]);
+const shot = (name) => {
+  if (!SHOT_DIR) return;
+  sleep(500);
+  mkdirSync(SHOT_DIR, { recursive: true });
+  const remote = `/data/local/tmp/b05-${name}.jpeg`;
+  sh(`hdc shell snapshot_display -f ${remote}`);
+  run("hdc", ["file", "recv", remote, `${SHOT_DIR}/b05-${name}.jpeg`]);
+};
+const routineUpdate = (input) =>
+  run("curl", [
+    "-fsS",
+    "-X",
+    "POST",
+    `http://127.0.0.1:${PORT}/rpc/routines/update`,
+    "-H",
+    "content-type: application/json",
+    "-H",
+    "authorization: Bearer fake-token",
+    "--data",
+    JSON.stringify({ json: input }),
+  ]);
 
 let failed = "";
 const step = (name, fn) => {
@@ -65,8 +88,9 @@ function dumpNodes() {
     }
     const text = typeof node.text === "string" ? node.text : "";
     const input = node.type === "TextInput" || node.type === "TextArea";
-    if (text || node.id || input) {
-      out.push({ text, id: node.id, bounds: node.bounds ?? [], input });
+    const toggle = node.type === "Toggle";
+    if (text || node.id || input || toggle) {
+      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle });
     }
     for (const child of node.children ?? []) walk(child);
   };
@@ -140,6 +164,32 @@ function waitForIntegration(label, predicate) {
     if (Date.now() > deadline) throw new Error(`waitForIntegration(${label}) timed out`);
     sleep(200);
   }
+}
+
+function routineState() {
+  return JSON.parse(run("curl", ["-s", "-X", "POST", `http://127.0.0.1:${PORT}/__routineState`]));
+}
+
+function waitForRoutine(label, predicate) {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const state = routineState();
+    if (predicate(state)) return state;
+    if (Date.now() > deadline) throw new Error(`waitForRoutine(${label}) timed out`);
+    sleep(200);
+  }
+}
+
+function tapRoutineSwitch(name) {
+  const nodes = dumpNodes();
+  const label = nodes.find((entry) => entry.text.includes(name));
+  if (!label) throw new Error(`routine row ${name} missing`);
+  const labelY = (label.bounds[1] + label.bounds[3]) / 2;
+  const toggle = nodes.find(
+    (entry) => entry.toggle && Math.abs((entry.bounds[1] + entry.bounds[3]) / 2 - labelY) < 90,
+  );
+  if (!toggle) throw new Error(`Active switch for ${name} missing`);
+  tap(...center(toggle.bounds));
 }
 
 function launch() {
@@ -255,6 +305,137 @@ try {
     // thread again: back to the inbox, then reopen it.
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
+    tapText("Alpha");
+    waitFor("composer", ["thread-send"]);
+  });
+
+  step("routine schedules and installed management", () => {
+    // Return to the market after the normal install-to-chat handoff. The installed listing now
+    // exposes a real Routines destination instead of the old paused-only dead end.
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(1200);
+    tapText("+", "添加");
+    tapText("Get a bot");
+    tapText(MARKET_BOT);
+    waitFor("routine schedule summary", [
+      "paused until you turn it on",
+      "开启前保持暂停",
+      "開啟前保持暫停",
+      "Every Monday",
+      "每周一",
+      "每週一",
+    ]);
+    shot("market-schedule");
+    tapText("Routines", "例行任务", "例行任務");
+    waitFor("installed routine list", ["Weekly digest"]);
+    tapRoutineSwitch("Weekly digest");
+    waitForRoutine("market routine enabled", (state) =>
+      state.routines.some((row) => row.botId === "market-topic-watch" && row.active === true),
+    );
+    const activeDeadline = Date.now() + 10_000;
+    for (;;) {
+      const summary = findNode("Every Monday", "每周一", "每週一");
+      if (
+        summary &&
+        !["Paused", "已暂停", "已暫停"].some((label) => summary.text.includes(label))
+      ) {
+        break;
+      }
+      if (Date.now() > activeDeadline) throw new Error("Active switch left a stale Paused summary");
+      sleep(200);
+    }
+    shot("routines-list");
+    tapText("Weekly digest");
+    waitFor("routine detail", [
+      "Run history",
+      "运行记录",
+      "執行紀錄",
+      "Next run",
+      "下次运行",
+      "下次執行",
+    ]);
+    shot("routine-detail");
+  });
+
+  step("routine editor menu and Run now", () => {
+    tapText("Edit routine", "编辑例行任务", "編輯例行任務");
+    waitFor("schedule editor", ["How often", "频率", "頻率"]);
+    tapText("How often", "频率", "頻率");
+    tapText("Advanced", "高级", "高級", "進階");
+    waitFor("advanced cron field", ["Cron expression", "Cron 表达式", "Cron 表示式"]);
+    shot("routine-advanced-cron");
+    if (SHOT_DIR) {
+      sh("hdc shell uitest uiInput swipe 540 1500 540 500 350");
+      sleep(600);
+      waitFor("routine computer switch", ["Use my computer", "使用我的电脑", "使用我的電腦"]);
+      shot("routine-v041");
+    }
+    // Unsaved edit mode backs into the read view, not out of the routine.
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(900);
+    waitFor("routine read view restored", ["Run history", "运行记录", "執行紀錄"]);
+    if (SHOT_DIR) {
+      routineUpdate({
+        routineId: "market-routine-market-topic-watch-1",
+        crons: [],
+        emailSenders: "owner",
+        webhookEnabled: true,
+        githubEnabled: true,
+        watch: { type: "github", owner: "example", repo: "project" },
+      });
+      sh('hdc shell "uitest uiInput keyEvent Back"');
+      sleep(700);
+      waitFor("routine list for trigger capture", ["Weekly digest"]);
+      tapText("Weekly digest");
+      waitFor("web-only trigger", ["Git event", "Git 事件"]);
+      tapText("Edit routine", "编辑例行任务", "編輯例行任務");
+      waitFor("trigger editor", ["Webhook", "Email"]);
+      sh("hdc shell uitest uiInput swipe 540 1300 540 650 350");
+      sleep(500);
+      shot("routine-triggers");
+      sh('hdc shell "uitest uiInput keyEvent Back"');
+      sleep(700);
+      waitFor("routine read view after trigger capture", ["Run history", "运行记录", "執行紀錄"]);
+    }
+    tapText("Run now", "立即运行", "立即執行");
+    waitForRoutine("successful manual run", (state) =>
+      (state.runs["market-routine-market-topic-watch-1"] ?? []).some(
+        (row) => row.id === "run-test-1",
+      ),
+    );
+    fixture("/__routineControl", { nextTestStatus: "failed" });
+    tapText("Run now", "立即运行", "立即執行");
+    waitForRoutine("failed manual run", (state) =>
+      (state.runs["market-routine-market-topic-watch-1"] ?? []).some(
+        (row) => row.id === "run-test-2" && row.status === "failed",
+      ),
+    );
+  });
+
+  step("routine history and failure details", () => {
+    tapText("Run history", "运行记录", "執行紀錄");
+    waitFor("manual history", ["Failed", "失败", "失敗"]);
+    shot("routine-history");
+    tapText("Failed", "失败", "失敗");
+    waitFor("failure details sheet", ["Fixture routine failure"]);
+    shot("routine-failure-sheet");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(600);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(700);
+    waitFor("routine detail after history", ["Run history", "运行记录", "執行紀錄"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(700);
+    waitFor("routine list after detail", ["Weekly digest"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(700);
+    waitFor("market after routines", ["Add bot", "添加机器人", "Open", "打开", "打開"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(900);
+    waitFor("market list after detail", ["Engineering", MARKET_BOT]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sleep(900);
+    waitFor("inbox after market", ["Alpha", "Beta"]);
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
   });
@@ -523,6 +704,43 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("settings after artifacts", ["Settings", "设置"]);
   });
+
+  if (SHOT_DIR) {
+    step("routine light and dark captures", () => {
+      for (const [theme, name] of [
+        ["Light", "light"],
+        ["Dark", "dark"],
+      ]) {
+        tapText("Appearance", "外观", "外觀");
+        tapText(
+          theme,
+          theme === "Light" ? "浅色" : "深色",
+          theme === "Light" ? "淺色" : "深色模式",
+        );
+        sleep(700);
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor(`inbox in ${name} theme`, ["Alpha", "Beta"]);
+        tapText("+", "添加");
+        tapText("Get a bot");
+        tapText(MARKET_BOT);
+        tapText("Routines", "例行任务", "例行任務");
+        waitFor(`${name} routine list`, ["Weekly digest"]);
+        shot(`routines-list-${name}`);
+        tapText("Weekly digest");
+        waitFor(`${name} routine detail`, ["Run history", "运行记录", "執行紀錄"]);
+        shot(`routine-detail-${name}`);
+        for (let index = 0; index < 4; index += 1) {
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          sleep(700);
+        }
+        waitFor(`inbox after ${name} routine captures`, ["Alpha", "Beta"]);
+        const archived = findNode("已归档", "Archived");
+        if (!archived) throw new Error(`inbox header missing after ${name} captures`);
+        tap(archived.bounds[2] + 80, 205);
+        waitFor(`settings after ${name} routine captures`, ["Settings", "设置"]);
+      }
+    });
+  }
 
   step("sign out", () => {
     scrollToSignOut();

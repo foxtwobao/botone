@@ -51,9 +51,10 @@ export interface MarketSkillView {
   description: string;
 }
 
-/** One routine line: the name plus the Paused mark. */
+/** One routine line: its name and cron schedules, paused until enabled after install. */
 export interface MarketRoutineView {
   name: string;
+  crons: string[];
 }
 
 /** A listing as the detail page renders it; instructions and routine bodies stay unread. */
@@ -123,10 +124,19 @@ export function decodeMarketListing(json: Object | null): MarketListingView | nu
     for (const item of routinesRaw as Object[]) {
       const row = asRecord(item);
       const routineName = row === null ? null : readString(row, 'name');
+      const cronsRaw = row === null ? undefined : row['crons'];
+      const crons: string[] = [];
+      if (!Array.isArray(cronsRaw)) {
+        return null;
+      }
+      for (const cron of cronsRaw as Object[]) {
+        if (typeof cron !== 'string') return null;
+        crons.push(cron as string);
+      }
       if (routineName === null) {
         return null;
       }
-      const routine: MarketRoutineView = { name: routineName };
+      const routine: MarketRoutineView = { name: routineName, crons: crons };
       routines.push(routine);
     }
   } else {

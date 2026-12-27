@@ -164,7 +164,7 @@ describe("harmony market decoders", () => {
         outcomes: ["A digest every Monday.", "Source links."],
         versionNote: "Faster digest.",
         skills: [{ name: "Watch", description: "Watches." }],
-        routines: [{ name: "Weekly digest" }],
+        routines: [{ name: "Weekly digest", crons: ["0 9 * * 1"] }],
         authorName: "BotONE Team",
         license: "Apache-2.0",
       },

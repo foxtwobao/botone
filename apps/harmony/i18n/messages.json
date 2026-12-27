@@ -1,5 +1,6 @@
 {
   "en": {
+    "Enter a valid five-field cron expression": "Enter a valid five-field cron expression",
     "Included model": "Included model",
     "Custom model": "Custom model",
     "Unavailable model": "Unavailable model",
@@ -171,6 +172,7 @@
     "{count} spaces": "{count} spaces"
   },
   "zh-CN": {
+    "Enter a valid five-field cron expression": "请输入包含五个字段的有效 cron 表达式",
     "Included model": "已包含模型",
     "Custom model": "自定义模型",
     "Unavailable model": "不可用模型",
@@ -342,6 +344,7 @@
     "{count} spaces": "{count} 个空间"
   },
   "zh-TW": {
+    "Enter a valid five-field cron expression": "請輸入包含五個欄位的有效 cron 表達式",
     "Included model": "已包含模型",
     "Custom model": "自訂模型",
     "Unavailable model": "無法使用模型",

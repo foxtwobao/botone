@@ -36,6 +36,9 @@ import { ToolSourcePage } from '../features/integrations/sources/ToolSourcePage'
 import { ImageViewerPage } from '../features/chat/ImageViewerPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
+import { RoutinesPage } from '../features/routines/RoutinesPage';
+import { RoutinePage } from '../features/routines/RoutinePage';
+import { RoutineRunsPage } from '../features/routines/RoutineRunsPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
 import { incomingShare } from '../stores/incoming-share-store';
 
@@ -119,6 +122,22 @@ struct Index {
       MarketPage({ stack: this.stack })
     } else if (name === 'marketBot') {
       MarketBotPage({ stack: this.stack, slug: route.slug ?? '' })
+    } else if (name === 'routines') {
+      RoutinesPage({
+        stack: this.stack, botId: route.botId, name: route.name ?? route.title,
+        spaceId: route.spaceId ?? '',
+      })
+    } else if (name === 'routine') {
+      RoutinePage({
+        stack: this.stack, botId: route.botId, botName: route.botName ?? route.name ?? route.title,
+        routineId: route.routineId ?? '', origin: route.origin ?? '', copyOf: route.copyOf ?? '',
+        spaceId: route.spaceId ?? '',
+      })
+    } else if (name === 'routineRuns') {
+      RoutineRunsPage({
+        stack: this.stack, routineId: route.routineId ?? '',
+        botName: route.botName ?? route.name ?? route.title, spaceId: route.spaceId ?? '',
+      })
     } else if (name === 'groupSettings') {
       GroupSettingsPage({ stack: this.stack, groupId: route.groupId })
     } else if (name === 'chat') {

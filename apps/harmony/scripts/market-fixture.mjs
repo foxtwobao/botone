@@ -3,6 +3,7 @@
 // (/__marketControl: failReads, bump). Mounted from spike-sse-server.mjs, the server's one
 // daemon. Every listing, slug, bot and id here is a fake probe, never a real one.
 import { bearer, json, rpcError } from "./fixture-http.mjs";
+import { installRoutineTemplate } from "./routines/fixture.mjs";
 
 const CHANGED_REASON = "listing_changed";
 
@@ -165,6 +166,7 @@ export function handleMarketRpc(req, res, body, rosterBots) {
     }
     const botId = `market-${entry.slug}`;
     installedBySlug.set(entry.slug, { botId, botName: entry.name, version: entry.version });
+    installRoutineTemplate(entry.routines, botId);
     // The install's bot joins the roster (the real server creates a row); the client's explicit
     // reload reads it, because no roster signal is sent (plan: gap 1 stays a follow-up PR).
     if (rosterBots && !rosterBots.some((bot) => bot.id === botId)) {

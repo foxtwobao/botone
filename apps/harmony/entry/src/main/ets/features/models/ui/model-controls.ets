@@ -7,6 +7,7 @@ export interface ModelMenuChoice {
   key: string;
   label: string;
   disabled?: boolean;
+  destructive?: boolean;
 }
 
 export function thinkingLevelLabel(level: string): string {
@@ -160,7 +161,7 @@ export struct ModelMenuRow {
         MenuItem({ content: choice.label })
           .selected(this.selected === choice.key)
           .selectIcon(true)
-          .contentFontColor(appearance.tokens().foreground)
+          .contentFontColor(choice.destructive === true ? appearance.tokens().destructive : appearance.tokens().foreground)
           .enabled(!this.disabled && !choice.disabled)
           .onClick((): void => { if (!this.disabled && !choice.disabled) this.onSelect(choice.key); })
       }, (choice: ModelMenuChoice): string => choice.key)

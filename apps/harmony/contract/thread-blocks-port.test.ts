@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { RoutineEventChange } from "@rakazo/contracts";
 import * as core from "@rakazo/core";
+import { routineEventLabel } from "@rakazo/mobile/lib/messages/routine-event-label.js";
 import { afterAll, describe, expect, it } from "vitest";
 import type * as blockViewPort from "../entry/src/main/ets/thread/block-view.ets";
 import type * as choiceAnswerPort from "../entry/src/main/ets/thread/choice-answer.ets";
@@ -244,7 +245,9 @@ describe("harmony block views", () => {
 
   it("reads every routine change and cloud agent status through a catalog msgid", () => {
     for (const change of RoutineEventChange.options) {
-      expectTranslated(view.routineEventMsgid(change));
+      const msgid = view.routineEventMsgid(change);
+      expectTranslated(msgid);
+      expect(msgid).toBe(routineEventLabel({ kind: "routine_event", change, name: "{name}" }));
     }
     expect(view.routineEventMsgid("archived")).toBe("");
     for (const status of ["running", "finished", "failed", "cancelled", "expired"]) {
