@@ -2,6 +2,8 @@
 // the write RPCs the group screens send — create, update (with the membership precondition),
 // remove, archive and restore. Mounted from spike-sse-server.mjs, the server's one daemon. Every
 // group, bot and id here is a fake probe, never a real one.
+
+import { outputJson } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const SPACE = "space-fake";
@@ -19,6 +21,7 @@ function memberOf(bot) {
 function makeGroup(id, name, members = [], over = {}) {
   return {
     id,
+    threadId: `thread-${id}`,
     spaceId: SPACE,
     name,
     pinned: false,
@@ -28,6 +31,7 @@ function makeGroup(id, name, members = [], over = {}) {
     unread: false,
     snoozedUntil: null,
     updatedAt: "2026-11-21T10:00:00.000Z",
+    createdAt: "2026-11-01T10:00:00.000Z",
     archivedAt: null,
     ...over,
   };
@@ -187,11 +191,11 @@ export function handleGroupsRpc(req, res, body, signal) {
     }
     group.archivedAt = req.url.endsWith("/archive") ? new Date().toISOString() : null;
     signal("roster");
-    json(res, 200, { json: { ok: true } });
+    outputJson(res, "groups.restore", { ok: true });
     return true;
   }
   if (req.url === "/rpc/groups/listArchived") {
-    json(res, 200, { json: archivedGroups() });
+    outputJson(res, "groups.listArchived", archivedGroups());
     return true;
   }
   rpcError(res, 404, "NOT_FOUND", "Not found");

@@ -18,7 +18,7 @@ import { subscribeSession, subscribeSpaceSelection } from '../net/session';
 /** The Space change kinds the stream forwards (the SpaceChangeKind enum, pinned by snapshot). */
 export const SPACE_CHANGE_KINDS: string[] = [
   'computerUpdates', 'deploymentModel', 'runs', 'routines', 'meetings', 'artifacts', 'meetingCalendar',
-  'pages', 'nativeCalendar', 'preferences',
+  'pages', 'nativeCalendar', 'preferences', 'botTemplates',
 ];
 
 export function isSpaceChangeKind(type: string): boolean {

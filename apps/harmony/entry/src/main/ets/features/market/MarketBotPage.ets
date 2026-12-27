@@ -24,11 +24,12 @@ import { MARKET_BOT, MARKET_BOT_UPDATED_NOTICE, MARKET_CATEGORY_ENGINEERING,
 import { selectedSpaceId } from '../../net/session';
 import { rosterStore } from '../../stores/roster-store';
 import { marketStore } from '../../stores/market-store';
+import { templateAppCatalogStore } from '../../stores/template-app-catalog-store';
 import { SaveController } from '../../query/save-controller';
 import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeMarketInstallOutput } from '../../contract/decode-market';
-import type { MarketSkillView, MarketRoutineView } from '../../contract/decode-market';
+import type { MarketRoutineView } from '../../contract/decode-market';
 import { MarkdownText } from '../chat/bubble-markdown';
 import type { ThreadRoute } from '../chat/thread-route';
 import { installInput, installTapDecision, isMarketplaceChanged, listingForSlug,
@@ -37,6 +38,9 @@ import type { MarketListingResultView } from '../../contract/decode-market';
 import { formatCron } from '../routines/routine-schedule';
 import { routineCronLabels } from '../routines/routine-presenters';
 import { routineTextValue } from '../routines/routine-rules';
+import { TemplateAddsSection } from '../bots/templates/TemplateAddsSection';
+import type { TemplateAddedRowView } from '../bots/templates/TemplateAddsSection';
+import { routineKey } from '../bots/templates/bot-template-rules';
 
 @ComponentV2
 export struct MarketBotPage {
@@ -103,6 +107,7 @@ export struct MarketBotPage {
     void marketStore.loadListing(this.slug);
     void marketStore.load();
     void rosterStore.load();
+    void templateAppCatalogStore.load();
   }
 
   aboutToDisappear(): void {
@@ -162,6 +167,23 @@ export struct MarketBotPage {
   private routineSchedule(routine: MarketRoutineView): string {
     const schedule = routine.crons.map((cron: string): string => formatCron(cron, routineCronLabels())).join(', ');
     return t('{schedule}, paused until you turn it on', routineTextValue('schedule', schedule));
+  }
+
+  private configurationRows(listing: MarketListingResultView): TemplateAddedRowView[] {
+    const rows: TemplateAddedRowView[] = [{
+      key: 'instructions', title: t('Instructions'), detail: listing.listing.name,
+      body: listing.listing.instructions, kind: 'instructions',
+    }];
+    for (const skill of listing.listing.skills) {
+      rows.push({ key: `skill:${skill.name}`, title: skill.name, detail: skill.description,
+        body: skill.body, kind: 'skill' });
+    }
+    for (let index = 0; index < listing.listing.routines.length; index += 1) {
+      const routine = listing.listing.routines[index];
+      rows.push({ key: routineKey(routine.name, index), title: routine.name,
+        detail: this.routineSchedule(routine), body: routine.prompt, kind: 'routine' });
+    }
+    return rows;
   }
 
   /** The listing this page may show and act on: the store's only when it answers this page's
@@ -313,50 +335,10 @@ export struct MarketBotPage {
     .padding(16)
     .backgroundColor(appearance.tokens().card)
     .borderRadius(12)
-    if (listing.listing.skills.length > 0 || listing.listing.routines.length > 0) {
-      Column({ space: 8 }) {
-        Text(t('Adds'))
-          .fontSize(typeScale.secondary.fontSize)
-          .fontColor(appearance.tokens().mutedForeground)
-          .width('100%')
-        ForEach(listing.listing.skills, (skill: MarketSkillView): void => {
-          Column({ space: 2 }) {
-            Text(skill.name)
-              .fontSize(typeScale.body.fontSize)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(appearance.tokens().foreground)
-              .width('100%')
-            Text(skill.description)
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().mutedForeground)
-              .width('100%')
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-        }, (skill: MarketSkillView): string => `skill:${skill.name}`)
-        ForEach(listing.listing.routines, (routine: MarketRoutineView): void => {
-          Column({ space: 3 }) {
-            Text(routine.name)
-              .fontSize(typeScale.body.fontSize)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(appearance.tokens().foreground)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-            Text(this.routineSchedule(routine))
-              .fontSize(typeScale.secondary.fontSize)
-              .fontColor(appearance.tokens().mutedForeground)
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-        }, (routine: MarketRoutineView): string => `routine:${routine.name}`)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    }
+    TemplateAddsSection({
+      sectionLabel: t('Configuration'), rows: this.configurationRows(listing),
+      appSlugs: listing.listing.apps, includeUnknownApps: true, catalog: templateAppCatalogStore.catalog,
+    })
   }
 
   private categoryLabel(category: string): string {

@@ -207,6 +207,16 @@ export struct SkillsPage {
             .accessibilityText(t('New skill'))
             .onClick((): void => { this.newSkill(); })
 
+            IntegrationNavigationRow({
+              title: t('Bot templates'), skill: true,
+              onTap: (): void => {
+                const route: ThreadRoute = {
+                  botId: '', groupId: '', title: t('Bot templates'), spaceId: this.spaceId || selectedSpaceId(),
+                };
+                this.stack.pushPathByName('botTemplates', route);
+              },
+            })
+
             ModelSecondaryText({ text: t('Browse') })
             ModelSearchField({
               value: this.state().query, placeholder: t('Search skills'),

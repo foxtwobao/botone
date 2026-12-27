@@ -612,11 +612,13 @@ export const marketplaceListingView = MarketplaceBotListingSchema.pick({
       category: true,
       tagline: true,
       description: true,
+      instructions: true,
       sample: true,
       outcomes: true,
       versionNote: true,
       skills: true,
       routines: true,
+      apps: true,
       author: true,
       license: true,
     })
@@ -625,11 +627,13 @@ export const marketplaceListingView = MarketplaceBotListingSchema.pick({
         MarketplaceBotListingSchema.shape.listing.shape.skills.element.pick({
           name: true,
           description: true,
+          body: true,
         }),
       ),
       routines: zod.array(
         MarketplaceBotListingSchema.shape.listing.shape.routines.element.pick({
           name: true,
+          prompt: true,
           crons: true,
         }),
       ),

@@ -1,115 +1,87 @@
-// ArchivedStore (design §6.3/§7.2 M2): the archived bots and groups, and the restore write. Reads
-// go through the QueryCache (paint first, scope-guarded); the list re-reads on a roster signal or
-// foreground, never on a timer. Restore is a SaveController: pinned at the tap, single-flight, and
-// on success it marks the roster and both archived lists stale and re-reads them.
-import { rpc } from '../net/rpc';
-import type { RpcContext } from '../net/rpc';
+// Cross-Space archived bots/groups. Reads pin each Space's own context and never change the app
+// selection. Bots and groups fail independently; successful Spaces paint beside a retry notice.
+import { captureContext, rpc } from '../net/rpc';
 import { RpcError, errorText, isServerUnreachable } from '../net/errors';
-import { decodeBotList, decodeGroupList, decodeOk } from '../contract/decode';
-import type { BotView, GroupView } from '../contract/decode';
-import { queryCache } from '../query/query-cache';
-import { SaveController } from '../query/save-controller';
-import type { SaveSend } from '../query/save-controller';
-import { selectedSpaceId, subscribeSpaceSelection } from '../net/session';
+import { asRecord, decodeBotList, decodeOk, decodeRows, decodeSpaceSummaries } from '../contract/decode';
+import type { BotView, GroupView, SpaceSummaryView } from '../contract/decode';
+import { decodeGroupWithMembers } from '../contract/decode-groups';
+import { decodeRemovedGroups } from '../contract/decode-bots';
+import type { RemovedGroupView } from '../contract/decode-bots';
+import { subscribeSpaceSelection } from '../net/session';
 import { subscribeRoster } from '../realtime/roster';
 import { foreground } from '../realtime/foreground';
-import { ROSTER_STALE } from './roster-projection';
-import type { InboxRow } from './roster-projection';
+import { queryCache } from '../query/query-cache';
+import { t } from '../i18n/i18n';
+import { archivedRowKey, mergeArchivedRows, removeArchivedBotInput, restoreArchivedInput,
+  blockedArchivedRestores } from '../features/archived/archived-rules';
+import type { ArchivedDeletionView, ArchivedRowView, ArchivedSpaceRowsView }
+  from '../features/archived/archived-rules';
 
 const EMPTY_INPUT: Record<string, Object> = {};
+const DELETE_TIMEOUT_MS = 120000;
 
-function archivedRows(bots: BotView[], groups: GroupView[]): InboxRow[] {
-  const rows: InboxRow[] = [];
-  for (const bot of bots) {
-    const row: InboxRow = {
-      kind: 'bot', id: bot.id, name: bot.name, preview: bot.preview, updatedAt: bot.updatedAt,
-      unread: false, pinned: false, color: bot.color, working: false, autoSpeak: false,
-    };
-    rows.push(row);
-  }
-  for (const group of groups) {
-    const row: InboxRow = {
-      kind: 'group', id: group.id, name: group.name, preview: group.preview, updatedAt: group.updatedAt,
-      unread: false, pinned: false, color: '', working: false, autoSpeak: false,
-    };
-    rows.push(row);
-  }
-  return rows;
+function archivedBot(bot: BotView, space: SpaceSummaryView): ArchivedRowView {
+  return {
+    kind: 'bot', id: bot.id, name: bot.name, preview: bot.preview, updatedAt: bot.updatedAt,
+    color: bot.color, spaceId: space.id, spaceName: space.name, memberBotIds: [],
+  };
+}
+
+function archivedGroup(group: GroupView, space: SpaceSummaryView): ArchivedRowView {
+  return {
+    kind: 'group', id: group.id, name: group.name, preview: group.preview, updatedAt: group.updatedAt,
+    color: '', spaceId: space.id, spaceName: space.name,
+    memberBotIds: group.members.map((member): string => member.botId),
+  };
 }
 
 @ObservedV2
 export class ArchivedStore {
-  @Trace rows: InboxRow[] = [];
+  @Trace rows: ArchivedRowView[] = [];
   @Trace loading: boolean = false;
   @Trace error: string = '';
   @Trace offline: boolean = false;
   @Trace loaded: boolean = false;
-  readonly restore: SaveController;
+  @Trace actionPending: boolean = false;
+  @Trace actionError: string = '';
+  @Trace deleting: ArchivedDeletionView[] = [];
+  @Trace deletePreview: ArchivedRowView | null = null;
+  @Trace completeSpaces: Set<string> = new Set<string>();
+  @Trace spaceCount: number = 0;
   private requestId: number = 0;
+  private holds: number = 0;
+  private organizationId: string = '';
   private unlisten: (() => void) | null = null;
   private changeListeners: Set<() => void> = new Set();
 
-  /** Screens reload their list source on this; LazyForEach needs an explicit reload signal. */
   subscribeChanges(listener: () => void): () => void {
     this.changeListeners.add(listener);
-    return (): void => {
-      this.changeListeners.delete(listener);
-    };
+    return (): void => { this.changeListeners.delete(listener); };
   }
 
   private notifyChanges(): void {
-    for (const listener of this.changeListeners) {
-      listener();
-    }
+    for (const listener of this.changeListeners) listener();
   }
 
-  constructor() {
-    this.restore = new SaveController({
-      save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
-        const kind = typeof input['kind'] === 'string' ? input['kind'] as string : '';
-        const id = typeof input['id'] === 'string' ? input['id'] as string : '';
-        const body: Record<string, Object> = {};
-        if (kind === 'bot') {
-          body['botId'] = id;
-          if (!decodeOk(await send('bots/restore', body))) {
-            throw new RpcError('Unexpected response from the server');
-          }
-        } else {
-          body['groupId'] = id;
-          if (!decodeOk(await send('groups/restore', body))) {
-            throw new RpcError('Unexpected response from the server');
-          }
-        }
-      },
-      stale: ROSTER_STALE,
-      onSaved: (): void => {
-        void this.load();
-      },
-    });
+  hold(): void {
+    this.holds += 1;
+    this.start();
   }
 
-  /** A Space selection change resets this store before the roster stream reopens, so the new
-   *  Space's list is never painted over the old Space's. */
+  release(): void {
+    if (this.holds > 0) this.holds -= 1;
+  }
+
   start(): void {
-    if (this.unlisten !== null) {
-      return;
-    }
-    const offSpace = subscribeSpaceSelection((): void => {
-      this.reset();
-    });
+    if (this.unlisten !== null) return;
+    const offSpace = subscribeSpaceSelection((): void => { this.reset(); });
     const offRoster = subscribeRoster((): void => {
-      void this.load();
+      if (this.holds > 0) void this.load(this.organizationId);
     });
-    const offForeground = foreground.subscribe((isForeground: boolean): void => {
-      if (isForeground) {
-        void this.load();
-      }
+    const offForeground = foreground.subscribe((active: boolean): void => {
+      if (active && this.holds > 0) void this.load(this.organizationId);
     });
-    this.unlisten = (): void => {
-      offSpace();
-      offRoster();
-      offForeground();
-    };
+    this.unlisten = (): void => { offSpace(); offRoster(); offForeground(); };
   }
 
   stop(): void {
@@ -124,57 +96,193 @@ export class ArchivedStore {
     this.offline = false;
     this.loaded = false;
     this.loading = false;
-    this.restore.reset();
+    this.actionPending = false;
+    this.actionError = '';
+    this.deleting = [];
+    this.deletePreview = null;
+    this.completeSpaces = new Set<string>();
+    this.spaceCount = 0;
     this.notifyChanges();
   }
 
-  async load(): Promise<void> {
-    if (!selectedSpaceId()) {
-      return;
+  /** Like loadSpace, but preserves whichever of the two lists answered. */
+  private async loadSpacePartial(space: SpaceSummaryView): Promise<ArchivedSpaceRowsView> {
+    let bots: ArchivedRowView[] | null = null;
+    let groups: ArchivedRowView[] | null = null;
+    const context = await captureContext(space.id);
+    const readBots = async (): Promise<Object | null> => {
+      try {
+        return await rpc('bots/listArchived', EMPTY_INPUT,
+          { context: context, skipSpaceAuthRecovery: true });
+      } catch (err) {
+        return null;
+      }
+    };
+    const readGroups = async (): Promise<Object | null> => {
+      try {
+        return await rpc('groups/listArchived', EMPTY_INPUT,
+          { context: context, skipSpaceAuthRecovery: true });
+      } catch (err) {
+        return null;
+      }
+    };
+    const values = await Promise.all([readBots(), readGroups()]);
+    if (values[0] !== null) {
+      const decoded = decodeBotList(values[0]);
+      if (decoded !== null) bots = decoded.map((bot: BotView): ArchivedRowView => archivedBot(bot, space));
     }
+    if (values[1] !== null) {
+      const decoded = decodeRows(values[1], decodeGroupWithMembers);
+      if (decoded !== null) groups = decoded.map((group: GroupView): ArchivedRowView => archivedGroup(group, space));
+    }
+    return { spaceId: space.id, bots: bots, groups: groups };
+  }
+
+  async load(organizationId: string = ''): Promise<boolean> {
+    this.organizationId = organizationId;
     const requestId = ++this.requestId;
     this.loading = true;
     this.error = '';
-    const cachedBots = queryCache.peek('bots/listArchived', EMPTY_INPUT);
-    const cachedGroups = queryCache.peek('groups/listArchived', EMPTY_INPUT);
-    if (cachedBots !== null && cachedGroups !== null) {
-      const bots = decodeBotList(cachedBots);
-      const groups = decodeGroupList(cachedGroups);
-      if (bots !== null && groups !== null) {
-        this.rows = archivedRows(bots, groups);
-      }
-    }
+    this.offline = false;
     try {
-      const botsValue = await queryCache.read('bots/listArchived', EMPTY_INPUT,
-        (context: RpcContext): Promise<Object> => rpc('bots/listArchived', EMPTY_INPUT, { context: context }));
-      const groupsValue = await queryCache.read('groups/listArchived', EMPTY_INPUT,
-        (context: RpcContext): Promise<Object> => rpc('groups/listArchived', EMPTY_INPUT, { context: context }));
-      if (requestId !== this.requestId || botsValue === null || groupsValue === null) {
-        return;
+      const input: Record<string, Object> = {};
+      input['inbox'] = true;
+      const navigation = decodeSpaceSummaries(await rpc('spaces/list', input));
+      if (navigation === null) throw new RpcError('Unexpected response from the server');
+      const visible = navigation.filter((space: SpaceSummaryView): boolean =>
+        !organizationId || space.inboxOrganizationId === organizationId);
+      this.spaceCount = visible.length;
+      if (organizationId && visible.length === 0) throw new RpcError(t('Could not load chats'));
+      const loaded: ArchivedSpaceRowsView[] = [];
+      let firstError: RpcError | null = null;
+      const reads = visible.map((space: SpaceSummaryView): Promise<void> => (async (): Promise<void> => {
+        try {
+          // This variant throws after retaining no partial lists; use the partial reader below.
+          loaded.push(await this.loadSpacePartial(space));
+        } catch (err) {
+          if (firstError === null) firstError = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
+          loaded.push({ spaceId: space.id, bots: null, groups: null });
+        }
+      })());
+      await Promise.all(reads);
+      if (requestId !== this.requestId) return false;
+      // Promise completion order is not display order: restore the server's Space order.
+      const ordered: ArchivedSpaceRowsView[] = [];
+      for (const space of visible) {
+        const match = loaded.find((entry: ArchivedSpaceRowsView): boolean => entry.spaceId === space.id);
+        if (match !== undefined) ordered.push(match);
       }
-      const bots = decodeBotList(botsValue);
-      const groups = decodeGroupList(groupsValue);
-      if (bots === null || groups === null) {
+      const complete = new Set<string>();
+      let anyRows = false;
+      let failed = false;
+      for (const entry of ordered) {
+        if (entry.bots !== null && entry.groups !== null) complete.add(entry.spaceId);
+        else failed = true;
+        if (entry.bots !== null || entry.groups !== null) anyRows = true;
+      }
+      this.completeSpaces = complete;
+      this.rows = mergeArchivedRows(this.rows, ordered);
+      this.loaded = anyRows || this.rows.length > 0 || visible.length === 0;
+      if (failed) this.error = errorText(firstError, t('Could not load chats'));
+      this.notifyChanges();
+      return !failed;
+    } catch (err) {
+      if (requestId !== this.requestId) return false;
+      const error = err instanceof RpcError ? err as RpcError : new RpcError(String(err));
+      if (error.status === 401 && !organizationId) return false;
+      this.error = errorText(error, t('Could not load chats'));
+      this.offline = isServerUnreachable(error);
+      this.loaded = this.rows.length > 0;
+      this.notifyChanges();
+      return false;
+    } finally {
+      if (requestId === this.requestId) this.loading = false;
+    }
+  }
+
+  isDeleting(row: ArchivedRowView): boolean {
+    return this.deleting.some((entry: ArchivedDeletionView): boolean => entry.botId === row.id)
+      || this.deletePreview?.id === row.id;
+  }
+
+  restoreBlocked(row: ArchivedRowView): boolean {
+    const pending = this.deleting.slice();
+    if (this.deletePreview !== null) {
+      pending.push({ botId: this.deletePreview.id, spaceId: this.deletePreview.spaceId });
+    }
+    return blockedArchivedRestores(this.rows, this.completeSpaces, pending).has(archivedRowKey(row));
+  }
+
+  async restoreRow(row: ArchivedRowView): Promise<boolean> {
+    if (this.actionPending || this.isDeleting(row) || this.restoreBlocked(row)) return false;
+    this.actionPending = true;
+    this.actionError = '';
+    this.requestId += 1;
+    try {
+      const context = await captureContext(row.spaceId);
+      const procedure = row.kind === 'bot' ? 'bots/restore' : 'groups/restore';
+      if (!decodeOk(await rpc(procedure, restoreArchivedInput(row),
+        { context: context, skipSpaceAuthRecovery: true }))) {
         throw new RpcError('Unexpected response from the server');
       }
-      this.rows = archivedRows(bots, groups);
-      this.offline = false;
-      this.loaded = true;
+      this.rows = this.rows.filter((item: ArchivedRowView): boolean => archivedRowKey(item) !== archivedRowKey(row));
+      queryCache.invalidate(procedure);
+      queryCache.invalidate('bots/listArchived');
+      queryCache.invalidate('groups/listArchived');
       this.notifyChanges();
+      return true;
     } catch (err) {
-      if (requestId !== this.requestId) {
-        return;
-      }
-      const error = err instanceof RpcError ? err as RpcError : null;
-      if (error !== null && error.status === 401) {
-        return;
-      }
-      this.error = errorText(error);
-      this.offline = isServerUnreachable(error);
+      this.actionError = errorText(err instanceof RpcError ? err as RpcError : null,
+        row.kind === 'bot' ? t('Could not restore bot') : t('Could not update chat'));
+      return false;
     } finally {
-      if (requestId === this.requestId) {
-        this.loading = false;
+      this.actionPending = false;
+    }
+  }
+
+  async removalPreview(row: ArchivedRowView): Promise<RemovedGroupView[] | null> {
+    try {
+      const context = await captureContext(row.spaceId);
+      const input: Record<string, Object> = {};
+      input['botId'] = row.id;
+      return decodeRemovedGroups(await rpc('bots/removePreview', input,
+        { context: context, skipSpaceAuthRecovery: true }));
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async removeBot(row: ArchivedRowView, deleteMemories: boolean): Promise<boolean> {
+    if (row.kind !== 'bot' || this.deleting.some((entry: ArchivedDeletionView): boolean =>
+      entry.botId === row.id)) return false;
+    this.requestId += 1;
+    this.actionError = '';
+    this.deleting = [...this.deleting, { botId: row.id, spaceId: row.spaceId }];
+    this.deletePreview = null;
+    this.notifyChanges();
+    try {
+      const context = await captureContext(row.spaceId);
+      const value = asRecord(await rpc('bots/remove', removeArchivedBotInput(row.id, deleteMemories),
+        { context: context, skipSpaceAuthRecovery: true, timeoutMs: DELETE_TIMEOUT_MS }));
+      if (value === null || value['ok'] !== true) throw new RpcError('Unexpected response from the server');
+      const removedGroups: string[] = [];
+      const rawGroups = value['removedGroupIds'];
+      if (Array.isArray(rawGroups)) {
+        for (const id of rawGroups as Object[]) if (typeof id === 'string') removedGroups.push(id as string);
       }
+      this.rows = this.rows.filter((item: ArchivedRowView): boolean =>
+        archivedRowKey(item) !== archivedRowKey(row)
+          && !(item.kind === 'group' && removedGroups.includes(item.id)));
+      queryCache.invalidate('bots/listArchived');
+      queryCache.invalidate('groups/listArchived');
+      this.notifyChanges();
+      return true;
+    } catch (err) {
+      this.actionError = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not delete bot'));
+      return false;
+    } finally {
+      this.deleting = this.deleting.filter((entry: ArchivedDeletionView): boolean => entry.botId !== row.id);
+      this.notifyChanges();
     }
   }
 }

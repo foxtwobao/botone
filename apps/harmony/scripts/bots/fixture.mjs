@@ -3,28 +3,15 @@
 import { tsImport } from "tsx/esm/api";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 import { activeGroups, groupsRemovedByBot, removeBotFromGroups } from "../group-fixture.mjs";
+import { outputJson, validInput } from "./fixture-contract.mjs";
 
 // Keep the documented plain-node fixture entry while resolving the real TS contract sources.
-const { appContract } = await tsImport("@rakazo/contracts", import.meta.url);
+const { BOT_TEMPLATES } = await tsImport("@rakazo/core", import.meta.url);
 
 const SPACE = "space-fake";
 const AVATAR_SETS = ["organic", "graphic", "matte", "birds", "rakazo"];
 let state = null;
 const now = () => new Date().toISOString();
-
-function contractSchema(path, kind) {
-  const procedure = path.split(".").reduce((current, key) => current[key], appContract);
-  return procedure["~orpc"][`${kind}Schema`];
-}
-
-function outputJson(res, path, value) {
-  // Bad fixture data fails at the response boundary instead of agreeing with a bad client decoder.
-  json(res, 200, { json: contractSchema(path, "output").parse(value) });
-}
-
-function validInput(path, value) {
-  return contractSchema(path, "input").safeParse(value).success;
-}
 
 function baseBot(id, name, over = {}) {
   return {
@@ -160,6 +147,9 @@ export function resetBotsFixture(bots) {
     memberMemories: new Map(),
     suggestions: new Map(),
     access: new Map(),
+    templates: BOT_TEMPLATES.map((template) => ({ ...template, botId: null, community: false })),
+    shares: new Map(),
+    failTemplates: false,
     emptyRoster: false,
   };
   for (const bot of bots) {
@@ -221,6 +211,38 @@ function botOf(res, id) {
   const bot = state.bots.find((entry) => entry.id === id);
   if (!bot) rpcError(res, 404, "NOT_FOUND", "Bot not found");
   return bot;
+}
+
+function templateFingerprint(bot) {
+  return `fingerprint-${bot.id}-${bot.updatedAt}`;
+}
+
+function sharingFor(bot) {
+  const share = state.shares.get(bot.id) ?? { latest: null, listed: false };
+  return { fingerprint: templateFingerprint(bot), latest: share.latest, listed: share.listed };
+}
+
+function sharedListings() {
+  const listings = [];
+  for (const [botId, share] of state.shares) {
+    if (!share.listed || share.latest?.status !== "approved") continue;
+    listings.push({
+      ...share.latest.template,
+      id: `shared-${botId}`,
+      version: 1,
+      botId: null,
+      community: true,
+    });
+  }
+  return listings;
+}
+
+function initializeNewBot(bot) {
+  state.work.set(bot.id, []);
+  state.memories.set(bot.id, seedMemory(bot.id));
+  state.memberMemories.set(bot.id, []);
+  state.suggestions.set(bot.id, []);
+  state.access.set(bot.id, defaultAccess(bot.id));
 }
 
 function memoryRows(botId, scope) {
@@ -407,6 +429,10 @@ export function handleBotsRpc(req, res, body, signal) {
     return true;
   }
   const input = JSON.parse(body || "{}").json ?? {};
+  if (state.failTemplates && req.url === "/rpc/bots/templates") {
+    res.destroy();
+    return true;
+  }
   state.writes.push({ path: req.url, input });
   if (otherRoute) {
     if (handleMemoryRpc(req, res, input)) return true;
@@ -448,6 +474,99 @@ export function handleBotsRpc(req, res, body, signal) {
         history: [],
       },
     });
+    return true;
+  }
+  if (req.url === "/rpc/bots/templates") {
+    outputJson(res, "bots.templates", [...state.templates, ...sharedListings()]);
+    return true;
+  }
+  if (req.url === "/rpc/bots/createFromTemplate") {
+    if (!validInput("bots.createFromTemplate", input)) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid template input");
+      return true;
+    }
+    const template = [...state.templates, ...sharedListings()].find(
+      (entry) => entry.id === input.templateId,
+    );
+    if (!template) {
+      rpcError(res, 404, "NOT_FOUND", "Template not found");
+      return true;
+    }
+    const existing = template.botId ? state.bots.find((bot) => bot.id === template.botId) : null;
+    if (existing) {
+      outputJson(res, "bots.createFromTemplate", { bot: existing, created: false });
+      return true;
+    }
+    if (template.version !== input.version) {
+      json(res, 412, {
+        json: {
+          code: "PRECONDITION_FAILED",
+          status: 412,
+          message: "This template changed. Check it again.",
+          data: { reason: "template_changed" },
+        },
+      });
+      return true;
+    }
+    const source = template.botId ? state.bots.find((bot) => bot.id === template.botId) : null;
+    const id = `bot-template-${template.id}`;
+    const bot = baseBot(id, input.name ?? template.name, {
+      description: template.description,
+      instructions: template.instructions,
+      ...(source ? { color: source.color, avatarSet: source.avatarSet } : {}),
+    });
+    state.bots.push(bot);
+    initializeNewBot(bot);
+    if (!template.community) {
+      const stored = state.templates.find((entry) => entry.id === template.id);
+      stored.botId = id;
+    }
+    signal("roster");
+    outputJson(res, "bots.createFromTemplate", { bot, created: true });
+    return true;
+  }
+  if (req.url === "/rpc/bots/templateSharing") {
+    const bot = botOf(res, input.botId);
+    if (!bot) return true;
+    outputJson(res, "bots.templateSharing", sharingFor(bot));
+    return true;
+  }
+  if (req.url === "/rpc/bots/shareTemplate") {
+    const bot = botOf(res, input.botId);
+    if (!bot) return true;
+    if (
+      !validInput("bots.shareTemplate", input) ||
+      input.fingerprint !== templateFingerprint(bot)
+    ) {
+      rpcError(res, 409, "CONFLICT", "This bot changed. Refresh and try again.");
+      return true;
+    }
+    const latest = {
+      id: `template-share-${bot.id}`,
+      status: "pending",
+      reason: null,
+      template: {
+        name: bot.name,
+        summary: input.summary,
+        description: bot.description ?? "",
+        instructions: bot.instructions,
+        skills: [],
+        routines: [],
+        apps: [],
+      },
+      createdAt: now(),
+    };
+    state.shares.set(bot.id, { latest, listed: false });
+    signal("botTemplates");
+    outputJson(res, "bots.shareTemplate", latest);
+    return true;
+  }
+  if (req.url === "/rpc/bots/unshareTemplate") {
+    const bot = botOf(res, input.botId);
+    if (!bot) return true;
+    state.shares.delete(bot.id);
+    signal("botTemplates");
+    outputJson(res, "bots.unshareTemplate", { ok: true });
     return true;
   }
   if (req.url === "/rpc/bots/create") {
@@ -517,9 +636,11 @@ export function handleBotsRpc(req, res, body, signal) {
   if (req.url === "/rpc/bots/removePreview") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, {
-      json: groupsRemovedByBot(bot.id).map((group) => ({ id: group.id, name: group.name })),
-    });
+    outputJson(
+      res,
+      "bots.removePreview",
+      groupsRemovedByBot(bot.id).map((group) => ({ id: group.id, name: group.name })),
+    );
     return true;
   }
   if (req.url === "/rpc/bots/remove") {
@@ -539,7 +660,7 @@ export function handleBotsRpc(req, res, body, signal) {
       state.memberMemories.delete(bot.id);
     }
     signal("roster");
-    json(res, 200, { json: { ok: true, removedGroupIds } });
+    outputJson(res, "bots.remove", { ok: true, removedGroupIds });
     return true;
   }
   if (req.url === "/rpc/bots/restoreInstructions") {
@@ -652,12 +773,30 @@ export function handleBotsControl(req, res, body) {
       suggestions: Object.fromEntries(state.suggestions),
       access: Object.fromEntries(state.access),
       groups: activeGroups(),
+      templates: [...state.templates, ...sharedListings()],
+      shares: Object.fromEntries(state.shares),
     });
     return true;
   }
   if (req.url === "/__botControl") {
     const input = body ? JSON.parse(body) : {};
     if (input.emptyRoster === true) state.bots.splice(0, state.bots.length);
+    if (typeof input.failTemplates === "boolean") state.failTemplates = input.failTemplates;
+    if (typeof input.bumpTemplate === "string") {
+      const template = state.templates.find((entry) => entry.id === input.bumpTemplate);
+      if (template) template.version += 1;
+    }
+    if (typeof input.templateBotId === "string" && typeof input.templateStatus === "string") {
+      const share = state.shares.get(input.templateBotId);
+      if (share?.latest && ["pending", "approved", "rejected"].includes(input.templateStatus)) {
+        share.latest.status = input.templateStatus;
+        share.latest.reason =
+          input.templateStatus === "rejected"
+            ? String(input.templateReason ?? "Needs a clearer summary.")
+            : null;
+        share.listed = input.templateStatus === "approved";
+      }
+    }
     if (typeof input.avatarBotId === "string") {
       const bot = state.bots.find((entry) => entry.id === input.avatarBotId);
       if (bot) {

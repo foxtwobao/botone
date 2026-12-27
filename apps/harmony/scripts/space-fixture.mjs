@@ -3,8 +3,11 @@
 // hold control keeps one spaces/list answer in flight so a switch can be driven under it.
 // Mounted from spike-sse-server.mjs, the server's one daemon. Every id and name here is a fake
 // probe, never a real one.
+
+import { seededBot } from "./bots/fixture.mjs";
+import { outputJson } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
-import { activeGroups } from "./group-fixture.mjs";
+import { activeGroups, archivedGroups } from "./group-fixture.mjs";
 
 const SPACE_FAKE = "space-fake";
 const SPACE_SECOND = "space-second";
@@ -15,26 +18,32 @@ let bots = [];
 // One answer held in flight (the in-flight switch case); released on demand or dropped on reset.
 let holdNext = false;
 let held = [];
+let failArchiveSpace = "";
+let holdArchiveSpace = "";
+const heldArchiveWrites = [];
+let archiveWrites = [];
+let secondBots = [];
 
-function secondBot() {
-  return {
-    autoSpeak: false,
-    id: "bot-s1",
+function secondBot(id = "bot-s1", over = {}) {
+  return seededBot(id, "Solo", {
     spaceId: SPACE_SECOND,
-    name: "Solo",
-    title: "",
     color: "#6A6BF5",
-    pinned: false,
-    sectionId: null,
-    unread: false,
-    snoozedUntil: null,
-    parentBotId: null,
     preview: "Only chat",
-    status: "idle",
-    runErrorId: null,
     updatedAt: "2026-11-21T09:30:00.000Z",
     archivedAt: null,
-  };
+    ...over,
+  });
+}
+
+function seedSecondBots() {
+  return [
+    secondBot(),
+    secondBot("bot-s2", {
+      name: "Second Archive",
+      preview: "Archived elsewhere",
+      archivedAt: "2026-11-20T09:00:00.000Z",
+    }),
+  ];
 }
 
 /** Every Space the person can open: id and name are what the client reads. */
@@ -43,6 +52,7 @@ function spaces() {
     {
       id: SPACE_FAKE,
       name: "Ada’s Space",
+      inboxOrganizationId: "org-home",
       isDefault: true,
       hasContent: true,
       bots: [],
@@ -53,6 +63,7 @@ function spaces() {
     {
       id: SPACE_SECOND,
       name: "Second Space",
+      inboxOrganizationId: "org-second",
       isDefault: false,
       hasContent: true,
       bots: [],
@@ -69,7 +80,7 @@ function navigation(spaceId) {
       current: {
         id: SPACE_SECOND,
         name: "Second Space",
-        bots: [secondBot()],
+        bots: secondBots.filter((bot) => bot.archivedAt === null),
         groups: [],
         botSections: [],
       },
@@ -93,6 +104,11 @@ function navigation(spaceId) {
 /** Re-points this fixture at the server's rebuilt roster array; drops a leftover held answer. */
 export function resetSpaces(rosterBots) {
   bots = rosterBots;
+  secondBots = seedSecondBots();
+  failArchiveSpace = "";
+  holdArchiveSpace = "";
+  archiveWrites = [];
+  for (const entry of heldArchiveWrites.splice(0)) entry.res.destroy();
   holdNext = false;
   for (const entry of held.splice(0)) entry.res.destroy();
 }
@@ -116,8 +132,100 @@ function answerSpacesList(req, res) {
   json(res, 200, { json: navigation(space) });
 }
 
-/** spaces/list and the two hold controls; true when this route answered. */
-export function handleSpaceRoute(req, res) {
+function applyArchivedWrite(entry, signal) {
+  const { req, res, input, space } = entry;
+  if (req.url === "/rpc/bots/restore") {
+    const source = space === SPACE_SECOND ? secondBots : bots;
+    const bot = source.find((row) => row.id === input.botId);
+    if (!bot) {
+      rpcError(res, 404, "NOT_FOUND", "Bot not found");
+      return;
+    }
+    bot.archivedAt = null;
+    signal("roster");
+    outputJson(res, "bots.restore", { ok: true });
+    return;
+  }
+  const index = secondBots.findIndex((row) => row.id === input.botId);
+  if (index < 0) {
+    rpcError(res, 404, "NOT_FOUND", "Bot not found");
+    return;
+  }
+  secondBots.splice(index, 1);
+  signal("roster");
+  outputJson(res, "bots.remove", { ok: true, removedGroupIds: [] });
+}
+
+/** Archive reads/writes that need a Space other than the globally selected one. */
+function handleArchivedRoute(req, res, body, signal) {
+  const space = req.headers["x-rakazo-space-id"] ?? "";
+  if (req.url === "/rpc/bots/listArchived" || req.url === "/rpc/groups/listArchived") {
+    if (bearer(req) !== "fake-token") {
+      rpcError(res, 401, "UNAUTHORIZED", "Session expired");
+      return true;
+    }
+    if (failArchiveSpace === space) {
+      res.destroy();
+      return true;
+    }
+    if (req.url === "/rpc/bots/listArchived") {
+      const source = space === SPACE_SECOND ? secondBots : bots;
+      outputJson(
+        res,
+        "bots.listArchived",
+        source.filter((bot) => bot.archivedAt !== null),
+      );
+    } else {
+      outputJson(res, "groups.listArchived", space === SPACE_SECOND ? [] : archivedGroups());
+    }
+    return true;
+  }
+  if (req.url === "/rpc/bots/restore") {
+    const input = JSON.parse(body || "{}").json ?? {};
+    archiveWrites.push({ path: req.url, space, input });
+    const entry = { req, res, input, space };
+    if (holdArchiveSpace === space) heldArchiveWrites.push(entry);
+    else applyArchivedWrite(entry, signal);
+    return true;
+  }
+  if (space === SPACE_SECOND && req.url === "/rpc/bots/removePreview") {
+    const input = JSON.parse(body || "{}").json ?? {};
+    if (!secondBots.some((bot) => bot.id === input.botId)) {
+      rpcError(res, 404, "NOT_FOUND", "Bot not found");
+      return true;
+    }
+    outputJson(res, "bots.removePreview", []);
+    return true;
+  }
+  if (space === SPACE_SECOND && req.url === "/rpc/bots/remove") {
+    const input = JSON.parse(body || "{}").json ?? {};
+    archiveWrites.push({ path: req.url, space, input });
+    const entry = { req, res, input, space };
+    if (holdArchiveSpace === space) heldArchiveWrites.push(entry);
+    else applyArchivedWrite(entry, signal);
+    return true;
+  }
+  if (req.url === "/__archiveControl") {
+    const input = body ? JSON.parse(body) : {};
+    if (typeof input.failSpace === "string") failArchiveSpace = input.failSpace;
+    if (typeof input.holdSpace === "string") holdArchiveSpace = input.holdSpace;
+    if (input.release === true) {
+      holdArchiveSpace = "";
+      for (const entry of heldArchiveWrites.splice(0)) applyArchivedWrite(entry, signal);
+    }
+    json(res, 200, { ok: true, failSpace: failArchiveSpace, held: heldArchiveWrites.length });
+    return true;
+  }
+  if (req.url === "/__archiveState") {
+    json(res, 200, { writes: archiveWrites, secondBots, held: heldArchiveWrites.length });
+    return true;
+  }
+  return false;
+}
+
+/** spaces/list, archive controls and the two hold controls; true when this route answered. */
+export function handleSpaceRoute(req, res, body, signal) {
+  if (handleArchivedRoute(req, res, body, signal)) return true;
   if (req.url === "/rpc/spaces/list") {
     answerSpacesList(req, res);
     return true;

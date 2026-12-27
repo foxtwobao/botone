@@ -74,6 +74,7 @@ const ME = {
   botAvatarSet: "organic",
   defaultProvider: "fake-provider",
   defaultModel: "fake-model",
+  templateSharingEnabled: true,
 };
 
 // The model catalog and its control routes live in model-fixture.mjs; the account answer here is
@@ -966,7 +967,7 @@ createServer((req, res) => {
     if (handleVoiceHttp(req, res, body)) return;
     if (handleArtifactRoute(req, res, body)) return;
     if (handleVoiceRpc(req, res, body)) return;
-    if (handleSpaceRoute(req, res)) return;
+    if (handleSpaceRoute(req, res, body, sendSignal)) return;
     if (req.url === "/rpc/notifications/subscribe") return handleNotifications(req, res);
     if (req.url.startsWith("/rpc/aiConsent/")) return handleConsentRpc(req, res, body);
     if (req.url === "/rpc/threads/subscribe") return handleThreadSubscribe(req, res, body);

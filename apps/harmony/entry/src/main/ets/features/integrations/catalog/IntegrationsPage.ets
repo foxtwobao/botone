@@ -638,6 +638,15 @@ export struct IntegrationsPage {
                     onAvailability: (id: string, all: boolean, ids: string[]): void => { void this.changeAvailability(id, all, ids); },
                   })
                 }
+                if (!this.query.trim() && !this.category) {
+                  IntegrationNavigationRow({ title: t('Templates'), skill: true,
+                    onTap: (): void => {
+                      const route: ThreadRoute = {
+                        botId: '', groupId: '', title: t('Bot templates'), spaceId: this.spaceId || selectedSpaceId(),
+                      };
+                      this.stack.pushPathByName('botTemplates', route);
+                    } })
+                }
                 if (this.query.trim() && !this.category) {
                   ForEach(this.state().servers.filter((server: McpServerIntegrationView): boolean => matchesWordPrefixes(`${server.name} ${server.description}`, this.query)),
                     (server: McpServerIntegrationView): void => {

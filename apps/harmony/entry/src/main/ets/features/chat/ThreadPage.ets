@@ -922,6 +922,7 @@ export struct ThreadPage {
         .layoutWeight(1)
       }
 
+      if (this.route?.readOnly !== true) {
       ComposerBar({
         draft: this.draft,
         attachments: this.attachments,
@@ -982,6 +983,7 @@ export struct ThreadPage {
         },
         onFailureTap: (): void => { this.sendFailureTap(); },
       })
+      }
       }
       .width('100%')
       .height('100%')

@@ -1,5 +1,6 @@
 // Bot profile: identity, existing resource pages, email ownership and the real lifecycle menu.
 // Future resource rows intentionally stay out until their destinations exist (see ROADMAP B06a).
+import { app } from '../../app/app-state';
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
@@ -74,6 +75,7 @@ export struct BotProfilePage {
   private actionLabel(id: string): string {
     if (id === 'duplicate') return this.store.pending === 'duplicate' ? t('Duplicating…') : t('Duplicate');
     if (id === 'export') return this.store.pending === 'export' ? t('Exporting chat…') : t('Export chat');
+    if (id === 'share-template') return t('Share as template');
     if (id === 'archive') return t('Archive');
     if (id === 'clear') return t('Clear conversation');
     return t('Delete');
@@ -165,6 +167,12 @@ export struct BotProfilePage {
       });
     } else if (id === 'export') {
       void this.exportChat();
+    } else if (id === 'share-template') {
+      const route: ThreadRoute = {
+        botId: this.botId, groupId: '', title: this.title(), name: this.title(),
+        spaceId: this.spaceId || undefined,
+      };
+      this.stack.pushPathByName('botTemplateShare', route);
     } else if (id === 'archive') {
       void this.store.archiveBot(this.botId).then(async (archived: boolean): Promise<void> => {
         if (!archived) return;
@@ -182,7 +190,8 @@ export struct BotProfilePage {
   actionsMenu() {
     Menu() {
       ForEach(botProfileActionIds(this.store.bot?.canManageAccess ?? true,
-        this.store.bot?.conversationMode === 'private' || (this.store.bot?.canEdit ?? true)),
+        this.store.bot?.conversationMode === 'private' || (this.store.bot?.canEdit ?? true),
+        app.me?.templateSharingEnabled === true && this.store.bot?.ownerId === app.me?.userId),
       (id: string): void => {
         MenuItem({ content: this.actionLabel(id) })
           .contentFontColor(id === 'clear' || id === 'delete'

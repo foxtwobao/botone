@@ -13,6 +13,7 @@ import { initServerStore, switchServer } from '../../../main/ets/net/server-stor
 import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
 import { getJson, postJson, parseJsonObject } from '../../../main/ets/net/http';
 import type { InboxRow } from '../../../main/ets/stores/roster-projection';
+import type { ArchivedRowView } from '../../../main/ets/features/archived/archived-rules';
 import { app } from '../../../main/ets/app/app-state';
 
 const BASE = 'http://10.0.2.2:8787';
@@ -68,6 +69,13 @@ function rowOf(rows: InboxRow[], id: string): InboxRow | null {
     if (row.id === id) {
       return row;
     }
+  }
+  return null;
+}
+
+function archivedOf(rows: ArchivedRowView[], id: string): ArchivedRowView | null {
+  for (const row of rows) {
+    if (row.id === id) return row;
   }
   return null;
 }
@@ -169,20 +177,22 @@ export default function rosterRealtimeTest() {
         await waitFor((): boolean => rowOf(rosterStore.rows, 'bot-1') !== null, 'bot-1 active');
         await archivedStore.load();
         await waitFor((): boolean => archivedStore.loaded, 'archived loaded');
-        expect(rowOf(archivedStore.rows, 'bot-1')).assertNull();
+        expect(archivedOf(archivedStore.rows, 'bot-1')).assertNull();
 
         rosterStore.archive.run(target('bot', 'bot-1'));
         await waitFor((): boolean => !rosterStore.archive.pending, 'archive to finish');
         expect(rosterStore.archive.error).assertEqual('');
         await waitFor((): boolean => rowOf(rosterStore.rows, 'bot-1') === null, 'bot-1 leaves inbox');
         await archivedStore.load();
-        await waitFor((): boolean => rowOf(archivedStore.rows, 'bot-1') !== null, 'bot-1 archived');
+        await waitFor((): boolean => archivedOf(archivedStore.rows, 'bot-1') !== null, 'bot-1 archived');
 
-        archivedStore.restore.run(target('bot', 'bot-1'));
-        await waitFor((): boolean => !archivedStore.restore.pending, 'restore to finish');
-        expect(archivedStore.restore.error).assertEqual('');
+        const archived = archivedOf(archivedStore.rows, 'bot-1')!;
+        expect(await archivedStore.restoreRow(archived)).assertTrue();
+        await rosterStore.load();
+        await archivedStore.load();
+        expect(archivedStore.actionError).assertEqual('');
         await waitFor((): boolean => rowOf(rosterStore.rows, 'bot-1') !== null, 'bot-1 back in inbox');
-        await waitFor((): boolean => rowOf(archivedStore.rows, 'bot-1') === null, 'bot-1 leaves archived');
+        await waitFor((): boolean => archivedOf(archivedStore.rows, 'bot-1') === null, 'bot-1 leaves archived');
       } finally {
         release();
       }
@@ -197,9 +207,11 @@ export default function rosterRealtimeTest() {
         await waitFor((): boolean => !rosterStore.archive.pending, 'group archive');
         expect(rosterStore.archive.error).assertEqual('');
         await waitFor((): boolean => rowOf(rosterStore.rows, 'group-1') === null, 'group-1 leaves inbox');
-        archivedStore.restore.run(target('group', 'group-1'));
-        await waitFor((): boolean => !archivedStore.restore.pending, 'group restore');
-        expect(archivedStore.restore.error).assertEqual('');
+        await archivedStore.load();
+        const archivedGroup = archivedOf(archivedStore.rows, 'group-1')!;
+        expect(await archivedStore.restoreRow(archivedGroup)).assertTrue();
+        await rosterStore.load();
+        expect(archivedStore.actionError).assertEqual('');
         await waitFor((): boolean => rowOf(rosterStore.rows, 'group-1') !== null, 'group-1 back');
       } finally {
         release();

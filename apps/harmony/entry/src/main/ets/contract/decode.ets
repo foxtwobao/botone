@@ -29,6 +29,7 @@ export interface MeView extends UploadLimits {
   hostCredentialProvider?: string | null;
   hostCredentialSource?: string | null;
   botAvatarSet?: string;
+  templateSharingEnabled?: boolean;
   chatPreferences?: ChatPreferencesView;
 }
 
@@ -41,6 +42,7 @@ export interface SpaceNavigationView {
 export interface SpaceSummaryView {
   id: string;
   name: string;
+  inboxOrganizationId?: string;
 }
 
 /** A bot inbox row (M2): identity color, unread, preview, run status, pinned order, snooze. */
@@ -267,6 +269,10 @@ export function decodeMe(json: Object | null): MeView | null {
   if (hostCredentialProvider !== null) result.hostCredentialProvider = hostCredentialProvider;
   if (hostCredentialSource !== null) result.hostCredentialSource = hostCredentialSource;
   if (botAvatarSet !== null) result.botAvatarSet = botAvatarSet;
+  if (record['templateSharingEnabled'] !== undefined) {
+    if (typeof record['templateSharingEnabled'] !== 'boolean') return null;
+    result.templateSharingEnabled = record['templateSharingEnabled'] as boolean;
+  }
   const rawPreferences = record['chatPreferences'];
   if (rawPreferences !== undefined && rawPreferences !== null) {
     const preferences = asRecord(rawPreferences);
@@ -330,6 +336,13 @@ export function decodeSpaceSummaries(json: Object | null): SpaceSummaryView[] | 
       continue;
     }
     const summary: SpaceSummaryView = { id: id, name: name };
+    const organizationId = readOptionalText(row, 'inboxOrganizationId');
+    if (organizationId === undefined) continue;
+    const organization = asRecord(row['inboxOrganization']);
+    const nestedId = organization === null ? null : readOptionalText(organization, 'id');
+    if (nestedId === undefined) continue;
+    const resolvedOrganization = organizationId ?? nestedId;
+    if (resolvedOrganization !== null) summary.inboxOrganizationId = resolvedOrganization;
     spaces.push(summary);
   }
   return spaces;
