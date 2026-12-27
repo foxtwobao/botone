@@ -125,9 +125,13 @@ export class PluginController {
   }
 
   install(): CapabilityInstallView | null {
-    const sources: string[] = [this.request.installedSource];
-    if (this.state.preview?.installedSource) sources.push(this.state.preview.installedSource);
-    return selectPluginInstall(this.state.installs, sources, this.request.installId, this.organizationScope());
+    // Upstream two-level match: the requested saved source always wins over preview's source.
+    const direct = selectPluginInstall(this.state.installs, [this.request.installedSource], this.request.installId,
+      this.organizationScope());
+    if (direct !== null) return direct;
+    if (this.state.preview === null) return null;
+    return selectPluginInstall(this.state.installs, [this.state.preview.installedSource], this.request.installId,
+      this.organizationScope());
   }
 
   details(): PluginDetailsView {
@@ -234,8 +238,7 @@ export class PluginController {
 
   async loadPreview(): Promise<boolean> {
     const generation = ++this.previewGeneration;
-    const currentInstall = this.install();
-    if (currentInstall !== null && currentInstall.plugin !== null) {
+    if (this.install() !== null) {
       this.state.preview = null;
       this.state.previewLoading = false;
       this.publish();

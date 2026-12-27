@@ -11,6 +11,7 @@ import { rpc } from '../../../main/ets/net/rpc';
 import { IntegrationController } from '../../../main/ets/features/integrations/catalog/integration-controller';
 import { integrationSender } from '../../../main/ets/features/integrations/catalog/integration-transport';
 import { PluginController } from '../../../main/ets/features/integrations/plugins/plugin-controller';
+import type { PluginOpenParams } from '../../../main/ets/features/integrations/plugins/plugin-rules';
 import { pluginEntryParams } from '../../../main/ets/features/integrations/plugins/plugin-rules';
 import { SkillsController, SkillController } from '../../../main/ets/features/integrations/skills/skills-controller';
 import type { SkillScheduler } from '../../../main/ets/features/integrations/skills/skills-controller';
@@ -237,39 +238,58 @@ export default function pluginSkillsTest() {
       }
       expect(refused).assertTrue();
     });
-    it('partial_config_plugin_detail_loads_preview_fallback', 0, async () => {
+    it('direct_saved_install_never_switches_to_preview_matched_install', 0, async () => {
     const realSend = integrationSender('space-fake');
-    const base = new IntegrationController(realSend, 'space-fake');
-    track((): void => { base.cancel(); });
-    expect(await base.load()).assertTrue();
-    const entry = base.snapshot().entries.find((item): boolean => item.id === 'fixture:research')!;
-    const partialConfig: Record<string, Object> = {};
-    partialConfig['parts'] = ['skills'];
-    const partialRow: Record<string, Object> = {};
-    partialRow['id'] = 'partial-install-1';
-    partialRow['kind'] = 'plugin';
-    partialRow['name'] = entry.name;
-    partialRow['source'] = entry.source;
-    partialRow['organization'] = false;
-    partialRow['manageable'] = true;
-    partialRow['createdAt'] = '2026-12-27T00:00:00.000Z';
-    partialRow['config'] = partialConfig;
+    const previewInput: Record<string, Object> = {};
+    const baseEntrySource = 'https://github.com/acme/research';
+    previewInput['source'] = baseEntrySource;
+    const rawPreview = asRecord(await realSend('capabilities/pluginPreview', previewInput));
+    const previewSource = typeof rawPreview?.['installedSource'] === 'string'
+      ? rawPreview['installedSource'] as string : '';
+    expect(previewSource.length > 0).assertTrue();
+
+    const aConfig: Record<string, Object> = {};
+    const installA: Record<string, Object> = {};
+    installA['id'] = 'install-a-preview-source';
+    installA['kind'] = 'plugin';
+    installA['name'] = 'A';
+    installA['source'] = previewSource;
+    installA['config'] = aConfig;
+    const bConfig: Record<string, Object> = {};
+    bConfig['parts'] = ['skills'];
+    const installB: Record<string, Object> = {};
+    installB['id'] = 'install-b-partial';
+    installB['kind'] = 'plugin';
+    installB['name'] = 'B';
+    const bSource = 'https://github.com/example/partial-install-b';
+    installB['source'] = bSource;
+    installB['config'] = bConfig;
+
+    let listSecondLoad = false;
     const wrappedSend = async (procedure: string, input: Record<string, Object>): Promise<Object> => {
       const raw = await realSend(procedure, input);
-      if (procedure === 'capabilities/list' && Array.isArray(raw)) {
-        return [partialRow, ...(raw as Object[])] as Object[];
+      if (procedure === 'capabilities/list') {
+        if (!listSecondLoad) return [];
+        return [installA, installB] as Object[];
       }
       return raw;
     };
-    const params = pluginEntryParams(entry);
-    params.installId = 'partial-install-1';
+    const params: PluginOpenParams = {
+      source: baseEntrySource, installedSource: bSource, installId: '',
+      organization: false, name: 'B', description: '', logo: '', site: '',
+      managedConnectorId: '', managedSlug: '', skillsOnly: true,
+    };
     const controller = new PluginController(wrappedSend, params, 'space-fake', 'bot-1');
     track((): void => { controller.cancel(); });
     expect(await controller.load()).assertTrue();
-    expect(controller.install()?.id).assertEqual('partial-install-1');
+    expect(controller.install() === null).assertTrue();
     expect(controller.snapshot().preview !== null).assertTrue();
-    expect(controller.details().detail !== null).assertTrue();
-    expect(controller.details().detail?.skills.length).assertEqual(2);
+    const loadedPreviewSource = controller.snapshot().preview?.installedSource ?? '';
+    installA['source'] = loadedPreviewSource;
+
+    listSecondLoad = true;
+    expect(await controller.load()).assertTrue();
+    expect(controller.install()?.id).assertEqual('install-b-partial');
     expect(controller.details().parts.join(',')).assertEqual('skills');
   });
 });
