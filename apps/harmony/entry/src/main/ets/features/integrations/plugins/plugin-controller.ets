@@ -124,10 +124,14 @@ export class PluginController {
     return pluginInstallScope(this.request.organization, this.canShare(), this.state.forOrganization);
   }
 
+  private directSavedInstall(): CapabilityInstallView | null {
+    return selectPluginInstall(this.state.installs, [this.request.installedSource], this.request.installId,
+      this.organizationScope());
+  }
+
   install(): CapabilityInstallView | null {
     // Upstream two-level match: the requested saved source always wins over preview's source.
-    const direct = selectPluginInstall(this.state.installs, [this.request.installedSource], this.request.installId,
-      this.organizationScope());
+    const direct = this.directSavedInstall();
     if (direct !== null) return direct;
     if (this.state.preview === null) return null;
     return selectPluginInstall(this.state.installs, [this.state.preview.installedSource], this.request.installId,
@@ -238,7 +242,7 @@ export class PluginController {
 
   async loadPreview(): Promise<boolean> {
     const generation = ++this.previewGeneration;
-    if (this.install() !== null) {
+    if (this.directSavedInstall() !== null) {
       this.state.preview = null;
       this.state.previewLoading = false;
       this.publish();

@@ -238,7 +238,45 @@ export default function pluginSkillsTest() {
       }
       expect(refused).assertTrue();
     });
-    it('direct_saved_install_never_switches_to_preview_matched_install', 0, async () => {
+    it('repeat_load_keeps_install_matched_only_via_preview_source', 0, async () => {
+    const realSend = integrationSender('space-fake');
+    const previewInput: Record<string, Object> = {};
+    previewInput['source'] = 'https://github.com/acme/research';
+    const rawPreview = asRecord(await realSend('capabilities/pluginPreview', previewInput));
+    const previewSource = typeof rawPreview?.['installedSource'] === 'string'
+      ? rawPreview['installedSource'] as string : '';
+    expect(previewSource.length > 0).assertTrue();
+
+    const config: Record<string, Object> = {};
+    config['parts'] = ['skills'];
+    const installA: Record<string, Object> = {};
+    installA['id'] = 'install-a-preview-only';
+    installA['kind'] = 'plugin';
+    installA['name'] = 'A';
+    installA['source'] = previewSource;
+    installA['config'] = config;
+
+    const wrappedSend = async (procedure: string, input: Record<string, Object>): Promise<Object> => {
+      const raw = await realSend(procedure, input);
+      if (procedure === 'capabilities/list') return [installA] as Object[];
+      return raw;
+    };
+    const params: PluginOpenParams = {
+      source: 'https://github.com/acme/research', installedSource: 'https://github.com/pasted-alias',
+      installId: '', organization: false, name: 'A', description: '', logo: '', site: '',
+      managedConnectorId: '', managedSlug: '', skillsOnly: false,
+    };
+    const controller = new PluginController(wrappedSend, params, 'space-fake', 'bot-1');
+    track((): void => { controller.cancel(); });
+    expect(await controller.load()).assertTrue();
+    expect(controller.install()?.id).assertEqual('install-a-preview-only');
+
+    expect(await controller.load()).assertTrue();
+    expect(controller.install()?.id).assertEqual('install-a-preview-only');
+    expect(controller.snapshot().preview !== null).assertTrue();
+  });
+
+  it('direct_saved_install_never_switches_to_preview_matched_install', 0, async () => {
     const realSend = integrationSender('space-fake');
     const previewInput: Record<string, Object> = {};
     const baseEntrySource = 'https://github.com/acme/research';
