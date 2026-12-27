@@ -58,7 +58,7 @@ export struct RoutinesPage {
     this.stack.pushPathByName('routine', route);
   }
 
-  private create(): void {
+  private createRoutine(): void {
     const route: ThreadRoute = {
       botId: this.botId, groupId: '', title: this.name, botName: this.name,
       origin: 'profile', spaceId: this.spaceId || undefined,
@@ -128,7 +128,7 @@ export struct RoutinesPage {
         ModelPageHeader({
           title: t('Routines'), actionLabel: t('New routine'),
           onBack: (): void => { this.stack.pop(); },
-          onAction: (): void => { this.create(); },
+          onAction: (): void => { this.createRoutine(); },
         })
         ErrorText({ message: this.state().actionError })
         if (this.state().routines.length > 0) {
@@ -177,7 +177,7 @@ export struct RoutinesPage {
               .textAlign(TextAlign.Center)
             ActionButton({
               label: t('New routine'), kind: 'secondary',
-              onTap: (): void => { this.create(); },
+              onTap: (): void => { this.createRoutine(); },
             })
           }
           .width('100%')

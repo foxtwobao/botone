@@ -370,7 +370,7 @@ export struct RoutinePage {
 
   private pickEndDate(): void {
     const selected = this.draft.endsOn ? new Date(`${this.draft.endsOn}T12:00:00`) : new Date();
-    DatePickerDialog.show({
+    this.getUIContext().showDatePickerDialog({
       start: new Date(),
       end: new Date(2100, 11, 31),
       selected: selected,
