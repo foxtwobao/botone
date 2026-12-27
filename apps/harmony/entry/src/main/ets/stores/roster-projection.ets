@@ -48,6 +48,14 @@ export interface InboxRow {
   autoSpeak: boolean;
 }
 
+export function rosterChatTitle(rows: InboxRow[], botId: string, groupId: string, fallback: string): string {
+  for (const row of rows) {
+    if ((groupId && row.kind === 'group' && row.id === groupId)
+      || (!groupId && row.kind === 'bot' && row.id === botId)) return row.name;
+  }
+  return fallback;
+}
+
 /**
  * Mixed bots + groups, pinned first, server order preserved, snoozed chats hidden. With no
  * sections this is groupBotsForSidebar's pinned bucket followed by its unassigned bucket.

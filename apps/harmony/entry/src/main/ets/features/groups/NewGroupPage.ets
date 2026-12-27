@@ -12,8 +12,13 @@ import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeGroupWithMembers } from '../../contract/decode-groups';
 import { BotChecklist } from './group-pickers';
+import { GroupAvatar } from './GroupAvatar';
+import type { GroupMemberView } from '../../contract/decode';
+import { selectedSpaceId } from '../../net/session';
+import type { ThreadRoute } from '../chat/thread-route';
 import {
   defaultGroupName,
+  groupAvatarMembers,
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
   GROUP_NAME_MAX_LENGTH,
@@ -27,18 +32,21 @@ export struct NewGroupPage {
   @Local selected: string[] = [];
   @Local name: string = '';
   @Local error: string = '';
+  private createdGroupId: string = '';
+  private createdGroupName: string = '';
+  private active: boolean = false;
   @Local creating: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
       const group = decodeGroupWithMembers(await send('groups/create', input));
       if (group === null) {
         throw new RpcError('Unexpected response from the server');
       }
+      this.createdGroupId = group.id;
+      this.createdGroupName = group.name;
     },
     stale: ['spaces/list'],
     onSaved: (): void => {
-      // The inbox paints the new group on this read; the sheet's own screen is gone.
-      void rosterStore.load();
-      this.stack.pop();
+      void this.openCreatedGroup();
     },
     onFailed: (error: RpcError): void => {
       this.error = errorText(error, t('Could not create group'));
@@ -46,10 +54,25 @@ export struct NewGroupPage {
   });
 
   aboutToAppear(): void {
+    this.active = true;
     // The picker lists the active bots; the inbox usually read them already.
     if (!rosterStore.loaded) {
       void rosterStore.load();
     }
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+  }
+
+  private async openCreatedGroup(): Promise<void> {
+    await rosterStore.load();
+    if (!this.active || !this.createdGroupId) return;
+    const route: ThreadRoute = {
+      botId: '', groupId: this.createdGroupId, title: this.createdGroupName,
+      name: this.createdGroupName, spaceId: selectedSpaceId() || undefined,
+    };
+    this.stack.replacePathByName('chat', route);
   }
 
   private valid(): boolean {
@@ -87,6 +110,10 @@ export struct NewGroupPage {
       }
     }
     return names;
+  }
+
+  private pickedMembers(): GroupMemberView[] {
+    return groupAvatarMembers(rosterStore.bots, this.selected);
   }
 
   private submit(): void {
@@ -174,6 +201,12 @@ export struct NewGroupPage {
         } else {
           Scroll() {
             Column({ space: 16 }) {
+              Row() {
+                GroupAvatar({ members: this.pickedMembers(), diameter: 120 })
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.Center)
+              .margin({ top: 24, bottom: 16 })
               Field({
                 label: t('Group name'),
                 placeholder: t('Ex: Project Falcon'),
@@ -190,7 +223,7 @@ export struct NewGroupPage {
               })
               ErrorText({ message: this.error })
               ActionButton({
-                label: this.name.trim() ? t('Create') : t('Skip'),
+                label: this.name.trim() ? t('Create') : t('Create without a name'),
                 busy: this.creating.pending,
                 disabled: !this.valid(),
                 onTap: (): void => {

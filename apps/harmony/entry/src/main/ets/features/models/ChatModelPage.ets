@@ -16,10 +16,11 @@ import type { ModelMenuChoice } from './ui/model-controls';
 export struct ChatModelPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param botId: string = '';
+  @Param spaceId: string = '';
   @Local expandedProviders: string[] = [];
 
   aboutToAppear(): void {
-    void chatModelStore.load(this.botId);
+    void chatModelStore.load(this.botId, this.spaceId);
   }
 
   private collapsed() {

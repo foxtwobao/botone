@@ -219,6 +219,14 @@ export struct InboxPage {
   @Builder
   newGroupMenu() {
     Menu() {
+      MenuItem({ content: t('New bot') })
+        .contentFontColor(appearance.tokens().foreground)
+        .onClick((): void => {
+          const route: ThreadRoute = {
+            botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
+          };
+          this.stack.pushPathByName('newBot', route);
+        })
       MenuItem({ content: t('New group chat') })
         .contentFontColor(appearance.tokens().foreground)
         .onClick((): void => {

@@ -21,6 +21,7 @@ let routines = [];
 let runs = new Map();
 let writes = [];
 let emails = new Map();
+let recipients = new Map();
 let failReads = false;
 let failWrites = false;
 let historyError = false;
@@ -188,7 +189,11 @@ function seedEmails() {
 }
 
 function emailFor(botId) {
-  return emails.get(botId) ?? { domain: "example.com", address: "beta@example.com" };
+  return emails.get(botId) ?? { domain: "example.com", address: null };
+}
+
+function recipientsFor(botId) {
+  return recipients.get(botId) ?? ["ada@example.com"];
 }
 
 export function resetRoutinesFixture() {
@@ -196,6 +201,7 @@ export function resetRoutinesFixture() {
   runs = seedRuns();
   writes = [];
   emails = seedEmails();
+  recipients = new Map();
   failReads = false;
   failWrites = false;
   historyError = false;
@@ -303,6 +309,7 @@ export function handleRoutinesRpc(req, res, body) {
     !path.startsWith("/rpc/routines/") &&
     path !== "/rpc/bots/emailAddress" &&
     path !== "/rpc/bots/claimEmailAddress" &&
+    path !== "/rpc/bots/setEmailRecipient" &&
     path !== "/rpc/bots/ensureWebhookSecret" &&
     path !== "/rpc/messaging/status" &&
     path !== "/rpc/messaging/installations/list"
@@ -326,7 +333,9 @@ export function handleRoutinesRpc(req, res, body) {
   const input = JSON.parse(body || "{}").json ?? {};
   if (path === "/rpc/bots/emailAddress") {
     if (typeof input.botId !== "string" || !input.botId) return bad(res, "botId is required");
-    json(res, 200, { json: { ...emailFor(input.botId), allowedRecipients: [] } });
+    json(res, 200, {
+      json: { ...emailFor(input.botId), allowedRecipients: recipientsFor(input.botId) },
+    });
     return true;
   }
   if (path === "/rpc/bots/claimEmailAddress") {
@@ -348,6 +357,25 @@ export function handleRoutinesRpc(req, res, body) {
     emails.set(input.botId, { domain: current.domain, address });
     writes.push({ procedure: path, input: { botId: input.botId, name: parsed.data } });
     json(res, 200, { json: { address } });
+    return true;
+  }
+  if (path === "/rpc/bots/setEmailRecipient") {
+    if (typeof input.botId !== "string" || !input.botId) return bad(res, "botId is required");
+    if (
+      typeof input.address !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.address) ||
+      typeof input.allow !== "boolean"
+    ) {
+      return bad(res, "Invalid recipient");
+    }
+    const separator = input.address.lastIndexOf("@");
+    const normalized = `${input.address.slice(0, separator)}@${input.address.slice(separator + 1).toLowerCase()}`;
+    const next = new Set(recipientsFor(input.botId));
+    if (input.allow) next.add(normalized);
+    else next.delete(normalized);
+    recipients.set(input.botId, [...next]);
+    writes.push({ procedure: path, input });
+    json(res, 200, { json: [...next] });
     return true;
   }
   if (path === "/rpc/messaging/status") {

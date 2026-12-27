@@ -1,7 +1,7 @@
 // Group edit rules (M8), ported from the two real sources: contracts' defaultGroupName, and the
 // mobile group-settings screen's save input and membership-conflict merge. Pure — no device, no
 // network — so the vitest port test loads this file as TypeScript and replays the same decisions.
-import type { GroupView } from '../../contract/decode';
+import type { BotView, GroupMemberView, GroupView } from '../../contract/decode';
 import type { RpcError } from '../../net/errors';
 
 /** contracts GROUP_MEMBER_MIN / GROUP_MEMBER_MAX / GROUP_NAME_MAX_LENGTH. */
@@ -34,6 +34,15 @@ export function activeMemberIds(group: GroupView, activeBotIds: string[]): strin
     }
   }
   return ids;
+}
+
+export function groupAvatarMembers(bots: BotView[], selected: string[]): GroupMemberView[] {
+  const members: GroupMemberView[] = [];
+  for (const id of selected) {
+    const bot = bots.find((candidate: BotView): boolean => candidate.id === id);
+    if (bot && members.length < 3) members.push({ botId: bot.id, name: bot.name, color: bot.color });
+  }
+  return members;
 }
 
 /** The group as this visit last read it, which its unsaved edits are kept over. */

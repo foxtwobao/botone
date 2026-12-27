@@ -3,8 +3,7 @@
 // ones are installed), preferring the device's own region, then the language's main region, then
 // any; an unused voice before a shared one, a higher-quality one before the rest. Pure: the
 // listing and the saved assignments arrive as arguments, so the layer-2 voice fixture (generated
-// from the real mobile module) replays it. Not ported: voiceLabel (the per-bot picker arrives
-// with the bot settings page).
+// from the real mobile module) replays it.
 import { pickUnusedVoice } from './voice-assignment';
 
 /** A voice the device lists, as the choice reads it. */
@@ -15,6 +14,14 @@ export interface ListedVoice {
   quality?: string;
   localService?: boolean;
   requiresNetwork?: boolean;
+}
+
+/** Engine ids stay off screen when the voice carries a readable name or encoded voice code. */
+export function voiceLabel(voice: ListedVoice): string {
+  const code = voice.identifier.match(/-x-([a-z0-9]+)-/i)?.[1];
+  const name = code ?? (voice.name !== undefined && voice.name !== voice.identifier
+    ? voice.name : voice.identifier);
+  return voice.language ? `${name} (${voice.language})` : name;
 }
 
 function isNetworkVoice(voice: ListedVoice): boolean {

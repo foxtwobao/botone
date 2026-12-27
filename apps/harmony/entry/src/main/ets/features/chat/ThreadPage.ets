@@ -47,6 +47,7 @@ import type { BubbleColors } from '../../thread/bot-bubble-colors';
 import { isComposingProgress, liveActivityLine, modelRetryLabel, workingLabel } from '../../thread/working-label';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
 import type { InboxRow } from '../../stores/roster-projection';
+import { rosterChatTitle } from '../../stores/roster-projection';
 import { chatModelStore } from '../../stores/chat-model-store';
 import { thinkingLevelLabel } from '../models/ui/model-controls';
 
@@ -89,6 +90,7 @@ export struct ThreadPage {
   private autoSpokenBotId: string | null = null;
   private autoSpokenMessageId: string | null = null;
   private holder: RosterHolder = new RosterHolder();
+  private shownOnce: boolean = false;
 
   @Monitor('store.sentRevision')
   onSent(): void {
@@ -199,7 +201,7 @@ export struct ThreadPage {
       this.autoSpeak();
     });
     this.store.open(this.botId, this.groupId, app.me?.userId ?? '');
-    if (this.botId) void chatModelStore.load(this.botId);
+    if (this.botId) void chatModelStore.load(this.botId, this.sourceSpace);
     this.store.setVisible(true);
     this.reloadSource();
     this.holder.start();
@@ -406,12 +408,25 @@ export struct ThreadPage {
 
   /** The bot whose run is working, by name: the title itself in a 1:1 chat, a member's in a
    *  group; empty when no run is working or a group's working bot is not one of its members. */
+  private currentTitle(): string {
+    return rosterChatTitle(rosterStore.rows, this.botId, this.groupId, this.title);
+  }
+
+  private onShown(): void {
+    if (this.shownOnce && this.active) {
+      void rosterStore.load();
+      this.store.retry();
+      if (this.botId) void chatModelStore.load(this.botId, this.sourceSpace);
+    }
+    this.shownOnce = true;
+  }
+
   private workingName(): string {
     if (!this.store.working()) {
       return '';
     }
     if (!this.groupId) {
-      return this.title;
+      return this.currentTitle();
     }
     const run = this.store.snapshot?.run;
     const member = this.store.snapshot?.members
@@ -743,16 +758,18 @@ export struct ThreadPage {
     NavDestination() {
       Column() {
       ThreadHeader({
-        title: this.title, groupId: this.groupId, workingName: this.workingName(),
+        title: this.currentTitle(), groupId: this.groupId, workingName: this.workingName(),
         botColor: this.botRow()?.color ?? '',
         onBack: (): void => {
           this.stack.pop();
         },
-        onGroupSettings: (): void => {
-          if (this.groupId) {
-            const route: ThreadRoute = { botId: '', groupId: this.groupId, title: this.title };
-            this.stack.pushPathByName('groupSettings', route);
-          }
+        onOpenProfile: (): void => {
+          const route: ThreadRoute = {
+            botId: this.botId, groupId: this.groupId, title: this.currentTitle(), name: this.currentTitle(),
+            spaceId: this.sourceSpace || undefined,
+          };
+          if (this.groupId) this.stack.pushPathByName('groupSettings', route);
+          else if (this.botId) this.stack.pushPathByName('botProfile', route);
         },
       })
 
@@ -907,7 +924,7 @@ export struct ThreadPage {
         replyTarget: this.replyTarget,
         replyQuote: this.replyQuote,
         members: this.store.snapshot?.members ?? [],
-        title: this.title,
+        title: this.currentTitle(),
         botId: this.botId,
         groupId: this.groupId,
         modelVisible: !!this.botId && chatModelStore.botId === this.botId && chatModelStore.chipVisible,
@@ -934,7 +951,7 @@ export struct ThreadPage {
         onModelTap: (): void => {
           if (this.botId) {
             const route: ThreadRoute = {
-              botId: this.botId, groupId: '', title: this.title, spaceId: this.sourceSpace,
+              botId: this.botId, groupId: '', title: this.currentTitle(), spaceId: this.sourceSpace,
             };
             this.stack.pushPathByName('chatModel', route);
           }
@@ -964,5 +981,6 @@ export struct ThreadPage {
       .backgroundColor(appearance.tokens().background)
     }
     .hideTitleBar(true)
+    .onShown((): void => { this.onShown(); })
   }
 }

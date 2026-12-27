@@ -28,6 +28,7 @@ export interface MeView extends UploadLimits {
   classicModelPicker?: boolean;
   hostCredentialProvider?: string | null;
   hostCredentialSource?: string | null;
+  botAvatarSet?: string;
   chatPreferences?: ChatPreferencesView;
 }
 
@@ -55,6 +56,7 @@ export interface BotView {
   snoozedUntil: string | null;
   /** M7: the bot reads its finished replies aloud (the auto-speech gate). */
   autoSpeak: boolean;
+  avatarSet?: string;
   modelProvider?: string | null;
   modelId?: string | null;
   modelCredentialId?: string | null;
@@ -246,9 +248,10 @@ export function decodeMe(json: Object | null): MeView | null {
   const classicModelPicker = readOptionalBooleanValue(record, 'classicModelPicker');
   const hostCredentialProvider = readOptionalText(record, 'hostCredentialProvider');
   const hostCredentialSource = readOptionalText(record, 'hostCredentialSource');
+  const botAvatarSet = readOptionalText(record, 'botAvatarSet');
   if (defaultCredentialId === undefined || starterCredits === undefined
     || classicModelPicker === undefined || hostCredentialProvider === undefined
-    || hostCredentialSource === undefined) return null;
+    || hostCredentialSource === undefined || botAvatarSet === undefined) return null;
   const result: MeView = {
     userId: userId,
     email: email,
@@ -263,6 +266,7 @@ export function decodeMe(json: Object | null): MeView | null {
   if (classicModelPicker !== null) result.classicModelPicker = classicModelPicker;
   if (hostCredentialProvider !== null) result.hostCredentialProvider = hostCredentialProvider;
   if (hostCredentialSource !== null) result.hostCredentialSource = hostCredentialSource;
+  if (botAvatarSet !== null) result.botAvatarSet = botAvatarSet;
   const rawPreferences = record['chatPreferences'];
   if (rawPreferences !== undefined && rawPreferences !== null) {
     const preferences = asRecord(rawPreferences);
@@ -378,12 +382,14 @@ export function decodeBot(json: Object | null): BotView | null {
   const modelId = readOptionalText(record, 'modelId');
   const modelCredentialId = readOptionalText(record, 'modelCredentialId');
   const thinkingLevel = readOptionalText(record, 'thinkingLevel');
+  const avatarSet = readOptionalText(record, 'avatarSet');
   if (modelProvider === undefined || modelId === undefined || modelCredentialId === undefined
-    || thinkingLevel === undefined) return null;
+    || thinkingLevel === undefined || avatarSet === undefined) return null;
   result.modelProvider = modelProvider;
   result.modelId = modelId;
   result.modelCredentialId = modelCredentialId;
   result.thinkingLevel = thinkingLevel;
+  if (avatarSet !== null) result.avatarSet = avatarSet;
   return result;
 }
 

@@ -16,6 +16,7 @@ writeFileSync(
   `export const control: { handler: (proc: string, body: Record<string, Object>) => Promise<Object> } = {
   handler: async () => ({}),
 };
+export async function captureContext(_spaceId: string | null): Promise<Object> { return {}; }
 export function rpc(proc: string, body: Record<string, Object>): Promise<Object> {
   return control.handler(proc, body);
 }
@@ -55,7 +56,7 @@ const transformed = storeSource
 if (transformed === storeSource) throw new Error("chat-model-store imports were not transformed");
 writeFileSync(
   path.join(outDir, "chat-model-store.ts"),
-  `import { rpc, RpcError, errorText, decodeBot, decodeMe, decodeModelCatalog,
+  `import { rpc, captureContext, RpcError, errorText, decodeBot, decodeMe, decodeModelCatalog,
     decodeModelCredentials, decodeSpaceModelLock, botModelPick, botModelState,
     composerModelPickerEnabled, filterChatModelChoices, queryCache,
     composerModelPickerPreference, t } from './dependencies.ts';\n${transformed}`,

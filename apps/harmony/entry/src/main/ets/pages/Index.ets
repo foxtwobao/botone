@@ -16,6 +16,10 @@ import { ThreadPage } from '../features/chat/ThreadPage';
 import type { ThreadRoute } from '../features/chat/thread-route';
 import { NewGroupPage } from '../features/groups/NewGroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
+import { NewBotPage } from '../features/bots/NewBotPage';
+import { BotProfilePage } from '../features/bots/BotProfilePage';
+import { BotSettingsPage } from '../features/bots/BotSettingsPage';
+import { BotModelPage } from '../features/bots/BotModelPage';
 import { ModelsPage } from '../features/models/ModelsPage';
 import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
 import { ModelPickerPage } from '../features/models/ModelPickerPage';
@@ -77,7 +81,7 @@ struct Index {
         spaceId: route.spaceId ?? '',
       })
     } else if (name === 'chatModel') {
-      ChatModelPage({ stack: this.stack, botId: route.botId })
+      ChatModelPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '' })
     } else if (name === 'approvals') {
       ApprovalsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'approvalRuleAdd') {
@@ -116,6 +120,16 @@ struct Index {
       ImageViewerPage({ stack: this.stack, artifactId: route.artifactId ?? '', name: route.title,
         mimeType: route.mimeType ?? 'image/png', botId: route.botId, groupId: route.groupId,
         messageId: route.messageId ?? '', threadId: route.threadId ?? '', gallery: route.gallery ?? '' })
+    } else if (name === 'newBot') {
+      NewBotPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
+    } else if (name === 'botProfile') {
+      BotProfilePage({
+        stack: this.stack, botId: route.botId, name: route.name ?? route.title, spaceId: route.spaceId ?? '',
+      })
+    } else if (name === 'botSettings') {
+      BotSettingsPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '' })
+    } else if (name === 'botModel') {
+      BotModelPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '' })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
     } else if (name === 'market') {
@@ -139,7 +153,7 @@ struct Index {
         botName: route.botName ?? route.name ?? route.title, spaceId: route.spaceId ?? '',
       })
     } else if (name === 'groupSettings') {
-      GroupSettingsPage({ stack: this.stack, groupId: route.groupId })
+      GroupSettingsPage({ stack: this.stack, groupId: route.groupId, spaceId: route.spaceId ?? '' })
     } else if (name === 'chat') {
       // A chat belongs to the Space it was opened in; a switch drops the old stack (A2), so
       // rendering one from another Space is a defensive refusal, never a normal path.

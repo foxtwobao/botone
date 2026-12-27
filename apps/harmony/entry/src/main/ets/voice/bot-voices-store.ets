@@ -38,6 +38,11 @@ function assignableVoices(listed: textToSpeech.VoiceInfo[]): ListedVoice[] {
   return assignableDeviceVoices(rows, deviceLocale().locale.split('-')[0] ?? '');
 }
 
+/** The installed, offline voices shown by the per-bot picker. */
+export async function availableBotVoices(): Promise<ListedVoice[]> {
+  return assignableVoices(await installedVoices());
+}
+
 /** Assignment updates run one at a time, so concurrent bots keep distinct voices. */
 let queue: Promise<void> = Promise.resolve();
 
@@ -72,5 +77,18 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
     next[botId] = chosen;
     await saveBotVoices(next);
     return chosen;
+  });
+}
+
+/** Persists an explicit per-bot choice before its real device-speech preview starts. */
+export function setVoiceForBot(botId: string, identifier: string): Promise<void> {
+  return serialized(async (): Promise<void> => {
+    const assignments = await loadBotVoices();
+    const next: Record<string, string> = {};
+    if (assignments !== null) {
+      for (const key of Object.keys(assignments)) next[key] = assignments[key];
+    }
+    next[botId] = identifier;
+    await saveBotVoices(next);
   });
 }

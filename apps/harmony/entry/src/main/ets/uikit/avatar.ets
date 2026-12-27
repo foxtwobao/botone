@@ -13,8 +13,8 @@ export function resolveBotColor(raw: string): string {
   if (!raw || raw.startsWith('data:image/')) {
     return fallback;
   }
-  if (raw.includes('::shape_')) {
-    const color = raw.split('::shape_')[0];
+  if (raw.includes('::shape_') || raw.includes('::wear_')) {
+    const color = raw.split('::')[0];
     return HEX_COLOR.test(color) ? color : fallback;
   }
   return HEX_COLOR.test(raw) ? raw : fallback;
@@ -26,7 +26,7 @@ function initial(name: string): string {
 }
 
 /** A light identity color (e.g. #FFFFFF) needs a dark initial; a dark one needs white. */
-function initialColor(hex: string): string {
+export function avatarInitialColor(hex: string): string {
   const value = hex.replace('#', '');
   const full = value.length === 3
     ? value.charAt(0) + value.charAt(0) + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2)
@@ -55,7 +55,7 @@ export struct ChatAvatar {
       Text(initial(this.name))
         .fontSize(this.diameter * 0.42)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.kind === 'bot' ? initialColor(resolveBotColor(this.color)) : appearance.tokens().mutedForeground)
+        .fontColor(this.kind === 'bot' ? avatarInitialColor(resolveBotColor(this.color)) : appearance.tokens().mutedForeground)
         .width(this.diameter)
         .height(this.diameter)
         .textAlign(TextAlign.Center)
