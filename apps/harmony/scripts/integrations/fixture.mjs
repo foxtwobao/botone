@@ -12,6 +12,14 @@ import {
   resetIntegrationMcpStore,
   saveIntegrationMcpServer,
 } from "./mcp-store.mjs";
+import {
+  handlePluginSkillsRpc,
+  makePluginInstall,
+  pluginSkillsState,
+  resetPluginSkillsFixture,
+  syncPluginInstallServers,
+  updatePluginSkillsControl,
+} from "./plugin-skills-fixture.mjs";
 
 const stamp = "2026-12-27T00:00:00.000Z";
 let sequence;
@@ -123,6 +131,7 @@ const seedInstalls = () => [
     availability: { allSpaces: true, spaceIds: ["space-fake"] },
     createdAt: stamp,
   },
+  makePluginInstall("https://example.com/gmail", ["skills"], "install-gmail"),
 ];
 
 function expandCatalog() {
@@ -166,6 +175,7 @@ export function resetIntegrationsFixture() {
   holdNextCompletion = false;
   mcpBeginStatus = "required";
   permissionMode = "ask";
+  resetPluginSkillsFixture();
   devicePolls = new Map();
   deviceOutcome = "success";
   assignments = [];
@@ -173,6 +183,21 @@ export function resetIntegrationsFixture() {
 }
 
 resetIntegrationsFixture();
+
+function pluginSkillsContext() {
+  return {
+    installs,
+    setInstalls: (next) => {
+      installs = next;
+    },
+    writes,
+    nextSequence: () => ++sequence,
+    getAssignments: () => assignments,
+    setAssignments: (next) => {
+      assignments = next;
+    },
+  };
+}
 
 function ok(res, value) {
   json(res, 200, value);
@@ -333,6 +358,9 @@ function newServer(config, over = {}) {
 
 function handleMcp(req, res, input) {
   const id = input.id ?? input.serverId;
+  // Approval-card decisions belong to the approvals fixture; plugin assignment writes have no card.
+  if (req.url === "/rpc/mcp/assignments/approve" && (input.threadId || input.messageId))
+    return false;
   if (req.url === "/rpc/mcp/servers/update" && id === "server-1") return false;
   if (req.url === "/rpc/mcp/oauth/begin" && input.serverId === "server-1") return false;
   if (
@@ -538,6 +566,36 @@ function handleMcp(req, res, input) {
     return ok(res, { json: account });
   }
   if (req.url === "/rpc/mcp/assignments/all") return ok(res, { json: assignments });
+  if (req.url === "/rpc/mcp/assignments/list") {
+    if (typeof input.botId !== "string" || !input.botId) return bad(res, "invalid assignment bot");
+    return ok(res, { json: assignments.filter((row) => row.botId === input.botId) });
+  }
+  if (req.url === "/rpc/mcp/assignments/approve") {
+    if (
+      typeof input.botId !== "string" ||
+      !input.botId ||
+      typeof input.serverId !== "string" ||
+      !findIntegrationMcpServer(input.serverId)
+    )
+      return bad(res, "invalid MCP assignment");
+    let assignment = assignments.find(
+      (row) => row.botId === input.botId && row.serverId === input.serverId,
+    );
+    if (!assignment) {
+      assignment = {
+        id: `assignment-${++sequence}`,
+        botId: input.botId,
+        serverId: input.serverId,
+        allowAllTools: true,
+        allowedTools: [],
+        createdAt: stamp,
+        updatedAt: stamp,
+      };
+      assignments.push(assignment);
+    }
+    writes.push({ procedure: req.url, input });
+    return ok(res, { json: assignment });
+  }
   if (req.url === "/rpc/mcp/servers/connect") {
     if (!validName(input.name) || !validUrl(input.endpoint) || input.client !== "mobile")
       return bad(res, "invalid MCP connect");
@@ -616,6 +674,8 @@ export function handleIntegrationsRpc(req, res, body) {
     req.url === "/rpc/availability/set" ||
     req.url === "/rpc/onboarding/appConnected" ||
     req.url === "/rpc/marketplace/catalog" ||
+    req.url === "/rpc/marketplace/skillDirectorySearch" ||
+    req.url.startsWith("/rpc/agentSkills/") ||
     req.url.startsWith("/rpc/mcp/");
   if (!owned) return false;
   if (bearer(req) !== "fake-token") {
@@ -627,6 +687,7 @@ export function handleIntegrationsRpc(req, res, body) {
     const handled = handleMcp(req, res, input);
     if (handled !== false) return handled;
   }
+  if (handlePluginSkillsRpc(req, res, input, pluginSkillsContext())) return true;
   if (req.url === "/rpc/connections/tools") return handleMcp(req, res, input);
   if (req.url === "/rpc/connections/catalog") {
     const query = typeof input.query === "string" ? input.query.trim().toLowerCase() : "";
@@ -708,7 +769,7 @@ export function handleIntegrationsRpc(req, res, body) {
   if (req.url === "/rpc/capabilities/sourcePresets") return ok(res, { json: presets });
   if (req.url === "/rpc/capabilities/install") {
     if (
-      !["skill", "plugin", "mcp", "api", "graphql"].includes(input.kind) ||
+      !["skill", "mcp", "api", "graphql"].includes(input.kind) ||
       !validName(input.name) ||
       !validUrl(input.source) ||
       !record(input.config ?? {}) ||
@@ -735,6 +796,8 @@ export function handleIntegrationsRpc(req, res, body) {
   if (req.url === "/rpc/capabilities/remove") {
     if (typeof input.id !== "string" || !installs.some((item) => item.id === input.id))
       return bad(res, "unknown source");
+    const removed = installs.find((item) => item.id === input.id);
+    if (removed?.kind === "plugin") syncPluginInstallServers(removed, [], pluginSkillsContext());
     installs = installs.filter((item) => item.id !== input.id);
     writes.push({ procedure: req.url, input });
     return ok(res, { json: { ok: true } });
@@ -832,48 +895,6 @@ export function handleIntegrationsRpc(req, res, body) {
     writes.push({ procedure: req.url, input });
     return ok(res, { json: value });
   }
-  if (req.url === "/rpc/marketplace/catalog") {
-    return ok(res, {
-      json: {
-        entries: [
-          {
-            id: "fixture:gmail",
-            name: "gmail",
-            displayName: "Gmail",
-            description: "Email skills",
-            keywords: ["email"],
-            category: "communication",
-            logo: null,
-            homepage: null,
-            domains: [],
-            registry: "fixture",
-            source: "https://example.com/gmail",
-            installedSource: "https://example.com/gmail",
-            hasConnector: false,
-            skillCount: 2,
-          },
-          {
-            id: "fixture:notion",
-            name: "notion",
-            displayName: "Notion",
-            description: "Page skills",
-            keywords: ["pages"],
-            category: "productivity",
-            logo: null,
-            homepage: null,
-            domains: [],
-            registry: "fixture",
-            source: "https://example.com/notion",
-            installedSource: "https://example.com/notion",
-            hasConnector: false,
-            skillCount: 1,
-          },
-        ],
-        unavailableRegistries: [],
-        skippedEntries: 0,
-      },
-    });
-  }
   if (req.url === "/rpc/onboarding/appConnected") {
     if (
       typeof input.botId !== "string" ||
@@ -907,6 +928,7 @@ export function handleIntegrationsControl(req, res, body) {
       mcpBeginStatus = input.mcpBeginStatus;
     if (["ask", "never", "auto"].includes(input.permissionMode))
       permissionMode = input.permissionMode;
+    updatePluginSkillsControl(input);
     return ok(res, { ok: true });
   }
   if (req.url === "/__integrationState") {
@@ -918,6 +940,7 @@ export function handleIntegrationsControl(req, res, body) {
       oauthOutcome,
       servers: listIntegrationMcpServers(),
       assignments,
+      ...pluginSkillsState(),
     });
   }
   return false;

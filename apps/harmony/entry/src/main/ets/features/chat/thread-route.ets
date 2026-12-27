@@ -26,4 +26,16 @@ export interface ThreadRoute {
   serverId?: string;
   accountOf?: string;
   sourceId?: string;
+  /** B04b plugin preview/install and skill editor destinations. */
+  source?: string;
+  installedSource?: string;
+  installId?: string;
+  organization?: boolean;
+  description?: string;
+  logo?: string;
+  site?: string;
+  managedConnectorId?: string;
+  managedSlug?: string;
+  skillsOnly?: boolean;
+  skillId?: string;
 }

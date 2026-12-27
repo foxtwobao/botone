@@ -148,6 +148,15 @@ function launch() {
   sleep(5000);
 }
 
+function scrollToSignOut() {
+  for (let index = 0; index < 6; index += 1) {
+    if (findNode("退出登录", "Sign out")) return;
+    sh("hdc shell uitest uiInput swipe 540 1500 540 700 350");
+    sleep(500);
+  }
+  throw new Error("sign-out action missing after scrolling settings");
+}
+
 try {
   step("fixture reset", () => fixture("/__reset"));
   step("launch", launch);
@@ -160,6 +169,7 @@ try {
       if (archived) {
         tap(archived.bounds[2] + 80, 205); // the avatar's row
       }
+      scrollToSignOut();
       tapText("退出登录", "Sign out");
       waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
     }
@@ -404,7 +414,7 @@ try {
     const archived = findNode("已归档", "Archived");
     if (!archived) throw new Error("inbox header missing");
     tap(archived.bounds[2] + 80, 205);
-    waitFor("settings", ["退出登录", "Sign out"]);
+    waitFor("settings", ["Settings", "设置"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
   });
@@ -428,14 +438,65 @@ try {
       ),
     );
     sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("settings after integrations", ["退出登录", "Sign out"]);
+    waitFor("settings after integrations", ["Settings", "设置"]);
+  });
+
+  step("plugin navigation", () => {
+    tapText("Integrations", "集成", "整合");
+    waitFor("integrations catalog for plugins", ["Add custom", "添加自定义", "新增自訂項目"]);
+    for (let index = 0; index < 4; index += 1) {
+      const plugin = findNode("Research Tools");
+      if (plugin && plugin.bounds[1] >= 0 && plugin.bounds[3] < 1700) break;
+      sh("hdc shell uitest uiInput swipe 540 1500 540 700 350");
+      sleep(500);
+    }
+    tapText("Research Tools");
+    waitFor("plugin source", ["View source", "查看源代码", "檢視來源"]);
+    waitFor("plugin app", ["research.example.com/mcp"]);
+    waitFor("plugin skill", ["research-search"]);
+    waitFor("plugin connector action", ["Connect", "连接", "連接"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("integrations after plugin", ["Add custom", "添加自定义", "新增自訂項目"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after plugin", ["Settings", "设置"]);
+  });
+
+  step("skills navigation and directory search", () => {
+    tapText("Skills", "技能");
+    waitFor("your skills", ["Your skills", "你的技能"]);
+    tapText("Meeting notes");
+    waitFor("skill editor", ["List decisions and actions."]);
+    waitFor("skill save", ["Save", "保存", "儲存"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("skills after editor", ["Your skills", "你的技能"]);
+    tapText("New skill", "新建技能", "新增技能");
+    waitFor("new skill organization choice", [
+      "Share with organization",
+      "与组织共享",
+      "與組織共用",
+    ]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("skills after new editor", ["Your skills", "你的技能"]);
+    const search = dumpNodes().find((entry) => entry.input);
+    if (!search) throw new Error("skill search field missing");
+    typeAt(...center(search.bounds), "gmail");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("skills.sh directory result", ["Gmail Helper"]);
+    waitForIntegration("skill directory RPC", (state) =>
+      state.writes.some(
+        (row) =>
+          row.procedure === "/rpc/marketplace/skillDirectorySearch" && row.input?.query === "gmail",
+      ),
+    );
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after skills", ["Settings", "设置"]);
   });
 
   step("models navigation", () => {
     tapText("模型", "Model");
     waitFor("models page", ["主模型", "Main model", "连接模型", "Connect a model"]);
     sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("settings after models", ["退出登录", "Sign out"]);
+    waitFor("settings after models", ["Settings", "设置"]);
   });
 
   step("approvals navigation", () => {
@@ -453,17 +514,18 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("approvals after picker", ["Always allow", "始终允许", "始終允許"]);
     sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("settings after approvals", ["退出登录", "Sign out"]);
+    waitFor("settings after approvals", ["Settings", "设置"]);
   });
 
   step("artifacts navigation", () => {
     tapText("Artifacts", "产物", "成品");
     waitFor("artifacts page", ["All files", "全部文件", "所有檔案"]);
     sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("settings after artifacts", ["退出登录", "Sign out"]);
+    waitFor("settings after artifacts", ["Settings", "设置"]);
   });
 
   step("sign out", () => {
+    scrollToSignOut();
     tapText("退出登录", "Sign out");
     waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
   });

@@ -47,7 +47,7 @@ export interface McpOAuthState {
 export type McpOAuthSend = (procedure: string, input: Record<string, Object>) => Promise<Object>;
 export type McpOAuthApprove = () => Promise<boolean>;
 export type McpOAuthLoadSetup = (error: Object) => Promise<McpOAuthSetupResult>;
-export type McpOAuthNotRequested = 'approve' | 'error';
+export type McpOAuthNotRequested = 'approve' | 'error' | 'ignore';
 
 function record(value: Object | undefined): Record<string, Object> | null {
   return value !== undefined && value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -193,6 +193,10 @@ export class McpOAuthController {
       const status = text(result?.['status']);
       if (status === MCP_OAUTH_NOT_REQUESTED && onAuthorizationNotRequested === 'error') {
         throw new Error(MCP_OAUTH_NOT_REQUESTED);
+      }
+      if (status === MCP_OAUTH_NOT_REQUESTED && onAuthorizationNotRequested === 'ignore') {
+        this.publish(false, false, '', '', '');
+        return true;
       }
       if (status === 'already_connected' || status === MCP_OAUTH_NOT_REQUESTED) {
         const approved = await this.approve();

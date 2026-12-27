@@ -1,5 +1,4 @@
-// Installed apps, standalone MCP servers and custom tool sources. B04b owns installed plugin rows;
-// this section deliberately renders only destinations that already exist in B04a.
+// Installed apps and connector plugins, standalone MCP servers and custom tool sources.
 import { t } from '../../../i18n/i18n';
 import type {
   CapabilityInstallView,
@@ -7,12 +6,15 @@ import type {
   ConnectionView,
   McpServerIntegrationView,
   McpSpaceAccessView,
+  PluginEntryView,
   SpaceServerAvailabilityView,
 } from '../../../contract/decode-integrations';
 import { catalogItemAccounts, isCatalogItemConnected } from './catalog-rules';
 import { IntegrationNavigationRow } from './integration-controls';
 import { ModelSectionLabel } from '../../models/ui/model-controls';
-import { mcpServerConnection } from '../mcp/mcp-rules';
+import { mcpServerConnection, mcpServerNeedsSignIn } from '../mcp/mcp-rules';
+import { installedPluginParams, installedPluginParts } from '../plugins/plugin-rules';
+import type { PluginOpenParams } from '../plugins/plugin-rules';
 import { SpaceAvailabilityPicker } from '../sources/availability-controls';
 
 @ComponentV2
@@ -21,11 +23,13 @@ export struct InstalledAppsSection {
   @Param connections: ConnectionView[] = [];
   @Param servers: McpServerIntegrationView[] = [];
   @Param installs: CapabilityInstallView[] = [];
+  @Param entries: PluginEntryView[] = [];
   @Param spaceAccess: McpSpaceAccessView | null = null;
   @Param disabled: boolean = false;
   @Event onOpenApp: (item: ConnectionCatalogItemView) => void = (_item: ConnectionCatalogItemView): void => {};
   @Event onOpenServer: (id: string) => void = (_id: string): void => {};
   @Event onOpenSource: (id: string) => void = (_id: string): void => {};
+  @Event onOpenPlugin: (install: CapabilityInstallView) => void = (_install: CapabilityInstallView): void => {};
   @Event onAvailability: (id: string, all: boolean, ids: string[]) => void =
     (_id: string, _all: boolean, _ids: string[]): void => {};
 
@@ -43,6 +47,29 @@ export struct InstalledAppsSection {
   private sources(): CapabilityInstallView[] {
     return this.installs.filter((item: CapabilityInstallView): boolean => item.kind === 'mcp'
       || item.kind === 'api' || item.kind === 'graphql');
+  }
+
+  private plugins(): CapabilityInstallView[] {
+    return this.installs.filter((item: CapabilityInstallView): boolean => item.kind === 'plugin'
+      && installedPluginParts(item).includes('connector'));
+  }
+
+  private pluginParams(install: CapabilityInstallView): PluginOpenParams {
+    return installedPluginParams(install, this.entries);
+  }
+
+  private pluginDetail(install: CapabilityInstallView): string {
+    if (install.organization) return t('Organization');
+    const count = this.servers.filter((server: McpServerIntegrationView): boolean => server.installId === install.id).length;
+    if (count === 1) return t('1 connector');
+    const values: Record<string, string | number> = {};
+    values['count'] = count;
+    return t('{count} connectors', values);
+  }
+
+  private pluginNeedsSignIn(install: CapabilityInstallView): boolean {
+    return install.manageable && this.servers.some((server: McpServerIntegrationView): boolean =>
+      server.installId === install.id && mcpServerNeedsSignIn(server));
   }
 
   private status(server: McpServerIntegrationView): string {
@@ -68,7 +95,7 @@ export struct InstalledAppsSection {
   }
 
   build() {
-    if (this.connected().length || this.standalone().length || this.sources().length) {
+    if (this.connected().length || this.plugins().length || this.standalone().length || this.sources().length) {
       Column({ space: 6 }) {
         ModelSectionLabel({ label: t('Apps') })
         ForEach(this.connected(), (item: ConnectionCatalogItemView): void => {
@@ -77,6 +104,13 @@ export struct InstalledAppsSection {
             disabled: this.disabled, onTap: (): void => { this.onOpenApp(item); },
           })
         }, (item: ConnectionCatalogItemView): string => `${item.connectorId}:${item.slug}`)
+        ForEach(this.plugins(), (install: CapabilityInstallView): void => {
+          IntegrationNavigationRow({
+            title: this.pluginParams(install).name, detail: this.pluginDetail(install), logo: this.pluginParams(install).logo,
+            value: this.pluginNeedsSignIn(install) ? t('Sign in') : '', chevron: !this.pluginNeedsSignIn(install),
+            disabled: this.disabled, onTap: (): void => { this.onOpenPlugin(install); },
+          })
+        }, (install: CapabilityInstallView): string => install.id)
         ForEach(this.standalone(), (server: McpServerIntegrationView): void => {
           IntegrationNavigationRow({
             title: server.name, detail: server.organization ? t('Organization') : server.description,

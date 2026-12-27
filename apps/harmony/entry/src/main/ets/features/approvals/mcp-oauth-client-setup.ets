@@ -19,6 +19,7 @@ const EMPTY_SERVER: McpOAuthServerView = {
 export struct McpOAuthClientSetup {
   @Param server: McpOAuthServerView = EMPTY_SERVER;
   @Param busy: boolean = false;
+  @Param cancellable: boolean = true;
   /** Saves at the server's shown revision and starts a fresh OAuth attempt. */
   @Event onSave: (values: McpOAuthClientValues) => Promise<boolean> =
     (_values: McpOAuthClientValues): Promise<boolean> => Promise.resolve(false);
@@ -142,10 +143,12 @@ export struct McpOAuthClientSetup {
           label: this.busy ? t('Connecting…') : t('Save and sign in'), kind: 'primary', busy: this.busy,
           disabled: !this.canSubmit(), onTap: (): void => { void this.save(); },
         })
-        ActionButton({
-          label: t('Cancel'), kind: 'secondary', disabled: this.busy,
-          onTap: (): void => { this.onCancel(); },
-        })
+        if (this.cancellable) {
+          ActionButton({
+            label: t('Cancel'), kind: 'secondary', disabled: this.busy,
+            onTap: (): void => { this.onCancel(); },
+          })
+        }
       }
       .width('100%')
     }

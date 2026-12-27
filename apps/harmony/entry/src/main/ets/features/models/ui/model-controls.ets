@@ -25,6 +25,7 @@ export struct ModelPageHeader {
   @Param actionLabel: string = '';
   @Param actionBusy: boolean = false;
   @Param actionEnabled: boolean = true;
+  @Param actionDestructive: boolean = false;
   @Event onBack: () => void = (): void => {};
   @Event onAction: () => void = (): void => {};
 
@@ -50,7 +51,7 @@ export struct ModelPageHeader {
           Row() {
             Text(this.actionLabel)
               .fontSize(typeScale.body.fontSize)
-              .fontColor(appearance.tokens().link)
+              .fontColor(this.actionDestructive ? appearance.tokens().destructive : appearance.tokens().link)
               .opacity(this.actionEnabled ? 1 : 0.5)
               .accessibilityText(this.actionLabel)
           }

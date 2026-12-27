@@ -3,6 +3,8 @@
 import { asRecord } from './decode';
 import type { ApprovalRuleView } from './decode-approvals';
 import { decodeApprovalRules } from './decode-approvals';
+import { decodePluginPreview } from './decode-plugins';
+import type { PluginPreviewView } from './decode-plugins';
 
 function text(record: Record<string, Object>, key: string): string {
   const value = record[key];
@@ -207,6 +209,16 @@ export interface CapabilityInstallView {
   organization: boolean;
   manageable: boolean;
   availability?: AvailabilityView | null;
+  plugin: PluginPreviewView | null;
+  parts: string[] | null;
+}
+
+function pluginParts(row: Record<string, Object>): string[] | null | undefined {
+  const config = asRecord(row['config']);
+  if (config?.['parts'] === undefined) return undefined;
+  const parts = strings(config['parts']);
+  if (parts === null || parts.some((part: string): boolean => part !== 'connector' && part !== 'skills')) return null;
+  return parts;
 }
 
 export function decodeCapabilityInstalls(value: Object | undefined): CapabilityInstallView[] | null {
@@ -216,12 +228,15 @@ export function decodeCapabilityInstalls(value: Object | undefined): CapabilityI
     const row = asRecord(item);
     const kind = text(row ?? {}, 'kind');
     const available = availability(row?.['availability']);
+    const parts = row === null ? null : pluginParts(row);
+    const plugin = kind === 'plugin' ? decodePluginPreview(row?.['config']) : null;
     if (row === null || !text(row, 'id') || !text(row, 'name') || !text(row, 'source')
       || (kind !== 'skill' && kind !== 'plugin' && kind !== 'mcp' && kind !== 'api' && kind !== 'graphql'
-        && kind !== 'connection') || available === null) return null;
+        && kind !== 'connection') || available === null || parts === null || (kind === 'plugin' && plugin === null)) return null;
     const view: CapabilityInstallView = {
       id: text(row, 'id'), kind: kind, name: text(row, 'name'), source: text(row, 'source'),
       organization: row['organization'] === true, manageable: row['manageable'] !== false,
+      plugin: plugin, parts: parts ?? null,
     };
     if (available !== undefined) view.availability = available;
     out.push(view);
@@ -384,13 +399,21 @@ export function decodeSpaceChoices(value: Object | undefined): NamedChoiceView[]
 }
 
 export interface PluginEntryView {
+  id: string;
   name: string;
   displayName: string;
   description: string;
   keywords: string[];
   category: string;
+  logo: string;
+  homepage: string;
+  domains: string[];
+  registry: string;
+  source: string;
+  installedSource: string;
   hasConnector: boolean;
   skillCount: number;
+  featured: boolean;
 }
 
 export interface MarketplaceCatalogView {
@@ -407,13 +430,22 @@ export function decodeMarketplaceCatalog(value: Object | undefined): Marketplace
   for (const item of raw as Object[]) {
     const row = asRecord(item);
     const keywords = strings(row?.['keywords']);
+    const domains = strings(row?.['domains']);
     const skillCount = numberValue(row ?? {}, 'skillCount');
-    if (row === null || keywords === null || skillCount === null || !text(row, 'name') || !text(row, 'displayName')
-      || typeof row['hasConnector'] !== 'boolean') return null;
+    if (row === null || keywords === null || domains === null || skillCount === null || skillCount < 0
+      || !Number.isInteger(skillCount) || !text(row, 'id') || !text(row, 'name') || !text(row, 'displayName')
+      || typeof row['description'] !== 'string' || !text(row, 'source') || !text(row, 'installedSource')
+      || !text(row, 'registry') || typeof row['hasConnector'] !== 'boolean'
+      || (row['category'] !== null && typeof row['category'] !== 'string')
+      || (row['logo'] !== null && typeof row['logo'] !== 'string')
+      || (row['homepage'] !== null && typeof row['homepage'] !== 'string')
+      || (row['featured'] !== undefined && typeof row['featured'] !== 'boolean')) return null;
     entries.push({
-      name: text(row, 'name'), displayName: text(row, 'displayName'), description: text(row, 'description'),
-      keywords: keywords, category: nullableText(row, 'category') ?? '', hasConnector: row['hasConnector'] as boolean,
-      skillCount: skillCount,
+      id: text(row, 'id'), name: text(row, 'name'), displayName: text(row, 'displayName'),
+      description: text(row, 'description'), keywords: keywords, category: nullableText(row, 'category') ?? '',
+      logo: nullableText(row, 'logo') ?? '', homepage: nullableText(row, 'homepage') ?? '', domains: domains,
+      registry: text(row, 'registry'), source: text(row, 'source'), installedSource: text(row, 'installedSource'),
+      hasConnector: row['hasConnector'] as boolean, skillCount: skillCount, featured: row['featured'] !== false,
     });
   }
   return { entries: entries, unavailableRegistries: unavailable };

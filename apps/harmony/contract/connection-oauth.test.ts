@@ -13,6 +13,16 @@ const featureRoot = path.join(appRoot, "entry/src/main/ets/features/integrations
 const outDir = mkdtempSync(path.join(tmpdir(), "harmony-connection-oauth-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 writeFileSync(
+  path.join(outDir, "decode-plugins.ts"),
+  readFileSync(
+    path.join(appRoot, "entry/src/main/ets/contract/decode-plugins.ets"),
+    "utf8",
+  ).replace(
+    "import { asRecord } from './decode';",
+    "const asRecord = (value) => value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value) ? value : null;",
+  ),
+);
+writeFileSync(
   path.join(outDir, "decode-integrations.ts"),
   readFileSync(path.join(appRoot, "entry/src/main/ets/contract/decode-integrations.ets"), "utf8")
     .replace(
