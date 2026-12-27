@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from '@ohos/hypium';
 import {
   allowFocusPrompt,
   cancelFocusPrompt,
-  FOCUS_PROMPT_DELAY_MS,
   focusPromptThreadActive,
   scheduleFocusPrompt,
   setFocusPromptTimers,
@@ -68,7 +67,7 @@ export default function focusPromptTest(): void {
       scheduleFocusPrompt('bot-new', false, send);
       expect(sent.length).assertEqual(0);
       expect(fake.delays.length).assertEqual(1);
-      expect(fake.delays[0]).assertEqual(FOCUS_PROMPT_DELAY_MS);
+      expect(fake.delays[0]).assertEqual(10000);
       fake.fireAll();
       expect(sent.length).assertEqual(1);
       expect(sent[0]).assertEqual('bot-new');

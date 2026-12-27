@@ -72,7 +72,7 @@ describe("Harmony onboarding focus prompt scheduling", () => {
     focus.allowFocusPrompt("bot-new");
     focus.scheduleFocusPrompt("bot-new", false, send);
     expect(sent).toEqual([]);
-    expect(fake.delays).toEqual([focus.FOCUS_PROMPT_DELAY_MS]);
+    expect(fake.delays).toEqual([10000]);
     fake.fireAll();
     expect(sent).toEqual([{ procedure: "onboarding/promptFocus", input: { botId: "bot-new" } }]);
   });

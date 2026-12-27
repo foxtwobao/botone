@@ -56,6 +56,17 @@ function serialized<T>(work: () => Promise<T>): Promise<T> {
  * The voice a bot speaks with, handing it one no other bot has yet if it has none; undefined when
  * the device offers the language no voice.
  */
+function unchangedAssignment(value: Object | undefined, chosen: string): boolean {
+  if (typeof value === 'string') {
+    return value === chosen;
+  }
+  if (value === undefined || Array.isArray(value)) {
+    return false;
+  }
+  const explicit = (value as Record<string, Object>)['chosen'];
+  return typeof explicit === 'string' && explicit === chosen;
+}
+
 export function voiceForBot(botId: string): Promise<string | undefined> {
   return serialized(async (): Promise<string | undefined> => {
     const available = assignableVoices(await installedVoices());
@@ -67,6 +78,9 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
     const chosen = chooseBotVoice(available, assignments, botId, device.locale, device.region);
     if (chosen === undefined) {
       return undefined;
+    }
+    if (unchangedAssignment(assignments !== null ? assignments[botId] : undefined, chosen)) {
+      return chosen;
     }
     const next: Record<string, Object> = {};
     if (assignments !== null) {
