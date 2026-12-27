@@ -291,7 +291,7 @@ export struct AppConnectCard {
   }
 
   private canEditOAuth(): boolean {
-    return Boolean(this.card.accountParentId || this.accountId()) && !this.missingAccount()
+    return this.setupServer === null && Boolean(this.card.accountParentId || this.accountId()) && !this.missingAccount()
       && (!this.showAccountName() || this.existingAccount() !== null)
       && mcpEndpointRequiresOAuthClient(this.formState().endpoint);
   }
