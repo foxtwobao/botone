@@ -38,6 +38,11 @@ function assignableVoices(listed: textToSpeech.VoiceInfo[]): ListedVoice[] {
   return assignableDeviceVoices(rows, deviceLocale().locale.split('-')[0] ?? '');
 }
 
+/** The installed, offline voices shown by the per-bot picker. */
+export async function availableBotVoices(): Promise<ListedVoice[]> {
+  return assignableVoices(await installedVoices());
+}
+
 /** Assignment updates run one at a time, so concurrent bots keep distinct voices. */
 let queue: Promise<void> = Promise.resolve();
 
@@ -51,6 +56,17 @@ function serialized<T>(work: () => Promise<T>): Promise<T> {
  * The voice a bot speaks with, handing it one no other bot has yet if it has none; undefined when
  * the device offers the language no voice.
  */
+function unchangedAssignment(value: Object | undefined, chosen: string): boolean {
+  if (typeof value === 'string') {
+    return value === chosen;
+  }
+  if (value === undefined || Array.isArray(value)) {
+    return false;
+  }
+  const explicit = (value as Record<string, Object>)['chosen'];
+  return typeof explicit === 'string' && explicit === chosen;
+}
+
 export function voiceForBot(botId: string): Promise<string | undefined> {
   return serialized(async (): Promise<string | undefined> => {
     const available = assignableVoices(await installedVoices());
@@ -63,7 +79,10 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
     if (chosen === undefined) {
       return undefined;
     }
-    const next: Record<string, string> = {};
+    if (unchangedAssignment(assignments !== null ? assignments[botId] : undefined, chosen)) {
+      return chosen;
+    }
+    const next: Record<string, Object> = {};
     if (assignments !== null) {
       for (const key of Object.keys(assignments)) {
         next[key] = assignments[key];
@@ -72,5 +91,20 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
     next[botId] = chosen;
     await saveBotVoices(next);
     return chosen;
+  });
+}
+
+/** Persists an explicit per-bot choice before its real device-speech preview starts. */
+export function setVoiceForBot(botId: string, identifier: string): Promise<void> {
+  return serialized(async (): Promise<void> => {
+    const assignments = await loadBotVoices();
+    const next: Record<string, Object> = {};
+    if (assignments !== null) {
+      for (const key of Object.keys(assignments)) next[key] = assignments[key];
+    }
+    const explicit: Record<string, Object> = {};
+    explicit['chosen'] = identifier;
+    next[botId] = explicit;
+    await saveBotVoices(next);
   });
 }

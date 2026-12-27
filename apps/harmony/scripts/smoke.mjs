@@ -20,6 +20,7 @@ const MESSAGE = "smoke hello";
 const REPLY = "smoke reply";
 const MARKET_BOT = "Topic Watch";
 const SHOT_DIR = process.env.B05_SHOT_DIR;
+const SHOT_PREFIX = process.env.SMOKE_SHOT_PREFIX ?? "b05";
 
 const run = (file, args, opts = {}) =>
   execFileSync(file, args, {
@@ -33,9 +34,9 @@ const shot = (name) => {
   if (!SHOT_DIR) return;
   sleep(500);
   mkdirSync(SHOT_DIR, { recursive: true });
-  const remote = `/data/local/tmp/b05-${name}.jpeg`;
+  const remote = `/data/local/tmp/${SHOT_PREFIX}-${name}.jpeg`;
   sh(`hdc shell snapshot_display -f ${remote}`);
-  run("hdc", ["file", "recv", remote, `${SHOT_DIR}/b05-${name}.jpeg`]);
+  run("hdc", ["file", "recv", remote, `${SHOT_DIR}/${SHOT_PREFIX}-${name}.jpeg`]);
 };
 const routineUpdate = (input) =>
   run("curl", [
@@ -231,7 +232,7 @@ try {
     const field = dumpNodes().find((entry) => entry.input);
     if (!field) throw new Error("server URL field missing");
     typeAt(...center(field.bounds), `http://10.0.2.2:${PORT}`);
-    sh('hdc shell "uitest uiInput keyEvent Back"');
+    sh('hdc shell "uitest uiInput keyEvent 2054"');
     sleep(500);
     tapText("保存", "Save");
     waitFor("fixture sign-in", [
@@ -269,19 +270,7 @@ try {
     if (fields.length < 2) throw new Error(`expected two fields, saw ${fields.length}`);
     typeAt(...center(fields[0].bounds), EMAIL);
     typeAt(...center(fields[1].bounds), PASSWORD);
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    sleep(500);
-    // The form's submit button: the lowest matching text on screen.
-    const submit = dumpNodes()
-      .filter(
-        (e) =>
-          e.text === "继续" || e.text === "Continue" || e.text === "登录" || e.text === "Sign in",
-      )
-      .sort((a, b) => a.bounds[1] - b.bounds[1])
-      .pop();
-    if (!submit) throw new Error("no submit button");
-    const [x, y] = center(submit.bounds);
-    tap(x, y);
+    sh('hdc shell "uitest uiInput keyEvent 2054"');
     waitFor("inbox", ["Alpha", "Beta"]);
   });
 
@@ -289,6 +278,137 @@ try {
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
   });
+
+  step("bot profile, routines, settings and model links", () => {
+    tapText("Alpha");
+    waitFor("bot profile", ["Edit", "编辑", "編輯"]);
+    shot("bot-profile-light");
+    tapText("Routines", "例行任务", "例行任務");
+    waitFor("bot routines", ["Daily brief"]);
+    shot("bot-routines-light");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("profile after routines", ["Edit", "编辑", "編輯"]);
+    fixture("/__modelScript", {
+      credentials: [
+        {
+          id: "cred-smoke",
+          provider: "fake-provider",
+          label: "Fake Maker",
+          modelId: "fake-model",
+          enabledModelIds: ["fake-model", "fake-slow"],
+        },
+      ],
+    });
+    tapText("Edit", "编辑", "編輯");
+    waitFor("bot settings", ["Chat settings", "聊天设置", "聊天設定"]);
+    shot("bot-settings-light");
+    for (let index = 0; index < 5; index += 1) {
+      const advanced = findNode("Advanced", "高级", "高級", "進階");
+      if (advanced && advanced.bounds[1] >= 0 && advanced.bounds[3] < 1700) break;
+      sh("hdc shell uitest uiInput swipe 540 1450 540 700 350");
+      sleep(400);
+    }
+    tapText("Advanced", "高级", "高級", "進階");
+    for (let index = 0; index < 7; index += 1) {
+      const rows = dumpNodes()
+        .filter((entry) => entry.text === "Model" || entry.text === "模型")
+        .sort((a, b) => a.bounds[1] - b.bounds[1]);
+      if (rows.length >= 2 && rows.at(-1).bounds[3] < 1700) {
+        shot("bot-settings-advanced-light");
+        tap(...center(rows.at(-1).bounds));
+        break;
+      }
+      sh("hdc shell uitest uiInput swipe 540 1500 540 650 350");
+      sleep(400);
+      if (index === 6) throw new Error("bot model row missing from advanced settings");
+    }
+    waitFor("bot model picker", ["Fake Fast Model"]);
+    shot("bot-model-light");
+    tapText("Fake Slow Model");
+    waitFor("settings model draft", ["Save", "保存", "儲存"]);
+    if (!findNode("Fake Slow Model")) throw new Error("selected model draft is not shown");
+    shot("bot-settings-model-draft-light");
+    tapText("Save", "保存", "儲存");
+    waitFor("profile after settings", ["Edit", "编辑", "編輯"]);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("chat after settings", ["thread-send"]);
+  });
+
+  step("bot actions menu duplicates into a real chat", () => {
+    tapText("Alpha");
+    waitFor("profile for actions", ["Edit", "编辑", "編輯"]);
+    tapText("⋯");
+    waitFor("bot actions menu", ["Duplicate", "复制", "複製"]);
+    shot("bot-actions-menu-light");
+    const duplicate = dumpNodes()
+      .filter((entry) => ["Duplicate", "复制", "複製"].includes(entry.text))
+      .sort((a, b) => a.bounds[1] - b.bounds[1])[0];
+    if (!duplicate) throw new Error("Duplicate menu item missing");
+    tap(...center(duplicate.bounds));
+    waitFor("duplicated bot chat", ["Alpha copy"], 15_000);
+    waitFor("duplicated bot composer", ["thread-send"]);
+    shot("bot-duplicate-chat-light");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("inbox after duplicate", ["Alpha copy", "Beta"]);
+  });
+
+  step("new bot creation replaces the form with its chat", () => {
+    tapText("+", "添加");
+    tapText("New bot", "新建 Bot", "新增機器人");
+    waitFor("new bot form", ["新建 Bot", "New bot", "新增機器人"]);
+    const name = dumpNodes().find((entry) => entry.input);
+    if (!name) throw new Error("new bot name field missing");
+    shot("new-bot-light");
+    typeAt(...center(name.bounds), "Smoke Bot");
+    sh('hdc shell "uitest uiInput keyEvent 2054"');
+    waitFor("created bot chat", ["Smoke Bot"], 15_000);
+    waitFor("created bot composer", ["thread-send"]);
+    shot("new-bot-chat-light");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("inbox after create", ["Smoke Bot", "Alpha"]);
+    tapText("Alpha");
+    waitFor("composer after bot management", ["thread-send"]);
+  });
+
+  step("group composite creation, member profile and live rename", () => {
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("inbox before new group", ["Alpha", "Beta"]);
+    tapText("+", "添加");
+    tapText("New group", "新建群聊", "新增群組聊天", "新建群组", "新增群組");
+    tapText("Alpha");
+    tapText("Beta");
+    tapText("Next", "下一步");
+    waitFor("new group name", ["Group name", "群组名称", "群組名稱"]);
+    shot("new-group-composite-light");
+    const groupName = dumpNodes().find((entry) => entry.input);
+    if (!groupName) throw new Error("new group name field missing");
+    typeAt(...center(groupName.bounds), "Smoke Team");
+    sh('hdc shell "uitest uiInput keyEvent 2054"');
+    waitFor("created group chat", ["Smoke Team"], 15_000);
+    waitFor("created group composer", ["thread-send"]);
+    shot("new-group-chat-light");
+    tapText("Smoke Team");
+    waitFor("group settings", ["Group settings", "群组设置", "群組設定"]);
+    shot("group-settings-light");
+    tapText("Alpha");
+    waitFor("group member profile", ["Edit", "编辑", "編輯"]);
+    shot("group-member-profile-light");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("group settings after member", ["Group settings", "群组设置", "群組設定"]);
+    const rename = dumpNodes().find((entry) => entry.input);
+    if (!rename) throw new Error("group rename field missing");
+    tap(rename.bounds[2] - 24, Math.round((rename.bounds[1] + rename.bounds[3]) / 2));
+    sh("hdc shell \"uitest uiInput text ' renamed'\"");
+    sh('hdc shell "uitest uiInput keyEvent 2054"');
+    waitFor("renamed open group chat", ["Smoke Team renamed"], 15_000);
+    waitFor("renamed group composer", ["thread-send"]);
+    shot("group-renamed-chat-light");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("inbox after group rename", ["Smoke Team renamed", "Alpha"]);
+    tapText("Alpha");
+    waitFor("composer after group management", ["thread-send"]);
+  });
+
   step("market via the + menu", () => {
     // Back to the inbox first: the + button lives there.
     sh('hdc shell "uitest uiInput keyEvent Back"');

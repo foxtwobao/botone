@@ -7745,6 +7745,25 @@
     },
     {
       "locale": "en",
+      "msgid": "Add {email} to {name}?",
+      "message": "Add {email} to {name}?",
+      "values": {
+        "email": "ada@example.com",
+        "name": "Ada"
+      },
+      "expected": "Add ada@example.com to Ada?"
+    },
+    {
+      "locale": "en",
+      "msgid": "The groups {names} will be deleted too, including its messages, files, and pages.",
+      "message": "The groups {names} will be deleted too, including its messages, files, and pages.",
+      "values": {
+        "names": "value"
+      },
+      "expected": "The groups value will be deleted too, including its messages, files, and pages."
+    },
+    {
+      "locale": "en",
       "msgid": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
       "message": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
       "values": {
@@ -15801,6 +15820,25 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Add {email} to {name}?",
+      "message": "将 {email} 添加到 {name}？",
+      "values": {
+        "email": "ada@example.com",
+        "name": "Ada"
+      },
+      "expected": "将 ada@example.com 添加到 Ada？"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "The groups {names} will be deleted too, including its messages, files, and pages.",
+      "message": "{names} 这些群组也将被删除，包括其消息、文件和页面。",
+      "values": {
+        "names": "value"
+      },
+      "expected": "value 这些群组也将被删除，包括其消息、文件和页面。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Create {name} OAuth web client with this redirect URI, then enter its client ID and secret.",
       "message": "使用此重定向 URI 创建一个 {name} OAuth Web 客户端，然后输入其客户端 ID 和密钥。",
       "values": {
@@ -23854,6 +23892,25 @@
         "price": "value"
       },
       "expected": "試用將結束，今天將從你的卡片扣款 value。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Add {email} to {name}?",
+      "message": "將 {email} 加入到 {name}？",
+      "values": {
+        "email": "ada@example.com",
+        "name": "Ada"
+      },
+      "expected": "將 ada@example.com 加入到 Ada？"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "The groups {names} will be deleted too, including its messages, files, and pages.",
+      "message": "{names} 這些群組也將一併刪除，包括其訊息、檔案與頁面。",
+      "values": {
+        "names": "value"
+      },
+      "expected": "value 這些群組也將一併刪除，包括其訊息、檔案與頁面。"
     },
     {
       "locale": "zh-TW",

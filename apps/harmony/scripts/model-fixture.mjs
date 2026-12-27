@@ -378,10 +378,102 @@ function handleBotModelRpc(req, res, input, bots) {
     rpcError(res, 400, "BAD_REQUEST", "Model provider, model id and connection must agree");
     return true;
   }
+  if (
+    own(input, "name") &&
+    (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 80)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid bot name");
+    return true;
+  }
+  if (
+    own(input, "description") &&
+    (typeof input.description !== "string" || input.description.length > 4000)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid bot description");
+    return true;
+  }
+  if (
+    own(input, "instructions") &&
+    (typeof input.instructions !== "string" || input.instructions.length > 20000)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid bot instructions");
+    return true;
+  }
+  if (
+    own(input, "expectedInstructions") &&
+    input.expectedInstructions !== (bot.instructions ?? "")
+  ) {
+    rpcError(res, 409, "CONFLICT", "Instructions changed. Refresh and try again.");
+    return true;
+  }
+  if (own(input, "color") && (typeof input.color !== "string" || !input.color)) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid bot avatar");
+    return true;
+  }
+  if (
+    own(input, "avatarSet") &&
+    !["organic", "graphic", "matte", "birds", "rakazo"].includes(input.avatarSet)
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid bot avatar set");
+    return true;
+  }
+  for (const field of [
+    "notifyOnFinish",
+    "autoSpeak",
+    "speakInInternalMeetings",
+    "speakInExternalMeetings",
+    "crossSpaceCommunication",
+    "dailyCheckIns",
+    "fleetManagement",
+  ]) {
+    if (own(input, field) && typeof input[field] !== "boolean") {
+      rpcError(res, 400, "BAD_REQUEST", `${field} must be a boolean`);
+      return true;
+    }
+  }
+  if (own(input, "replyMode") && !["chat", "messages"].includes(input.replyMode)) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid reply mode");
+    return true;
+  }
+  if (own(input, "conversationMode") && !["shared", "private"].includes(input.conversationMode)) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid conversation mode");
+    return true;
+  }
   botUpdates.push({ ...input });
-  for (const field of ["modelProvider", "modelId", "modelCredentialId", "thinkingLevel"]) {
+  if (own(input, "instructions") && input.instructions !== bot.instructions) {
+    bot.instructionHistory = [
+      {
+        id: `instructions-${bot.id}-${Date.now()}`,
+        instructions: bot.instructions ?? "",
+        reason: "Before edit",
+        createdAt: new Date().toISOString(),
+      },
+      ...(bot.instructionHistory ?? []),
+    ];
+  }
+  for (const field of [
+    "modelProvider",
+    "modelId",
+    "modelCredentialId",
+    "thinkingLevel",
+    "name",
+    "description",
+    "instructions",
+    "color",
+    "avatarSet",
+    "notifyOnFinish",
+    "autoSpeak",
+    "speakInInternalMeetings",
+    "speakInExternalMeetings",
+    "crossSpaceCommunication",
+    "dailyCheckIns",
+    "fleetManagement",
+    "replyMode",
+    "conversationMode",
+  ]) {
     if (own(input, field)) bot[field] = input[field];
   }
+  bot.updatedAt = new Date().toISOString();
   json(res, 200, { json: bot });
   return true;
 }
@@ -399,7 +491,14 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
   const input = JSON.parse(body || "{}").json ?? {};
   if (botRoute) return handleBotModelRpc(req, res, input, bots);
   if (req.url === "/rpc/spacePolicy/get") {
-    json(res, 200, { json: { model: modelLocked ? { locked: true } : null } });
+    json(res, 200, {
+      json: {
+        model: modelLocked ? { provider: "fake-provider", modelId: "fake-model" } : null,
+        canEdit: true,
+        membersCreateBots: true,
+        allowedTools: null,
+      },
+    });
     return true;
   }
   if (req.url === "/rpc/spaceSettings/overrides") {

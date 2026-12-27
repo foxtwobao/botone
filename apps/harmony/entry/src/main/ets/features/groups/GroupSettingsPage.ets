@@ -14,7 +14,7 @@ import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeOk } from '../../contract/decode';
 import { decodeGroupWithMembers } from '../../contract/decode-groups';
-import type { GroupView } from '../../contract/decode';
+import type { BotView, GroupView } from '../../contract/decode';
 import { BotChecklist } from './group-pickers';
 import {
   activeMemberIds,
@@ -26,11 +26,18 @@ import {
   GROUP_NAME_MAX_LENGTH,
 } from './group-rules';
 import type { GroupEdit } from './group-rules';
+import type { ThreadRoute } from '../chat/thread-route';
+import { BotManagementStore } from '../bots/bot-management-store';
+import { exportTextFile } from '../bots/export-text-file';
+import { currentScope } from '../../query/query-cache';
+import type { common } from '@kit.AbilityKit';
 
 @ComponentV2
 export struct GroupSettingsPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param groupId: string = '';
+  @Param spaceId: string = '';
+  @Local exporter: BotManagementStore = new BotManagementStore(this.spaceId);
   @Local name: string = '';
   @Local selected: string[] = [];
   @Local loaded: boolean = false;
@@ -53,13 +60,7 @@ export struct GroupSettingsPage {
     },
     stale: ['spaces/list'],
     onSaved: (): void => {
-      // Backed out while the save was in flight: the page is gone, and the pop would take the
-      // chat under it too.
-      if (!this.active) {
-        return;
-      }
-      void rosterStore.load();
-      this.stack.pop();
+      void this.finishSave();
     },
     onFailed: (error: RpcError): void => {
       if (isGroupChangedError(error)) {
@@ -217,6 +218,29 @@ export struct GroupSettingsPage {
     this.saving.run(body);
   }
 
+  private async finishSave(): Promise<void> {
+    // The chat under this page reads the same roster, so its title is new before this page pops.
+    await rosterStore.load();
+    if (this.active) this.stack.pop();
+  }
+
+  private host(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private async exportGroupChat(): Promise<void> {
+    const scope = currentScope();
+    const exported = await this.exporter.exportChat(this.groupId, true);
+    if (exported === null || !this.active) return;
+    try {
+      if (await exportTextFile(this.host(), exported.fileName, exported.markdown, 'text/markdown', scope)) {
+        this.getUIContext().getPromptAction().showToast({ message: t('Saved') });
+      }
+    } catch (err) {
+      this.exporter.actionError = t('Could not export chat');
+    }
+  }
+
   private confirmDelete(group: GroupView): void {
     if (this.removal.pending) {
       return;
@@ -305,9 +329,16 @@ export struct GroupSettingsPage {
           bots: rosterStore.bots,
           selected: this.selected,
           disabled: this.saving.pending || this.removal.pending,
+          openable: true,
           max: GROUP_MEMBER_MAX,
           onToggle: (botId: string): void => {
             this.toggle(botId);
+          },
+          onOpenBot: (bot: BotView): void => {
+            const route: ThreadRoute = {
+              botId: bot.id, groupId: '', title: bot.name, name: bot.name, spaceId: this.spaceId || undefined,
+            };
+            this.stack.pushPathByName('botProfile', route);
           },
         })
         ErrorText({ message: this.saveError })
@@ -318,6 +349,14 @@ export struct GroupSettingsPage {
           onTap: (): void => {
             this.commit();
           },
+        })
+        // B14 inserts the Pages action here with { groupId, spaceId }.
+        ErrorText({ message: this.exporter.actionError })
+        ActionButton({
+          label: this.exporter.pending === 'export' ? t('Exporting chat…') : t('Export chat'),
+          kind: 'secondary', busy: this.exporter.pending === 'export',
+          disabled: this.saving.pending || this.removal.pending,
+          onTap: (): void => { void this.exportGroupChat(); },
         })
         ErrorText({ message: this.removeError })
         ActionButton({

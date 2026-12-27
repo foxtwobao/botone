@@ -14,6 +14,7 @@ import { prepareSpeech } from '../../../main/ets/voice/hosted-voice';
 import * as deviceVoicePort from '../../../main/ets/voice/device-voice';
 import * as speechPort from '../../../main/ets/voice/speech';
 import type { SpeechContext, SpeechEngines, SpeechOptions } from '../../../main/ets/voice/speech';
+import { initVoicePrefs, loadBotVoices, saveBotVoices } from '../../../main/ets/voice/voice-prefs';
 
 const BASE = 'http://10.0.2.2:8787';
 const CONSENT_SCOPE = 'fake-consent-scope';
@@ -94,6 +95,7 @@ export default function voiceSettingsTest(): void {
       speechPort.noteSessionChanged();
       speechPort.setSpeechEngines(null);
       deviceVoicePort.setDeviceVoiceStore(null);
+      await saveBotVoices({});
       await clearSessionToken();
       await setSelectedSpace('');
     });
@@ -167,6 +169,60 @@ export default function voiceSettingsTest(): void {
       // ...nor the consent it asks for on the way.
       const reads = await consentReads();
       expect(reads[reads.length - 1]).assertEqual('{"json":{"uses":["voice"]}}');
+    });
+
+    it('voice_assignments_keep_legacy_strings_and_explicit_chosen_markers', 0, async () => {
+      expect(await initVoicePrefs(context!)).assertTrue();
+      const assignments: Record<string, Object> = {};
+      assignments['bot-automatic'] = 'voice-zh';
+      const chosen: Record<string, Object> = {};
+      chosen['chosen'] = 'voice-en';
+      assignments['bot-chosen'] = chosen;
+      await saveBotVoices(assignments);
+      const loaded = await loadBotVoices();
+      expect(loaded !== null).assertTrue();
+      expect(loaded!['bot-automatic']).assertEqual('voice-zh');
+      const savedChoice = loaded!['bot-chosen'] as Record<string, Object>;
+      expect(savedChoice['chosen']).assertEqual('voice-en');
+    });
+
+    it('device_preview_uses_the_selected_voice_instead_of_reassigning', 0, async () => {
+      await reset();
+      deviceVoicePort.setDeviceVoiceStore({
+        get: async (_key: string): Promise<string | null> => '1',
+        put: async (_key: string, _value: string): Promise<void> => undefined,
+        'delete': async (_key: string): Promise<void> => undefined,
+      });
+      const speechContext: SpeechContext = {
+        apiBase: BASE, generation: 1, selectionGeneration: 1, headers: {},
+      };
+      let lookups = 0;
+      let heard = '';
+      const engines: SpeechEngines = {
+        captureContext: (): Promise<SpeechContext> => Promise.resolve(speechContext),
+        deviceVoiceEnabled: (): Promise<boolean> => Promise.resolve(true),
+        deviceVoiceFor: (_botId: string): Promise<string | undefined> => {
+          lookups += 1;
+          return Promise.resolve('automatic-zh');
+        },
+        deviceCanPause: (): boolean => false,
+        stopDevice: (): void => undefined,
+        pauseDevice: (): void => undefined,
+        resumeDevice: (): void => undefined,
+        speakOnDevice: (_utterance: string, voice: string | undefined): Promise<void> => {
+          heard = voice ?? '';
+          return Promise.resolve();
+        },
+        prepare: (): Promise<string[] | null> => Promise.reject(new Error('Hosted speech not expected')),
+        render: async (): Promise<Uint8Array> => new Uint8Array(0),
+        playClip: async (): Promise<void> => undefined,
+      };
+      speechPort.setSpeechEngines(engines);
+      expect(await speechPort.speakQueue([
+        { text: 'Hello', botId: 'bot-1', deviceVoiceId: 'chosen-en' },
+      ])).assertTrue();
+      expect(heard).assertEqual('chosen-en');
+      expect(lookups).assertEqual(0);
     });
   });
 }

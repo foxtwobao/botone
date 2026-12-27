@@ -1,5 +1,5 @@
 // Chat model override and the composer's model/thinking chip. Each pick saves immediately.
-import { rpc } from '../net/rpc';
+import { rpc, captureContext } from '../net/rpc';
 import { RpcError, errorText } from '../net/errors';
 import { decodeBot, decodeMe, decodeModelCatalog } from '../contract/decode';
 import type { BotView, MeView, ModelCatalogEntryView } from '../contract/decode';
@@ -15,6 +15,7 @@ import { t } from '../i18n/i18n';
 @ObservedV2
 export class ChatModelStore {
   @Trace botId: string = '';
+  @Trace spaceId: string = '';
   @Trace bot: BotView | null = null;
   @Trace me: MeView | null = null;
   @Trace catalog: ModelCatalogEntryView[] = [];
@@ -29,12 +30,13 @@ export class ChatModelStore {
   private generation: number = 0;
   private mutation: number = 0;
 
-  async load(botId: string): Promise<void> {
+  async load(botId: string, spaceId: string = ''): Promise<void> {
     if (!botId) return;
     this.mutation += 1;
     this.pending = false;
-    if (this.botId !== botId) {
+    if (this.botId !== botId || this.spaceId !== spaceId) {
       this.botId = botId;
+      this.spaceId = spaceId;
       this.bot = null;
       this.loaded = false;
       this.policyReady = false;
@@ -50,9 +52,11 @@ export class ChatModelStore {
     const botBody: Record<string, Object> = {};
     botBody['botId'] = botId;
     try {
+      const context = await captureContext(this.spaceId || null);
       const values = await Promise.all([
-        rpc('bots/get', botBody), rpc('me', {}), rpc('models/list', {}),
-        rpc('models/credentials', {}), rpc('spacePolicy/get', {}),
+        rpc('bots/get', botBody, { context: context }), rpc('me', {}, { context: context }),
+        rpc('models/list', {}, { context: context }), rpc('models/credentials', {}, { context: context }),
+        rpc('spacePolicy/get', {}, { context: context }),
       ]);
       const bot = decodeBot(values[0]);
       const me = decodeMe(values[1]);
@@ -142,7 +146,8 @@ export class ChatModelStore {
     body['modelCredentialId'] = nullable('modelCredentialId', patch.modelCredentialId);
     body['thinkingLevel'] = nullable('thinkingLevel', null);
     try {
-      await rpc('bots/update', body);
+      const context = await captureContext(this.spaceId || null);
+      await rpc('bots/update', body, { context: context });
       queryCache.invalidate('bots/get');
       queryCache.invalidate('bots/list');
       if (!this.currentMutation(botId, generation, mutation)) return false;
@@ -175,7 +180,8 @@ export class ChatModelStore {
     body['botId'] = botId;
     body['thinkingLevel'] = nullable('thinkingLevel', saved);
     try {
-      await rpc('bots/update', body);
+      const context = await captureContext(this.spaceId || null);
+      await rpc('bots/update', body, { context: context });
       queryCache.invalidate('bots/get');
       if (!this.currentMutation(botId, generation, mutation)) return false;
       await this.read(botId, generation);
@@ -204,6 +210,7 @@ function copyBot(bot: BotView): BotView {
     snoozedUntil: bot.snoozedUntil, autoSpeak: bot.autoSpeak,
   };
   copy.modelProvider = bot.modelProvider;
+  copy.avatarSet = bot.avatarSet;
   copy.modelId = bot.modelId;
   copy.modelCredentialId = bot.modelCredentialId;
   copy.thinkingLevel = bot.thinkingLevel;

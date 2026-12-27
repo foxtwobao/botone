@@ -51,6 +51,8 @@ import cameraCaptureTest from './CameraCapture.test';
 import outboxTest from './Outbox.test';
 import marketTest from './Market.test';
 import routinesTest from './Routines.test';
+import botManagementTest from './BotManagement.test';
+import focusPromptTest from './FocusPrompt.test';
 
 export default function testsuite() {
   // Pure-logic fixture replays: no network, no device state.
@@ -71,6 +73,7 @@ export default function testsuite() {
   hotLocaleTest();
   // M8: the group rules' contract-generated default name and the member decode (pure).
   groupRulesTest();
+  focusPromptTest();
   // M9: the model connection ports' fixture replay (pure).
   modelConnectTest();
   // B1: the quote sheet's text, cap, offer rule and send body (pure), then the server loop.
@@ -111,6 +114,8 @@ export default function testsuite() {
   marketTest();
   // B05: routines, drafts, triggers, runs and the market-install enable loop.
   routinesTest();
+  // B06a: bot CRUD, profile/settings, access, email, memory, work, export and group titles.
+  botManagementTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.
   spaceSelectionTest();
   // M10 A2: the switch's claim, proof read, rollback and retry against the fixture server.

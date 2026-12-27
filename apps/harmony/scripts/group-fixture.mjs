@@ -63,6 +63,25 @@ export function archivedGroups() {
   return state.groups.filter((group) => group.archivedAt !== null);
 }
 
+/** Groups whose remaining active membership would fall below two after this bot is removed. */
+export function groupsRemovedByBot(botId) {
+  return activeGroups().filter((group) => {
+    if (!group.members.some((member) => member.botId === botId)) return false;
+    return activeMemberIds(group).filter((id) => id !== botId).length < GROUP_MEMBER_MIN;
+  });
+}
+
+/** Applies a bot deletion to group membership and returns the groups removed with it. */
+export function removeBotFromGroups(botId) {
+  const removed = groupsRemovedByBot(botId);
+  const removedIds = new Set(removed.map((group) => group.id));
+  state.groups = state.groups.filter((group) => !removedIds.has(group.id));
+  for (const group of state.groups) {
+    group.members = group.members.filter((member) => member.botId !== botId);
+  }
+  return [...removedIds];
+}
+
 function activeBots() {
   return state.bots.filter((bot) => bot.archivedAt === null);
 }

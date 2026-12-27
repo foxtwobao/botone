@@ -3,8 +3,7 @@
 // ones are installed), preferring the device's own region, then the language's main region, then
 // any; an unused voice before a shared one, a higher-quality one before the rest. Pure: the
 // listing and the saved assignments arrive as arguments, so the layer-2 voice fixture (generated
-// from the real mobile module) replays it. Not ported: voiceLabel (the per-bot picker arrives
-// with the bot settings page).
+// from the real mobile module) replays it.
 import { pickUnusedVoice } from './voice-assignment';
 
 /** A voice the device lists, as the choice reads it. */
@@ -15,6 +14,14 @@ export interface ListedVoice {
   quality?: string;
   localService?: boolean;
   requiresNetwork?: boolean;
+}
+
+/** Engine ids stay off screen when the voice carries a readable name or encoded voice code. */
+export function voiceLabel(voice: ListedVoice): string {
+  const code = voice.identifier.match(/-x-([a-z0-9]+)-/i)?.[1];
+  const name = code ?? (voice.name !== undefined && voice.name !== voice.identifier
+    ? voice.name : voice.identifier);
+  return voice.language ? `${name} (${voice.language})` : name;
 }
 
 function isNetworkVoice(voice: ListedVoice): boolean {
@@ -83,28 +90,46 @@ export function assignableDeviceVoices(listed: ListedVoice[], deviceLanguage: st
       left.identifier.localeCompare(right.identifier));
 }
 
+function chosenAssignment(value: Object | undefined): string {
+  if (value === undefined || value === null || typeof value !== 'object' || Array.isArray(value)) return '';
+  const chosen = (value as Record<string, Object>)['chosen'];
+  return typeof chosen === 'string' ? chosen as string : '';
+}
+
+function automaticAssignment(value: Object | undefined): string {
+  return typeof value === 'string' ? value as string : '';
+}
+
+function assignedVoice(value: Object | undefined): string {
+  return automaticAssignment(value) || chosenAssignment(value);
+}
+
 /**
  * The voice a bot speaks with from `available`, given the voices other bots already hold. It
  * hands it one no other bot has yet when it has none; undefined when the device offers no voice.
  */
-export function chooseBotVoice(available: ListedVoice[], assignments: Record<string, string> | null,
+export function chooseBotVoice(available: ListedVoice[], assignments: Record<string, Object> | null,
   botId: string, locale: string, region: string | null): string | undefined {
+  const current = assignments !== null ? assignments[botId] : undefined;
+  const chosen = chosenAssignment(current);
+  // A person may deliberately choose a voice in another language; automatic picks stay local.
+  if (chosen && available.some((voice: ListedVoice): boolean => voice.identifier === chosen)) return chosen;
   const phoneAvailable = available.filter((voice: ListedVoice): boolean =>
     inPhoneLanguage(voice, locale.split('-')[0] ?? ''));
   const voices = phoneAvailable.map((voice: ListedVoice): string => voice.identifier);
   if (voices.length === 0) {
     return undefined;
   }
-  const current = assignments !== null ? assignments[botId] : undefined;
-  if (current !== undefined && voices.includes(current)) {
-    return current;
+  const automatic = automaticAssignment(current);
+  if (automatic && voices.includes(automatic)) {
+    return automatic;
   }
   const taken = new Set<string>();
   if (assignments !== null) {
     for (const id of Object.keys(assignments)) {
       if (id !== botId) {
-        const voice = assignments[id];
-        if (voice !== undefined) {
+        const voice = assignedVoice(assignments[id]);
+        if (voice) {
           taken.add(voice);
         }
       }

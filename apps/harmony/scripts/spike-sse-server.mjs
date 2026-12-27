@@ -20,6 +20,13 @@ import {
   trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
+import {
+  handleBotsControl,
+  handleBotsHttp,
+  handleBotsRpc,
+  resetBotsFixture,
+  seededBot,
+} from "./bots/fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
 import {
@@ -64,6 +71,7 @@ const ME = {
   name: "Ada",
   spaceId: "space-fake",
   needsModel: false,
+  botAvatarSet: "organic",
   defaultProvider: "fake-provider",
   defaultModel: "fake-model",
 };
@@ -76,28 +84,6 @@ const SPACE = "space-fake";
 let seq = 0;
 const requests = [];
 const notificationClients = new Set();
-
-function makeBot(id, name, over = {}) {
-  return {
-    autoSpeak: false,
-    id,
-    spaceId: SPACE,
-    name,
-    title: "",
-    color: "#3EC5A8",
-    pinned: false,
-    sectionId: null,
-    unread: false,
-    snoozedUntil: null,
-    parentBotId: null,
-    preview: "",
-    status: "idle",
-    runErrorId: null,
-    updatedAt: "2026-11-21T10:00:00.000Z",
-    archivedAt: null,
-    ...over,
-  };
-}
 
 let bots = [];
 // Offline: read RPCs drop the connection, so the banner and memory fallback can be exercised.
@@ -116,7 +102,7 @@ const OFFLINE_READS = new Set([
 ]);
 function resetRoster() {
   bots = [
-    makeBot("bot-1", "Alpha", {
+    seededBot("bot-1", "Alpha", {
       autoSpeak: true,
       pinned: true,
       unread: true,
@@ -125,15 +111,16 @@ function resetRoster() {
       preview: "Working on it",
       updatedAt: "2026-11-21T12:00:00.000Z",
     }),
-    makeBot("bot-2", "Beta", {
+    seededBot("bot-2", "Beta", {
       color: "#F5A03C",
       preview: "Hi there",
       updatedAt: "2026-11-21T11:00:00.000Z",
     }),
-    makeBot("bot-3", "Gamma", { color: "#6A6BF5", archivedAt: "2026-11-20T09:00:00.000Z" }),
+    seededBot("bot-3", "Gamma", { color: "#6A6BF5", archivedAt: "2026-11-20T09:00:00.000Z" }),
   ];
 }
 resetRoster();
+resetBotsFixture(bots);
 resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
@@ -463,6 +450,26 @@ function handleThreadRpc(req, res, body) {
   }
   const input = JSON.parse(body || "{}").json ?? {};
   const state = threadState(input);
+  if (path === "/rpc/threads/exportMarkdown") {
+    const bot = input.botId ? bots.find((entry) => entry.id === input.botId) : null;
+    const title = bot?.name ?? "Group chat";
+    const lines = [`# ${title}`, ""];
+    for (const message of durableMessages(state)) {
+      const text = (message.blocks ?? [])
+        .map((block) => block.text ?? block.markdown ?? "")
+        .filter(Boolean)
+        .join("\n\n");
+      if (text) lines.push(`## ${message.role === "user" ? "You" : title}`, "", text, "");
+    }
+    return json(res, 200, { json: { fileName: `${title}.md`, markdown: lines.join("\n") } });
+  }
+  if (path === "/rpc/threads/clear") {
+    state.events = [];
+    state.history = [];
+    state.sends = 0;
+    state.receiptsByNonce = new Map();
+    return json(res, 200, { json: { ok: true } });
+  }
   if (path === "/rpc/threads/get") {
     return json(res, 200, { json: threadSnapshotOf(state) });
   }
@@ -829,7 +836,7 @@ createServer((req, res) => {
         Array.isArray(input.tail) ? input.tail : [],
       );
       if (!bots.some((b) => b.id === botId)) {
-        bots.push(makeBot(botId, input.name || `Seeded ${botId}`));
+        bots.push(seededBot(botId, input.name || `Seeded ${botId}`));
         sendSignal("roster");
       }
       return json(res, 200, { ok: true, threadId: state.threadId, count });
@@ -844,7 +851,7 @@ createServer((req, res) => {
         const id = `seed-${i}`;
         if (!bots.some((b) => b.id === id)) {
           bots.push(
-            makeBot(id, `Load ${i + 1}`, {
+            seededBot(id, `Load ${i + 1}`, {
               updatedAt: new Date(now - i * 61_000).toISOString(),
               preview: `Preview line ${i + 1}`,
               unread: i % 7 === 0,
@@ -901,6 +908,7 @@ createServer((req, res) => {
       seq = 0;
       offline = false;
       resetRoster();
+      resetBotsFixture(bots);
       resetGroups(bots);
       resetSpaces(bots);
       THREAD_SCRIPTS.clear();
@@ -944,6 +952,8 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleBotsHttp(req, res)) return;
+    if (handleBotsControl(req, res, body)) return;
     if (handleIntegrationsPage(req, res)) return;
     if (handleIntegrationsControl(req, res, body)) return;
     if (handleApprovalsPage(req, res)) return;
@@ -964,6 +974,7 @@ createServer((req, res) => {
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
     if (handleIntegrationsRpc(req, res, body)) return;
     if (handleApprovalsRpc(req, res, body)) return;
+    if (handleBotsRpc(req, res, body, sendSignal)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
     if (handleRoutinesRpc(req, res, body)) return;
     if (handleMarketRpc(req, res, body, bots)) return;

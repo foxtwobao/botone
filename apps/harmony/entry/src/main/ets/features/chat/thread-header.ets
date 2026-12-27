@@ -13,7 +13,7 @@ export struct ThreadHeader {
   @Param workingName: string = '';
   @Param botColor: string = '';
   @Event onBack: () => void = (): void => {};
-  @Event onGroupSettings: () => void = (): void => {};
+  @Event onOpenProfile: () => void = (): void => {};
 
   build() {
     Row({ space: 4 }) {
@@ -58,9 +58,9 @@ export struct ThreadHeader {
         }
       }
       .layoutWeight(1)
-      .accessibilityText(this.groupId ? `${this.title}, ${t('Group settings')}` : this.title)
+      .accessibilityText(this.groupId ? `${this.title}, ${t('Group settings')}` : `${this.title}, ${t('View profile')}`)
       .onClick((): void => {
-        this.onGroupSettings();
+        this.onOpenProfile();
       })
     }
     .width('100%')

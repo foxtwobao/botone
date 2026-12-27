@@ -25,6 +25,8 @@ export interface PlaybackSpeaker {
 
 export interface SpeechOptions {
   voiceId?: string;
+  /** A one-off device voice for a settings preview, never the hosted voice id. */
+  deviceVoiceId?: string;
   botId?: string;
   messageId?: string;
   speaker?: PlaybackSpeaker;
@@ -244,6 +246,9 @@ function withContext(item: SpeechQueueItem, context: SpeechContext | undefined):
   if (item.voiceId !== undefined) {
     queued.voiceId = item.voiceId;
   }
+  if (item.deviceVoiceId !== undefined) {
+    queued.deviceVoiceId = item.deviceVoiceId;
+  }
   if (item.botId !== undefined) {
     queued.botId = item.botId;
   }
@@ -282,6 +287,9 @@ export async function speakText(text: string, options: SpeechOptions = {}): Prom
   const item: SpeechQueueItem = withContext({ text: text }, undefined);
   if (options.voiceId !== undefined) {
     item.voiceId = options.voiceId;
+  }
+  if (options.deviceVoiceId !== undefined) {
+    item.deviceVoiceId = options.deviceVoiceId;
   }
   if (options.botId !== undefined) {
     item.botId = options.botId;
@@ -466,8 +474,8 @@ async function speakOnDevice(text: string, opts: SpeechQueueItem, epoch: number)
   // overlap this call's remaining chunks.
   const session = startDeviceSpeechSession();
   // Each bot keeps its own offline voice; without one the engine's default speaks.
-  let voice: string | undefined = undefined;
-  if (opts.botId) {
+  let voice: string | undefined = opts.deviceVoiceId;
+  if (voice === undefined && opts.botId) {
     try {
       voice = await engine.deviceVoiceFor(opts.botId);
     } catch (err) {
