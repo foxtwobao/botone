@@ -50,6 +50,7 @@ import messageQuoteTest from './MessageQuote.test';
 import cameraCaptureTest from './CameraCapture.test';
 import outboxTest from './Outbox.test';
 import marketTest from './Market.test';
+import routinesTest from './Routines.test';
 
 export default function testsuite() {
   // Pure-logic fixture replays: no network, no device state.
@@ -108,6 +109,8 @@ export default function testsuite() {
   modelAdvancedTest();
   // M14: the market reads and install write against the fixture server.
   marketTest();
+  // B05: routines, drafts, triggers, runs and the market-install enable loop.
+  routinesTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.
   spaceSelectionTest();
   // M10 A2: the switch's claim, proof read, rollback and retry against the fixture server.

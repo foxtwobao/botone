@@ -81,6 +81,7 @@ export struct Field {
         .caretColor(appearance.tokens().primary)
         .backgroundColor(appearance.tokens().card)
         .borderRadius(12)
+        .accessibilityText(this.label || this.placeholder)
         .enabled(!this.disabled)
         .onChange((value: string): void => {
           this.onChange(value);

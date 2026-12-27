@@ -10,8 +10,8 @@
 // store keeps the last rows while a read is in flight or has failed, so a listing for another
 // slug reads as no data and no button acts on it. During a listing re-read (412, install) the
 // install button is disabled — the shown version is stale — and a failed re-read offers Retry.
-// Deliberate cuts vs the Expo detail page: no Works with group and no routine schedules;
-// installed routines stay paused until the user turns them on elsewhere.
+// B05: routine schedules are readable before install; an installed listing opens this bot's
+// Routines manager, where its paused routines can be enabled without leaving Harmony.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar } from '../../uikit/avatar';
@@ -34,6 +34,9 @@ import type { ThreadRoute } from '../chat/thread-route';
 import { installInput, installTapDecision, isMarketplaceChanged, listingForSlug,
   listingHasNewerVersion } from './market-rules';
 import type { MarketListingResultView } from '../../contract/decode-market';
+import { formatCron } from '../routines/routine-schedule';
+import { routineCronLabels } from '../routines/routine-presenters';
+import { routineTextValue } from '../routines/routine-rules';
 
 @ComponentV2
 export struct MarketBotPage {
@@ -143,6 +146,22 @@ export struct MarketBotPage {
       return;
     }
     this.openBot(listing.botId, this.rosterTitle(listing.botId, listing.listing.name));
+  }
+
+  private openRoutines(): void {
+    const listing = this.currentListing();
+    if (listing === null || listing.botId === null) return;
+    const route: ThreadRoute = {
+      botId: listing.botId, groupId: '',
+      title: this.rosterTitle(listing.botId, listing.listing.name),
+      name: this.rosterTitle(listing.botId, listing.listing.name), spaceId: selectedSpaceId(),
+    };
+    this.stack.pushPathByName('routines', route);
+  }
+
+  private routineSchedule(routine: MarketRoutineView): string {
+    const schedule = routine.crons.map((cron: string): string => formatCron(cron, routineCronLabels())).join(', ');
+    return t('{schedule}, paused until you turn it on', routineTextValue('schedule', schedule));
   }
 
   /** The listing this page may show and act on: the store's only when it answers this page's
@@ -276,6 +295,12 @@ export struct MarketBotPage {
         }
       },
     })
+    if (listing.botId !== null && listing.listing.routines.length > 0) {
+      ActionButton({
+        label: t('Routines'), kind: 'secondary',
+        onTap: (): void => { this.openRoutines(); },
+      })
+    }
     Column({ space: 8 }) {
       MarkdownText({ text: listing.listing.sample, color: appearance.tokens().foreground })
       Text(MARKET_DEMO_DATA_NOTE)
@@ -310,19 +335,23 @@ export struct MarketBotPage {
           .alignItems(HorizontalAlign.Start)
         }, (skill: MarketSkillView): string => `skill:${skill.name}`)
         ForEach(listing.listing.routines, (routine: MarketRoutineView): void => {
-          Row({ space: 8 }) {
+          Column({ space: 3 }) {
             Text(routine.name)
               .fontSize(typeScale.body.fontSize)
               .fontWeight(FontWeight.Medium)
               .fontColor(appearance.tokens().foreground)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .layoutWeight(1)
-            Text(t('Paused'))
+              .width('100%')
+            Text(this.routineSchedule(routine))
               .fontSize(typeScale.secondary.fontSize)
               .fontColor(appearance.tokens().mutedForeground)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
           }
           .width('100%')
+          .alignItems(HorizontalAlign.Start)
         }, (routine: MarketRoutineView): string => `routine:${routine.name}`)
       }
       .width('100%')

@@ -628,7 +628,10 @@ export const marketplaceListingView = MarketplaceBotListingSchema.pick({
         }),
       ),
       routines: zod.array(
-        MarketplaceBotListingSchema.shape.listing.shape.routines.element.pick({ name: true }),
+        MarketplaceBotListingSchema.shape.listing.shape.routines.element.pick({
+          name: true,
+          crons: true,
+        }),
       ),
       author: MarketplaceBotListingSchema.shape.listing.shape.author.pick({ name: true }),
     }),

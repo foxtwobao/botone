@@ -21,6 +21,12 @@ export interface ThreadRoute {
   mimeType?: string;
   messageId?: string;
   threadId?: string;
+  /** B05 routines: bot display names, editor/copy links and the run-history routine. */
+  name?: string;
+  botName?: string;
+  routineId?: string;
+  origin?: string;
+  copyOf?: string;
   /** B04a integrations: catalog deep link, MCP server/account and custom source destinations. */
   app?: string;
   serverId?: string;
