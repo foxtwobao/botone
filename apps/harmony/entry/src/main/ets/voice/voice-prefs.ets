@@ -65,7 +65,7 @@ export const voiceChoiceStore: VoiceChoiceStore = {
 };
 
 /** The bots' assigned voices; an unreadable or empty file reads as none. */
-export async function loadBotVoices(): Promise<Record<string, string> | null> {
+export async function loadBotVoices(): Promise<Record<string, Object> | null> {
   if (store === null) {
     return null;
   }
@@ -91,18 +91,26 @@ export async function loadBotVoices(): Promise<Record<string, string> | null> {
     return null;
   }
   const record = parsed as Record<string, Object>;
-  const assignments: Record<string, string> = {};
+  const assignments: Record<string, Object> = {};
   for (const key of Object.keys(record)) {
     const value = record[key];
     if (typeof value === 'string' && value) {
+      // Older builds stored automatic assignments as bare strings; keep them as such.
       assignments[key] = value as string;
+    } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const chosen = (value as Record<string, Object>)['chosen'];
+      if (typeof chosen === 'string' && chosen) {
+        const explicit: Record<string, Object> = {};
+        explicit['chosen'] = chosen as string;
+        assignments[key] = explicit;
+      }
     }
   }
   return assignments;
 }
 
 /** Saves the bots' assigned voices; a failed save leaves what was last saved. */
-export async function saveBotVoices(assignments: Record<string, string>): Promise<void> {
+export async function saveBotVoices(assignments: Record<string, Object>): Promise<void> {
   if (store === null) {
     return;
   }

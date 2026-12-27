@@ -88,3 +88,24 @@ export class SaveController {
     });
   }
 }
+
+/** Holds a create/open flow through its post-write roster read and navigation. */
+@ObservedV2
+export class CreationLock {
+  @Trace pending: boolean = false;
+
+  async run(work: () => Promise<void>): Promise<boolean> {
+    if (this.pending) return false;
+    this.pending = true;
+    try {
+      await work();
+      return true;
+    } finally {
+      this.pending = false;
+    }
+  }
+
+  onBackPressed(): boolean {
+    return this.pending;
+  }
+}

@@ -26,6 +26,8 @@ import {
 } from './bot-look-rules';
 import type { ExistingBotLook, NewBotLook } from './bot-look-rules';
 import { BOT_NAME_MAX_LENGTH } from './bot-settings-rules';
+import { CreationLock } from '../../query/save-controller';
+import { cancelFocusPrompt } from '../../thread/focus-prompt';
 
 function reservedBotId(): string {
   let id = '';
@@ -41,6 +43,7 @@ export struct NewBotPage {
   @Param spaceId: string = '';
   @Local selectedSpace: string = this.spaceId || selectedSpaceId();
   @Local store: BotManagementStore = new BotManagementStore(this.selectedSpace);
+  @Local creation: CreationLock = new CreationLock();
   @Local name: string = '';
   @Local avatarSet: string = 'organic';
   @Local look: NewBotLook = newBotLook([], (): number => Math.random(), reservedBotId());
@@ -106,7 +109,7 @@ export struct NewBotPage {
   }
 
   private chooseSpace(spaceId: string): void {
-    if (this.store.pending || spaceId === this.selectedSpace) return;
+    if (this.creation.pending || spaceId === this.selectedSpace) return;
     if (!spaceStore.spaces.some((space: SpaceSummaryView): boolean => space.id === spaceId)) {
       this.targetMissing = true;
       return;
@@ -117,6 +120,10 @@ export struct NewBotPage {
   }
 
   private async createBot(): Promise<void> {
+    await this.creation.run(async (): Promise<void> => { await this.performCreate(); });
+  }
+
+  private async performCreate(): Promise<void> {
     const name = this.name.trim();
     if (!name || !this.ready || this.botsLocked || this.store.pending) return;
     const spaceId = this.selectedSpace;
@@ -133,16 +140,23 @@ export struct NewBotPage {
     body['notifyOnFinish'] = true;
     if (appearance.id !== undefined) body['id'] = appearance.id;
     if (appearance.avatarFamily !== undefined) body['avatarFamily'] = appearance.avatarFamily;
-    const bot = await this.store.createBot(body);
-    if (!this.active || bot === null) return;
+    const bot = await this.store.createBot(body, gate.firstBot);
+    if (!this.active || bot === null) {
+      if (bot !== null) cancelFocusPrompt(bot.id);
+      return;
+    }
     if (selectedSpaceId() !== spaceId) await spaceSwitcher.switchTo(spaceId);
     if (selectedSpaceId() !== spaceId) {
       // The bot exists, but a failed Space proof cannot open a chat under the old Space's scope.
+      cancelFocusPrompt(bot.id);
       this.stack.clear();
       return;
     }
     await rosterStore.load();
-    if (!this.active) return;
+    if (!this.active) {
+      cancelFocusPrompt(bot.id);
+      return;
+    }
     const route: ThreadRoute = {
       botId: bot.id, groupId: '', title: bot.name, name: bot.name, spaceId: spaceId,
     };
@@ -153,7 +167,7 @@ export struct NewBotPage {
     NavDestination() {
       Column() {
         ModelPageHeader({ title: t('New bot'), onBack: (): void => {
-          if (!this.store.pending) this.stack.pop();
+          if (!this.creation.pending) this.stack.pop();
         } })
         Scroll() {
           Column({ space: 20 }) {
@@ -170,7 +184,7 @@ export struct NewBotPage {
             if (spaceStore.spaces.length > 1 || this.targetMissing) {
               ModelMenuRow({
                 label: t('Space'), value: this.selectedSpaceName(), choices: this.spaceChoices(),
-                selected: this.selectedSpace, disabled: this.store.pending !== '',
+                selected: this.selectedSpace, disabled: this.creation.pending,
                 onSelect: (spaceId: string): void => { this.chooseSpace(spaceId); },
               })
               .clip(true)
@@ -188,12 +202,12 @@ export struct NewBotPage {
               .backgroundColor(appearance.tokens().card)
               .borderRadius(12)
               .accessibilityText(t('Name'))
-              .enabled(!this.store.pending)
+              .enabled(!this.creation.pending)
               .onChange((value: string): void => { this.name = value; })
               .onSubmit((): void => { void this.createBot(); })
             BotLookPicker({
               value: this.look.color, identity: this.look.identity, avatarSet: this.avatarSet,
-              organicIdentities: this.identities, disabled: this.store.pending !== '',
+              organicIdentities: this.identities, disabled: this.creation.pending,
               onChange: (value: string, identity: string): void => {
                 this.picked = true;
                 this.look = { id: this.look.id, color: value, identity: identity };
@@ -202,9 +216,9 @@ export struct NewBotPage {
             if (this.targetMissing) ErrorText({ message: t('Could not switch spaces') })
             ErrorText({ message: this.store.actionError })
             ActionButton({
-              label: this.store.pending === 'create' ? t('Creating…') : t('Create'),
-              busy: this.store.pending === 'create',
-              disabled: !this.name.trim() || !this.ready || this.botsLocked,
+              label: this.creation.pending ? t('Creating…') : t('Create'),
+              busy: this.creation.pending,
+              disabled: this.creation.pending || !this.name.trim() || !this.ready || this.botsLocked,
               onTap: (): void => { void this.createBot(); },
             })
           }
@@ -223,5 +237,6 @@ export struct NewBotPage {
     }
     .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)
+    .onBackPressed((): boolean => this.creation.onBackPressed())
   }
 }

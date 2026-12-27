@@ -288,6 +288,17 @@ try {
     shot("bot-routines-light");
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("profile after routines", ["Edit", "编辑", "編輯"]);
+    fixture("/__modelScript", {
+      credentials: [
+        {
+          id: "cred-smoke",
+          provider: "fake-provider",
+          label: "Fake Maker",
+          modelId: "fake-model",
+          enabledModelIds: ["fake-model", "fake-slow"],
+        },
+      ],
+    });
     tapText("Edit", "编辑", "編輯");
     waitFor("bot settings", ["Chat settings", "聊天设置", "聊天設定"]);
     shot("bot-settings-light");
@@ -313,9 +324,11 @@ try {
     }
     waitFor("bot model picker", ["Fake Fast Model"]);
     shot("bot-model-light");
-    tapText("Fake Fast Model");
-    waitFor("settings after model selection", ["Chat settings", "聊天设置", "聊天設定"]);
-    sh('hdc shell "uitest uiInput keyEvent Back"');
+    tapText("Fake Slow Model");
+    waitFor("settings model draft", ["Save", "保存", "儲存"]);
+    if (!findNode("Fake Slow Model")) throw new Error("selected model draft is not shown");
+    shot("bot-settings-model-draft-light");
+    tapText("Save", "保存", "儲存");
     waitFor("profile after settings", ["Edit", "编辑", "編輯"]);
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("chat after settings", ["thread-send"]);

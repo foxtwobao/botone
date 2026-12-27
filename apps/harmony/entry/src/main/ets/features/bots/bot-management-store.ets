@@ -9,6 +9,7 @@ import {
   decodeChatExport,
   decodeClaimedAddress,
   decodeEmailRecipients,
+  decodeMemoryDocument,
   decodeMemoryList,
   decodeMemorySuggestions,
   decodeRemovedGroups,
@@ -32,9 +33,11 @@ import { queryCache } from '../../query/query-cache';
 import { t } from '../../i18n/i18n';
 import { integrationSender } from '../integrations/catalog/integration-transport';
 import type { IntegrationSend } from '../integrations/catalog/integration-transport';
+import { allowFocusPrompt, scheduleFocusPrompt } from '../../thread/focus-prompt';
 
 export interface FirstBotGate {
   bots: BotView[];
+  firstBot: boolean;
   needsModel: boolean;
   modelSpaceId: string;
   botsLocked: boolean;
@@ -44,6 +47,10 @@ export interface FirstBotGate {
 export interface MemorySaveResult {
   kind: string;
   document?: MemoryDocumentView;
+}
+
+export interface MemoryLoadResult {
+  ok: boolean;
 }
 
 function failure(error: Object, fallback: string): string {
@@ -78,6 +85,7 @@ export class BotManagementStore {
   @Trace canReviewSuggestions: boolean = false;
   private send: IntegrationSend;
   private generation: number = 0;
+  private mutationVersion: number = 0;
   private contextGeneration: number = 0;
 
   constructor(spaceId: string) {
@@ -87,6 +95,7 @@ export class BotManagementStore {
   async loadBot(botId: string): Promise<boolean> {
     if (!botId) return false;
     const generation = ++this.generation;
+    const mutation = this.mutationVersion;
     this.loading = true;
     this.error = '';
     const body: Record<string, Object> = {};
@@ -94,12 +103,14 @@ export class BotManagementStore {
     try {
       const bot = decodeBotDetails(await this.send('bots/get', body));
       if (bot === null) throw new RpcError('Unexpected response from the server');
-      if (generation !== this.generation) return false;
+      if (generation !== this.generation || mutation !== this.mutationVersion) return false;
       this.bot = bot;
       this.loaded = true;
       return true;
     } catch (err) {
-      if (generation === this.generation) this.error = failure(err as Object, t('Could not load bot'));
+      if (generation === this.generation && mutation === this.mutationVersion) {
+        this.error = failure(err as Object, t('Could not load bot'));
+      }
       return false;
     } finally {
       if (generation === this.generation) this.loading = false;
@@ -171,15 +182,21 @@ export class BotManagementStore {
     if (this.pending) return false;
     this.pending = pending;
     this.actionError = '';
+    this.mutationVersion += 1;
     body['botId'] = botId;
     try {
       const bot = decodeBotDetails(await this.send('bots/update', body));
       if (bot === null) throw new RpcError('Unexpected response from the server');
+      // Reads started while this write was in flight can still carry the pre-save value.
+      this.mutationVersion += 1;
       this.bot = bot;
       invalidateBotReads();
       return true;
     } catch (err) {
       this.actionError = failure(err as Object, t('Could not save bot'));
+      // A failed write did not change the server; replace any baseline invalidated above.
+      this.mutationVersion += 1;
+      await this.loadBot(botId);
       return false;
     } finally {
       this.pending = '';
@@ -386,30 +403,28 @@ export class BotManagementStore {
     }
   }
 
-  async loadMemories(botId: string, privateChats: boolean): Promise<void> {
+  async loadMemories(botId: string, privateChats: boolean): Promise<MemoryLoadResult> {
     const botBody: Record<string, Object> = {};
     botBody['botId'] = botId;
     botBody['scope'] = 'bot';
-    try {
-      const docs = decodeMemoryList(await this.send('memory/list', botBody));
-      if (docs === null) throw new RpcError('Unexpected response from the server');
-      this.memories = docs;
-    } catch (err) {
-      this.memories = [];
-    }
-    if (!privateChats) {
-      this.memberMemories = [];
-      return;
-    }
     const memberBody: Record<string, Object> = {};
     memberBody['botId'] = botId;
     memberBody['scope'] = 'member';
     try {
-      const docs = decodeMemoryList(await this.send('memory/list', memberBody));
+      const docs = decodeMemoryList(await this.send('memory/list', botBody));
       if (docs === null) throw new RpcError('Unexpected response from the server');
-      this.memberMemories = docs;
+      let memberDocs: MemoryDocumentView[] = [];
+      if (privateChats) {
+        const decoded = decodeMemoryList(await this.send('memory/list', memberBody));
+        if (decoded === null) throw new RpcError('Unexpected response from the server');
+        memberDocs = decoded;
+      }
+      this.memories = docs;
+      this.memberMemories = memberDocs;
+      return { ok: true };
     } catch (err) {
-      this.memberMemories = [];
+      // A conflict refresh must not turn a transport or decode failure into an empty document list.
+      return { ok: false };
     }
   }
 
@@ -423,9 +438,8 @@ export class BotManagementStore {
     body['content'] = content;
     if (expectedRevision !== undefined) body['expectedRevision'] = expectedRevision;
     try {
-      const value = decodeMemoryList([await this.send('memory/update', body)]);
-      const saved = value?.[0];
-      if (!saved) throw new RpcError('Unexpected response from the server');
+      const saved = decodeMemoryDocument(await this.send('memory/update', body));
+      if (saved === null) throw new RpcError('Unexpected response from the server');
       const replace = (items: MemoryDocumentView[]): MemoryDocumentView[] => items.map(
         (item: MemoryDocumentView): MemoryDocumentView => item.id === saved.id ? saved : item);
       this.memories = replace(this.memories);
@@ -617,11 +631,11 @@ export class BotManagementStore {
     } catch (err) {
       botsLocked = false;
     }
-    return { bots: bots, needsModel: needsModel, modelSpaceId: modelSpaceId, botsLocked: botsLocked,
-      avatarSet: avatarSet };
+    return { bots: bots, firstBot: first, needsModel: needsModel, modelSpaceId: modelSpaceId,
+      botsLocked: botsLocked, avatarSet: avatarSet };
   }
 
-  async createBot(input: Record<string, Object>): Promise<BotDetailsView | null> {
+  async createBot(input: Record<string, Object>, firstBot: boolean = false): Promise<BotDetailsView | null> {
     if (this.pending) return null;
     this.pending = 'create';
     this.actionError = '';
@@ -629,9 +643,12 @@ export class BotManagementStore {
       const bot = decodeBotDetails(await this.send('bots/create', input));
       if (bot === null) throw new RpcError('Unexpected response from the server');
       invalidateBotReads();
+      allowFocusPrompt(bot.id);
       const onboarding: Record<string, Object> = {};
       onboarding['botId'] = bot.id;
-      void this.send('onboarding/start', onboarding).then((): void => undefined, (): void => undefined);
+      void this.send('onboarding/start', onboarding).then((): void => {
+        scheduleFocusPrompt(bot.id, firstBot, this.send);
+      }, (): void => undefined);
       return bot;
     } catch (err) {
       this.actionError = failure(err as Object, t('Could not create bot'));

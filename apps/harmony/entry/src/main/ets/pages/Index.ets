@@ -129,7 +129,8 @@ struct Index {
     } else if (name === 'botSettings') {
       BotSettingsPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '' })
     } else if (name === 'botModel') {
-      BotModelPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '' })
+      BotModelPage({ stack: this.stack, botId: route.botId, spaceId: route.spaceId ?? '',
+        requestId: route.requestId ?? '' })
     } else if (name === 'newGroup') {
       NewGroupPage({ stack: this.stack })
     } else if (name === 'market') {

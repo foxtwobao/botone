@@ -20,7 +20,13 @@ import {
   trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
-import { handleBotsControl, handleBotsRpc, resetBotsFixture, seededBot } from "./bots/fixture.mjs";
+import {
+  handleBotsControl,
+  handleBotsHttp,
+  handleBotsRpc,
+  resetBotsFixture,
+  seededBot,
+} from "./bots/fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
 import {
@@ -946,6 +952,7 @@ createServer((req, res) => {
       return json(res, 200, { ok: true, count: consentScript.length });
     }
     if (handleModelsControl(req, res, body, ME)) return;
+    if (handleBotsHttp(req, res)) return;
     if (handleBotsControl(req, res, body)) return;
     if (handleIntegrationsPage(req, res)) return;
     if (handleIntegrationsControl(req, res, body)) return;

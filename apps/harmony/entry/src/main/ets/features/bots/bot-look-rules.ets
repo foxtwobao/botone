@@ -118,6 +118,14 @@ export function organicPreviewIdentities(): string[] {
   return ORGANIC_AVATAR_LOOKS.map((family: number): string => organicAvatarSampleIdentity(family));
 }
 
+export function botAvatarImageUrl(value: string, apiBase: string): string {
+  if (DATA_IMAGE.test(value)) return value;
+  const base = apiBase.replace(/\/+$/, '');
+  if (value.startsWith(`${base}/api/v1/bot-avatars/`)) return value;
+  if (!AVATAR_FILE.test(value)) return '';
+  return `${base}${value}`;
+}
+
 export function botLookState(value: string): BotLookState {
   const photo = DATA_IMAGE.test(value) || AVATAR_FILE.test(value);
   const dressed = parseWardrobe(value);

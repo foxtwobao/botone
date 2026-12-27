@@ -3,7 +3,7 @@
 // by the controller. Writes go to the fixture server; the scope-refusal case never reaches it.
 import { describe, expect, it, beforeAll, beforeEach, afterEach } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
-import { SaveController } from '../../../main/ets/query/save-controller';
+import { CreationLock, SaveController } from '../../../main/ets/query/save-controller';
 import type { SaveSend } from '../../../main/ets/query/save-controller';
 import { queryCache } from '../../../main/ets/query/query-cache';
 import { rpc } from '../../../main/ets/net/rpc';
@@ -126,6 +126,40 @@ export default function saveControllerTest() {
       setSelectedSpace('space-fake');
       const archived = decodeBotList(await rpc('bots/listArchived', EMPTY));
       expect(archived!.some((bot): boolean => bot.id === 'bot-1')).assertFalse();
+    });
+
+    it('group_create_lock_covers_the_roster_wait_and_blocks_back', 0, async () => {
+      let calls = 0;
+      let rosterStarted: () => void = (): void => {};
+      let releaseRoster: () => void = (): void => {};
+      const started = new Promise<void>((resolve: () => void): void => { rosterStarted = resolve; });
+      const roster = new Promise<void>((resolve: () => void): void => { releaseRoster = resolve; });
+      const controller = new SaveController({
+        save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
+          calls += 1;
+          await send('groups/create', input);
+        },
+      });
+      const lock = new CreationLock();
+      const createAndOpen = async (): Promise<void> => {
+        const body: Record<string, Object> = {};
+        body['name'] = 'Only One Group';
+        body['botIds'] = ['bot-1', 'bot-2'];
+        await controller.run(body);
+        rosterStarted();
+        await roster;
+      };
+      const first = lock.run(createAndOpen);
+      await started;
+      expect(await lock.run(createAndOpen)).assertFalse();
+      expect(calls).assertEqual(1);
+      expect(lock.pending).assertTrue();
+      expect(lock.onBackPressed()).assertTrue();
+      releaseRoster();
+      expect(await first).assertTrue();
+      expect(calls).assertEqual(1);
+      expect(lock.pending).assertFalse();
+      expect(lock.onBackPressed()).assertFalse();
     });
 
     it('failure_is_owned_by_the_controller', 0, async () => {

@@ -1,12 +1,30 @@
 // Bot CRUD, sharing, email, memory and scratchpad fixture. Routes not owned here stay in the
 // roster/model/thread fixtures (notably bots/get, bots/update, bots/list and bots/archive).
+import { tsImport } from "tsx/esm/api";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 import { activeGroups, groupsRemovedByBot, removeBotFromGroups } from "../group-fixture.mjs";
+
+// Keep the documented plain-node fixture entry while resolving the real TS contract sources.
+const { appContract } = await tsImport("@rakazo/contracts", import.meta.url);
 
 const SPACE = "space-fake";
 const AVATAR_SETS = ["organic", "graphic", "matte", "birds", "rakazo"];
 let state = null;
 const now = () => new Date().toISOString();
+
+function contractSchema(path, kind) {
+  const procedure = path.split(".").reduce((current, key) => current[key], appContract);
+  return procedure["~orpc"][`${kind}Schema`];
+}
+
+function outputJson(res, path, value) {
+  // Bad fixture data fails at the response boundary instead of agreeing with a bad client decoder.
+  json(res, 200, { json: contractSchema(path, "output").parse(value) });
+}
+
+function validInput(path, value) {
+  return contractSchema(path, "input").safeParse(value).success;
+}
 
 function baseBot(id, name, over = {}) {
   return {
@@ -113,7 +131,7 @@ function seedMemory(botId) {
   return [
     {
       id: `memory-${botId}-index`,
-      scope: "isolated",
+      scope: "bot",
       botId,
       path: "MEMORY.md",
       content: `# ${botId === "bot-1" ? "Alpha" : "Bot"}\n\nProject Falcon uses native previews.`,
@@ -122,7 +140,7 @@ function seedMemory(botId) {
     },
     {
       id: `memory-${botId}-note`,
-      scope: "isolated",
+      scope: "bot",
       botId,
       path: "NOTES.md",
       content: "Remember to keep exports human readable.",
@@ -168,8 +186,17 @@ export function resetBotsFixture(bots) {
     state.memories.set(bot.id, seedMemory(bot.id));
     state.memberMemories.set(bot.id, [
       {
+        id: `memory-${bot.id}-member-index`,
+        scope: "member",
+        botId: bot.id,
+        path: "MEMORY.md",
+        content: "",
+        revision: 1,
+        updatedAt: now(),
+      },
+      {
         id: `memory-${bot.id}-member`,
-        scope: "shared",
+        scope: "member",
         botId: bot.id,
         path: "MEMBER.md",
         content: "This member prefers concise replies.",
@@ -212,13 +239,16 @@ function handleMemoryRpc(req, res, input) {
   if (req.url === "/rpc/memory/list") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, { json: memoryRows(bot.id, input.scope === "member" ? "member" : "bot") });
+    outputJson(res, "memory.list", memoryRows(bot.id, input.scope === "member" ? "member" : "bot"));
     return true;
   }
   if (req.url === "/rpc/memory/suggestions") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, { json: { canReview: true, suggestions: state.suggestions.get(bot.id) ?? [] } });
+    outputJson(res, "memory.suggestions", {
+      canReview: true,
+      suggestions: state.suggestions.get(bot.id) ?? [],
+    });
     return true;
   }
   if (req.url === "/rpc/memory/reviewSuggestion") {
@@ -238,7 +268,7 @@ function handleMemoryRpc(req, res, input) {
         }
         replaceMemory(botId, "bot", {
           id: `memory-${botId}-approved-${Date.now()}`,
-          scope: "isolated",
+          scope: "bot",
           botId,
           path: "LEARNINGS.md",
           content,
@@ -250,7 +280,7 @@ function handleMemoryRpc(req, res, input) {
         botId,
         suggestions.filter((entry) => entry.id !== input.suggestionId),
       );
-      json(res, 200, { json: { ok: true } });
+      outputJson(res, "memory.reviewSuggestion", { ok: true });
       return true;
     }
     rpcError(res, 404, "NOT_FOUND", "Suggestion not found");
@@ -273,7 +303,7 @@ function handleMemoryRpc(req, res, input) {
         document.content = input.content;
         document.revision += 1;
         document.updatedAt = now();
-        json(res, 200, { json: document });
+        outputJson(res, "memory.update", document);
         return true;
       }
     }
@@ -305,9 +335,11 @@ function handleScratchpadRpc(req, res, input) {
   if (req.url === "/rpc/scratchpad/list") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, {
-      json: (state.work.get(bot.id) ?? []).filter((item) => item.status !== "done"),
-    });
+    outputJson(
+      res,
+      "scratchpad.list",
+      (state.work.get(bot.id) ?? []).filter((item) => item.status !== "done"),
+    );
     return true;
   }
   if (req.url === "/rpc/scratchpad/create") {
@@ -327,7 +359,7 @@ function handleScratchpadRpc(req, res, input) {
       updatedAt: now(),
     };
     state.work.get(bot.id).unshift(item);
-    json(res, 200, { json: item });
+    outputJson(res, "scratchpad.create", item);
     return true;
   }
   if (req.url === "/rpc/scratchpad/update") {
@@ -340,7 +372,7 @@ function handleScratchpadRpc(req, res, input) {
       if (!item) continue;
       item.status = input.status;
       item.updatedAt = now();
-      json(res, 200, { json: item });
+      outputJson(res, "scratchpad.update", item);
       return true;
     }
     rpcError(res, 404, "NOT_FOUND", "Open work not found");
@@ -367,7 +399,8 @@ export function handleBotsRpc(req, res, body, signal) {
     req.url.startsWith("/rpc/memory/") ||
     req.url.startsWith("/rpc/scratchpad/") ||
     req.url === "/rpc/export/bot" ||
-    req.url === "/rpc/onboarding/start";
+    req.url === "/rpc/onboarding/start" ||
+    req.url === "/rpc/onboarding/promptFocus";
   if (!botRoute && !otherRoute) return false;
   if (bearer(req) !== "fake-token") {
     rpcError(res, 401, "UNAUTHORIZED", "Session expired");
@@ -382,7 +415,17 @@ export function handleBotsRpc(req, res, body, signal) {
   if (req.url === "/rpc/onboarding/start") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, { json: { ok: true, firstBot: false } });
+    outputJson(res, "onboarding.start", { ok: true, firstBot: false });
+    return true;
+  }
+  if (req.url === "/rpc/onboarding/promptFocus") {
+    if (!validInput("onboarding.promptFocus", input)) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid focus prompt");
+      return true;
+    }
+    const bot = botOf(res, input.botId);
+    if (!bot) return true;
+    outputJson(res, "onboarding.promptFocus", { ok: true });
     return true;
   }
   if (req.url === "/rpc/export/bot") {
@@ -442,7 +485,7 @@ export function handleBotsRpc(req, res, body, signal) {
     state.suggestions.set(id, []);
     state.access.set(id, defaultAccess(id));
     signal("roster");
-    json(res, 200, { json: bot });
+    outputJson(res, "bots.create", bot);
     return true;
   }
   if (req.url === "/rpc/bots/duplicate") {
@@ -468,7 +511,7 @@ export function handleBotsRpc(req, res, body, signal) {
     state.suggestions.set(id, []);
     state.access.set(id, defaultAccess(id));
     signal("roster");
-    json(res, 200, { json: copy });
+    outputJson(res, "bots.duplicate", copy);
     return true;
   }
   if (req.url === "/rpc/bots/removePreview") {
@@ -509,13 +552,13 @@ export function handleBotsRpc(req, res, body, signal) {
     }
     bot.instructions = version.instructions;
     bot.updatedAt = now();
-    json(res, 200, { json: bot });
+    outputJson(res, "bots.restoreInstructions", bot);
     return true;
   }
   if (req.url === "/rpc/bots/getAccess") {
     const bot = botOf(res, input.botId);
     if (!bot) return true;
-    json(res, 200, { json: state.access.get(bot.id) });
+    outputJson(res, "bots.getAccess", state.access.get(bot.id));
     return true;
   }
   if (req.url === "/rpc/bots/setAccess") {
@@ -556,7 +599,7 @@ export function handleBotsRpc(req, res, body, signal) {
       });
     }
     access.updatedAt = now();
-    json(res, 200, { json: access });
+    outputJson(res, "bots.setAccess", access);
     return true;
   }
   if (req.url === "/rpc/bots/distribute") {
@@ -575,10 +618,26 @@ export function handleBotsRpc(req, res, body, signal) {
     if (!access.spaceMembers.some((entry) => entry.userId === person.userId))
       access.spaceMembers.push(person);
     access.updatedAt = now();
-    json(res, 200, { json: access });
+    outputJson(res, "bots.distribute", access);
     return true;
   }
   rpcError(res, 404, "NOT_FOUND", "Not found");
+  return true;
+}
+
+const AVATAR_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12P4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+export function handleBotsHttp(req, res) {
+  if (!req.url.startsWith("/api/v1/bot-avatars/")) return false;
+  if (bearer(req) !== "fake-token") {
+    rpcError(res, 401, "UNAUTHORIZED", "Session expired");
+    return true;
+  }
+  res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+  res.end(AVATAR_PNG);
   return true;
 }
 
@@ -599,6 +658,12 @@ export function handleBotsControl(req, res, body) {
   if (req.url === "/__botControl") {
     const input = body ? JSON.parse(body) : {};
     if (input.emptyRoster === true) state.bots.splice(0, state.bots.length);
+    if (typeof input.avatarBotId === "string") {
+      const bot = state.bots.find((entry) => entry.id === input.avatarBotId);
+      if (bot) {
+        bot.color = `/api/v1/bot-avatars/space-fake/${bot.id}/0123456789abcdef0123456789abcdef`;
+      }
+    }
     if (typeof input.memoryRevision === "number" && typeof input.documentId === "string") {
       for (const [botId] of state.memories) {
         for (const scope of ["bot", "member"]) {

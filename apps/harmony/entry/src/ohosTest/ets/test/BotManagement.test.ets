@@ -13,6 +13,18 @@ import { rosterStore } from '../../../main/ets/stores/roster-store';
 import { rosterChatTitle } from '../../../main/ets/stores/roster-projection';
 import { BotManagementStore } from '../../../main/ets/features/bots/bot-management-store';
 import type { MemoryDocumentView } from '../../../main/ets/contract/decode-bots';
+import { CreationLock } from '../../../main/ets/query/save-controller';
+import {
+  applyModelToDraft,
+  botSettingsDraft,
+  botSettingsUpdate,
+  draftUpdateBody,
+  visibleMemoryDocuments,
+  withBotThinking,
+} from '../../../main/ets/features/bots/bot-settings-rules';
+import type { BotSettingsDraft } from '../../../main/ets/features/bots/bot-settings-rules';
+import { loadServerBotAvatar } from '../../../main/ets/features/bots/bot-avatar-image';
+import { cancelFocusPrompt } from '../../../main/ets/thread/focus-prompt';
 
 const BASE = 'http://10.0.2.2:8787';
 
@@ -44,6 +56,19 @@ async function botState(): Promise<Record<string, Object>> {
   return asRecord(parseJsonObject(response.body)) ?? {};
 }
 
+async function requestRows(path: string): Promise<Record<string, Object>[]> {
+  const response = await getJson(`${BASE}/__requests`, {}, 8000, 4 * 1024 * 1024);
+  const body = parseJsonObject(response.body);
+  const rows: Record<string, Object>[] = [];
+  if (body !== null && Array.isArray(body['requests'])) {
+    for (const item of body['requests'] as Object[]) {
+      const row = asRecord(item);
+      if (row !== null && row['path'] === path) rows.push(row);
+    }
+  }
+  return rows;
+}
+
 export default function botManagementTest() {
   describe('BotManagementAgainstFixtureServer', () => {
     beforeAll(async () => {
@@ -64,6 +89,7 @@ export default function botManagementTest() {
       await clearSessionToken();
       setSelectedSpace('');
       queryCache.clear();
+      cancelFocusPrompt();
       rosterStore.reset();
     });
 
@@ -123,6 +149,107 @@ export default function botManagementTest() {
       expect(store.bot!.autoSpeak).assertTrue();
     });
 
+    it('model_and_thinking_stay_draft_until_the_shared_save_builder_is_sent', 0, async () => {
+      const store = new BotManagementStore('space-fake');
+      expect(await store.loadBot('bot-1')).assertTrue();
+      const baseline = store.bot!;
+      const original = botSettingsDraft(baseline);
+      const picked = applyModelToDraft(original, 'fake-provider', 'fake-model', null);
+      const draft: BotSettingsDraft = withBotThinking(picked, 'high');
+      let state = await botState();
+      let updates = await requestRows('/rpc/bots/update');
+      expect(updates.length).assertEqual(0);
+      const serverBot = (state['bots'] as Object[]).find((entry): boolean =>
+        (entry as Record<string, Object>)['id'] === 'bot-1') as Record<string, Object>;
+      expect(serverBot['modelProvider'] === null || serverBot['modelProvider'] === undefined).assertTrue();
+      expect(baseline.thinkingLevel === null || baseline.thinkingLevel === undefined).assertTrue();
+
+      const body = draftUpdateBody(botSettingsUpdate(baseline, draft));
+      expect(await store.saveBot('bot-1', body, 'save')).assertTrue();
+      expect(store.bot!.modelProvider).assertEqual('fake-provider');
+      expect(store.bot!.modelId).assertEqual('fake-model');
+      expect(store.bot!.thinkingLevel).assertEqual('high');
+      state = await botState();
+      updates = await requestRows('/rpc/bots/update');
+      expect(updates.length).assertEqual(1);
+      const envelope = parseJsonObject(updates[0]['body'] as string)!;
+      const sent = asRecord(envelope['json'])!;
+      expect(sent['modelProvider']).assertEqual('fake-provider');
+      expect(sent['modelId']).assertEqual('fake-model');
+      expect(sent['thinkingLevel']).assertEqual('high');
+      const savedServer = (state['bots'] as Object[]).find((entry): boolean =>
+        (entry as Record<string, Object>)['id'] === 'bot-1') as Record<string, Object>;
+      expect(savedServer['modelProvider']).assertEqual('fake-provider');
+      expect(savedServer['thinkingLevel']).assertEqual('high');
+    });
+
+    it('failed_save_keeps_the_model_draft_and_reports_the_error', 0, async () => {
+      const store = new BotManagementStore('space-fake');
+      expect(await store.loadBot('bot-1')).assertTrue();
+      const baseline = store.bot!;
+      const picked = applyModelToDraft(botSettingsDraft(baseline), 'fake-provider', 'fake-model', null);
+      const draft: BotSettingsDraft = withBotThinking(picked, 'high');
+      draft.instructions = 'Local draft';
+      const body = draftUpdateBody(botSettingsUpdate(baseline, draft));
+      const external: Record<string, Object> = {};
+      external['botId'] = 'bot-1';
+      external['instructions'] = 'External edit';
+      external['expectedInstructions'] = baseline.instructions;
+      await rpc('bots/update', external);
+      expect(await store.saveBot('bot-1', body, 'save')).assertFalse();
+      expect(store.actionError.length > 0).assertTrue();
+      expect(draft.modelProvider).assertEqual('fake-provider');
+      expect(draft.modelId).assertEqual('fake-model');
+      expect(draft.thinkingLevel).assertEqual('high');
+      expect(draft.instructions).assertEqual('Local draft');
+      expect(store.bot!.instructions).assertEqual('External edit');
+      expect(store.bot!.modelProvider === null || store.bot!.modelProvider === undefined).assertTrue();
+    });
+
+    it('create_lock_covers_the_roster_wait_and_blocks_system_back', 0, async () => {
+      const store = new BotManagementStore('space-fake');
+      const lock = new CreationLock();
+      let calls = 0;
+      let rosterStarted: () => void = (): void => {};
+      let releaseRoster: () => void = (): void => {};
+      const started = new Promise<void>((resolve: () => void): void => { rosterStarted = resolve; });
+      const roster = new Promise<void>((resolve: () => void): void => { releaseRoster = resolve; });
+      const createAndOpen = async (): Promise<void> => {
+        calls += 1;
+        const body: Record<string, Object> = {};
+        body['name'] = 'Only Once';
+        await store.createBot(body);
+        rosterStarted();
+        await roster;
+      };
+      const first = lock.run(createAndOpen);
+      await started;
+      expect(await lock.run(createAndOpen)).assertFalse();
+      expect(calls).assertEqual(1);
+      expect(lock.pending).assertTrue();
+      expect(lock.onBackPressed()).assertTrue();
+      const state = await botState();
+      const writes = state['writes'] as Object[];
+      expect(writes.filter((entry): boolean =>
+        (entry as Record<string, Object>)['path'] === '/rpc/bots/create').length).assertEqual(1);
+      releaseRoster();
+      expect(await first).assertTrue();
+      expect(lock.pending).assertFalse();
+      expect(lock.onBackPressed()).assertFalse();
+    });
+
+    it('loads_and_decodes_an_authenticated_server_avatar', 0, async () => {
+      const path = '/api/v1/bot-avatars/space-fake/bot-1/0123456789abcdef0123456789abcdef';
+      const pixels = await loadServerBotAvatar(path);
+      try {
+        const info = await pixels.getImageInfo();
+        expect(info.size.width).assertLarger(0);
+        expect(info.size.height).assertLarger(0);
+      } finally {
+        await pixels.release();
+      }
+    });
+
     it('duplicates_archives_and_deletes_with_group_preview_and_memory_choice', 0, async () => {
       const store = new BotManagementStore('space-fake');
       const copy = await store.duplicateBot('bot-1');
@@ -153,7 +280,7 @@ export default function botManagementTest() {
       const store = new BotManagementStore('space-fake');
       await store.loadSettings('bot-1', true);
       expect(store.work.length).assertEqual(2);
-      expect(store.memberMemories.length).assertEqual(1);
+      expect(store.memberMemories.length).assertEqual(2);
       expect(store.suggestions.length).assertEqual(1);
       expect(await store.createWorkItem('bot-1', 'Check export output', 'private')).assertTrue();
       expect(store.work[0].title).assertEqual('Check export output');
@@ -170,6 +297,14 @@ export default function botManagementTest() {
     it('updates_memory_with_revision_conflicts_and_deletes_notes', 0, async () => {
       const store = new BotManagementStore('space-fake');
       await store.loadMemories('bot-1', true);
+      const memberIndex = store.memberMemories.find((entry): boolean => entry.path === 'MEMORY.md') as MemoryDocumentView;
+      expect(memberIndex.content).assertEqual('');
+      expect(visibleMemoryDocuments(store.memberMemories, true).some(
+        (entry): boolean => entry.id === memberIndex.id)).assertTrue();
+      const firstPrivate = await store.saveMemory(memberIndex, 'My first private note', memberIndex.revision);
+      expect(firstPrivate.kind).assertEqual('saved');
+      expect(firstPrivate.document!.scope).assertEqual('member');
+      expect(firstPrivate.document!.content).assertEqual('My first private note');
       const note = store.memories.find((entry): boolean => entry.path === 'NOTES.md') as MemoryDocumentView;
       const saved = await store.saveMemory(note, 'Updated memory', note.revision);
       expect(saved.kind).assertEqual('saved');

@@ -159,6 +159,17 @@ export async function postBytes(url: string, headers: Record<string, string>, bo
   return view;
 }
 
+export function getBytes(url: string, headers: Record<string, string>, timeoutMs: number,
+  maxBytes: number): Promise<HttpBytesResponse> {
+  return transfer(http.RequestMethod.GET, url, headers, null, timeoutMs, maxBytes,
+    undefined, http.HttpDataType.ARRAY_BUFFER).then((response: http.HttpResponse): HttpBytesResponse => {
+    const result = response.result;
+    const bytes = result instanceof ArrayBuffer ? new Uint8Array(result) : new Uint8Array(0);
+    if (bytes.byteLength > maxBytes) throw new RpcError(`Response exceeds ${maxBytes} bytes`, response.responseCode);
+    return { status: response.responseCode, headers: responseHeaders(response.header), bytes: bytes };
+  });
+}
+
 export function postJson(url: string, headers: Record<string, string>, body: string,
   timeoutMs: number, maxBytes: number, cancellation?: RequestCancellation): Promise<HttpResponseView> {
   return requestJson(http.RequestMethod.POST, url, headers, body, timeoutMs, maxBytes, cancellation);

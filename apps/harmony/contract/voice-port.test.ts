@@ -585,6 +585,29 @@ describe("voice ports replay the recorded mobile behavior", () => {
     }
   });
 
+  it("respects an explicit voice across phone languages and keeps bare strings automatic", () => {
+    const available = botVoices.assignableDeviceVoices(
+      [
+        { identifier: "voice-en", language: "en-US", name: "English" },
+        { identifier: "voice-zh", language: "zh-CN", name: "Chinese" },
+      ],
+      "zh",
+    );
+    const assignments = {
+      "bot-chosen": { chosen: "voice-en" },
+      "bot-automatic": "voice-zh",
+    };
+    expect(botVoices.chooseBotVoice(available, assignments, "bot-chosen", "zh-cn", "cn")).toBe(
+      "voice-en",
+    );
+    expect(botVoices.chooseBotVoice(available, assignments, "bot-automatic", "zh-cn", "cn")).toBe(
+      "voice-zh",
+    );
+    expect(botVoices.chooseBotVoice(available, assignments, "bot-new", "zh-cn", "cn")).toBe(
+      "voice-zh",
+    );
+  });
+
   it("the device-voice choice behaves as mobile's module does", async () => {
     const state = {
       choice: null as string | null,

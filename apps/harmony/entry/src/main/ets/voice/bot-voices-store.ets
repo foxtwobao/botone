@@ -68,7 +68,7 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
     if (chosen === undefined) {
       return undefined;
     }
-    const next: Record<string, string> = {};
+    const next: Record<string, Object> = {};
     if (assignments !== null) {
       for (const key of Object.keys(assignments)) {
         next[key] = assignments[key];
@@ -84,11 +84,13 @@ export function voiceForBot(botId: string): Promise<string | undefined> {
 export function setVoiceForBot(botId: string, identifier: string): Promise<void> {
   return serialized(async (): Promise<void> => {
     const assignments = await loadBotVoices();
-    const next: Record<string, string> = {};
+    const next: Record<string, Object> = {};
     if (assignments !== null) {
       for (const key of Object.keys(assignments)) next[key] = assignments[key];
     }
-    next[botId] = identifier;
+    const explicit: Record<string, Object> = {};
+    explicit['chosen'] = identifier;
+    next[botId] = explicit;
     await saveBotVoices(next);
   });
 }

@@ -8,6 +8,15 @@ import { currentScope } from '../../query/query-cache';
 import { chatModelStore } from '../../stores/chat-model-store';
 import type { common } from '@kit.AbilityKit';
 import type { ThreadRoute } from '../chat/thread-route';
+import type { BotModelState } from '../models/chat/chat-model-rules';
+import {
+  botModelValue,
+  botSettingsModelState,
+  botThinkingChoices,
+  botThinkingValue,
+  lockedBotModelLabel,
+  openBotModel,
+} from './bot-settings-model';
 import {
   ModelMenuRow,
   ModelPageHeader,
@@ -30,14 +39,19 @@ import {
   botSettingsDirty,
   botSettingsDraft,
   botSettingsUpdate,
+  copyBotSettingsDraft,
+  withBotAppearance,
+  withBotThinking,
+  applyModelToDraft,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   draftUpdateBody,
   isDeletableMemoryDocument,
-  isEmptyBotMemory,
+  memoryConflictStatus,
   MEMORY_SUGGESTION_MAX_LENGTH,
   shownOpenWork,
+  visibleMemoryDocuments,
 } from './bot-settings-rules';
 import type { BotSettingsDraft } from './bot-settings-rules';
 import { botLookState, parseWardrobe, resolveAvatarSet } from './bot-look-rules';
@@ -51,7 +65,10 @@ import { speakQueue, stopVoicePlayback } from '../../voice/speech';
 import type { SpeechQueueItem } from '../../voice/speech';
 
 function emptyDraft(): BotSettingsDraft {
-  return { description: '', instructions: '', color: '#A97EFE', avatarSet: 'organic', autoSpeak: false };
+  return {
+    description: '', instructions: '', color: '#A97EFE', avatarSet: 'organic', autoSpeak: false,
+    modelProvider: null, modelId: null, modelCredentialId: null, thinkingLevel: null,
+  };
 }
 
 @ComponentV2
@@ -131,6 +148,15 @@ export struct BotSettingsPage {
         ? next.avatarSet : current.avatarSet,
       autoSpeak: previous === null || current.autoSpeak === previous.autoSpeak
         ? next.autoSpeak : current.autoSpeak,
+      modelProvider: previous === null || current.modelProvider === (previous.modelProvider ?? null)
+        ? next.modelProvider : current.modelProvider,
+      modelId: previous === null || current.modelId === (previous.modelId ?? null)
+        ? next.modelId : current.modelId,
+      modelCredentialId: previous === null
+        || current.modelCredentialId === (previous.modelCredentialId ?? null)
+        ? next.modelCredentialId : current.modelCredentialId,
+      thinkingLevel: previous === null || current.thinkingLevel === (previous.thinkingLevel ?? null)
+        ? next.thinkingLevel : current.thinkingLevel,
     };
     if (previous === null) {
       this.changedReadAloud = bot.autoSpeak;
@@ -147,39 +173,19 @@ export struct BotSettingsPage {
   }
 
   private setDescription(value: string): void {
-    this.draft = {
-      description: value.slice(0, BOT_DESCRIPTION_MAX_LENGTH), instructions: this.draft.instructions,
-      color: this.draft.color, avatarSet: this.draft.avatarSet, autoSpeak: this.draft.autoSpeak,
-    };
+    const next = copyBotSettingsDraft(this.draft); next.description = value.slice(0, BOT_DESCRIPTION_MAX_LENGTH); this.draft = next;
   }
-
   private setInstructions(value: string): void {
-    this.draft = {
-      description: this.draft.description, instructions: value.slice(0, BOT_INSTRUCTIONS_MAX_LENGTH),
-      color: this.draft.color, avatarSet: this.draft.avatarSet, autoSpeak: this.draft.autoSpeak,
-    };
+    const next = copyBotSettingsDraft(this.draft); next.instructions = value.slice(0, BOT_INSTRUCTIONS_MAX_LENGTH); this.draft = next;
   }
-
-  private setLook(value: string): void {
-    this.draft = {
-      description: this.draft.description, instructions: this.draft.instructions,
-      color: value, avatarSet: this.draft.avatarSet, autoSpeak: this.draft.autoSpeak,
-    };
-  }
-
+  private setLook(value: string): void { this.draft = withBotAppearance(this.draft, value, this.draft.avatarSet); }
   private setAvatarSet(set: string): void {
     const color = parseWardrobe(this.draft.color) ? this.draft.color : botLookState(this.draft.color).color;
-    this.draft = {
-      description: this.draft.description, instructions: this.draft.instructions,
-      color: color, avatarSet: set, autoSpeak: this.draft.autoSpeak,
-    };
+    this.draft = withBotAppearance(this.draft, color, set);
   }
 
   private setAutoSpeak(value: boolean): void {
-    this.draft = {
-      description: this.draft.description, instructions: this.draft.instructions,
-      color: this.draft.color, avatarSet: this.draft.avatarSet, autoSpeak: value,
-    };
+    const next = copyBotSettingsDraft(this.draft); next.autoSpeak = value; this.draft = next;
   }
 
   private async saveDraft(): Promise<void> {
@@ -189,6 +195,7 @@ export struct BotSettingsPage {
       draftUpdateBody(botSettingsUpdate(bot, this.draft)), 'save');
     if (!saved) return;
     this.applyBot(this.store.bot);
+    void chatModelStore.load(this.botId, this.spaceId);
     if (this.active) this.stack.pop();
   }
 
@@ -212,25 +219,29 @@ export struct BotSettingsPage {
     }
   }
 
-  private modelValue(): string {
-    const selected = chatModelStore.choices.find((choice): boolean => choice.key === chatModelStore.selectedKey);
-    return selected?.label ?? chatModelStore.chipLabel;
+  private modelState(): BotModelState | null {
+    return botSettingsModelState(this.store.bot, this.draft, chatModelStore.credentials,
+      chatModelStore.catalog, chatModelStore.me);
   }
 
-  private lockedModelLabel(): string {
-    const policy = this.store.policy;
-    if (policy === null) return '';
-    const entry = chatModelStore.catalog.find((candidate): boolean =>
-      candidate.provider === policy.provider && candidate.id === policy.modelId);
-    return entry?.label ?? policy.modelId;
+  private selectThinking(level: string): void {
+    const state = this.modelState();
+    if (state !== null) this.draft = withBotThinking(this.draft, state.savedThinkingLevel(level));
   }
 
-  private openModel(): void {
+  private async openModel(): Promise<void> {
     if (this.store.bot?.canEdit === false || this.store.policy?.provider) return;
-    const route: ThreadRoute = {
-      botId: this.botId, groupId: '', title: this.store.bot?.name ?? '', spaceId: this.spaceId || undefined,
-    };
-    this.stack.pushPathByName('botModel', route);
+    if (chatModelStore.botId !== this.botId || !chatModelStore.loaded) await chatModelStore.load(this.botId, this.spaceId);
+    const state = this.modelState();
+    if (!this.active || state === null) return;
+    openBotModel({
+      stack: this.stack, botId: this.botId, spaceId: this.spaceId, botName: this.store.bot?.name ?? '',
+      state: state, me: chatModelStore.me, credentialCount: chatModelStore.credentials.length,
+      onDraft: (provider: string | null, modelId: string | null, credentialId: string | null): void => {
+        this.draft = applyModelToDraft(this.draft, provider, modelId, credentialId);
+        this.advancedOpen = true;
+      },
+    });
   }
 
   private conversationChoices(): ModelMenuChoice[] {
@@ -306,6 +317,7 @@ export struct BotSettingsPage {
     const item: SpeechQueueItem = {
       text: botName ? t("Hi, I'm {name}.", { 'name': botName }) : t("Hi, this is how I'll sound."),
       botId: this.botId,
+      deviceVoiceId: identifier,
     };
     void speakQueue([item]).then((spoken: boolean): void => {
       if (!spoken && choice === this.voiceChoice) this.toast(t('Could not speak'));
@@ -327,13 +339,13 @@ export struct BotSettingsPage {
     }
   }
 
-  private visibleMemories(docs: MemoryDocumentView[], all: boolean): MemoryDocumentView[] {
-    const visible = docs.filter((doc: MemoryDocumentView): boolean => !isEmptyBotMemory(doc.path, doc.content));
+  private visibleMemories(docs: MemoryDocumentView[], all: boolean, member: boolean): MemoryDocumentView[] {
+    const visible = visibleMemoryDocuments(docs, member);
     return all ? visible : visible.slice(0, 5);
   }
 
-  private memoryCount(docs: MemoryDocumentView[]): number {
-    return docs.filter((doc: MemoryDocumentView): boolean => !isEmptyBotMemory(doc.path, doc.content)).length;
+  private memoryCount(docs: MemoryDocumentView[], member: boolean): number {
+    return visibleMemoryDocuments(docs, member).length;
   }
 
   private openMemory(document: MemoryDocumentView, member: boolean = false): void {
@@ -362,24 +374,30 @@ export struct BotSettingsPage {
       return;
     }
     if (result.kind !== 'conflict') return;
-    await this.store.loadMemories(this.botId, this.store.bot?.conversationMode === 'private');
-    const latest = [...this.store.memories, ...this.store.memberMemories].find(
-      (doc: MemoryDocumentView): boolean => doc.id === document.id);
-    if (!latest) {
+    const refreshed = await this.store.loadMemories(this.botId, this.store.bot?.conversationMode === 'private');
+    const latest = refreshed.ok ? [...this.store.memories, ...this.store.memberMemories].find(
+      (doc: MemoryDocumentView): boolean => doc.id === document.id) : undefined;
+    const status = memoryConflictStatus(refreshed.ok, latest);
+    if (status === 'failed') {
+      this.store.actionError = t('Could not save');
+      return;
+    }
+    if (status === 'gone') {
       this.sheet = '';
       this.store.actionError = t('This note no longer exists');
       return;
     }
+    const changed = latest!;
     this.getUIContext().showAlertDialog({
       title: t('This note changed'), autoCancel: true, message: '',
       buttons: [
         { value: t('Cancel'), fontColor: appearance.tokens().mutedForeground, action: (): void => {} },
         { value: t('Use latest'), fontColor: appearance.tokens().foreground, action: (): void => {
-          this.editingMemory = latest;
-          this.memoryDraft = latest.content;
+          this.editingMemory = changed;
+          this.memoryDraft = changed.content;
         } },
         { value: t('Save mine'), fontColor: appearance.tokens().destructive, action: (): void => {
-          this.editingMemory = latest;
+          this.editingMemory = changed;
           void this.saveMemory();
         } },
       ],
@@ -586,15 +604,15 @@ export struct BotSettingsPage {
 
   @Builder
   memoryGroup(label: string, docs: MemoryDocumentView[], member: boolean) {
-    if (this.memoryCount(docs) > 0) {
+    if (this.memoryCount(docs, member) > 0) {
       ModelSectionLabel({ label: label })
       Column() {
-        ForEach(this.visibleMemories(docs, member ? this.allMemberMemories : this.allMemories),
+        ForEach(this.visibleMemories(docs, member ? this.allMemberMemories : this.allMemories, member),
         (document: MemoryDocumentView): void => {
           ModelSettingsRow({ title: document.path, chevron: true,
             onTap: (): void => { this.openMemory(document, member); } })
         }, (document: MemoryDocumentView): string => document.id)
-        if (this.memoryCount(docs) > 5 && !(member ? this.allMemberMemories : this.allMemories)) {
+        if (this.memoryCount(docs, member) > 5 && !(member ? this.allMemberMemories : this.allMemories)) {
           ModelSettingsRow({ title: t('Show more'), tinted: true,
             onTap: (): void => {
               if (member) this.allMemberMemories = true;
@@ -614,15 +632,18 @@ export struct BotSettingsPage {
     Column() {
       // B08 inserts Agent/execution profile immediately before this model group.
       if (this.store.policy?.provider) {
-        ModelSettingsRow({ title: t('Model'), value: this.lockedModelLabel(), disabled: true, interactive: false })
+        ModelSettingsRow({ title: t('Model'), value: lockedBotModelLabel(this.store.policy, chatModelStore.catalog), disabled: true, interactive: false })
       } else {
-        ModelSettingsRow({ title: t('Model'), value: this.modelValue(), chevron: true,
+        ModelSettingsRow({ title: t('Model'), value: botModelValue(this.modelState()), chevron: true,
           disabled: this.store.bot?.canEdit === false,
-          onTap: (): void => { this.openModel(); } })
-        if ((chatModelStore.state?.thinkingLevels.length ?? 0) > 0) {
-          ModelSettingsRow({ title: t('Thinking'), value: thinkingLevelLabel(chatModelStore.thinking),
-            chevron: true, disabled: this.store.bot?.canEdit === false,
-            onTap: (): void => { this.openModel(); } })
+          onTap: (): void => { void this.openModel(); } })
+        if ((this.modelState()?.thinkingLevels.length ?? 0) > 0) {
+          ModelMenuRow({
+            label: t('Thinking'), value: thinkingLevelLabel(botThinkingValue(this.draft, this.modelState())),
+            choices: botThinkingChoices(this.modelState()), selected: botThinkingValue(this.draft, this.modelState()),
+            disabled: this.store.bot?.canEdit === false,
+            onSelect: (level: string): void => { this.selectThinking(level); },
+          })
         }
       }
       // B08 inserts Own computer, maintenance and home-version rows immediately after this group.

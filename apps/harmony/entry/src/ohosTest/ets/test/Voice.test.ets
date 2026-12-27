@@ -817,6 +817,21 @@ export default function voiceTest() {
       }
     });
 
+    it('an explicit cross-language voice survives while automatic assignments stay local', 0, () => {
+      const available: ListedVoice[] = [
+        { identifier: 'voice-en', language: 'en-US', name: 'English' },
+        { identifier: 'voice-zh', language: 'zh-CN', name: 'Chinese' },
+      ];
+      const assignments: Record<string, Object> = {};
+      const chosen: Record<string, Object> = {};
+      chosen['chosen'] = 'voice-en';
+      assignments['bot-chosen'] = chosen;
+      assignments['bot-automatic'] = 'voice-zh';
+      expect(chooseBotVoice(available, assignments, 'bot-chosen', 'zh-cn', 'cn')).assertEqual('voice-en');
+      expect(chooseBotVoice(available, assignments, 'bot-automatic', 'zh-cn', 'cn')).assertEqual('voice-zh');
+      expect(chooseBotVoice(available, assignments, 'bot-new', 'zh-cn', 'cn')).assertEqual('voice-zh');
+    });
+
     it('dictated words land in the draft by the recorded rule', 0, () => {
       for (const row of section('draft')) {
         const record = row as Record<string, Object>;

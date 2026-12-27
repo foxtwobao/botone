@@ -277,12 +277,21 @@ export struct BotProfilePage {
                 onTap: (): void => { this.confirmRemoveRecipient(address); } })
             }, (address: string): string => address)
             if (this.store.email!.allowedRecipients !== null) {
-              Field({
-                label: t('Recipient email'), placeholder: t('Recipient email'), value: this.recipient,
-                email: true, disabled: this.store.pending !== '',
-                onChange: (value: string): void => { this.recipient = value; },
-              })
-              .padding(12)
+              TextInput({ text: this.recipient, placeholder: t('Recipient email') })
+                .type(InputType.Email)
+                .width('100%')
+                .height(52)
+                .padding({ left: 16, right: 12 })
+                .fontSize(typeScale.body.fontSize)
+                .fontColor(appearance.tokens().foreground)
+                .placeholderColor(appearance.tokens().faintForeground)
+                .placeholderFont({ size: typeScale.body.fontSize })
+                .caretColor(appearance.tokens().primary)
+                .backgroundColor(Color.Transparent)
+                .borderRadius(0)
+                .accessibilityText(t('Recipient email'))
+                .enabled(this.store.pending === '')
+                .onChange((value: string): void => { this.recipient = value; })
               ModelSettingsRow({
                 title: t('Allow recipient'), tinted: true,
                 disabled: !this.recipient.trim() || this.store.pending !== '',
@@ -323,6 +332,7 @@ export struct BotProfilePage {
       .width('100%')
       .clip(true)
       .borderRadius(12)
+      .backgroundColor(appearance.tokens().card)
       if (this.emailError) ErrorText({ message: this.emailError })
     }
   }

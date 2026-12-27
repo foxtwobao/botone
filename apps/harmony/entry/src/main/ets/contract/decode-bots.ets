@@ -305,12 +305,17 @@ function memoryDocument(value: Object | null): MemoryDocumentView | null {
   const content = readString(record, 'content');
   const revision = readNumber(record, 'revision');
   const updatedAt = readString(record, 'updatedAt');
-  if (!id || (scope !== 'isolated' && scope !== 'shared') || botId === undefined || path === null
-    || content === null || revision === null || updatedAt === null) return null;
+  if (!id || (scope !== 'bot' && scope !== 'user' && scope !== 'member') || botId === undefined
+    || path === null || content === null || revision === null || !Number.isInteger(revision)
+    || updatedAt === null) return null;
   return {
     id: id, scope: scope, botId: botId, path: path, content: content,
     revision: revision, updatedAt: updatedAt,
   };
+}
+
+export function decodeMemoryDocument(json: Object | null): MemoryDocumentView | null {
+  return memoryDocument(json);
 }
 
 export function decodeMemoryList(json: Object | null): MemoryDocumentView[] | null {

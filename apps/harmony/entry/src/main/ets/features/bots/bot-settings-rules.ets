@@ -1,6 +1,11 @@
 // Form and list rules for bot settings. Every write keeps the server's optimistic-concurrency
 // baseline and omits untouched fields; immediate toggles use the same bots/update procedure.
-import type { BotAccessMemberView, BotDetailsView, ScratchpadItemView } from '../../contract/decode-bots';
+import type {
+  BotAccessMemberView,
+  BotDetailsView,
+  MemoryDocumentView,
+  ScratchpadItemView,
+} from '../../contract/decode-bots';
 import { resolveAvatarSet } from './bot-look-rules';
 
 export const BOT_NAME_MAX_LENGTH = 80;
@@ -16,6 +21,10 @@ export interface BotSettingsDraft {
   color: string;
   avatarSet: string;
   autoSpeak: boolean;
+  modelProvider: string | null;
+  modelId: string | null;
+  modelCredentialId: string | null;
+  thinkingLevel: string | null;
 }
 
 export interface BotDraftUpdate {
@@ -26,6 +35,10 @@ export interface BotDraftUpdate {
   color?: string;
   avatarSet?: string;
   autoSpeak?: boolean;
+  modelProvider?: string | null;
+  modelId?: string | null;
+  modelCredentialId?: string | null;
+  thinkingLevel?: string | null;
 }
 
 export interface BotAccessMemberInput {
@@ -37,7 +50,19 @@ export function botSettingsDraft(bot: BotDetailsView): BotSettingsDraft {
   return {
     description: bot.description, instructions: bot.instructions, color: bot.color,
     avatarSet: resolveAvatarSet(bot.avatarSet), autoSpeak: bot.autoSpeak,
+    modelProvider: bot.modelProvider ?? null, modelId: bot.modelId ?? null,
+    modelCredentialId: bot.modelCredentialId ?? null, thinkingLevel: bot.thinkingLevel ?? null,
   };
+}
+
+function modelChanged(bot: BotDetailsView, draft: BotSettingsDraft): boolean {
+  return draft.modelProvider !== (bot.modelProvider ?? null)
+    || draft.modelId !== (bot.modelId ?? null)
+    || draft.modelCredentialId !== (bot.modelCredentialId ?? null);
+}
+
+function thinkingChanged(bot: BotDetailsView, draft: BotSettingsDraft): boolean {
+  return draft.thinkingLevel !== (bot.thinkingLevel ?? null);
 }
 
 export function botSettingsDirty(bot: BotDetailsView, draft: BotSettingsDraft): boolean {
@@ -45,7 +70,7 @@ export function botSettingsDirty(bot: BotDetailsView, draft: BotSettingsDraft): 
     || draft.instructions !== bot.instructions
     || draft.color !== bot.color
     || resolveAvatarSet(draft.avatarSet) !== resolveAvatarSet(bot.avatarSet)
-    || draft.autoSpeak !== bot.autoSpeak;
+    || draft.autoSpeak !== bot.autoSpeak || modelChanged(bot, draft) || thinkingChanged(bot, draft);
 }
 
 export function botSettingsUpdate(bot: BotDetailsView, draft: BotSettingsDraft): BotDraftUpdate {
@@ -60,7 +85,50 @@ export function botSettingsUpdate(bot: BotDetailsView, draft: BotSettingsDraft):
     update.avatarSet = resolveAvatarSet(draft.avatarSet);
   }
   if (draft.autoSpeak !== bot.autoSpeak) update.autoSpeak = draft.autoSpeak;
+  if (modelChanged(bot, draft)) {
+    update.modelProvider = draft.modelProvider;
+    update.modelId = draft.modelId;
+    update.modelCredentialId = draft.modelCredentialId;
+  }
+  if (modelChanged(bot, draft) || thinkingChanged(bot, draft)) update.thinkingLevel = draft.thinkingLevel;
   return update;
+}
+
+export function copyBotSettingsDraft(draft: BotSettingsDraft): BotSettingsDraft {
+  return {
+    description: draft.description, instructions: draft.instructions, color: draft.color,
+    avatarSet: draft.avatarSet, autoSpeak: draft.autoSpeak, modelProvider: draft.modelProvider,
+    modelId: draft.modelId, modelCredentialId: draft.modelCredentialId, thinkingLevel: draft.thinkingLevel,
+  };
+}
+
+export function withBotAppearance(draft: BotSettingsDraft, color: string, avatarSet: string): BotSettingsDraft {
+  const next = copyBotSettingsDraft(draft);
+  next.color = color;
+  next.avatarSet = avatarSet;
+  return next;
+}
+
+export function withBotThinking(draft: BotSettingsDraft, level: string | null): BotSettingsDraft {
+  const next = copyBotSettingsDraft(draft);
+  next.thinkingLevel = level;
+  return next;
+}
+
+export function applyModelToDraft(draft: BotSettingsDraft, provider: string | null, modelId: string | null,
+  credentialId: string | null): BotSettingsDraft {
+  const next = copyBotSettingsDraft(draft);
+  next.modelProvider = provider;
+  next.modelId = modelId;
+  next.modelCredentialId = credentialId;
+  next.thinkingLevel = null;
+  return next;
+}
+
+function nullableValue(key: string, value: string | null): Object {
+  if (value !== null) return value;
+  const values: Record<string, Object> = JSON.parse(`{"${key}":null}`) as Record<string, Object>;
+  return values[key];
 }
 
 export function draftUpdateBody(update: BotDraftUpdate): Record<string, Object> {
@@ -72,6 +140,12 @@ export function draftUpdateBody(update: BotDraftUpdate): Record<string, Object> 
   if (update.color !== undefined) body['color'] = update.color;
   if (update.avatarSet !== undefined) body['avatarSet'] = update.avatarSet;
   if (update.autoSpeak !== undefined) body['autoSpeak'] = update.autoSpeak;
+  if (update.modelProvider !== undefined) body['modelProvider'] = nullableValue('modelProvider', update.modelProvider);
+  if (update.modelId !== undefined) body['modelId'] = nullableValue('modelId', update.modelId);
+  if (update.modelCredentialId !== undefined) {
+    body['modelCredentialId'] = nullableValue('modelCredentialId', update.modelCredentialId);
+  }
+  if (update.thinkingLevel !== undefined) body['thinkingLevel'] = nullableValue('thinkingLevel', update.thinkingLevel);
   return body;
 }
 
@@ -90,6 +164,17 @@ export function isEmptyBotMemory(path: string, content: string): boolean {
   if (path !== MEMORY_INDEX_PATH) return false;
   const heading = content.split('\n')[0] ?? '';
   return heading.startsWith('# ') && content === initialBotMemory(heading.slice(2));
+}
+
+/** Member memory keeps its empty index so the first private note can be written. */
+export function visibleMemoryDocuments(documents: MemoryDocumentView[], member: boolean): MemoryDocumentView[] {
+  return member ? documents : documents.filter((document: MemoryDocumentView): boolean =>
+    !isEmptyBotMemory(document.path, document.content));
+}
+
+export function memoryConflictStatus(refreshOk: boolean, latest: MemoryDocumentView | undefined): string {
+  if (!refreshOk) return 'failed';
+  return latest === undefined ? 'gone' : 'changed';
 }
 
 export function isDeletableMemoryDocument(path: string): boolean {

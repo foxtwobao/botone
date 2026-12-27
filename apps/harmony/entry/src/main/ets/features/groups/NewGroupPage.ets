@@ -7,7 +7,7 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
 import { rosterStore } from '../../stores/roster-store';
-import { SaveController } from '../../query/save-controller';
+import { CreationLock, SaveController } from '../../query/save-controller';
 import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeGroupWithMembers } from '../../contract/decode-groups';
@@ -32,6 +32,7 @@ export struct NewGroupPage {
   @Local selected: string[] = [];
   @Local name: string = '';
   @Local error: string = '';
+  @Local creation: CreationLock = new CreationLock();
   private createdGroupId: string = '';
   private createdGroupName: string = '';
   private active: boolean = false;
@@ -45,9 +46,6 @@ export struct NewGroupPage {
       this.createdGroupName = group.name;
     },
     stale: ['spaces/list'],
-    onSaved: (): void => {
-      void this.openCreatedGroup();
-    },
     onFailed: (error: RpcError): void => {
       this.error = errorText(error, t('Could not create group'));
     },
@@ -90,7 +88,7 @@ export struct NewGroupPage {
   }
 
   private back(): void {
-    if (this.creating.pending) {
+    if (this.creation.pending) {
       return;
     }
     if (this.step === 'name') {
@@ -117,14 +115,16 @@ export struct NewGroupPage {
   }
 
   private submit(): void {
-    if (this.creating.pending || !this.valid()) {
+    if (this.creation.pending || !this.valid()) {
       return;
     }
     const body: Record<string, Object> = {};
     body['name'] = this.name.trim() || defaultGroupName(this.pickedNames());
     body['botIds'] = this.selected;
     this.error = '';
-    this.creating.run(body);
+    void this.creation.run(async (): Promise<void> => {
+      if (await this.creating.run(body)) await this.openCreatedGroup();
+    });
   }
 
   private memberCaption(): string {
@@ -184,7 +184,7 @@ export struct NewGroupPage {
               BotChecklist({
                 bots: rosterStore.bots,
                 selected: this.selected,
-                disabled: this.creating.pending,
+                disabled: this.creation.pending,
                 max: GROUP_MEMBER_MAX,
                 onToggle: (botId: string): void => {
                   this.toggle(botId);
@@ -212,7 +212,7 @@ export struct NewGroupPage {
                 placeholder: t('Ex: Project Falcon'),
                 value: this.name,
                 maxLength: GROUP_NAME_MAX_LENGTH,
-                disabled: this.creating.pending,
+                disabled: this.creation.pending,
                 onChange: (value: string): void => {
                   this.error = '';
                   this.name = value;
@@ -224,7 +224,7 @@ export struct NewGroupPage {
               ErrorText({ message: this.error })
               ActionButton({
                 label: this.name.trim() ? t('Create') : t('Create without a name'),
-                busy: this.creating.pending,
+                busy: this.creation.pending,
                 disabled: !this.valid(),
                 onTap: (): void => {
                   this.submit();
@@ -245,5 +245,6 @@ export struct NewGroupPage {
       .backgroundColor(appearance.tokens().background)
     }
     .hideTitleBar(true)
+    .onBackPressed((): boolean => this.creation.onBackPressed())
   }
 }

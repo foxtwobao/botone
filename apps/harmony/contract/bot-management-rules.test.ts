@@ -2,7 +2,11 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract, isEmptyBotMemory as upstreamIsEmptyBotMemory } from "@rakazo/contracts";
+import {
+  appContract,
+  MemoryDocumentSchema,
+  isEmptyBotMemory as upstreamIsEmptyBotMemory,
+} from "@rakazo/contracts";
 import {
   botLookState as upstreamBotLookState,
   botLookWithColor as upstreamBotLookWithColor,
@@ -91,6 +95,7 @@ describe("B06a RPC procedures exist and writes satisfy the real zod contracts", 
         .map((file) => `features/bots/${file}`),
       "features/groups/NewGroupPage.ets",
       "features/groups/GroupSettingsPage.ets",
+      "thread/focus-prompt.ets",
     ];
     const used = new Set<string>();
     for (const file of files) {
@@ -131,6 +136,7 @@ describe("B06a RPC procedures exist and writes satisfy the real zod contracts", 
       "spaceSettings/overrides",
       "me",
       "onboarding/start",
+      "onboarding/promptFocus",
       "groups/create",
       "groups/update",
       "groups/remove",
@@ -229,6 +235,7 @@ describe("B06a RPC procedures exist and writes satisfy the real zod contracts", 
       ["threads.exportMarkdown", { groupId: "group-1" }],
       ["export.bot", { botId: "bot-1" }],
       ["onboarding.start", { botId: "bot-1" }],
+      ["onboarding.promptFocus", { botId: "bot-1" }],
     ];
     for (const [procedure, body] of bodies) {
       expect(schema(procedure).safeParse(body).success, procedure).toBe(true);
@@ -252,6 +259,16 @@ describe("bot look and form ports match upstream", () => {
         upstreamBotLookWithColor(value, "#00C972"),
       );
     }
+    const avatarPath = "/api/v1/bot-avatars/space-fake/bot-1/0123456789abcdef0123456789abcdef";
+    expect(look.botAvatarImageUrl(avatarPath, "https://example.com/")).toBe(
+      `https://example.com${avatarPath}`,
+    );
+    expect(look.botAvatarImageUrl(`https://example.com${avatarPath}`, "https://example.com")).toBe(
+      `https://example.com${avatarPath}`,
+    );
+    expect(look.botAvatarImageUrl("data:image/png;base64,AAAA", "https://example.com")).toBe(
+      "data:image/png;base64,AAAA",
+    );
     expect(look.botLookWithShape("#A97EFE", 3)).toBe(upstreamBotLookWithShape("#A97EFE", 3));
     for (const identity of ["bot-1", "look-4-0", "c012345678901234567890123"]) {
       expect(look.organicAvatarFamily(identity)).toBe(upstreamOrganicAvatarFamily(identity));
@@ -308,6 +325,59 @@ describe("bot look and form ports match upstream", () => {
     expect(schema("bots.update").safeParse(body).success).toBe(true);
   });
 
+  it("builds model and Thinking edits only into the explicit Save payload", () => {
+    const bot = view(rawBot());
+    const original = settings.botSettingsDraft(bot);
+    const picked = settings.applyModelToDraft(original, "fake-provider", "fake-model", null);
+    expect(picked.thinkingLevel).toBeNull();
+    expect(settings.botSettingsUpdate(bot, original)).toEqual({ botId: "bot-1" });
+    expect(bot.modelProvider ?? null).toBeNull();
+    const draft = { ...picked, thinkingLevel: "high" };
+    expect(settings.botSettingsDirty(bot, draft)).toBe(true);
+    const body = settings.draftUpdateBody(settings.botSettingsUpdate(bot, draft));
+    expect(body).toEqual({
+      botId: "bot-1",
+      modelProvider: "fake-provider",
+      modelId: "fake-model",
+      modelCredentialId: null,
+      thinkingLevel: "high",
+    });
+    expect(schema("bots.update").safeParse(body).success).toBe(true);
+
+    const overridden = view(rawBot({ modelProvider: "p", modelId: "m", modelCredentialId: "c" }));
+    const cleared = settings.applyModelToDraft(
+      settings.botSettingsDraft(overridden),
+      null,
+      null,
+      null,
+    );
+    const clearBody = settings.draftUpdateBody(settings.botSettingsUpdate(overridden, cleared));
+    expect(clearBody).toMatchObject({
+      modelProvider: null,
+      modelId: null,
+      modelCredentialId: null,
+      thinkingLevel: null,
+    });
+    expect(schema("bots.update").safeParse(clearBody).success).toBe(true);
+  });
+
+  it("decodes schema-valid bot, user and member memory list/update responses", () => {
+    for (const scope of ["bot", "user", "member"] as const) {
+      const document = MemoryDocumentSchema.parse({
+        id: `memory-${scope}`,
+        scope,
+        botId: scope === "user" ? null : "bot-1",
+        path: "MEMORY.md",
+        content: scope === "member" ? "" : `Remember ${scope}`,
+        revision: 1,
+        updatedAt: "2026-11-21T10:00:00.000Z",
+      });
+      const decoded = decoder.decodeMemoryDocument(document as never);
+      expect(decoded).toMatchObject({ id: document.id, scope, revision: 1 });
+      expect(decoder.decodeMemoryList([document] as never)).toEqual([decoded]);
+    }
+  });
+
   it("matches open-work and memory visibility and access membership edits", () => {
     const work = [
       { id: "open", title: "Open", status: "open", notes: "" },
@@ -329,6 +399,20 @@ describe("bot look and form ports match upstream", () => {
         upstreamIsEmptyBotMemory({ path, content }),
       );
     }
+    const emptyMember = decoder.decodeMemoryDocument({
+      id: "member-index",
+      scope: "member",
+      botId: "bot-1",
+      path: "MEMORY.md",
+      content: "",
+      revision: 1,
+      updatedAt: "2026-11-21T10:00:00.000Z",
+    } as never)!;
+    expect(settings.visibleMemoryDocuments([emptyMember], true)).toEqual([emptyMember]);
+    expect(settings.visibleMemoryDocuments([emptyMember], false)).toEqual([]);
+    expect(settings.memoryConflictStatus(false, undefined)).toBe("failed");
+    expect(settings.memoryConflictStatus(true, undefined)).toBe("gone");
+    expect(settings.memoryConflictStatus(true, emptyMember)).toBe("changed");
     const access = decoder.decodeBotAccess({
       access: "selected",
       spaceRole: "user",

@@ -15,6 +15,8 @@ import {
   wardrobeChoices,
 } from './bot-look-rules';
 import type { WardrobeChoice, WardrobeChoiceGroup } from './bot-look-rules';
+import { image } from '@kit.ImageKit';
+import { loadServerBotAvatar } from './bot-avatar-image';
 
 const SHAPE_GLYPHS: string[] = ['●', '◆', '▲', '■', '✦', '⬢', '◐', '✿'];
 const PACK_KEYS: string[] = ['organic', 'graphic', 'matte', 'birds', 'rakazo'];
@@ -97,6 +99,45 @@ export struct BotLookAvatar {
   @Param avatarSet: string = 'organic';
   @Param diameter: number = 64;
   @Param working: boolean = false;
+  @Local serverImage: image.PixelMap | null = null;
+  private imageGeneration: number = 0;
+
+  aboutToAppear(): void {
+    void this.loadServerImage();
+  }
+
+  aboutToDisappear(): void {
+    this.imageGeneration += 1;
+    this.clearServerImage();
+  }
+
+  @Monitor('color')
+  onColorChange(): void {
+    void this.loadServerImage();
+  }
+
+  private clearServerImage(): void {
+    const current = this.serverImage;
+    this.serverImage = null;
+    if (current !== null) void current.release();
+  }
+
+  private async loadServerImage(): Promise<void> {
+    const generation = ++this.imageGeneration;
+    const path = this.color;
+    this.clearServerImage();
+    if (!path.startsWith('/api/v1/bot-avatars/')) return;
+    try {
+      const loaded = await loadServerBotAvatar(path);
+      if (generation !== this.imageGeneration || path !== this.color) {
+        void loaded.release();
+        return;
+      }
+      this.serverImage = loaded;
+    } catch (err) {
+      if (generation === this.imageGeneration) this.clearServerImage();
+    }
+  }
 
   private glyph(): string {
     const state = botLookState(this.color);
@@ -119,6 +160,15 @@ export struct BotLookAvatar {
           .height(this.diameter)
           .objectFit(ImageFit.Cover)
           .borderRadius(this.diameter / 2)
+          .accessibilityText(t('Avatar'))
+      } else if (this.color.startsWith('/api/v1/bot-avatars/') && this.serverImage !== null) {
+        Image(this.serverImage!)
+          .width(this.diameter)
+          .height(this.diameter)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(this.diameter / 2)
+          .accessibilityText(t('Avatar'))
+          .onError((): void => { this.clearServerImage(); })
       } else {
         Stack({ alignContent: Alignment.Center }) {
           Circle()

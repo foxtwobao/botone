@@ -50,6 +50,7 @@ import type { InboxRow } from '../../stores/roster-projection';
 import { rosterChatTitle } from '../../stores/roster-projection';
 import { chatModelStore } from '../../stores/chat-model-store';
 import { thinkingLevelLabel } from '../models/ui/model-controls';
+import { cancelFocusPrompt, focusPromptThreadActive } from '../../thread/focus-prompt';
 
 /** The band at the foot of the list the floating button sits in (44) with its margin (12). The
  *  transcript counts as at its end while the last row's bottom edge is above it, so the button
@@ -185,7 +186,10 @@ export struct ThreadPage {
     this.scope = currentScope();
     this.sourceSpace = this.route?.spaceId ?? selectedSpaceId();
     if (this.botId) {
+      focusPromptThreadActive(this.botId);
       void saveLastBotId(this.botId, this.sourceSpace, app.me?.userId ?? '', currentApiBase());
+    } else {
+      cancelFocusPrompt();
     }
     this.offSession = subscribeSession((): void => this.sessionChanged());
     this.offSpace = subscribeSpaceSelection((): void => this.sessionChanged());
@@ -217,6 +221,7 @@ export struct ThreadPage {
 
   aboutToDisappear(): void {
     this.active = false;
+    if (this.botId) cancelFocusPrompt(this.botId);
     if (this.settleTimer >= 0) {
       clearTimeout(this.settleTimer);
       this.settleTimer = -1;
@@ -413,6 +418,8 @@ export struct ThreadPage {
   }
 
   private onShown(): void {
+    if (this.botId) focusPromptThreadActive(this.botId);
+    else cancelFocusPrompt();
     if (this.shownOnce && this.active) {
       void rosterStore.load();
       this.store.retry();
