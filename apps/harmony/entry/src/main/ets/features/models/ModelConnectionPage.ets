@@ -579,7 +579,7 @@ export struct ModelConnectionPage {
           }
           if (modelConnectionsStore.loaded) {
             if (!modelConnectionsStore.provider) {
-              ModelSettingsRow({ title: t('Provider'), value: this.providerValue(), chevron: true })
+              ModelSettingsRow({ title: t('Provider'), value: this.providerValue(), chevron: true, interactive: false })
                 .bindMenu(this.providerMenu)
             } else if (modelConnectionsStore.isCompatible) {
               this.compatibleForm()

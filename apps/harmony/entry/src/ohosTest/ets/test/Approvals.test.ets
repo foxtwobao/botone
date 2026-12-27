@@ -208,6 +208,18 @@ export default function approvalsTest() {
       expect(decisions.length).assertEqual(1);
     });
 
+    it('approves_a_not_requested_assignment_without_reopening_oauth', 0, async () => {
+      const controllers = fixtureMcpControllers();
+      expect(await controllers.oauth.begin(oauthBeginInput())).assertTrue();
+      expect(controllers.assignment.status('pending')).assertEqual('connected');
+      expect(controllers.oauth.snapshot().open).assertFalse();
+      const state = await approvalsState();
+      const completions = state['oauthCompletes'] as Record<string, Object>[];
+      const decisions = state['decisions'] as Record<string, Object>[];
+      expect(completions.length).assertEqual(0);
+      expect(decisions.length).assertEqual(1);
+    });
+
     it('saves_a_required_oauth_client_and_retries_begin', 0, async () => {
       await control({ 'oauthMode': 'client_required' });
       const controllers = fixtureMcpControllers();

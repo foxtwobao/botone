@@ -465,4 +465,48 @@ describe("Harmony MCP OAuth setup and browser lifecycle", () => {
     expect(controller.snapshot().setup?.revision).toBe(2);
     expect(procedures).toEqual(["mcp/oauth/begin", "mcp/servers/update", "mcp/oauth/begin"]);
   });
+
+  it("keeps authorization_not_requested approving in the B03 approval flow", async () => {
+    let approvals = 0;
+    const controller = new oauthPort.McpOAuthController(
+      async () => ({ status: "authorization_not_requested" }),
+      async () => {
+        approvals += 1;
+        return true;
+      },
+      async () => ({ server: null, readOnly: false }),
+    );
+    expect(await controller.begin(beginInput())).toBe(true);
+    expect(approvals).toBe(1);
+    expect(controller.snapshot().error).toBe("");
+  });
+
+  it("rejects authorization_not_requested after app_connect client setup without completing the card", async () => {
+    const server = oauthPort.decodeMcpServer(rawOauthServer())!;
+    const update = oauthPort.mcpOAuthClientUpdateInput(server, {
+      clientId: "client-1",
+      clientSecret: "",
+      scope: "read",
+      authorizationParams: "",
+    });
+    let status = "authorization_not_requested";
+    let approvals = 0;
+    const controller = new oauthPort.McpOAuthController(
+      async (procedure) =>
+        procedure === "mcp/servers/update" ? rawOauthServer(true, 2) : { status },
+      async () => {
+        approvals += 1;
+        return true;
+      },
+      async () => ({ server: null, readOnly: false }),
+    );
+    expect(await controller.saveAndBegin(update, beginInput(), "error")).toBe(false);
+    expect(controller.snapshot().error).toBe(oauthPort.MCP_OAUTH_NOT_REQUESTED);
+    expect(controller.snapshot().setup?.revision).toBe(2);
+    expect(approvals).toBe(0);
+
+    status = "already_connected";
+    expect(await controller.saveAndBegin(update, beginInput(), "error")).toBe(true);
+    expect(approvals).toBe(1);
+  });
 });

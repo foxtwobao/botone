@@ -6,6 +6,7 @@ import { t } from '../../../i18n/i18n';
 export interface ModelMenuChoice {
   key: string;
   label: string;
+  disabled?: boolean;
 }
 
 export function thinkingLevelLabel(level: string): string {
@@ -87,6 +88,7 @@ export struct ModelSettingsRow {
   @Param tinted: boolean = false;
   @Param destructive: boolean = false;
   @Param disabled: boolean = false;
+  @Param interactive: boolean = true;
   @Event onTap: () => void = (): void => {};
 
   build() {
@@ -137,7 +139,7 @@ export struct ModelSettingsRow {
     .backgroundColor(appearance.tokens().card)
     .opacity(this.disabled ? 0.5 : 1)
     .accessibilityText(this.detail ? `${this.title}, ${this.detail}` : this.title)
-    .onClick((): void => { if (!this.disabled) this.onTap(); })
+    .onClick(this.interactive ? ((): void => { if (!this.disabled) this.onTap(); }) : undefined)
   }
 }
 
@@ -158,14 +160,14 @@ export struct ModelMenuRow {
           .selected(this.selected === choice.key)
           .selectIcon(true)
           .contentFontColor(appearance.tokens().foreground)
-          .enabled(!this.disabled)
-          .onClick((): void => { this.onSelect(choice.key); })
+          .enabled(!this.disabled && !choice.disabled)
+          .onClick((): void => { if (!this.disabled && !choice.disabled) this.onSelect(choice.key); })
       }, (choice: ModelMenuChoice): string => choice.key)
     }
   }
 
   build() {
-    ModelSettingsRow({ title: this.label, value: this.value, chevron: true, disabled: this.disabled })
+    ModelSettingsRow({ title: this.label, value: this.value, chevron: true, disabled: this.disabled, interactive: false })
       .bindMenu(this.menu)
   }
 }

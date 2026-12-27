@@ -126,6 +126,22 @@ function fixture(path, body) {
   sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
 }
 
+function integrationState() {
+  return JSON.parse(
+    run("curl", ["-s", "-X", "POST", `http://127.0.0.1:${PORT}/__integrationState`]),
+  );
+}
+
+function waitForIntegration(label, predicate) {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const state = integrationState();
+    if (predicate(state)) return state;
+    if (Date.now() > deadline) throw new Error(`waitForIntegration(${label}) timed out`);
+    sleep(200);
+  }
+}
+
 function launch() {
   sh("hdc shell 'aa force-stop com.botone.app' ; sleep 1");
   sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
@@ -291,6 +307,96 @@ try {
     waitFor("reply bubble", [REPLY], 15_000);
   });
 
+  step("managed app_connect OAuth in the system browser", () => {
+    fixture("/__threadEvent", {
+      botId: "bot-1",
+      type: "thread.message.created",
+      runId: "smoke-app-connect-run",
+      payload: {
+        messageId: "smoke-app-connect",
+        role: "bot",
+        blocks: [
+          {
+            kind: "app_connect",
+            connectorId: "connector-managed",
+            provider: "gmail",
+            name: "Gmail",
+            description: "Search and send email",
+            logo: null,
+            status: "pending",
+          },
+        ],
+      },
+    });
+    waitFor("app_connect card", ["Search and send email"]);
+    fixture("/__integrationControl", { holdNextCompletion: true });
+    tapText("Connect", "连接", "連線");
+    const started = waitForIntegration("managed connection begin", (state) =>
+      state.connections.some((row) => row.provider === "gmail"),
+    );
+    const connection = started.connections.find((row) => row.provider === "gmail");
+    // The provider normally marks this while the system browser is open. Doing it through the
+    // fixture keeps the emulator pass deterministic; returning to the app drives the real poll.
+    fixture("/__integrationControl", { readyConnection: connection.id });
+    sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
+    waitFor("app_connect connected", ["Connected", "已连接", "已連線"], 20_000);
+    const completed = waitForIntegration("app_connect onboarding notification", (state) =>
+      state.writes.some(
+        (row) => row.procedure === "/rpc/onboarding/appConnected" && row.input?.botId === "bot-1",
+      ),
+    );
+    const notification = completed.writes.find(
+      (row) => row.procedure === "/rpc/onboarding/appConnected" && row.input?.botId === "bot-1",
+    );
+    if (notification.input.provider !== "gmail") throw new Error("wrong appConnected provider");
+    fixture("/__threadEvent", {
+      botId: "bot-1",
+      type: "run.completed",
+      runId: "smoke-app-connect-run",
+    });
+  });
+
+  step("disconnected parent signs in directly until Add another", () => {
+    fixture("/__threadEvent", {
+      botId: "bot-1",
+      type: "thread.message.created",
+      runId: "smoke-parent-run",
+      payload: {
+        messageId: "smoke-parent",
+        role: "bot",
+        blocks: [
+          {
+            kind: "app_connect",
+            connectorId: "mcp_preset",
+            provider: "fixture-oauth",
+            accountParentId: "server-parent",
+            name: "Fixture OAuth",
+            description: "Browser sign-in",
+            logo: null,
+            status: "pending",
+          },
+        ],
+      },
+    });
+    waitFor("disconnected parent card", ["Fixture OAuth"]);
+    waitFor("direct parent sign-in", ["Sign in", "登录", "登入"]);
+    if (findNode("Account name", "账户名称", "帳號名稱")) {
+      throw new Error("disconnected parent unexpectedly requires a new account name");
+    }
+    tapText("Add another", "再添加一个", "再新增一個");
+    waitFor("explicit account name", ["Account name", "账户名称", "帳號名稱"]);
+    for (let attempt = 0; attempt < 3 && !findNode("Cancel", "取消"); attempt += 1) {
+      sh("hdc shell uitest uiInput swipe 660 1750 660 950 300");
+      sleep(400);
+    }
+    tapText("Cancel", "取消");
+    waitFor("direct parent sign-in restored", ["Sign in", "登录", "登入"]);
+    if (findNode("Account name", "账户名称", "帳號名稱")) {
+      throw new Error("cancelling Add another left the account name visible");
+    }
+    fixture("/__threadEvent", { botId: "bot-1", type: "run.completed", runId: "smoke-parent-run" });
+  });
+
   step("settings", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
@@ -301,6 +407,28 @@ try {
     waitFor("settings", ["退出登录", "Sign out"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
+  });
+
+  step("integrations navigation", () => {
+    tapText("Integrations", "集成", "整合");
+    waitFor("integrations catalog", ["Add custom", "添加自定义", "新增自訂項目"]);
+    waitFor("installed managed app", ["Notion"]);
+    waitFor("installed MCP server", ["Shared Research"]);
+    waitFor("custom source", ["Team API"]);
+    const search = dumpNodes().find((entry) => entry.input);
+    if (!search) throw new Error("integration search field missing");
+    typeAt(...center(search.bounds), "gmail");
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("local search result", ["Gmail"]);
+    tapText("Search public MCP directory", "搜索公共 MCP 目录", "搜尋公共 MCP 目錄");
+    waitForIntegration("manual public catalog search", (state) =>
+      state.writes.some(
+        (row) =>
+          row.procedure === "/rpc/capabilities/catalogSearch" && row.input?.query === "gmail",
+      ),
+    );
+    sh('hdc shell "uitest uiInput keyEvent Back"');
+    waitFor("settings after integrations", ["退出登录", "Sign out"]);
   });
 
   step("models navigation", () => {

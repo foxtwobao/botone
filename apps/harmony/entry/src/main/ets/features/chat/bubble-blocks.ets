@@ -14,6 +14,7 @@ import { AttachmentBlock } from './media-attachments';
 import { MarkdownText } from './bubble-markdown';
 import { ApprovalAskCard } from './approval-card';
 import { McpApprovalCard } from './mcp-approval-card';
+import { AppConnectCard } from '../integrations/oauth/AppConnectCard';
 
 /* ------------------------------- cards (M3, unchanged rules) ------------------------------- */
 
@@ -312,6 +313,9 @@ export struct BlockContent {
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().faintForeground)
         .width('100%')
+    } else if (this.view.kind === 'app_connect' && this.view.appConnect !== undefined) {
+      AppConnectCard({ card: this.view.appConnect, botId: this.botId, threadId: this.threadId,
+        messageId: this.messageId })
     } else if (this.view.kind === 'mcp_approval' && this.view.mcp !== undefined) {
       McpApprovalCard({ card: this.view.mcp, botId: this.botId, threadId: this.threadId,
         messageId: this.messageId })

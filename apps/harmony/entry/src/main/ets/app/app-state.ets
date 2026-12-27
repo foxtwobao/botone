@@ -14,6 +14,7 @@ import {
   subscribeSession,
 } from '../net/session';
 import { loadSelectedSpace } from '../net/space-selection';
+import { clearLastBot } from '../net/last-bot';
 import { currentApiBase, initServerStore } from '../net/server-store';
 import { flushPendingSignOut } from '../net/sign-out';
 import type { SignOutContext } from '../net/sign-out';
@@ -130,6 +131,7 @@ export class AppState {
     void loadSessionToken().then((token: string): void => {
       if (!token) {
         incomingShare.cancel();
+        void clearLastBot();
         this.me = null;
         this.spaceName = '';
         this.meError = '';

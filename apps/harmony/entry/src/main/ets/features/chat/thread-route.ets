@@ -21,4 +21,9 @@ export interface ThreadRoute {
   mimeType?: string;
   messageId?: string;
   threadId?: string;
+  /** B04a integrations: catalog deep link, MCP server/account and custom source destinations. */
+  app?: string;
+  serverId?: string;
+  accountOf?: string;
+  sourceId?: string;
 }

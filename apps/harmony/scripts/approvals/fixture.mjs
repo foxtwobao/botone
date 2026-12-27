@@ -1,6 +1,7 @@
 // Offline approval-rule, auto-review and MCP-assignment RPCs. Inputs are deliberately strict so a
 // native client cannot pass tests with a misspelled scope, effect or decision field.
 import { bearer, json, rpcError } from "../fixture-http.mjs";
+import { listIntegrationMcpServers } from "../integrations/mcp-store.mjs";
 
 const EFFECTS = ["always_allow", "require_approval", "deny"];
 const MATCH_KINDS = ["tool", "connector", "site", "connection_tool"];
@@ -191,8 +192,18 @@ export function handleApprovalsRpc(req, res, body) {
     return true;
   }
   if (!validSpaceHeader(req)) return bad(res, "invalid Space header");
-  const input = JSON.parse(body || "{}").json ?? {};
-  const scope = input.scope === "space" ? "space" : "account";
+  const rawInput = JSON.parse(body || "{}").json ?? {};
+  const scope =
+    (rawInput.scope ?? rawInput.expectedTarget?.scope) === "space" ? "space" : "account";
+  const input = { ...rawInput, scope: rawInput.scope ?? rawInput.expectedTarget?.scope };
+  if (
+    rawInput.expectedTarget !== undefined &&
+    (rawInput.expectedTarget?.scope !== scope ||
+      typeof rawInput.expectedTarget?.spaceId !== "string" ||
+      !rawInput.expectedTarget.spaceId)
+  ) {
+    return bad(res, "invalid expected approval target");
+  }
 
   if (req.url === "/rpc/approvalRules/list") {
     if (!validScope(input)) return bad(res, "scope is required");
@@ -293,7 +304,12 @@ export function handleApprovalsRpc(req, res, body) {
     });
   }
   if (req.url === "/rpc/mcp/servers/list") {
-    return ok(res, { json: [{ ...server, manageable: oauthMode !== "client_required_readonly" }] });
+    return ok(res, {
+      json: [
+        { ...server, manageable: oauthMode !== "client_required_readonly" },
+        ...listIntegrationMcpServers(),
+      ],
+    });
   }
   if (req.url === "/rpc/mcp/servers/update") {
     const config = input.config;
@@ -327,6 +343,7 @@ export function handleApprovalsRpc(req, res, body) {
     return ok(res, { json: server });
   }
   if (req.url === "/rpc/mcp/oauth/begin") {
+    if (input.serverId !== server.id) return false;
     if (!validOauthBegin(input)) return bad(res, "invalid OAuth begin");
     oauthBegins.push(input);
     if (oauthMode === "client_required" || oauthMode === "client_required_readonly") {
@@ -360,6 +377,10 @@ export function handleApprovalsRpc(req, res, body) {
     return ok(res, { json: { ok: true } });
   }
   return false;
+}
+
+export function currentApprovalRules(scope = "account") {
+  return rules[scope];
 }
 
 export function handleApprovalsControl(req, res, body) {

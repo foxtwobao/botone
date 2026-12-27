@@ -37,6 +37,21 @@ export interface BlockView {
   attachment: AttachmentView | null;
   /** MCP server connection approval; absent on every other block kind. */
   mcp?: McpApprovalView;
+  /** Inline app authorization card; absent on every other block kind. */
+  appConnect?: AppConnectBlockView;
+}
+
+export interface AppConnectBlockView {
+  kind: string;
+  organizationConnectionId: string;
+  accountParentId: string;
+  accountServerId: string;
+  connectorId: string;
+  provider: string;
+  name: string;
+  description: string;
+  logo: string | null;
+  status: string;
 }
 
 export interface McpApprovalView {
@@ -356,6 +371,25 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.attachment = attachment;
     return view;
   }
+  if (kind === 'app_connect') {
+    const provider = str(block, 'provider');
+    const name = str(block, 'name');
+    const status = str(block, 'status');
+    const logo = block['logo'];
+    if (provider && name && typeof block['description'] === 'string'
+      && (status === 'pending' || status === 'connected') && (logo === null || typeof logo === 'string')) {
+      const view = emptyView(kind, TIER_FULL);
+      const card: AppConnectBlockView = {
+        kind: kind, organizationConnectionId: str(block, 'organizationConnectionId'),
+        accountParentId: str(block, 'accountParentId'), accountServerId: str(block, 'accountServerId'),
+        connectorId: str(block, 'connectorId'), provider: provider, name: name,
+        description: str(block, 'description'), logo: typeof logo === 'string' ? logo as string : null, status: status,
+      };
+      view.appConnect = card;
+      return view;
+    }
+    return emptyView(kind, TIER_PLACEHOLDER);
+  }
   if (kind === 'mcp_approval') {
     const name = str(block, 'name');
     const serverId = str(block, 'serverId');
@@ -385,7 +419,7 @@ export function blockView(block: Record<string, Object>): BlockView {
     return view;
   }
   // Everything else — chart, app, page, import_setup, skill_draft, tool_question,
-  // call_request, child_bot, connect, app_connect, delivery, and any UNKNOWN kind.
+  // call_request, child_bot, connect, delivery, and any UNKNOWN kind.
   return emptyView(kind || 'unknown', TIER_PLACEHOLDER);
 }
 
@@ -417,7 +451,7 @@ export function drawsNothing(blocks: Record<string, Object>[]): boolean {
   return messageBlockViews(blocks).every((view: BlockView): boolean =>
     isQuietView(view) || (view.text.trim() === '' && view.title === ''
       && view.tier !== TIER_PLACEHOLDER && view.kind !== 'feedback_receipt'
-      && view.attachment === null && view.mcp === undefined && view.ask === null && view.lines.length === 0
+      && view.attachment === null && view.mcp === undefined && view.appConnect === undefined && view.ask === null && view.lines.length === 0
       && view.steps.length === 0
       && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID)));
 }
