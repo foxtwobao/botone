@@ -467,8 +467,11 @@ export struct ModelRoleSection {
           if (index >= this.hiddenPrimaryCount()) {
             Row() {
               ModelSettingsRow({ title: this.modelLabel(choice),
-                detail: [this.connectionName(choice), this.thinkingDetail(choice, index)]
-                  .filter((part: string): boolean => !!part).join(', '),
+                detail: this.managed()
+                  ? (this.settings()?.primary != null && index === 0 && choice.thinkingLevel
+                    ? thinkingLevelLabel(choice.thinkingLevel) : '')
+                  : [this.connectionName(choice), this.thinkingDetail(choice, index)]
+                    .filter((part: string): boolean => !!part).join(', '),
                 number: this.rows().length > 1 ? index + 1 : 0,
                 disabled: this.locked(),
                 onTap: (): void => {

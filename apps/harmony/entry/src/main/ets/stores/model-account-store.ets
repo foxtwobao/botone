@@ -1,5 +1,5 @@
-// Model-account screen and route-policy state. Config is cached per server/session/Space, while
-// every guard and foreground showing revalidates it. Status and balance never use a polling timer.
+// Model-account screen and route-policy state. Deployment config is cached per server/session like
+// Expo's query key; every guard and foreground showing revalidates it. Status and balance never poll.
 import { t } from '../i18n/i18n';
 import { currentApiBase } from '../net/server-store';
 import { currentSessionGeneration } from '../net/session';
@@ -14,6 +14,7 @@ import type { ModelAccountConfigView, ModelAccountLimitsView,
 import { modelAccountProtocolStatus } from '../features/models/account/model-account-rules';
 
 export type ModelAccountOpenSso = (url: string, stateCookie: string) => Promise<string | null>;
+export type ModelAccountStatusListener = (status: ModelAccountStatusView) => void;
 
 @ObservedV2
 export class ModelAccountStore {
@@ -35,17 +36,32 @@ export class ModelAccountStore {
   private spaceId: string = '';
   private cache: Map<string, ModelAccountConfigView> = new Map<string, ModelAccountConfigView>();
   private reads: Map<string, Promise<ModelAccountConfigView>> = new Map<string, Promise<ModelAccountConfigView>>();
+  private statusListeners: Set<ModelAccountStatusListener> = new Set<ModelAccountStatusListener>();
 
-  private key(spaceId: string): string {
-    return `${currentApiBase()}:${currentSessionGeneration()}:${spaceId}`;
+  private key(): string {
+    return `${currentApiBase()}:${currentSessionGeneration()}`;
   }
 
-  cachedConfig(spaceId: string): ModelAccountConfigView | null {
-    return this.cache.get(this.key(spaceId)) ?? null;
+  cachedConfig(_spaceId: string): ModelAccountConfigView | null {
+    return this.cache.get(this.key()) ?? null;
+  }
+
+  /** The global recovery prompt shares the page's cached, single-flight config read. */
+  async authorizationConfig(spaceId: string): Promise<ModelAccountConfigView> {
+    return this.readConfig(spaceId, false);
+  }
+
+  subscribeStatus(listener: ModelAccountStatusListener): () => void {
+    this.statusListeners.add(listener);
+    return (): void => { this.statusListeners.delete(listener); };
+  }
+
+  private publishStatus(status: ModelAccountStatusView): void {
+    for (const listener of this.statusListeners) listener(status);
   }
 
   private async readConfig(spaceId: string, force: boolean): Promise<ModelAccountConfigView> {
-    const key = this.key(spaceId);
+    const key = this.key();
     const cached = this.cache.get(key);
     if (!force && cached !== undefined) return cached;
     const running = this.reads.get(key);
@@ -159,10 +175,12 @@ export class ModelAccountStore {
       if (latest.linked === false || !latest.connected || latest.recovery !== undefined) {
         this.balance = '';
         this.revision += 1;
+        this.publishStatus(latest);
         return true;
       }
       if (!includeBalance) {
         this.revision += 1;
+        this.publishStatus(latest);
         return true;
       }
       try {
@@ -172,6 +190,7 @@ export class ModelAccountStore {
         if (generation === this.generation) this.balance = t('Balance unavailable');
       }
       this.revision += 1;
+      this.publishStatus(latest);
       return true;
     } catch (err) {
       if (generation === this.generation) {

@@ -19,16 +19,19 @@ export function createB07SmokeSteps({
     waitFor("settings", ["Settings", "设置", "設定"]);
   };
   const restoreOrdinary = () => fixture("/__modelAccount", { action: "restoreOrdinary" });
+  const openSettings = () => {
+    const archived = findNode("已归档", "Archived");
+    if (!archived) throw new Error("inbox header missing");
+    tap(archived.bounds[2] + 80, 205);
+    waitFor("settings", ["Settings", "设置", "設定"]);
+  };
   const setTheme = (theme) => {
     tapText("Appearance", "外观", "外觀");
     tapText(theme, theme === "Light" ? "浅色" : "深色", theme === "Light" ? "淺色" : "深色模式");
     sleep(700);
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("inbox after appearance", ["Alpha", "Beta"]);
-    const archived = findNode("已归档", "Archived");
-    if (!archived) throw new Error("inbox header missing after appearance");
-    tap(archived.bounds[2] + 80, 205);
-    waitFor("settings after appearance", ["Settings", "设置", "設定"]);
+    openSettings();
   };
   const scrollTo = (label, variants) => {
     for (let index = 0; index < 6; index += 1) {
@@ -79,6 +82,9 @@ export function createB07SmokeSteps({
         tapText("Authorize again", "重新授权", "重新授權");
         waitFor("model account ArkWeb retry", ["Complete fake authorization"]);
         tapText("Complete fake authorization");
+        waitFor("automatic return after model authorization", ["Settings", "设置", "設定"]);
+        shot("model-account-authorization-return-light");
+        openModels();
         waitFor("model account balance", ["12.50 USD"]);
         waitFor("model account roles", ["Main model", "主模型"]);
       });
@@ -123,6 +129,50 @@ export function createB07SmokeSteps({
         openModels();
         waitFor("ordinary models after account-only policy", ["Main model", "主模型"]);
         shot("models-ordinary-light");
+        backToSettings();
+      });
+
+      step("managed failed run authorization recovery", () => {
+        fixture("/__modelAccount", {
+          enabled: true,
+          modelAccountOnly: true,
+          connected: true,
+        });
+        openModels();
+        waitFor("managed policy before run failure", ["12.50 USD"]);
+        backToSettings();
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor("inbox before managed run failure", ["Alpha", "Beta"]);
+        tapText("Alpha");
+        waitFor("managed failure chat", ["thread-send"]);
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.started",
+          runId: "run-managed-auth",
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.failed",
+          runId: "run-managed-auth",
+          payload: { error: "401: Invalid API key" },
+        });
+        waitFor("managed run authorization action", ["Authorize again", "重新授权", "重新授權"]);
+        shot("managed-run-authorize-again-light");
+        tapText("Authorize again", "重新授权", "重新授權");
+        waitFor("managed run account route", [
+          "Authorize the model account to continue.",
+          "请授权模型账户以继续。",
+          "請授權模型帳戶以繼續。",
+        ]);
+        shot("managed-run-account-route-light");
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor("chat after managed account route", ["Authorize again", "重新授权", "重新授權"]);
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor("inbox after managed run failure", ["Alpha", "Beta"]);
+        openSettings();
+        restoreOrdinary();
+        openModels();
+        waitFor("ordinary models after managed run failure", ["Main model", "主模型"]);
         backToSettings();
       });
 

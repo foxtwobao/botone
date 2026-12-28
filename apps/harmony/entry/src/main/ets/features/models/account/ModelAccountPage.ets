@@ -20,6 +20,7 @@ import { resolveModelAccountNavigation, safeModelAccountExternalUrl } from './mo
 import type { ModelAccountStatusView } from './model-account-protocol';
 import { IntegrationOAuthSheet } from '../../integrations/oauth/oauth-web-sheet';
 import { openAuthSession, ssoStackOf } from '../../signin/sso-session';
+import { AccountAuthorizationReturn } from './account-authorization-recovery';
 
 @ComponentV2
 export struct ModelAccountPage {
@@ -30,10 +31,20 @@ export struct ModelAccountPage {
   private active: boolean = false;
   private shownOnce: boolean = false;
   private unwatchForeground: (() => void) | null = null;
+  private unwatchStatus: (() => void) | null = null;
+  private authorizationReturn: AccountAuthorizationReturn | null = null;
 
   aboutToAppear(): void {
     this.active = true;
     modelAccountStore.begin(this.spaceId, this.modelAccountError);
+    this.authorizationReturn = new AccountAuthorizationReturn({
+      canGoBack: (): boolean => this.stack.size() > 0,
+      back: (): void => { this.stack.pop(); },
+      home: (): void => { this.stack.clear(); },
+    });
+    this.unwatchStatus = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => {
+      if (this.active) this.authorizationReturn?.apply(status);
+    });
     modelConnectionsStore.reset(this.spaceId);
     modelsPageStore.configure(this.spaceId);
     this.unwatchForeground = foreground.subscribe((isForeground: boolean): void => {
@@ -44,6 +55,9 @@ export struct ModelAccountPage {
 
   aboutToDisappear(): void {
     this.active = false;
+    this.unwatchStatus?.();
+    this.unwatchStatus = null;
+    this.authorizationReturn = null;
     this.unwatchForeground?.();
     this.unwatchForeground = null;
     modelAccountStore.end();

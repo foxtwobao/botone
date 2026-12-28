@@ -334,7 +334,7 @@ export struct ModelsPage {
                   .fontColor(appearance.tokens().mutedForeground).width('100%').padding({ left: 4 })
                 Column() {
                   ForEach(this.popularOptions(), (provider: ProviderChoice): void => {
-                    ModelSettingsRow({ title: provider.name, chevron: true,
+                    ModelSettingsRow({ title: provider.name, chevron: true, markProvider: provider.id,
                       onTap: (): void => { this.openConnection(provider, true, provider.auth); } })
                   }, (provider: ProviderChoice): string => `${provider.id}:${provider.auth ?? ''}`)
                 }.width('100%').clip(true).borderRadius(12)

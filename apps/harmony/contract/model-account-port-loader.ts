@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
+import type * as recoveryPort from "../entry/src/main/ets/features/models/account/account-authorization-recovery.ets";
 import type * as protocolPort from "../entry/src/main/ets/features/models/account/model-account-protocol.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/models/account/model-account-rules.ets";
+import type * as marksPort from "../entry/src/main/ets/features/models/model-marks.ets";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = path.join(appRoot, "entry/src/main/ets");
@@ -32,6 +34,8 @@ for (const relative of [
   "features/models/settings/model-settings-form.ets",
   "features/models/account/model-account-protocol.ets",
   "features/models/account/model-account-rules.ets",
+  "features/models/account/account-authorization-recovery.ets",
+  "features/models/model-marks.ets",
 ]) {
   copy(relative);
 }
@@ -42,5 +46,11 @@ const protocol = (await import(
 const rules = (await import(
   pathToFileURL(path.join(outDir, "features/models/account/model-account-rules.ts")).href
 )) as typeof rulesPort;
+const recovery = (await import(
+  pathToFileURL(path.join(outDir, "features/models/account/account-authorization-recovery.ts")).href
+)) as typeof recoveryPort;
+const marks = (await import(
+  pathToFileURL(path.join(outDir, "features/models/model-marks.ts")).href
+)) as typeof marksPort;
 
-export { protocol, rules };
+export { marks, protocol, recovery, rules };

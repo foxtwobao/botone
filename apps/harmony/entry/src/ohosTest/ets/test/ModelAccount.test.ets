@@ -3,8 +3,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { app } from '../../../main/ets/app/app-state';
-import { initServerStore, switchServer } from '../../../main/ets/net/server-store';
-import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
+import { initServerStore, switchServer, currentApiBase } from '../../../main/ets/net/server-store';
+import { clearSessionToken, currentSessionGeneration, loadSessionToken, saveSessionToken,
+  setSelectedSpace } from '../../../main/ets/net/session';
 import { getJson, parseJsonObject, postJson } from '../../../main/ets/net/http';
 import { queryCache } from '../../../main/ets/query/query-cache';
 import { modelAccountClient } from '../../../main/ets/features/models/account/model-account-client';
@@ -13,6 +14,11 @@ import { modelConnectionsStore } from '../../../main/ets/stores/model-connection
 import { modelsPageStore } from '../../../main/ets/stores/models-page-store';
 import { modelOAuthStore } from '../../../main/ets/stores/model-oauth-store';
 import type { ModelCredentialView } from '../../../main/ets/contract/decode-models';
+import { AccountAuthorizationPrompt, AccountAuthorizationReturn, pushModelAccount,
+  runErrorPresentation } from '../../../main/ets/features/models/account/account-authorization-recovery';
+import type { AccountAuthorizationPromptDeps } from '../../../main/ets/features/models/account/account-authorization-recovery';
+import type { ThreadRoute } from '../../../main/ets/features/chat/thread-route';
+import type { ModelAccountStatusView } from '../../../main/ets/features/models/account/model-account-protocol';
 
 const BASE = 'http://10.0.2.2:8787';
 
@@ -73,6 +79,9 @@ export default function modelAccountTest() {
       await clearSessionToken();
       setSelectedSpace('');
       queryCache.clear();
+      const ordinary: Record<string, Object> = {};
+      ordinary['action'] = 'restoreOrdinary';
+      await control(ordinary);
     });
 
     it('keeps_the_default_deployment_ordinary_and_blocks_an_account_changed_client', 0, async () => {
@@ -292,6 +301,128 @@ export default function modelAccountTest() {
       failure['failNext'] = failNext;
       await control(failure);
       expect((await modelAccountStore.guard('')).kind).assertEqual('failed');
+    });
+
+    it('opens_the_model_account_once_from_the_global_authorization_prompt', 0, async () => {
+      const input: Record<string, Object> = {};
+      input['enabled'] = true;
+      input['modelAccountOnly'] = true;
+      input['connected'] = true;
+      input['recovery'] = 'authorization_required';
+      await control(input);
+      const stack = new NavPathStack();
+      const settings: ThreadRoute = { botId: '', groupId: '', title: 'Settings' };
+      stack.pushPathByName('settings', settings);
+      const deps: AccountAuthorizationPromptDeps = {
+        signedIn: async (): Promise<boolean> => (await loadSessionToken()).length > 0,
+        readConfig: () => modelAccountStore.authorizationConfig('space-fake'),
+        readStatus: () => modelAccountClient('space-fake').status(),
+        currentRoute: (): string => {
+          const names = stack.getAllPathName();
+          return names.length > 0 ? names[names.length - 1] : 'inbox';
+        },
+        sessionKey: (): string => `${currentApiBase()}:${currentSessionGeneration()}`,
+        open: (): void => {
+          pushModelAccount((name: string, route: ThreadRoute): void => { stack.pushPathByName(name, route); });
+        },
+      };
+      const prompt = new AccountAuthorizationPrompt(deps);
+      expect(await prompt.refresh()).assertTrue();
+      expect(stack.size()).assertEqual(2);
+      expect(stack.getAllPathName()[1]).assertEqual('modelAccount');
+      expect(await prompt.refresh()).assertFalse();
+      prompt.routeChanged();
+      expect(stack.size()).assertEqual(2);
+      prompt.cancel();
+    });
+
+    it('routes_a_managed_auth_run_error_with_the_upstream_recovery_parameter', 0, async () => {
+      const managed: Record<string, Object> = {};
+      managed['enabled'] = true;
+      managed['modelAccountOnly'] = true;
+      managed['connected'] = true;
+      await control(managed);
+      modelAccountStore.begin('');
+      expect(await modelAccountStore.load()).assertTrue();
+      const config = modelAccountStore.cachedConfig('space-fake');
+      const presentation = runErrorPresentation('401: Invalid API key',
+        config?.enabled === true && config.modelAccountOnly === true);
+      expect(presentation.message).assertEqual('Authorize the model account to continue.');
+      expect(presentation.action).assertEqual('Authorize again');
+      const stack = new NavPathStack();
+      const settings: ThreadRoute = { botId: '', groupId: '', title: 'Settings' };
+      stack.pushPathByName('settings', settings);
+      pushModelAccount((name: string, route: ThreadRoute): void => { stack.pushPathByName(name, route); },
+        presentation.modelAccountError);
+      expect(stack.getAllPathName()[1]).assertEqual('modelAccount');
+      const route = stack.getParamByName('modelAccount')[0] as ThreadRoute;
+      expect(route.modelAccountError).assertEqual('authorization_required');
+      expect(route.spaceId === undefined).assertTrue();
+    });
+
+    it('returns_once_after_a_direct_connect_from_the_shared_status_application', 0, async () => {
+      const input: Record<string, Object> = {};
+      input['enabled'] = true;
+      input['connected'] = false;
+      await control(input);
+      const stack = new NavPathStack();
+      const settings: ThreadRoute = { botId: '', groupId: '', title: 'Settings' };
+      stack.pushPathByName('settings', settings);
+      const account: ThreadRoute = { botId: '', groupId: '', title: 'Models' };
+      stack.pushPathByName('modelAccount', account);
+      const returning = new AccountAuthorizationReturn({
+        canGoBack: (): boolean => stack.size() > 0,
+        back: (): void => { stack.pop(); },
+        home: (): void => { stack.clear(); },
+      });
+      modelAccountStore.begin('space-fake');
+      const off = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => { returning.apply(status); });
+      try {
+        expect(await modelAccountStore.load()).assertTrue();
+        expect(stack.size()).assertEqual(2);
+        const direct: Record<string, Object> = {};
+        direct['directConnect'] = true;
+        await control(direct);
+        expect(await modelAccountStore.connect()).assertEqual('');
+        expect(stack.size()).assertEqual(1);
+        expect(stack.getAllPathName()[0]).assertEqual('settings');
+        returning.apply({ enabled: true, connected: true });
+        expect(stack.size()).assertEqual(1);
+      } finally {
+        off();
+      }
+    });
+
+    it('returns_once_after_an_ArkWeb_authorization_callback_from_the_same_status_application', 0, async () => {
+      const input: Record<string, Object> = {};
+      input['enabled'] = true;
+      input['connected'] = false;
+      await control(input);
+      const stack = new NavPathStack();
+      const settings: ThreadRoute = { botId: '', groupId: '', title: 'Settings' };
+      stack.pushPathByName('settings', settings);
+      const account: ThreadRoute = { botId: '', groupId: '', title: 'Models' };
+      stack.pushPathByName('modelAccount', account);
+      const returning = new AccountAuthorizationReturn({
+        canGoBack: (): boolean => stack.size() > 0,
+        back: (): void => { stack.pop(); },
+        home: (): void => { stack.clear(); },
+      });
+      modelAccountStore.begin('space-fake');
+      const off = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => { returning.apply(status); });
+      try {
+        expect(await modelAccountStore.load()).assertTrue();
+        expect((await modelAccountStore.connect()).length > 0).assertTrue();
+        expect(stack.size()).assertEqual(2);
+        const complete: Record<string, Object> = {};
+        complete['action'] = 'completeAuthorization';
+        await control(complete);
+        expect(await modelAccountStore.completeAuthorization('rakazo://model-authorization')).assertTrue();
+        expect(stack.size()).assertEqual(1);
+        expect(stack.getAllPathName()[0]).assertEqual('settings');
+      } finally {
+        off();
+      }
     });
   });
 }

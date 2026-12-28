@@ -6,7 +6,6 @@
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ListSource } from '../../uikit/list-source';
-import { ErrorText } from '../../uikit/controls';
 import { currentLocale, t } from '../../i18n/i18n';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import type { common } from '@kit.AbilityKit';
@@ -52,6 +51,7 @@ import { rosterChatTitle } from '../../stores/roster-projection';
 import { chatModelStore } from '../../stores/chat-model-store';
 import { thinkingLevelLabel } from '../models/ui/model-controls';
 import { cancelFocusPrompt, focusPromptThreadActive } from '../../thread/focus-prompt';
+import { ThreadRunError } from './thread-run-error';
 
 /** The band at the foot of the list the floating button sits in (44) with its margin (12). The
  *  transcript counts as at its end while the last row's bottom edge is above it, so the button
@@ -804,8 +804,7 @@ export struct ThreadPage {
       }
 
       if (this.store.runError()) {
-        ErrorText({ message: this.store.runError() })
-          .padding({ left: 16, right: 16, top: 4 })
+        ThreadRunError({ stack: this.stack, error: this.store.runError(), spaceId: this.sourceSpace || selectedSpaceId() })
       }
 
       if (this.store.loading && this.store.rows.length === 0) {
