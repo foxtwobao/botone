@@ -2,7 +2,11 @@
 // root screen — sign-in, or the inbox once signed in. Account, archived and server are pushed
 // destinations; system back is Navigation's own.
 import { app } from '../app/app-state';
-import { selectedSpaceId } from '../net/session';
+import { currentSessionGeneration, loadSessionToken, selectedSpaceId, subscribeSession,
+  subscribeSpaceSelection } from '../net/session';
+import { currentApiBase } from '../net/server-store';
+import { foreground } from '../realtime/foreground';
+import { modelAccountStore } from '../stores/model-account-store';
 import { appearance } from '../uikit/theme';
 import { SignInPage } from '../features/signin/SignInPage';
 import { InboxPage } from '../features/inbox/InboxPage';
@@ -25,6 +29,10 @@ import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
 import { ModelPickerPage } from '../features/models/ModelPickerPage';
 import { ModelSettingsPage } from '../features/models/ModelSettingsPage';
 import { ChatModelPage } from '../features/models/ChatModelPage';
+import { ModelAccountPage } from '../features/models/account/ModelAccountPage';
+import { ModelAuthorizationPage } from '../features/models/account/ModelAuthorizationPage';
+import { AccountAuthorizationPrompt, pushModelAccount } from '../features/models/account/account-authorization-recovery';
+import type { ModelAccountStatusView } from '../features/models/account/model-account-protocol';
 import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
 import { ArtifactPage } from '../features/artifacts/ArtifactPage';
 import { ApprovalsPage } from '../features/approvals/ApprovalsPage';
@@ -53,6 +61,68 @@ import { incomingShare } from '../stores/incoming-share-store';
 @ComponentV2
 struct Index {
   private stack: NavPathStack = new NavPathStack();
+  private offAccountSession: (() => void) | null = null;
+  private offAccountSpace: (() => void) | null = null;
+  private offAccountForeground: (() => void) | null = null;
+  private offAccountStatus: (() => void) | null = null;
+  private offAccountPhase: (() => void) | null = null;
+  private offAccountServer: (() => void) | null = null;
+  private offAccountShare: (() => void) | null = null;
+  private accountAuthorization: AccountAuthorizationPrompt = new AccountAuthorizationPrompt({
+    signedIn: async (): Promise<boolean> => (await loadSessionToken()).length > 0,
+    readConfig: () => modelAccountStore.authorizationConfig(selectedSpaceId()),
+    readStatus: () => modelAccountStore.requestStatus(selectedSpaceId()),
+    sessionKey: (): string => `${currentApiBase()}:${currentSessionGeneration()}`,
+    currentRoute: (): string => {
+      if (incomingShare.pending !== null) return 'share';
+      if (app.phase === 'signIn') return 'signIn';
+      const names = this.stack.getAllPathName();
+      return names.length > 0 ? names[names.length - 1] : 'inbox';
+    },
+    open: (): void => {
+      pushModelAccount((name: string, route: ThreadRoute): void => { this.stack.pushPathByName(name, route); });
+    },
+  });
+
+  aboutToAppear(): void {
+    this.offAccountSession = subscribeSession((): void => { void this.accountAuthorization.refresh(); });
+    this.offAccountSpace = subscribeSpaceSelection((): void => { void this.accountAuthorization.refresh(); });
+    this.offAccountForeground = foreground.subscribe((active: boolean): void => {
+      if (active) void this.accountAuthorization.refresh();
+    });
+    this.offAccountStatus = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => {
+      this.accountAuthorization.acceptStatus(status);
+    });
+    this.offAccountPhase = app.subscribePhase((): void => { this.accountAuthorization.routeChanged(); });
+    this.offAccountServer = app.subscribeServer((): void => { void this.accountAuthorization.refresh(); });
+    this.offAccountShare = incomingShare.subscribe((): void => { this.accountAuthorization.routeChanged(); });
+    const interception: NavigationInterception = {
+      didShow: (_from: NavDestinationContext | NavBar, _to: NavDestinationContext | NavBar): void => {
+        this.accountAuthorization.routeChanged();
+      },
+    };
+    this.stack.setInterception(interception);
+    void this.accountAuthorization.refresh();
+  }
+
+  aboutToDisappear(): void {
+    this.accountAuthorization.cancel();
+    this.offAccountSession?.();
+    this.offAccountSpace?.();
+    this.offAccountForeground?.();
+    this.offAccountStatus?.();
+    this.offAccountPhase?.();
+    this.offAccountServer?.();
+    this.offAccountShare?.();
+    this.offAccountSession = null;
+    this.offAccountSpace = null;
+    this.offAccountForeground = null;
+    this.offAccountStatus = null;
+    this.offAccountPhase = null;
+    this.offAccountServer = null;
+    this.offAccountShare = null;
+    this.stack.setInterception({});
+  }
 
   @Builder
   shareTarget() {
@@ -76,6 +146,12 @@ struct Index {
       ModelsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'modelConnection') {
       ModelConnectionPage({ stack: this.stack, requestId: route.requestId ?? '' })
+    } else if (name === 'modelAccount') {
+      ModelAccountPage({
+        stack: this.stack, spaceId: route.spaceId ?? '', modelAccountError: route.modelAccountError ?? '',
+      })
+    } else if (name === 'modelAuthorization') {
+      ModelAuthorizationPage({ stack: this.stack })
     } else if (name === 'modelPicker') {
       ModelPickerPage({ stack: this.stack, requestId: route.requestId ?? '' })
     } else if (name === 'modelSettings') {

@@ -7836,6 +7836,24 @@
     },
     {
       "locale": "en",
+      "msgid": "Authorize access to {serviceName} models",
+      "message": "Authorize access to {serviceName} models",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "Authorize access to value models"
+    },
+    {
+      "locale": "en",
+      "msgid": "After authorization, this app will use your {serviceName} account to call models. Model usage is charged to your {serviceName} account balance.",
+      "message": "After authorization, this app will use your {serviceName} account to call models. Model usage is charged to your {serviceName} account balance.",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "After authorization, this app will use your value account to call models. Model usage is charged to your value account balance."
+    },
+    {
+      "locale": "en",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -15911,6 +15929,24 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Authorize access to {serviceName} models",
+      "message": "授权使用 {serviceName} 模型服务",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "授权使用 value 模型服务"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "After authorization, this app will use your {serviceName} account to call models. Model usage is charged to your {serviceName} account balance.",
+      "message": "授权后，本应用将通过你的 {serviceName} 账号调用模型服务。模型调用产生的费用将从你的 {serviceName} 账户余额中扣除。",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "授权后，本应用将通过你的 value 账号调用模型服务。模型调用产生的费用将从你的 value 账户余额中扣除。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -23983,6 +24019,24 @@
         "count": 3
       },
       "expected": "3 個空間"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Authorize access to {serviceName} models",
+      "message": "授權使用 {serviceName} 模型服務",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "授權使用 value 模型服務"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "After authorization, this app will use your {serviceName} account to call models. Model usage is charged to your {serviceName} account balance.",
+      "message": "授權後，本應用將透過你的 {serviceName} 帳號呼叫模型服務。模型使用費用將從你的 {serviceName} 帳戶餘額中扣除。",
+      "values": {
+        "serviceName": "value"
+      },
+      "expected": "授權後，本應用將透過你的 value 帳號呼叫模型服務。模型使用費用將從你的 value 帳戶餘額中扣除。"
     },
     {
       "locale": "zh-TW",

@@ -9,6 +9,8 @@ import { t } from '../../i18n/i18n';
 
 export interface SsoRoute {
   url: string;
+  /** sign-in for a new session, account when linking an existing account. */
+  callbackHost?: string;
   /** The raw state-cookie Set-Cookie entry (name=value with attributes) the jar must hold. */
   stateCookie: string;
 }
@@ -30,7 +32,7 @@ export function ssoStackOf(stack: object): SsoStack {
 }
 
 export function openAuthSession(stack: SsoStack, url: string,
-  stateCookie: string): Promise<string | null> {
+  stateCookie: string, callbackHost: string = 'sign-in'): Promise<string | null> {
   if (stateCookie !== '') {
     try {
       webview.WebCookieManager.configCookieSync(url, stateCookie, true);
@@ -38,7 +40,7 @@ export function openAuthSession(stack: SsoStack, url: string,
       return Promise.reject(new Error(t('Could not continue')));
     }
   }
-  const route: SsoRoute = { url: url, stateCookie: stateCookie };
+  const route: SsoRoute = { url: url, stateCookie: stateCookie, callbackHost: callbackHost };
   stack.pushPathByName('sso', route);
   return new Promise<string | null>((resolve: (value: string | null) => void): void => {
     resolveSession = resolve;

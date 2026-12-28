@@ -2,6 +2,7 @@
 import { appearance } from '../../../uikit/theme';
 import { typeScale } from '../../../uikit/tokens.generated';
 import { t } from '../../../i18n/i18n';
+import { ModelMarkIcon } from './ModelMarkIcon';
 
 export interface ModelMenuChoice {
   key: string;
@@ -85,6 +86,7 @@ export struct ModelSettingsRow {
   @Param detail: string = '';
   @Param value: string = '';
   @Param number: number = 0;
+  @Param markProvider: string = '';
   @Param chevron: boolean = false;
   @Param selected: boolean = false;
   @Param tinted: boolean = false;
@@ -95,6 +97,9 @@ export struct ModelSettingsRow {
 
   build() {
     Row({ space: 10 }) {
+      if (this.markProvider) {
+        ModelMarkIcon({ provider: this.markProvider })
+      }
       if (this.number > 0) {
         Text(String(this.number))
           .fontSize(typeScale.body.fontSize)

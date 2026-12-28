@@ -121,6 +121,8 @@ export function resetModelsFixture(me) {
   me.defaultProvider = "fake-provider";
   me.defaultModel = "fake-model";
   delete me.defaultCredentialId;
+  delete me.starterCredits;
+  delete me.classicModelPicker;
 }
 
 const CREDENTIAL_FIELDS = [
@@ -479,6 +481,100 @@ function handleBotModelRpc(req, res, input, bots) {
 }
 
 /** models/* plus the bot-model and policy reads consumed by the model screens. */
+export const MODEL_ACCOUNT_CREDENTIAL_ID = "external-fake-account";
+
+/** Keeps the ordinary models RPC surface consistent with the model-account HTTP fixture. */
+export function syncModelAccountCredential(me, connected, apiProtocol = "chat-completions") {
+  const previous = credentials.find((entry) => entry.id === MODEL_ACCOUNT_CREDENTIAL_ID);
+  credentials = credentials.filter((entry) => entry.id !== MODEL_ACCOUNT_CREDENTIAL_ID);
+  catalog = catalog.filter((entry) => !["managed-a", "managed-b"].includes(entry.id));
+  if (!connected) {
+    for (const role of Object.values(roles)) {
+      if (role.primary?.credentialId === MODEL_ACCOUNT_CREDENTIAL_ID) role.primary = null;
+      role.backups = role.backups.filter(
+        (choice) => choice.credentialId !== MODEL_ACCOUNT_CREDENTIAL_ID,
+      );
+    }
+    return;
+  }
+  const entry = {
+    id: MODEL_ACCOUNT_CREDENTIAL_ID,
+    provider: "openai-compatible",
+    label: "Model account",
+    hasKey: true,
+    modelId: "managed-a",
+    enabledModelIds: ["managed-a", "managed-b"],
+    modelLabels: { "managed-a": "Managed Alpha", "managed-b": "Managed Beta" },
+    modelThinkingLevels: {
+      "managed-a": ["low", "medium", "high"],
+      "managed-b": ["low", "medium", "high"],
+    },
+    apiProtocol,
+    reasoning: true,
+    isDefault: true,
+  };
+  if (previous?.modelSettings) entry.modelSettings = previous.modelSettings;
+  credentials.push(entry);
+  catalog.push(
+    {
+      provider: "openai-compatible",
+      id: "managed-a",
+      label: "Managed Alpha",
+      providerName: "Fake hosted models",
+      thinkingLevels: ["low", "medium", "high"],
+    },
+    {
+      provider: "openai-compatible",
+      id: "managed-b",
+      label: "Managed Beta",
+      providerName: "Fake hosted models",
+      thinkingLevels: ["low", "medium", "high"],
+    },
+  );
+  me.needsModel = false;
+  me.defaultProvider = entry.provider;
+  me.defaultModel = entry.modelId;
+  me.defaultCredentialId = entry.id;
+  roles.main.primary = previous
+    ? roles.main.primary
+    : {
+        provider: entry.provider,
+        modelId: entry.modelId,
+        credentialId: entry.id,
+      };
+}
+
+export function applyModelAccountFixtureLimits(credentialId, modelId, limits) {
+  const credential = credentials.find((entry) => entry.id === credentialId);
+  if (!credential?.enabledModelIds.includes(modelId)) return false;
+  const previous = credential.modelSettings?.[modelId] ?? {};
+  const next = { ...previous };
+  delete next.contextWindow;
+  delete next.maxTokens;
+  if (limits.contextWindow !== undefined) next.contextWindow = limits.contextWindow;
+  if (limits.maxTokens !== undefined) next.maxTokens = limits.maxTokens;
+  if (limits.thinkingLevel !== undefined || limits.reasoning !== undefined) {
+    delete next.reasoning;
+    delete next.thinkingLevel;
+    const level =
+      limits.thinkingLevel !== undefined
+        ? limits.thinkingLevel
+        : limits.reasoning === null
+          ? null
+          : limits.reasoning === false
+            ? "off"
+            : "medium";
+    if (level !== null) {
+      next.reasoning = level !== "off";
+      if (level !== "off") next.thinkingLevel = level;
+    }
+  }
+  credential.modelSettings ??= {};
+  if (Object.keys(next).length) credential.modelSettings[modelId] = next;
+  else delete credential.modelSettings[modelId];
+  return true;
+}
+
 export function handleModelsRpc(req, res, body, me, bots = []) {
   const botRoute = req.url === "/rpc/bots/get" || req.url === "/rpc/bots/update";
   const policyRoute =
@@ -794,6 +890,9 @@ export function handleModelsControl(req, res, body, me) {
   if (req.url === "/__modelScript") {
     const input = body ? JSON.parse(body) : {};
     if (typeof input.needsModel === "boolean") me.needsModel = input.needsModel;
+    if (typeof input.starterCredits === "boolean") me.starterCredits = input.starterCredits;
+    if (typeof input.classicModelPicker === "boolean")
+      me.classicModelPicker = input.classicModelPicker;
     if ("defaultProvider" in input) me.defaultProvider = input.defaultProvider;
     if ("defaultModel" in input) me.defaultModel = input.defaultModel;
     if ("defaultCredentialId" in input) me.defaultCredentialId = input.defaultCredentialId;

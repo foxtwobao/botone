@@ -17,7 +17,9 @@ import type { ChatModelChoice } from './chat/chat-model-rules';
 import { withConnectionName } from './roles/model-role-rules';
 import { modelDisconnectWarning } from './connection/model-disconnect-warning';
 import { ModelRoleSection } from './roles/ModelRoleSection';
-import { ModelPageHeader, ModelSecondaryText, ModelSettingsRow } from './ui/model-controls';
+import { ModelBotsSection } from './roles/ModelBotsSection';
+import { modelAccountStore } from '../../stores/model-account-store';
+import { ModelPageHeader, ModelSettingsRow } from './ui/model-controls';
 
 @ComponentV2
 export struct ModelsPage {
@@ -26,17 +28,56 @@ export struct ModelsPage {
   @Local renameOpen: boolean = false;
   @Local renameId: string = '';
   @Local renameLabel: string = '';
+  @Local guardReady: boolean = false;
+  @Local guardFailed: boolean = false;
   private opened: boolean = false;
   private openedSpace: string = '';
+  private active: boolean = false;
+  private guardAttempt: number = 0;
+  private loadStarted: boolean = false;
 
   aboutToAppear(): void {
+    this.active = true;
     if (!this.opened || this.openedSpace !== this.spaceId) {
       modelConnectionsStore.reset(this.spaceId);
       modelsPageStore.configure(this.spaceId);
       this.opened = true;
       this.openedSpace = this.spaceId;
+      this.loadStarted = false;
     }
+    void this.checkAccountPolicy();
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    this.guardAttempt += 1;
+  }
+
+  private loadModels(): void {
+    if (this.loadStarted) return;
+    this.loadStarted = true;
     void modelsPageStore.load();
+  }
+
+  private async checkAccountPolicy(): Promise<void> {
+    const attempt = ++this.guardAttempt;
+    const cached = modelAccountStore.cachedConfig(this.spaceId);
+    if (cached !== null && cached.modelAccountOnly !== true) {
+      this.guardReady = true;
+      this.loadModels();
+    }
+    const decision = await modelAccountStore.guard(this.spaceId);
+    if (!this.active || attempt !== this.guardAttempt) return;
+    if (decision.kind === 'redirect') {
+      this.guardReady = false;
+      modelConnectionsStore.cancelInFlight();
+      const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: decision.spaceId };
+      this.stack.replacePathByName('modelAccount', route);
+      return;
+    }
+    this.guardFailed = decision.kind === 'failed';
+    this.guardReady = decision.kind === 'children';
+    if (this.guardReady) this.loadModels();
   }
 
   private defaults(): ModelDefaults | null {
@@ -135,34 +176,6 @@ export struct ModelsPage {
     const values: Record<string, string | number> = {};
     values['name'] = name;
     return t('{name} options', values);
-  }
-
-  private switchBotsTitle(count: number): string {
-    const values: Record<string, string | number> = {};
-    values['count'] = count;
-    return t('{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}',
-      values);
-  }
-
-  private pinnedBotsText(): string {
-    const values: Record<string, string | number> = {};
-    values['count'] = modelsPageStore.pinnedBots.length;
-    values['names'] = modelsPageStore.pinnedBots.map((bot): string => bot.name).join(', ');
-    return t('{count, plural, one {# bot has its own model: {names}} other {# bots have their own model: {names}}}',
-      values);
-  }
-
-  private movedBotsText(): string {
-    const values: Record<string, string | number> = {};
-    values['moved'] = modelsPageStore.movedBots;
-    return t('{moved, plural, one {# bot now uses the space default.} other {# bots now use the space default.}}',
-      values);
-  }
-
-  private failedBotsText(): string {
-    const values: Record<string, string | number> = {};
-    values['failedNames'] = modelsPageStore.failedBots.map((bot): string => bot.name).join(', ');
-    return t('Could not switch {failedNames}. Try again.', values);
   }
 
   private expiryDetail(credential: ModelCredentialView): string {
@@ -289,36 +302,31 @@ export struct ModelsPage {
     }
   }
 
-  private switchBotsConfirmation(): void {
-    const count = modelsPageStore.pinnedBots.length;
-    const buttons: AlertDialogButtonOptions[] = [
-      { value: t('Cancel'), action: (): void => {} },
-      { value: t('Switch'), action: (): void => { void modelsPageStore.switchBotsToDefault(); } },
-    ];
-    this.getUIContext().showAlertDialog({
-      title: this.switchBotsTitle(count),
-      message: t('Their own model is cleared. You can pick one again in each bot.'),
-      autoCancel: true,
-      buttons: buttons,
-    });
-  }
-
   build() {
     NavDestination() {
       Scroll() {
         Column({ space: 20 }) {
           ModelPageHeader({ title: t('Models'), onBack: (): void => { this.stack.pop(); } })
-          if (modelsPageStore.loading && !modelsPageStore.loaded) {
+          if (this.guardFailed) {
+            ErrorText({ message: t('Could not load model settings') })
+            ActionButton({ label: t('Retry'), kind: 'secondary',
+              onTap: (): void => { this.guardFailed = false; void this.checkAccountPolicy(); } })
+          }
+          if (!this.guardReady && !this.guardFailed) {
             Row() { LoadingProgress().width(28).height(28).color(appearance.tokens().foreground) }
               .width('100%').justifyContent(FlexAlign.Center).padding(30)
           }
-          ErrorText({ message: modelsPageStore.error || modelsPageStore.connectionError
+          if (this.guardReady && modelsPageStore.loading && !modelsPageStore.loaded) {
+            Row() { LoadingProgress().width(28).height(28).color(appearance.tokens().foreground) }
+              .width('100%').justifyContent(FlexAlign.Center).padding(30)
+          }
+          if (this.guardReady) ErrorText({ message: modelsPageStore.error || modelsPageStore.connectionError
             || modelsPageStore.mediaError })
-          if (modelsPageStore.error) {
+          if (this.guardReady && modelsPageStore.error) {
             ActionButton({ label: t('Retry'), kind: 'secondary',
               onTap: (): void => { void modelsPageStore.load(); } })
           }
-          if (modelsPageStore.loaded && modelsPageStore.me !== null) {
+          if (this.guardReady && modelsPageStore.loaded && modelsPageStore.me !== null) {
             if (modelsPageStore.firstConnection && modelsPageStore.me?.classicModelPicker !== true
               && !modelsPageStore.hasOrganizationModels && this.popularOptions().length > 0) {
               Column({ space: 6 }) {
@@ -326,7 +334,7 @@ export struct ModelsPage {
                   .fontColor(appearance.tokens().mutedForeground).width('100%').padding({ left: 4 })
                 Column() {
                   ForEach(this.popularOptions(), (provider: ProviderChoice): void => {
-                    ModelSettingsRow({ title: provider.name, chevron: true,
+                    ModelSettingsRow({ title: provider.name, chevron: true, markProvider: provider.id,
                       onTap: (): void => { this.openConnection(provider, true, provider.auth); } })
                   }, (provider: ProviderChoice): string => `${provider.id}:${provider.auth ?? ''}`)
                 }.width('100%').clip(true).borderRadius(12)
@@ -339,29 +347,7 @@ export struct ModelsPage {
                 defaultLabel: modelsPageStore.firstConnection ? t('Connect a model') : t('Choose a model'),
                 hideHeading: modelsPageStore.firstConnection })
             }
-            if (modelsPageStore.me?.needsModel !== true
-              && (modelsPageStore.pinnedBots.length > 0 || modelsPageStore.movedBots > 0)) {
-              Column({ space: 6 }) {
-                Text(t('Bot models')).fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground).width('100%').padding({ left: 4 })
-                if (modelsPageStore.pinnedBots.length > 0) {
-                  if (modelsPageStore.failedBots.length > 0) {
-                    ModelSecondaryText({ text: this.failedBotsText(), warning: true })
-                    ModelSettingsRow({ title: modelsPageStore.switchingBots ? t('Switching…') : t('Retry'),
-                      tinted: true, disabled: modelsPageStore.switchingBots,
-                      onTap: (): void => { void modelsPageStore.switchBotsToDefault(); } })
-                  } else {
-                    ModelSecondaryText({ text: this.pinnedBotsText() })
-                    ModelSettingsRow({ title: modelsPageStore.switchingBots ? t('Switching…')
-                      : t('Use space default'), tinted: true, disabled: modelsPageStore.switchingBots,
-                      onTap: (): void => { this.switchBotsConfirmation(); } })
-                  }
-                }
-                if (modelsPageStore.movedBots > 0) {
-                  ModelSecondaryText({ text: this.movedBotsText() })
-                }
-              }
-            }
+            if (modelsPageStore.me?.needsModel !== true) ModelBotsSection()
             if (!modelsPageStore.firstConnection) {
               ModelRoleSection({ stack: this.stack, role: 'approval', title: t('Approval model'),
                 defaultLabel: t('Choose a model') })
@@ -414,7 +400,7 @@ export struct ModelsPage {
         }
         .width('100%').padding(20)
       }
-      .width('100%').height('100%')
+      .width('100%').height('100%').align(Alignment.Top)
       .backgroundColor(appearance.tokens().background).scrollBar(BarState.Off)
     }
     .hideTitleBar(true)

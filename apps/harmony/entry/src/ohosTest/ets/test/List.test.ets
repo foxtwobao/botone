@@ -44,6 +44,7 @@ import groupWriteTest from './GroupWrite.test';
 import modelConnectTest from './ModelConnect.test';
 import modelWriteTest from './ModelWrite.test';
 import modelAdvancedTest from './ModelAdvanced.test';
+import modelAccountTest from './ModelAccount.test';
 import spaceSelectionTest from './SpaceSelection.test';
 import spaceSwitchTest from './SpaceSwitch.test';
 import messageQuoteTest from './MessageQuote.test';
@@ -111,6 +112,7 @@ export default function testsuite() {
   // M9 and B01: connection, settings, role, chat, CLI and OAuth writes against the fixture.
   modelWriteTest();
   modelAdvancedTest();
+  modelAccountTest();
   // M14: the market reads and install write against the fixture server.
   marketTest();
   // B05: routines, drafts, triggers, runs and the market-install enable loop.

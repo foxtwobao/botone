@@ -6,6 +6,7 @@ import { url } from '@kit.ArkTS';
 @ComponentV2
 export struct IntegrationOAuthSheet {
   @Param authorizationUrl: string = '';
+  @Param callbackHost: string = 'mcp-oauth';
   @Event onCallback: (target: string) => void = (_target: string): void => {};
   @Event onCancel: () => void = (): void => {};
   private controller: webview.WebviewController = new webview.WebviewController();
@@ -14,7 +15,7 @@ export struct IntegrationOAuthSheet {
   private matches(target: string): boolean {
     try {
       const parsed = url.URL.parseURL(target);
-      return parsed.protocol.toLowerCase() === 'rakazo:' && parsed.host === 'mcp-oauth';
+      return parsed.protocol.toLowerCase() === 'rakazo:' && parsed.host === this.callbackHost;
     } catch (error) {
       return false;
     }

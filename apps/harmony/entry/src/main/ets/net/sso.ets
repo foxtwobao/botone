@@ -7,7 +7,8 @@
 import { authErrorText, authResponseErrorText } from './errors';
 import { currentApiBase } from './server-store';
 import { serverHeaders } from './server-headers';
-import { currentSessionGeneration } from './session';
+import { currentSessionGeneration, selectedSpaceId } from './session';
+import { authHeaders } from './rpc';
 import { postAuth, saveIssuedSession, sessionUser, tokenFromAuthResponse } from './auth';
 import { DEV_PLAIN_HTTP_HOST_SUFFIXES } from './dev-hosts.generated';
 import { url } from '@kit.ArkTS';
@@ -112,6 +113,51 @@ export async function continueWithSso(provider: string,
   return await completeSsoSignIn(callback, apiBase, generation, headers);
 }
 
+/** Linking SSO keeps the existing session; only rakazo://account finishes this flow. */
+export async function continueWithSsoLink(
+  openSession: (url: string, stateCookie: string) => Promise<string | null>): Promise<boolean> {
+  const apiBase = currentApiBase();
+  const generation = currentSessionGeneration();
+  const requireCurrentSession = (): void => {
+    if (apiBase !== currentApiBase() || generation !== currentSessionGeneration()) {
+      throw new Error(t('Could not continue'));
+    }
+  };
+  const extraHeaders: Record<string, string> = await authHeaders(selectedSpaceId() || null);
+  extraHeaders['x-skip-oauth-proxy'] = 'true';
+  requireCurrentSession();
+  const input: Record<string, Object> = {};
+  input['provider'] = 'oidc';
+  input['callbackURL'] = 'rakazo://account';
+  input['errorCallbackURL'] = 'rakazo://account';
+  input['disableRedirect'] = true;
+  const auth = await postAuth('link-social', input, apiBase, extraHeaders);
+  const ok = auth.response.status >= 200 && auth.response.status < 300;
+  if (!ok || auth.invalidJson) {
+    throw new Error(authResponseErrorText(auth.response.status, auth.body, auth.invalidJson));
+  }
+  const rawUrl = auth.body !== null && typeof auth.body['url'] === 'string'
+    ? auth.body['url'] as string : '';
+  if (!rawUrl) throw new Error(t('Could not continue'));
+  const authorizationUrl = parseAuthorizationUrl(rawUrl);
+  if (authorizationUrl === null) throw new Error(t('Could not continue'));
+  const setCookie = auth.response.headers['set-cookie'] ?? '';
+  const stateCookie = stateCookieFromHeaders(setCookie);
+  const stateValue = stateValueFromHeaders(setCookie);
+  requireCurrentSession();
+  const callback = await openSession(proxyUrl(apiBase, authorizationUrl, stateValue), stateCookie);
+  if (callback === null) return false;
+  const parsed = parseCallbackUrl(callback, 'account');
+  if (parsed === null) throw new Error(t('Could not continue'));
+  if (parsed.params.has('error')) {
+    const body: Record<string, Object> = {};
+    body['code'] = parsed.params.get('error') ?? '';
+    throw new Error(authErrorText(body, t('Could not continue')));
+  }
+  requireCurrentSession();
+  return true;
+}
+
 /** https only, with a state parameter; anything else is a flow the server cannot answer. */
 function parseAuthorizationUrl(raw: string): string | null {
   let parsed: url.URL;
@@ -171,7 +217,7 @@ export interface CallbackView {
 
 /** The callback must be the app's own deep link exactly: rakazo://sign-in, no path, no junk.
  *  Anything else could carry a session somewhere this flow did not ask for. */
-function parseCallbackUrl(raw: string): CallbackView | null {
+function parseCallbackUrl(raw: string, expectedHost: string = 'sign-in'): CallbackView | null {
   let parsed: url.URL;
   try {
     parsed = url.URL.parseURL(raw);
@@ -179,7 +225,8 @@ function parseCallbackUrl(raw: string): CallbackView | null {
     return null;
   }
   // WHATWG parsing lowercases the scheme; the host compares exactly, like mobile's URL check.
-  if (parsed.protocol.toLowerCase() !== 'rakazo:' || parsed.host !== 'sign-in') {
+  if (parsed.protocol.toLowerCase() !== 'rakazo:' || parsed.host !== expectedHost
+    || parsed.username || parsed.password) {
     return null;
   }
   if (parsed.pathname && parsed.pathname !== '/') {

@@ -33,6 +33,9 @@ import { composerModelPickerPreference } from '../stores/composer-model-picker-p
 import { outbox } from '../outbox/outbox';
 import { sweepOutbox } from '../outbox/outbox-disk';
 
+export type AppPhaseListener = (phase: string) => void;
+export type AppServerListener = (serverBase: string) => void;
+
 @ObservedV2
 export class AppState {
   /** loading | signIn | me */
@@ -46,13 +49,37 @@ export class AppState {
   @Trace serverBase: string = '';
   private context: common.UIAbilityContext | null = null;
   private unwatchSession: (() => void) | null = null;
+  private phaseListeners: Set<AppPhaseListener> = new Set<AppPhaseListener>();
+  private serverListeners: Set<AppServerListener> = new Set<AppServerListener>();
+
+  subscribePhase(listener: AppPhaseListener): () => void {
+    this.phaseListeners.add(listener);
+    return (): void => { this.phaseListeners.delete(listener); };
+  }
+
+  subscribeServer(listener: AppServerListener): () => void {
+    this.serverListeners.add(listener);
+    return (): void => { this.serverListeners.delete(listener); };
+  }
+
+  private setPhase(next: string): void {
+    if (this.phase === next) return;
+    this.phase = next;
+    for (const listener of this.phaseListeners) listener(next);
+  }
+
+  private setServerBase(next: string): void {
+    if (this.serverBase === next) return;
+    this.serverBase = next;
+    for (const listener of this.serverListeners) listener(next);
+  }
 
   /** Called after a committed server switch; screens watching serverBase re-read. The commit is
    *  the point past the old session's clear, so the unsent messages clear here too (B3): a
    *  failed switch rolls back above and never reaches this. */
   noteServerChanged(): void {
     const switched = this.serverBase !== currentApiBase();
-    this.serverBase = currentApiBase();
+    this.setServerBase(currentApiBase());
     if (switched) {
       outbox.clearAll();
     }
@@ -93,10 +120,10 @@ export class AppState {
       await composerModelPickerPreference.init(context);
       initReturningUser(context);
     } catch (err) {
-      this.phase = 'signIn';
+      this.setPhase('signIn');
       return;
     }
-    this.serverBase = currentApiBase();
+    this.setServerBase(currentApiBase());
     const token = await loadSessionToken();
     // Launch is a forced connectivity window for revocations a dying process left behind.
     const signOutContext: SignOutContext = { apiBase: currentApiBase(), activeToken: token };
@@ -106,7 +133,7 @@ export class AppState {
       void rememberSignedIn();
       await this.loadMe();
     } else {
-      this.phase = 'signIn';
+      this.setPhase('signIn');
     }
   }
 
@@ -135,7 +162,7 @@ export class AppState {
         this.me = null;
         this.spaceName = '';
         this.meError = '';
-        this.phase = 'signIn';
+        this.setPhase('signIn');
       } else {
         // Marked on every save, like mobile's saveSessionToken: the next launch opens sign-in.
         void rememberSignedIn();
@@ -190,7 +217,7 @@ export class AppState {
       spaceStore.updateFromNavigation(navigation, decodeSpaceSummaries(spacesValue));
       this.me = me;
       this.spaceName = navigation !== null ? navigation.currentName : '';
-      this.phase = 'me';
+      this.setPhase('me');
       // The account is known: mount this account's unsent messages from the disk queue (B3).
       void outbox.restore(currentApiBase(), me.userId);
     } catch (err) {
@@ -203,7 +230,7 @@ export class AppState {
         return;
       }
       this.meError = errorText(error);
-      this.phase = 'me';
+      this.setPhase('me');
     } finally {
       this.meLoading = false;
     }
