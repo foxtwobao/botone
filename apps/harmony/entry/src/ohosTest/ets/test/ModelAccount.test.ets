@@ -10,6 +10,7 @@ import { getJson, parseJsonObject, postJson } from '../../../main/ets/net/http';
 import { queryCache } from '../../../main/ets/query/query-cache';
 import { modelAccountClient } from '../../../main/ets/features/models/account/model-account-client';
 import { modelAccountStore } from '../../../main/ets/stores/model-account-store';
+import { incomingShare } from '../../../main/ets/stores/incoming-share-store';
 import { modelConnectionsStore } from '../../../main/ets/stores/model-connections-store';
 import { modelsPageStore } from '../../../main/ets/stores/models-page-store';
 import { modelOAuthStore } from '../../../main/ets/stores/model-oauth-store';
@@ -18,7 +19,8 @@ import { AccountAuthorizationPrompt, AccountAuthorizationReturn, pushModelAccoun
   runErrorPresentation } from '../../../main/ets/features/models/account/account-authorization-recovery';
 import type { AccountAuthorizationPromptDeps } from '../../../main/ets/features/models/account/account-authorization-recovery';
 import type { ThreadRoute } from '../../../main/ets/features/chat/thread-route';
-import type { ModelAccountStatusView } from '../../../main/ets/features/models/account/model-account-protocol';
+import type { ModelAccountConfigView, ModelAccountStatusView } from '../../../main/ets/features/models/account/model-account-protocol';
+import type { ShareContent } from '../../../main/ets/thread/incoming-share';
 
 const BASE = 'http://10.0.2.2:8787';
 
@@ -423,6 +425,116 @@ export default function modelAccountTest() {
       } finally {
         off();
       }
+    });
+
+    it('replays_global_recovery_when_the_real_incoming_share_store_closes', 0, async () => {
+      const stack = new NavPathStack();
+      const settings: ThreadRoute = { botId: '', groupId: '', title: 'Settings' };
+      stack.pushPathByName('settings', settings);
+      const deps: AccountAuthorizationPromptDeps = {
+        signedIn: async (): Promise<boolean> => true,
+        readConfig: async (): Promise<ModelAccountConfigView> => ({
+          enabled: true, modelAccountOnly: true,
+        }),
+        readStatus: async (): Promise<ModelAccountStatusView> => ({
+          enabled: true, connected: false, recovery: 'authorization_required',
+        }),
+        currentRoute: (): string => incomingShare.pending !== null ? 'share' : 'inbox',
+        sessionKey: (): string => `${currentApiBase()}:${currentSessionGeneration()}`,
+        open: (): void => {
+          pushModelAccount((name: string, route: ThreadRoute): void => { stack.pushPathByName(name, route); });
+        },
+      };
+      const prompt = new AccountAuthorizationPrompt(deps);
+      const share: ShareContent = { text: 'Shared text', files: [] };
+      incomingShare.show(share);
+      expect(prompt.acceptStatus({ enabled: true, connected: false,
+        recovery: 'authorization_required' })).assertFalse();
+      let changes = 0;
+      const off = incomingShare.subscribe((): void => {
+        changes += 1;
+        prompt.routeChanged();
+      });
+      try {
+        incomingShare.cancel();
+        expect(changes).assertEqual(1);
+        expect(stack.getAllPathName()[1]).assertEqual('modelAccount');
+        incomingShare.cancel();
+        expect(changes).assertEqual(1);
+        off();
+        incomingShare.show(share);
+        incomingShare.cancel();
+        expect(changes).assertEqual(1);
+      } finally {
+        off();
+        incomingShare.cancel();
+        prompt.cancel();
+      }
+    });
+
+    it('shares_a_deferred_config_read_and_reclassifies_the_failed_run_when_it_arrives', 0, async () => {
+      const input: Record<string, Object> = {};
+      input['enabled'] = true;
+      input['modelAccountOnly'] = true;
+      input['connected'] = true;
+      input['holdNextConfig'] = true;
+      await control(input);
+      let notifications = 0;
+      let managed = false;
+      const off = modelAccountStore.subscribeConfig((): void => {
+        notifications += 1;
+        const config = modelAccountStore.cachedConfig('space-fake');
+        managed = runErrorPresentation('401: Invalid API key',
+          config?.enabled === true && config.modelAccountOnly === true).managed;
+      });
+      try {
+        const requests: Promise<ModelAccountConfigView>[] = [];
+        for (let index = 0; index < 10; index += 1) {
+          requests.push(modelAccountStore.loadConfigIfNeeded('space-fake'));
+        }
+        for (const request of requests) expect(request === requests[0]).assertTrue();
+        expect(runErrorPresentation('401: Invalid API key',
+          modelAccountStore.cachedConfig('space-fake')?.modelAccountOnly === true).managed).assertFalse();
+        await getJson(`${BASE}/__modelAccountWaitForConfig`, {}, 8000, 64 * 1024);
+        await getJson(`${BASE}/__modelAccountReleaseConfig`, {}, 8000, 64 * 1024);
+        await Promise.all(requests);
+        expect(notifications).assertEqual(1);
+        expect(managed).assertTrue();
+        const state = await accountState();
+        expect((state['state'] as Record<string, Object>)['configReads']).assertEqual(1);
+        off();
+        await modelAccountStore.guard('space-fake');
+        expect(notifications).assertEqual(1);
+      } finally {
+        off();
+      }
+    });
+
+    it('shares_status_only_for_the_same_server_session_and_space_key', 0, async () => {
+      const input: Record<string, Object> = {};
+      input['enabled'] = true;
+      input['connected'] = true;
+      await control(input);
+      const first = modelAccountStore.requestStatus('space-fake');
+      const second = modelAccountStore.requestStatus('space-fake');
+      expect(second === first).assertTrue();
+      await Promise.all([first, second]);
+      let state = await accountState();
+      let writes = state['writes'] as Object[];
+      expect(writes.filter((entry: Object): boolean =>
+        (entry as Record<string, Object>)['operation'] === 'status').length).assertEqual(1);
+      await modelAccountStore.requestStatus('space-fake');
+      state = await accountState();
+      writes = state['writes'] as Object[];
+      expect(writes.filter((entry: Object): boolean =>
+        (entry as Record<string, Object>)['operation'] === 'status').length).assertEqual(2);
+      await saveSessionToken('fake-token');
+      await modelAccountStore.requestStatus('space-fake');
+      await modelAccountStore.requestStatus('space-other');
+      state = await accountState();
+      writes = state['writes'] as Object[];
+      expect(writes.filter((entry: Object): boolean =>
+        (entry as Record<string, Object>)['operation'] === 'status').length).assertEqual(4);
     });
   });
 }

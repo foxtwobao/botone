@@ -11,8 +11,29 @@ export struct ThreadRunError {
   @Param stack: NavPathStack = new NavPathStack();
   @Param error: string = '';
   @Param spaceId: string = '';
+  @Local configRevision: number = 0;
+  private offConfig: (() => void) | null = null;
+
+  aboutToAppear(): void {
+    this.offConfig = modelAccountStore.subscribeConfig((): void => { this.configRevision += 1; });
+    void this.loadConfig();
+  }
+
+  aboutToDisappear(): void {
+    this.offConfig?.();
+    this.offConfig = null;
+  }
+
+  private async loadConfig(): Promise<void> {
+    try {
+      await modelAccountStore.loadConfigIfNeeded(this.spaceId);
+    } catch (err) {
+      // The global authorization prompt owns config error handling; an ordinary error stays unchanged.
+    }
+  }
 
   private presentation(): RunErrorPresentation {
+    void this.configRevision;
     const config = modelAccountStore.cachedConfig(this.spaceId);
     return runErrorPresentation(this.error,
       config?.enabled === true && config.modelAccountOnly === true);

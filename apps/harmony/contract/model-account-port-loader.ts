@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
+import type * as runErrorPort from "../entry/src/main/ets/features/chat/run-error-classify.ets";
 import type * as recoveryPort from "../entry/src/main/ets/features/models/account/account-authorization-recovery.ets";
+import type * as cachePort from "../entry/src/main/ets/features/models/account/model-account-cache.ets";
 import type * as protocolPort from "../entry/src/main/ets/features/models/account/model-account-protocol.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/models/account/model-account-rules.ets";
 import type * as marksPort from "../entry/src/main/ets/features/models/model-marks.ets";
@@ -33,6 +35,8 @@ for (const relative of [
   "features/models/model-providers.ets",
   "features/models/settings/model-settings-form.ets",
   "features/models/account/model-account-protocol.ets",
+  "features/models/account/model-account-cache.ets",
+  "features/chat/run-error-classify.ets",
   "features/models/account/model-account-rules.ets",
   "features/models/account/account-authorization-recovery.ets",
   "features/models/model-marks.ets",
@@ -46,6 +50,12 @@ const protocol = (await import(
 const rules = (await import(
   pathToFileURL(path.join(outDir, "features/models/account/model-account-rules.ts")).href
 )) as typeof rulesPort;
+const cache = (await import(
+  pathToFileURL(path.join(outDir, "features/models/account/model-account-cache.ts")).href
+)) as typeof cachePort;
+const runError = (await import(
+  pathToFileURL(path.join(outDir, "features/chat/run-error-classify.ts")).href
+)) as typeof runErrorPort;
 const recovery = (await import(
   pathToFileURL(path.join(outDir, "features/models/account/account-authorization-recovery.ts")).href
 )) as typeof recoveryPort;
@@ -53,4 +63,4 @@ const marks = (await import(
   pathToFileURL(path.join(outDir, "features/models/model-marks.ts")).href
 )) as typeof marksPort;
 
-export { marks, protocol, recovery, rules };
+export { cache, marks, protocol, recovery, rules, runError };

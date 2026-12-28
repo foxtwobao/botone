@@ -132,6 +132,48 @@ export function createB07SmokeSteps({
         backToSettings();
       });
 
+      step("managed failed run reacts to late cold-start config", () => {
+        fixture("/__modelAccount", {
+          enabled: true,
+          modelAccountOnly: true,
+          connected: true,
+          holdNextConfig: true,
+        });
+        sh("hdc shell 'aa force-stop com.botone.app' ; sleep 1");
+        sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
+        fixture("/__modelAccountWaitForConfig");
+        waitFor("cold config inbox", ["Alpha", "Beta"]);
+        tapText("Alpha");
+        waitFor("cold config chat", ["thread-send"]);
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.started",
+          runId: "run-managed-cold-config",
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.failed",
+          runId: "run-managed-cold-config",
+          payload: { error: "401: Invalid API key" },
+        });
+        waitFor("ordinary failure before cold config arrives", ["401: Invalid API key"]);
+        if (findNode("Authorize again", "重新授权", "重新授權")) {
+          throw new Error("managed action appeared before config was cached");
+        }
+        const released = JSON.parse(fixture("/__modelAccountReleaseConfig"));
+        if (!released.ok) throw new Error("cold config was not held when released");
+        waitFor("managed action after cold config arrives", [
+          "Authorize again",
+          "重新授权",
+          "重新授權",
+        ]);
+        shot("cold-config-after");
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor("inbox after cold config recovery", ["Alpha", "Beta"]);
+        openSettings();
+        restoreOrdinary();
+      });
+
       step("managed failed run authorization recovery", () => {
         fixture("/__modelAccount", {
           enabled: true,

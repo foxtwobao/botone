@@ -32,7 +32,6 @@ import { ChatModelPage } from '../features/models/ChatModelPage';
 import { ModelAccountPage } from '../features/models/account/ModelAccountPage';
 import { ModelAuthorizationPage } from '../features/models/account/ModelAuthorizationPage';
 import { AccountAuthorizationPrompt, pushModelAccount } from '../features/models/account/account-authorization-recovery';
-import { modelAccountClient } from '../features/models/account/model-account-client';
 import type { ModelAccountStatusView } from '../features/models/account/model-account-protocol';
 import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
 import { ArtifactPage } from '../features/artifacts/ArtifactPage';
@@ -66,10 +65,13 @@ struct Index {
   private offAccountSpace: (() => void) | null = null;
   private offAccountForeground: (() => void) | null = null;
   private offAccountStatus: (() => void) | null = null;
+  private offAccountPhase: (() => void) | null = null;
+  private offAccountServer: (() => void) | null = null;
+  private offAccountShare: (() => void) | null = null;
   private accountAuthorization: AccountAuthorizationPrompt = new AccountAuthorizationPrompt({
     signedIn: async (): Promise<boolean> => (await loadSessionToken()).length > 0,
     readConfig: () => modelAccountStore.authorizationConfig(selectedSpaceId()),
-    readStatus: () => modelAccountClient(selectedSpaceId()).status(),
+    readStatus: () => modelAccountStore.requestStatus(selectedSpaceId()),
     sessionKey: (): string => `${currentApiBase()}:${currentSessionGeneration()}`,
     currentRoute: (): string => {
       if (incomingShare.pending !== null) return 'share';
@@ -91,6 +93,9 @@ struct Index {
     this.offAccountStatus = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => {
       this.accountAuthorization.acceptStatus(status);
     });
+    this.offAccountPhase = app.subscribePhase((): void => { this.accountAuthorization.routeChanged(); });
+    this.offAccountServer = app.subscribeServer((): void => { void this.accountAuthorization.refresh(); });
+    this.offAccountShare = incomingShare.subscribe((): void => { this.accountAuthorization.routeChanged(); });
     const interception: NavigationInterception = {
       didShow: (_from: NavDestinationContext | NavBar, _to: NavDestinationContext | NavBar): void => {
         this.accountAuthorization.routeChanged();
@@ -106,21 +111,17 @@ struct Index {
     this.offAccountSpace?.();
     this.offAccountForeground?.();
     this.offAccountStatus?.();
+    this.offAccountPhase?.();
+    this.offAccountServer?.();
+    this.offAccountShare?.();
     this.offAccountSession = null;
     this.offAccountSpace = null;
     this.offAccountForeground = null;
     this.offAccountStatus = null;
+    this.offAccountPhase = null;
+    this.offAccountServer = null;
+    this.offAccountShare = null;
     this.stack.setInterception({});
-  }
-
-  @Monitor('app.phase', 'incomingShare.pending')
-  onAccountAuthorizationRoute(): void {
-    this.accountAuthorization.routeChanged();
-  }
-
-  @Monitor('app.serverBase')
-  onAccountAuthorizationServer(): void {
-    void this.accountAuthorization.refresh();
   }
 
   @Builder

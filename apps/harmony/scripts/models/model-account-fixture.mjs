@@ -17,6 +17,9 @@ const settingsWaiters = [];
 let holdNextRecover = false;
 let heldRecover = null;
 const recoverWaiters = [];
+let holdNextConfig = false;
+let heldConfig = null;
+const configWaiters = [];
 const defaults = () => ({
   enabled: false,
   modelAccountOnly: false,
@@ -30,15 +33,19 @@ const defaults = () => ({
   recoverSucceeds: true,
   failNext: {},
   modelRefreshes: 0,
+  configReads: 0,
 });
 
 export function resetModelAccountFixture(currentMe) {
   if (heldSettings) errorResponse(heldSettings, "unavailable");
   if (heldRecover) errorResponse(heldRecover, "unavailable");
+  if (heldConfig) errorResponse(heldConfig, "unavailable");
   heldSettings = null;
   heldRecover = null;
+  heldConfig = null;
   holdNextSettings = false;
   holdNextRecover = false;
+  holdNextConfig = false;
   me = currentMe;
   state = defaults();
   writes = [];
@@ -59,6 +66,7 @@ export function configureModelAccountFixture(input = {}) {
   if (input.action === "completeLink") state.linked = true;
   if (typeof input.holdNextSettings === "boolean") holdNextSettings = input.holdNextSettings;
   if (typeof input.holdNextRecover === "boolean") holdNextRecover = input.holdNextRecover;
+  if (typeof input.holdNextConfig === "boolean") holdNextConfig = input.holdNextConfig;
   for (const field of [
     "enabled",
     "modelAccountOnly",
@@ -141,41 +149,52 @@ function requireConnected(res) {
   return false;
 }
 
+function sendConfig(res) {
+  const config = state.enabled
+    ? {
+        enabled: true,
+        serviceName: "Fake Models",
+        ...(state.modelAccountOnly ? { modelAccountOnly: true } : {}),
+        ...(state.navigation
+          ? {
+              navigation: {
+                cookieName: "fake-channel",
+                defaults: {
+                  homeUrl: "https://example.com/models",
+                  rechargeUrl: "https://example.com/recharge",
+                },
+                channels: [],
+                productHosts: [],
+              },
+            }
+          : {}),
+      }
+    : {
+        enabled: false,
+        ...(state.modelAccountOnly ? { modelAccountOnly: true } : {}),
+      };
+  json(res, 200, config, { "cache-control": "no-store" });
+}
+
 /** The exact HTTP surface consumed by core's createModelAccountClient. */
 export function handleModelAccountHttp(req, res, body = "") {
   if (!req.url.startsWith("/api/model-account/")) return false;
   const operation = req.url.slice("/api/model-account/".length).split("?")[0];
   if (operation === "config" && req.method === "GET") {
+    state.configReads += 1;
     if (state.failNext.config) {
       const code = state.failNext.config;
       delete state.failNext.config;
       errorResponse(res, code);
       return true;
     }
-    const config = state.enabled
-      ? {
-          enabled: true,
-          serviceName: "Fake Models",
-          ...(state.modelAccountOnly ? { modelAccountOnly: true } : {}),
-          ...(state.navigation
-            ? {
-                navigation: {
-                  cookieName: "fake-channel",
-                  defaults: {
-                    homeUrl: "https://example.com/models",
-                    rechargeUrl: "https://example.com/recharge",
-                  },
-                  channels: [],
-                  productHosts: [],
-                },
-              }
-            : {}),
-        }
-      : {
-          enabled: false,
-          ...(state.modelAccountOnly ? { modelAccountOnly: true } : {}),
-        };
-    json(res, 200, config, { "cache-control": "no-store" });
+    if (holdNextConfig) {
+      holdNextConfig = false;
+      heldConfig = res;
+      for (const waiter of configWaiters.splice(0)) json(waiter, 200, { held: true });
+      return true;
+    }
+    sendConfig(res);
     return true;
   }
   if (!authorized(req, res, operation)) return true;
@@ -331,6 +350,22 @@ export function handleModelAccountControl(req, res, body = "") {
   if (req.url === "/__modelAccount") {
     const input = body ? JSON.parse(body) : {};
     configureModelAccountFixture(input);
+    json(res, 200, { ok: true });
+    return true;
+  }
+  if (req.url === "/__modelAccountWaitForConfig") {
+    if (heldConfig) json(res, 200, { held: true });
+    else configWaiters.push(res);
+    return true;
+  }
+  if (req.url === "/__modelAccountReleaseConfig") {
+    if (!heldConfig) {
+      json(res, 409, { ok: false });
+      return true;
+    }
+    const pending = heldConfig;
+    heldConfig = null;
+    sendConfig(pending);
     json(res, 200, { ok: true });
     return true;
   }

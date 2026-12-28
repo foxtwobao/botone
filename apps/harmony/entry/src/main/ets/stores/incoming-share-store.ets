@@ -6,19 +6,37 @@ import { currentSessionGeneration } from '../net/session';
 import { SHARE_MAX_AGE_MS, shareContent } from '../thread/incoming-share';
 import type { ShareRecord, ShareContent } from '../thread/incoming-share';
 
+export type IncomingShareListener = () => void;
+
 @ObservedV2
 export class IncomingShareStore {
   @Trace pending: ShareContent | null = null;
   private version: number = 0;
   private expiration: number = -1;
+  private listeners: Set<IncomingShareListener> = new Set<IncomingShareListener>();
+
+  subscribe(listener: IncomingShareListener): () => void {
+    this.listeners.add(listener);
+    return (): void => { this.listeners.delete(listener); };
+  }
+
+  show(share: ShareContent): void {
+    if (this.pending === share) return;
+    this.pending = share;
+    for (const listener of this.listeners) listener();
+  }
 
   cancel(): void {
+    const changed = this.pending !== null;
     this.version += 1;
     if (this.expiration !== -1) {
       clearTimeout(this.expiration);
       this.expiration = -1;
     }
     this.pending = null;
+    if (changed) {
+      for (const listener of this.listeners) listener();
+    }
   }
 
   take(): ShareContent | null {
@@ -44,7 +62,7 @@ export class IncomingShareStore {
       }));
       const share = shareContent(records);
       if (share.text || share.files.length) {
-        this.pending = share;
+        this.show(share);
         this.expiration = setTimeout((): void => this.cancel(), SHARE_MAX_AGE_MS);
       }
     } catch (err) {

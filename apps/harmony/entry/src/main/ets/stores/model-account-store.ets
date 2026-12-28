@@ -2,7 +2,9 @@
 // Expo's query key; every guard and foreground showing revalidates it. Status and balance never poll.
 import { t } from '../i18n/i18n';
 import { currentApiBase } from '../net/server-store';
-import { currentSessionGeneration } from '../net/session';
+import { currentSessionGeneration, selectedSpaceId } from '../net/session';
+import { ModelAccountConfigCache, KeyedSingleFlight } from '../features/models/account/model-account-cache';
+import type { ModelAccountConfigListener } from '../features/models/account/model-account-cache';
 import { continueWithSsoLink } from '../net/sso';
 import type { ModelCredentialView } from '../contract/decode-models';
 import { modelAccountClient, ModelAccountClientError } from '../features/models/account/model-account-client';
@@ -34,8 +36,8 @@ export class ModelAccountStore {
   @Trace revision: number = 0;
   private generation: number = 0;
   private spaceId: string = '';
-  private cache: Map<string, ModelAccountConfigView> = new Map<string, ModelAccountConfigView>();
-  private reads: Map<string, Promise<ModelAccountConfigView>> = new Map<string, Promise<ModelAccountConfigView>>();
+  private configCache: ModelAccountConfigCache = new ModelAccountConfigCache();
+  private statusReads: KeyedSingleFlight<ModelAccountStatusView> = new KeyedSingleFlight<ModelAccountStatusView>();
   private statusListeners: Set<ModelAccountStatusListener> = new Set<ModelAccountStatusListener>();
 
   private key(): string {
@@ -43,12 +45,25 @@ export class ModelAccountStore {
   }
 
   cachedConfig(_spaceId: string): ModelAccountConfigView | null {
-    return this.cache.get(this.key()) ?? null;
+    return this.configCache.cached(this.key());
   }
 
-  /** The global recovery prompt shares the page's cached, single-flight config read. */
-  async authorizationConfig(spaceId: string): Promise<ModelAccountConfigView> {
+  /** The global recovery prompt and failed-run rows share cached, single-flight config reads. */
+  loadConfigIfNeeded(spaceId: string): Promise<ModelAccountConfigView> {
     return this.readConfig(spaceId, false);
+  }
+
+  authorizationConfig(spaceId: string): Promise<ModelAccountConfigView> {
+    return this.loadConfigIfNeeded(spaceId);
+  }
+
+  subscribeConfig(listener: ModelAccountConfigListener): () => void {
+    return this.configCache.subscribe(listener);
+  }
+
+  requestStatus(spaceId: string): Promise<ModelAccountStatusView> {
+    const scope = spaceId || selectedSpaceId();
+    return this.statusReads.run(`${this.key()}:${scope}`, () => modelAccountClient(scope).status());
   }
 
   subscribeStatus(listener: ModelAccountStatusListener): () => void {
@@ -60,21 +75,8 @@ export class ModelAccountStore {
     for (const listener of this.statusListeners) listener(status);
   }
 
-  private async readConfig(spaceId: string, force: boolean): Promise<ModelAccountConfigView> {
-    const key = this.key();
-    const cached = this.cache.get(key);
-    if (!force && cached !== undefined) return cached;
-    const running = this.reads.get(key);
-    if (running !== undefined) return running;
-    const pending = modelAccountClient(spaceId).config();
-    this.reads.set(key, pending);
-    try {
-      const config = await pending;
-      this.cache.set(key, config);
-      return config;
-    } finally {
-      this.reads.delete(key);
-    }
+  private readConfig(spaceId: string, force: boolean): Promise<ModelAccountConfigView> {
+    return this.configCache.read(this.key(), force, () => modelAccountClient(spaceId).config());
   }
 
   /** Revalidates every entry; cached data is only a fallback when that read fails. */
@@ -115,8 +117,8 @@ export class ModelAccountStore {
 
   reset(): void {
     this.end();
-    this.cache.clear();
-    this.reads.clear();
+    this.configCache.clear();
+    this.statusReads.clear();
     this.begin('');
   }
 
@@ -166,7 +168,7 @@ export class ModelAccountStore {
   private async readStatus(generation: number, includeBalance: boolean): Promise<boolean> {
     const client = modelAccountClient(this.spaceId);
     try {
-      const latest = await client.status();
+      const latest = await this.requestStatus(this.spaceId);
       if (generation !== this.generation) return false;
       this.status = latest;
       if (latest.linked === true) this.identityError = '';
