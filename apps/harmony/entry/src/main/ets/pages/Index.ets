@@ -40,6 +40,9 @@ import { ToolSourcePage } from '../features/integrations/sources/ToolSourcePage'
 import { ImageViewerPage } from '../features/chat/ImageViewerPage';
 import { MarketPage } from '../features/market/MarketPage';
 import { MarketBotPage } from '../features/market/MarketBotPage';
+import { BotTemplatesPage } from '../features/bots/templates/BotTemplatesPage';
+import { BotTemplatePage } from '../features/bots/templates/BotTemplatePage';
+import { BotTemplateSharePage } from '../features/bots/templates/BotTemplateSharePage';
 import { RoutinesPage } from '../features/routines/RoutinesPage';
 import { RoutinePage } from '../features/routines/RoutinePage';
 import { RoutineRunsPage } from '../features/routines/RoutineRunsPage';
@@ -64,7 +67,7 @@ struct Index {
       // The in-app incognito auth session; its route param carries the proxy URL.
       SsoPage({ stack: this.stack })
     } else if (name === 'archived') {
-      ArchivedPage({ stack: this.stack })
+      ArchivedPage({ stack: this.stack, organizationId: route?.organizationId ?? '' })
     } else if (name === 'settings') {
       SettingsPage({ stack: this.stack })
     } else if (name === 'voice') {
@@ -137,6 +140,12 @@ struct Index {
       MarketPage({ stack: this.stack })
     } else if (name === 'marketBot') {
       MarketBotPage({ stack: this.stack, slug: route.slug ?? '' })
+    } else if (name === 'botTemplates') {
+      BotTemplatesPage({ stack: this.stack })
+    } else if (name === 'botTemplate') {
+      BotTemplatePage({ stack: this.stack, templateId: route.templateId ?? '' })
+    } else if (name === 'botTemplateShare') {
+      BotTemplateSharePage({ stack: this.stack, botId: route.botId })
     } else if (name === 'routines') {
       RoutinesPage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title,

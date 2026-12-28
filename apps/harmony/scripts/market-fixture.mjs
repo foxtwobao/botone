@@ -2,6 +2,9 @@
 // install write (idempotent per slug, records the bot in the roster) and the control routes
 // (/__marketControl: failReads, bump). Mounted from spike-sse-server.mjs, the server's one
 // daemon. Every listing, slug, bot and id here is a fake probe, never a real one.
+
+import { seededBot } from "./bots/fixture.mjs";
+import { outputJson } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { installRoutineTemplate } from "./routines/fixture.mjs";
 
@@ -18,12 +21,13 @@ function seedListings() {
       author: { name: "BotONE Team" },
       license: "Apache-2.0",
       description: "What the digest covers.",
+      instructions: "Write a concise weekly digest with source links.",
       sample: "**Example**\n\ndigest body",
       outcomes: ["A digest every Monday.", "Source links."],
       versionNote: null,
       skills: [{ name: "Watch", description: "Watches your topics.", body: "skill text" }],
       routines: [{ name: "Weekly digest", prompt: "Send the digest.", crons: ["0 9 * * 1"] }],
-      apps: [],
+      apps: ["gmail", "notion"],
       intro: "Every Monday I send the digest.",
     },
     {
@@ -35,6 +39,7 @@ function seedListings() {
       author: { name: "BotONE Team" },
       license: "Apache-2.0",
       description: "Reviews before you open them.",
+      instructions: "Review the diff and report correctness risks first.",
       sample: "**Review**\n\nthe points",
       outcomes: ["The most important points first."],
       versionNote: null,
@@ -74,6 +79,7 @@ function listingOf(entry) {
     category: entry.category,
     tagline: entry.tagline,
     description: entry.description,
+    instructions: entry.instructions,
     sample: entry.sample,
     outcomes: entry.outcomes,
     versionNote: entry.versionNote ?? undefined,
@@ -100,24 +106,22 @@ export function handleMarketRpc(req, res, body, rosterBots) {
   }
   const input = JSON.parse(body || "{}").json ?? {};
   if (req.url === "/rpc/botMarketplace/catalog") {
-    json(res, 200, {
-      json: {
-        entries: listings.map((entry) => {
-          const made = installedBySlug.get(entry.slug);
-          return {
-            slug: entry.slug,
-            name: entry.name,
-            tagline: entry.tagline,
-            category: entry.category,
-            version: entry.version,
-            featured: false,
-            sortOrder: 0,
-            author: entry.author,
-            apps: entry.apps,
-            botId: made ? made.botId : null,
-          };
-        }),
-      },
+    outputJson(res, "botMarketplace.catalog", {
+      entries: listings.map((entry) => {
+        const made = installedBySlug.get(entry.slug);
+        return {
+          slug: entry.slug,
+          name: entry.name,
+          tagline: entry.tagline,
+          category: entry.category,
+          version: entry.version,
+          featured: false,
+          sortOrder: 0,
+          author: entry.author,
+          apps: entry.apps,
+          botId: made ? made.botId : null,
+        };
+      }),
     });
     return true;
   }
@@ -128,12 +132,10 @@ export function handleMarketRpc(req, res, body, rosterBots) {
       return true;
     }
     const made = installedBySlug.get(entry.slug);
-    json(res, 200, {
-      json: {
-        listing: listingOf(entry),
-        botId: made ? made.botId : null,
-        installedVersion: made ? made.version : null,
-      },
+    outputJson(res, "botMarketplace.get", {
+      listing: listingOf(entry),
+      botId: made ? made.botId : null,
+      installedVersion: made ? made.version : null,
     });
     return true;
   }
@@ -146,9 +148,10 @@ export function handleMarketRpc(req, res, body, rosterBots) {
     installs.push({ slug: input.slug, version: input.version });
     const existing = installedBySlug.get(entry.slug);
     if (existing) {
-      json(res, 200, {
-        json: { bot: { id: existing.botId, name: existing.botName }, created: false },
-      });
+      const bot =
+        rosterBots.find((row) => row.id === existing.botId) ??
+        seededBot(existing.botId, existing.botName);
+      outputJson(res, "botMarketplace.install", { bot, created: false });
       return true;
     }
     if (entry.version !== input.version) {
@@ -169,27 +172,20 @@ export function handleMarketRpc(req, res, body, rosterBots) {
     installRoutineTemplate(entry.routines, botId);
     // The install's bot joins the roster (the real server creates a row); the client's explicit
     // reload reads it, because no roster signal is sent (plan: gap 1 stays a follow-up PR).
-    if (rosterBots && !rosterBots.some((bot) => bot.id === botId)) {
-      rosterBots.push({
-        autoSpeak: false,
-        id: botId,
+    let createdBot = rosterBots?.find((bot) => bot.id === botId);
+    if (rosterBots && !createdBot) {
+      createdBot = seededBot(botId, entry.name, {
         spaceId: "space-fake",
-        name: entry.name,
-        title: "",
-        color: "#3EC5A8",
-        pinned: false,
-        sectionId: null,
-        unread: false,
-        snoozedUntil: null,
-        parentBotId: null,
-        preview: "",
-        status: "idle",
-        runErrorId: null,
-        updatedAt: new Date().toISOString(),
-        archivedAt: null,
+        description: entry.description,
+        instructions: entry.instructions,
       });
+      rosterBots.push(createdBot);
     }
-    json(res, 200, { json: { bot: { id: botId, name: entry.name }, created: true } });
+    createdBot ??= seededBot(botId, entry.name, {
+      description: entry.description,
+      instructions: entry.instructions,
+    });
+    outputJson(res, "botMarketplace.install", { bot: createdBot, created: true });
     return true;
   }
   return false;

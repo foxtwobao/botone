@@ -53,6 +53,7 @@ import marketTest from './Market.test';
 import routinesTest from './Routines.test';
 import botManagementTest from './BotManagement.test';
 import focusPromptTest from './FocusPrompt.test';
+import b06bTest from './B06b.test';
 
 export default function testsuite() {
   // Pure-logic fixture replays: no network, no device state.
@@ -116,6 +117,8 @@ export default function testsuite() {
   routinesTest();
   // B06a: bot CRUD, profile/settings, access, email, memory, work, export and group titles.
   botManagementTest();
+  // B06b: templates, sharing, readable market configuration and cross-Space archives.
+  b06bTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.
   spaceSelectionTest();
   // M10 A2: the switch's claim, proof read, rollback and retry against the fixture server.

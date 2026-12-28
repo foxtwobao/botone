@@ -206,9 +206,11 @@ export function addAccessMember(members: BotAccessMemberView[], userId: string):
   return [...current, { userId: userId, role: 'user' }];
 }
 
-/** Ordered like the profile menu. B06b inserts share-template after export when its page exists. */
-export function botProfileActionIds(canManageAccess: boolean, canClear: boolean): string[] {
+/** Ordered like the profile menu; sharing is visible only for an owner's reviewable server. */
+export function botProfileActionIds(canManageAccess: boolean, canClear: boolean,
+  shareable: boolean = false): string[] {
   const actions: string[] = ['duplicate', 'export'];
+  if (shareable) actions.push('share-template');
   if (canManageAccess) actions.push('archive');
   if (canClear) actions.push('clear');
   if (canManageAccess) actions.push('delete');

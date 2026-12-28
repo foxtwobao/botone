@@ -289,6 +289,7 @@ struct ReceiptApprovalDetail {
 @ComponentV2
 struct ChangeUndoCard {
   @Param approval: ApprovalAskView | null = null;
+  @Param readOnly: boolean = false;
   @Local pending: boolean = false;
   @Local restored: boolean = false;
   @Local failure: string = '';
@@ -296,7 +297,7 @@ struct ChangeUndoCard {
   private async undo(): Promise<void> {
     const update = this.approval?.instruction;
     const settings = this.approval?.settings;
-    if (this.pending || this.restored || (!update?.undoVersionId && !settings)) return;
+    if (this.readOnly || this.pending || this.restored || (!update?.undoVersionId && !settings)) return;
     this.pending = true;
     this.failure = '';
     try {
@@ -322,7 +323,7 @@ struct ChangeUndoCard {
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(appearance.tokens().link)
           .backgroundColor(appearance.tokens().card)
-          .enabled(!this.pending && !this.restored)
+          .enabled(!this.readOnly && !this.pending && !this.restored)
           .onClick((): void => { void this.undo(); })
       }
       .width('100%')
@@ -495,6 +496,7 @@ export struct ApprovalAskCard {
     answered: false, answer: '' };
   @Param active: boolean = false;
   @Param busy: boolean = false;
+  @Param readOnly: boolean = false;
   @Event onAnswer: (answer: string) => Promise<boolean> = (_answer: string): Promise<boolean> =>
     Promise.resolve(false);
   @Event onOpenApprovals: () => void = (): void => {};
@@ -581,7 +583,7 @@ export struct ApprovalAskCard {
     } else if (this.ask.approval?.outgoingDraft) {
       OutgoingDraftCard({ ask: this.ask, active: this.active, busy: this.busy, onAnswer: this.onAnswer })
     } else if (this.ask.approval?.settings || this.ask.approval?.instruction?.undoVersionId) {
-      ChangeUndoCard({ approval: this.ask.approval })
+      ChangeUndoCard({ approval: this.ask.approval, readOnly: this.readOnly })
     } else {
       Column({ space: 10 }) {
         if (this.ask.text) {

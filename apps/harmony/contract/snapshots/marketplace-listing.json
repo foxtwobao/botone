@@ -20,6 +20,15 @@
     "listing": {
       "additionalProperties": false,
       "properties": {
+        "apps": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
         "author": {
           "additionalProperties": false,
           "properties": {
@@ -39,6 +48,11 @@
         "id": {
           "maxLength": 64,
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "instructions": {
+          "maxLength": 20000,
+          "minLength": 1,
           "type": "string"
         },
         "license": {
@@ -78,9 +92,14 @@
                 "maxLength": 80,
                 "minLength": 1,
                 "type": "string"
+              },
+              "prompt": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
               }
             },
-            "required": ["name", "crons"],
+            "required": ["name", "prompt", "crons"],
             "type": "object"
           },
           "type": "array"
@@ -94,13 +113,18 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "body": {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
               "name": {
                 "maxLength": 64,
                 "pattern": "^[A-Za-z][\\w-]*(?: [A-Za-z][\\w-]*){0,5}$",
                 "type": "string"
               }
             },
-            "required": ["name", "description"],
+            "required": ["name", "description", "body"],
             "type": "object"
           },
           "type": "array"
@@ -127,10 +151,12 @@
         "category",
         "tagline",
         "description",
+        "instructions",
         "sample",
         "outcomes",
         "skills",
         "routines",
+        "apps",
         "author",
         "license"
       ],

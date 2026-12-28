@@ -38,6 +38,7 @@ import { otherAuthor, sameSender, shouldShowBotSenderName } from '../../thread/m
 import { isAtBottom } from '../../thread/thread-window';
 import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
+import { answerThreadWrite, runThreadWrite, threadInteractions } from './thread-write-gate';
 import { ComposerBar } from './composer-bar';
 import { ThreadHeader } from './thread-header';
 import { holdRow, JumpToLatest, LoadOlderRow, ThreadRowView, topRow, WorkingFooter } from './thread-list';
@@ -639,7 +640,7 @@ export struct ThreadPage {
   }
 
   private sendDraft(imagesAsFiles: boolean = false): void {
-    if (!this.canSend || this.scope !== currentScope()) {
+    if (this.route?.readOnly === true || !this.canSend || this.scope !== currentScope()) {
       return;
     }
     const text = this.draft.trim();
@@ -699,7 +700,9 @@ export struct ThreadPage {
       fallbackAuthor: this.title,
       botId: this.botId,
       groupId: this.groupId,
-      canReply: !this.store.send.pending,
+      canReply: threadInteractions(this.route?.readOnly === true, this.store.send.pending).canReply,
+      canRetry: threadInteractions(this.route?.readOnly === true, this.store.send.pending).canRetry,
+      readOnly: this.route?.readOnly === true,
       showSender: this.showBotSender,
       parent: this.parentOf(row.message),
       userBubble: this.userBubble(),
@@ -707,14 +710,14 @@ export struct ThreadPage {
         this.speakFromMessage(message);
       },
       onReply: (message: LiveMessage): void => {
-        if (!this.store.send.pending && this.scope === currentScope()) {
+        if (this.route?.readOnly !== true && !this.store.send.pending && this.scope === currentScope()) {
           this.store.resetAttempt();
           this.replyTarget = message;
           this.replyQuote = '';
         }
       },
       onQuote: (message: LiveMessage, excerpt: string): void => {
-        if (!this.store.send.pending && this.scope === currentScope()) {
+        if (this.route?.readOnly !== true && !this.store.send.pending && this.scope === currentScope()) {
           this.store.resetAttempt();
           this.replyTarget = message;
           this.replyQuote = excerpt;
@@ -732,25 +735,27 @@ export struct ThreadPage {
         this.scroller.scrollToIndex(index + this.renderedHead, true, ScrollAlign.CENTER);
       },
       onAnswer: async (message: LiveMessage, answer: string): Promise<boolean> => {
-        if (message.runId === undefined) {
-          this.store.answer.error = t('This approval is no longer active.');
-          return false;
-        }
-        const input: Record<string, Object> = {};
-        input['runId'] = message.runId;
-        input['messageId'] = message.id;
-        input['answer'] = answer;
-        return await this.store.answer.run(input);
+        return await answerThreadWrite(this.route?.readOnly === true, async (): Promise<boolean> => {
+          if (message.runId === undefined) {
+            this.store.answer.error = t('This approval is no longer active.');
+            return false;
+          }
+          const input: Record<string, Object> = {};
+          input['runId'] = message.runId;
+          input['messageId'] = message.id;
+          input['answer'] = answer;
+          return await this.store.answer.run(input);
+        });
       },
       onOpenApprovals: (): void => {
         const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined };
         this.stack.pushPathByName('approvals', route);
       },
       onRetry: (nonce: string): void => {
-        void this.outboxQueue.retry(nonce);
+        runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.retry(nonce); });
       },
       onSendAsFile: (nonce: string): void => {
-        void this.outboxQueue.sendAsFile(nonce);
+        runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.sendAsFile(nonce); });
       },
       onDelete: (nonce: string): void => {
         this.outboxQueue.discard(nonce);
@@ -922,6 +927,7 @@ export struct ThreadPage {
         .layoutWeight(1)
       }
 
+      if (this.route?.readOnly !== true) {
       ComposerBar({
         draft: this.draft,
         attachments: this.attachments,
@@ -982,6 +988,7 @@ export struct ThreadPage {
         },
         onFailureTap: (): void => { this.sendFailureTap(); },
       })
+      }
       }
       .width('100%')
       .height('100%')

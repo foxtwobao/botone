@@ -49,15 +49,17 @@ export function decodeMarketCatalog(json: Object | null): MarketCatalogEntryView
 export interface MarketSkillView {
   name: string;
   description: string;
+  body: string;
 }
 
-/** One routine line: its name and cron schedules, paused until enabled after install. */
+/** One routine line: its name, prompt and cron schedules, paused until enabled after install. */
 export interface MarketRoutineView {
   name: string;
+  prompt: string;
   crons: string[];
 }
 
-/** A listing as the detail page renders it; instructions and routine bodies stay unread. */
+/** A listing as the detail page renders it, including readable configuration and required apps. */
 export interface MarketListingView {
   id: string;
   version: number;
@@ -65,11 +67,13 @@ export interface MarketListingView {
   category: string;
   tagline: string;
   description: string;
+  instructions: string;
   sample: string;
   outcomes: string[];
   versionNote: string | null;
   skills: MarketSkillView[];
   routines: MarketRoutineView[];
+  apps: string[];
   authorName: string;
   license: string;
 }
@@ -85,6 +89,7 @@ export function decodeMarketListing(json: Object | null): MarketListingView | nu
   const category = readString(record, 'category');
   const tagline = readString(record, 'tagline');
   const description = readString(record, 'description');
+  const instructions = readString(record, 'instructions');
   const sample = readString(record, 'sample');
   const author = asRecord(record['author']);
   const authorName = author === null ? null : readString(author, 'name');
@@ -109,10 +114,11 @@ export function decodeMarketListing(json: Object | null): MarketListingView | nu
       const row = asRecord(item);
       const skillName = row === null ? null : readString(row, 'name');
       const skillDescription = row === null ? null : readString(row, 'description');
-      if (skillName === null || skillDescription === null) {
+      const skillBody = row === null ? null : readString(row, 'body');
+      if (skillName === null || skillDescription === null || skillBody === null) {
         return null;
       }
-      const skill: MarketSkillView = { name: skillName, description: skillDescription };
+      const skill: MarketSkillView = { name: skillName, description: skillDescription, body: skillBody };
       skills.push(skill);
     }
   } else {
@@ -124,6 +130,7 @@ export function decodeMarketListing(json: Object | null): MarketListingView | nu
     for (const item of routinesRaw as Object[]) {
       const row = asRecord(item);
       const routineName = row === null ? null : readString(row, 'name');
+      const routinePrompt = row === null ? null : readString(row, 'prompt');
       const cronsRaw = row === null ? undefined : row['crons'];
       const crons: string[] = [];
       if (!Array.isArray(cronsRaw)) {
@@ -133,24 +140,31 @@ export function decodeMarketListing(json: Object | null): MarketListingView | nu
         if (typeof cron !== 'string') return null;
         crons.push(cron as string);
       }
-      if (routineName === null) {
+      if (routineName === null || routinePrompt === null) {
         return null;
       }
-      const routine: MarketRoutineView = { name: routineName, crons: crons };
+      const routine: MarketRoutineView = { name: routineName, prompt: routinePrompt, crons: crons };
       routines.push(routine);
     }
   } else {
     return null;
   }
+  const appsRaw = record['apps'];
+  const apps: string[] = [];
+  if (!Array.isArray(appsRaw)) return null;
+  for (const app of appsRaw as Object[]) {
+    if (typeof app !== 'string') return null;
+    apps.push(app as string);
+  }
   if (id === null || !id || version === null || name === null || !name || category === null
-    || tagline === null || description === null || sample === null || authorName === null
+    || tagline === null || description === null || instructions === null || sample === null || authorName === null
     || !authorName || license === null || versionNote === undefined) {
     return null;
   }
   const result: MarketListingView = {
     id: id, version: version, name: name, category: category, tagline: tagline,
-    description: description, sample: sample, outcomes: outcomes, versionNote: versionNote,
-    skills: skills, routines: routines, authorName: authorName, license: license,
+    description: description, instructions: instructions, sample: sample, outcomes: outcomes, versionNote: versionNote,
+    skills: skills, routines: routines, apps: apps, authorName: authorName, license: license,
   };
   return result;
 }

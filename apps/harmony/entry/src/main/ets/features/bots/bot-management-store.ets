@@ -34,6 +34,7 @@ import { t } from '../../i18n/i18n';
 import { integrationSender } from '../integrations/catalog/integration-transport';
 import type { IntegrationSend } from '../integrations/catalog/integration-transport';
 import { allowFocusPrompt, scheduleFocusPrompt } from '../../thread/focus-prompt';
+import { beginBotDeletion, isBotDeletionPending } from '../../stores/bot-deletion-registry';
 
 export interface FirstBotGate {
   bots: BotView[];
@@ -84,11 +85,13 @@ export class BotManagementStore {
   @Trace suggestions: MemorySuggestionView[] = [];
   @Trace canReviewSuggestions: boolean = false;
   private send: IntegrationSend;
+  private spaceId: string = '';
   private generation: number = 0;
   private mutationVersion: number = 0;
   private contextGeneration: number = 0;
 
   constructor(spaceId: string) {
+    this.spaceId = spaceId;
     this.send = integrationSender(spaceId);
   }
 
@@ -523,9 +526,10 @@ export class BotManagementStore {
   }
 
   async removeBot(botId: string, deleteMemories: boolean): Promise<boolean> {
-    if (this.pending) return false;
+    if (this.pending || isBotDeletionPending(botId)) return false;
     this.pending = 'delete';
     this.actionError = '';
+    const finishDeletion = beginBotDeletion(botId, this.spaceId);
     const body: Record<string, Object> = {};
     body['botId'] = botId;
     body['deleteMemories'] = deleteMemories;
@@ -537,6 +541,7 @@ export class BotManagementStore {
       this.actionError = failure(err as Object, t('Could not delete bot'));
       return false;
     } finally {
+      finishDeletion();
       this.pending = '';
     }
   }

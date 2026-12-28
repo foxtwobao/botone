@@ -12,6 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import process from "node:process";
+import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
 const EMAIL = "ada@example.com";
@@ -91,7 +92,7 @@ function dumpNodes() {
     const input = node.type === "TextInput" || node.type === "TextArea";
     const toggle = node.type === "Toggle";
     if (text || node.id || input || toggle) {
-      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle });
+      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle, type: node.type });
     }
     for (const child of node.children ?? []) walk(child);
   };
@@ -139,6 +140,22 @@ function tapText(...variants) {
   return hit;
 }
 
+function tapExact(...variants) {
+  waitFor(variants[0], variants);
+  const matches = dumpNodes().filter((entry) => variants.includes(entry.text));
+  if (!matches.length) throw new Error(`exact text missing: ${variants.join("/")}`);
+  const target = matches[0];
+  tap(...center(target.bounds));
+  return target;
+}
+
+function longPressText(...variants) {
+  const hit = waitFor(variants[0], variants);
+  const [x, y] = center(hit.bounds);
+  sh(`hdc shell "uitest uiInput longClick ${x} ${y}"`);
+  sleep(700);
+}
+
 function typeAt(x, y, text) {
   tap(x, y);
   // devecocli ui text cuts at the first space; uitest keeps the whole string.
@@ -148,7 +165,7 @@ function typeAt(x, y, text) {
 
 function fixture(path, body) {
   const payload = body === undefined ? "" : ` -d '${JSON.stringify(body)}'`;
-  sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
+  return sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
 }
 
 function integrationState() {
@@ -169,6 +186,10 @@ function waitForIntegration(label, predicate) {
 
 function routineState() {
   return JSON.parse(run("curl", ["-s", "-X", "POST", `http://127.0.0.1:${PORT}/__routineState`]));
+}
+
+function marketState() {
+  return JSON.parse(run("curl", ["-s", "-X", "POST", `http://127.0.0.1:${PORT}/__marketState`]));
 }
 
 function waitForRoutine(label, predicate) {
@@ -207,6 +228,23 @@ function scrollToSignOut() {
   }
   throw new Error("sign-out action missing after scrolling settings");
 }
+
+const b06b = createB06bSmokeSteps({
+  center,
+  dumpNodes,
+  findNode,
+  fixture,
+  longPressText,
+  sh,
+  shot,
+  sleep,
+  step,
+  tapExact,
+  tapText,
+  typeAt,
+  waitFor,
+  waitForIntegration,
+});
 
 try {
   step("fixture reset", () => fixture("/__reset"));
@@ -352,6 +390,8 @@ try {
     waitFor("inbox after duplicate", ["Alpha copy", "Beta"]);
   });
 
+  b06b.share();
+
   step("new bot creation replaces the form with its chat", () => {
     tapText("+", "添加");
     tapText("New bot", "新建 Bot", "新增機器人");
@@ -416,9 +456,19 @@ try {
     tapText("+", "添加");
     tapText("Get a bot");
     waitFor("market list", [MARKET_BOT, "Added", "已添加", "暂无机器人"]);
+    shot("market-list-light");
     tapText(MARKET_BOT);
     waitFor("listing", ["Add bot", "添加机器人", "Open", "打开"]);
-    tapText("Add bot", "添加机器人");
+    shot("market-detail-light");
+    let installSent = false;
+    for (let attempt = 0; attempt < 12 && !installSent; attempt += 1) {
+      const add = findNode("Add bot", "添加机器人");
+      if (add) tap(...center(add.bounds));
+      sleep(500);
+      installSent = marketState().installs.some((row) => row.slug === "topic-watch");
+      if (!installSent) sleep(500);
+    }
+    if (!installSent) throw new Error("market install was not submitted");
     // The install lands the chat: the composer proves the bot thread opened.
     waitFor("chat after install", ["thread-send"], 15_000);
     // The install's navigation clears the stack, so the rest of the pass runs in the Alpha
@@ -437,6 +487,14 @@ try {
     tapText("+", "添加");
     tapText("Get a bot");
     tapText(MARKET_BOT);
+    for (
+      let index = 0;
+      index < 5 && !findNode("paused until you turn it on", "开启前保持暂停", "開啟前保持暫停");
+      index += 1
+    ) {
+      sh("hdc shell uitest uiInput swipe 540 1450 540 900 350");
+      sleep(400);
+    }
     waitFor("routine schedule summary", [
       "paused until you turn it on",
       "开启前保持暂停",
@@ -446,6 +504,10 @@ try {
       "每週一",
     ]);
     shot("market-schedule");
+    for (let index = 0; index < 4 && !findNode("Routines", "例行任务", "例行任務"); index += 1) {
+      sh("hdc shell uitest uiInput swipe 540 800 540 1400 350");
+      sleep(400);
+    }
     tapText("Routines", "例行任务", "例行任務");
     waitFor("installed routine list", ["Weekly digest"]);
     tapRoutineSwitch("Weekly digest");
@@ -590,6 +652,19 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(700);
     waitFor("market after routines", ["Add bot", "添加机器人", "Open", "打开", "打開"]);
+    for (let index = 0; index < 6 && !findNode("Configuration", "配置", "設定"); index += 1) {
+      sh("hdc shell uitest uiInput swipe 540 1500 540 600 350");
+      sleep(400);
+    }
+    tapExact("Watch");
+    waitFor("market skill body", ["skill text"]);
+    shot("market-configuration-light");
+    for (let index = 0; index < 6 && !findNode("template-connected-check"); index += 1) {
+      sh("hdc shell uitest uiInput swipe 540 1500 540 650 350");
+      sleep(400);
+    }
+    waitFor("market connected app", ["template-connected-check"]);
+    shot("market-works-with-light");
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(900);
     waitFor("market list after detail", ["Engineering", MARKET_BOT]);
@@ -599,6 +674,8 @@ try {
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
   });
+
+  b06b.archive();
 
   step("send through the consent gate", () => {
     // The composer input, found by node so the layout can shift; thread-send anchors the row.
@@ -782,6 +859,8 @@ try {
     waitFor("settings after integrations", ["Settings", "设置"]);
   });
 
+  b06b.templates();
+
   step("plugin navigation", () => {
     tapText("Integrations", "集成", "整合");
     waitFor("integrations catalog for plugins", ["Add custom", "添加自定义", "新增自訂項目"]);
@@ -802,36 +881,9 @@ try {
     waitFor("settings after plugin", ["Settings", "设置"]);
   });
 
-  step("skills navigation and directory search", () => {
-    tapText("Skills", "技能");
-    waitFor("your skills", ["Your skills", "你的技能"]);
-    tapText("Meeting notes");
-    waitFor("skill editor", ["List decisions and actions."]);
-    waitFor("skill save", ["Save", "保存", "儲存"]);
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("skills after editor", ["Your skills", "你的技能"]);
-    tapText("New skill", "新建技能", "新增技能");
-    waitFor("new skill organization choice", [
-      "Share with organization",
-      "与组织共享",
-      "與組織共用",
-    ]);
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("skills after new editor", ["Your skills", "你的技能"]);
-    const search = dumpNodes().find((entry) => entry.input);
-    if (!search) throw new Error("skill search field missing");
-    typeAt(...center(search.bounds), "gmail");
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("skills.sh directory result", ["Gmail Helper"]);
-    waitForIntegration("skill directory RPC", (state) =>
-      state.writes.some(
-        (row) =>
-          row.procedure === "/rpc/marketplace/skillDirectorySearch" && row.input?.query === "gmail",
-      ),
-    );
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    waitFor("settings after skills", ["Settings", "设置"]);
-  });
+  b06b.skills();
+
+  b06b.skillsTemplates();
 
   step("models navigation", () => {
     tapText("模型", "Model");
@@ -910,6 +962,23 @@ try {
         if (!archived) throw new Error(`inbox header missing after ${name} captures`);
         tap(archived.bounds[2] + 80, 205);
         waitFor(`settings after ${name} routine captures`, ["Settings", "设置"]);
+        if (name === "dark") {
+          tapText("Integrations", "集成", "整合");
+          for (let index = 0; index < 5 && !findNode("Templates", "模板", "範本"); index += 1) {
+            sh("hdc shell uitest uiInput swipe 540 1450 540 750 350");
+            sleep(400);
+          }
+          tapExact("Templates", "模板", "範本");
+          waitFor("dark template list", ["Morning briefing", "晨间简报", "晨間簡報"]);
+          shot("templates-dark");
+          tapText("Morning briefing", "晨间简报", "晨間簡報");
+          waitFor("dark template detail", ["Create bot", "创建 Bot", "建立機器人"]);
+          shot("template-detail-dark");
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          waitFor("settings after dark templates", ["Settings", "设置"]);
+        }
       }
     });
   }

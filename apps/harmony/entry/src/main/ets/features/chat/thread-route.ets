@@ -44,4 +44,8 @@ export interface ThreadRoute {
   managedSlug?: string;
   skillsOnly?: boolean;
   skillId?: string;
+  /** B06b bot templates and cross-Space archive deep links. */
+  templateId?: string;
+  organizationId?: string;
+  readOnly?: boolean;
 }

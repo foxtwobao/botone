@@ -32,6 +32,7 @@ export struct McpApprovalCard {
   @Param botId: string = '';
   @Param threadId: string = '';
   @Param messageId: string = '';
+  @Param readOnly: boolean = false;
   @Local revision: number = 0;
   private webController: webview.WebviewController = new webview.WebviewController();
   private controller: McpApprovalController = new McpApprovalController(
@@ -64,20 +65,15 @@ export struct McpApprovalCard {
     this.closeOAuth();
   }
 
-  @Monitor('card.status')
-  onCardStatus(): void {
+  @Monitor('card')
+  onCard(): void {
     this.controller.sync(this.card.status);
-    this.closeOAuth();
-  }
-
-  @Monitor('card.serverId')
-  onCardServer(): void {
-    this.controller.sync('pending');
     this.closeOAuth();
     this.oauth.clearSetup();
   }
 
   private async sendDecision(action: string, input: Record<string, Object>): Promise<void> {
+    if (this.readOnly) return;
     await rpc(action === 'dismiss' ? 'mcp/assignments/dismiss' : 'mcp/assignments/approve', input);
   }
 
@@ -119,7 +115,7 @@ export struct McpApprovalCard {
   }
 
   private async submit(action: string): Promise<void> {
-    if (this.busy() || this.status() !== 'pending' || !this.botId) return;
+    if (this.readOnly || this.busy() || this.status() !== 'pending' || !this.botId) return;
     if (action === 'approve' && this.card.needsOAuth) {
       if (!this.threadId || !this.messageId) return;
       this.intercepted = false;
@@ -131,7 +127,7 @@ export struct McpApprovalCard {
 
   private async saveClient(values: McpOAuthClientValues): Promise<boolean> {
     const server = this.oauth.snapshot().setup;
-    if (server === null) return false;
+    if (this.readOnly || server === null) return false;
     this.intercepted = false;
     return await this.oauth.saveAndBegin(mcpOAuthClientUpdateInput(server, values), this.beginInput());
   }
@@ -147,13 +143,18 @@ export struct McpApprovalCard {
 
   private intercept(target: string, mainFrame: boolean): boolean {
     if (!this.isCallback(target)) return false;
-    if (mainFrame && !this.intercepted) {
-      this.intercepted = true;
-      const params = url.URL.parseURL(target).params;
-      this.stopWeb();
-      this.clearIncognitoJar();
-      void this.oauth.callback(params.get('code') ?? '', params.get('state') ?? '',
-        params.get('error') ?? '', params.get('error_description') ?? '');
+    try {
+      if (mainFrame && !this.intercepted) {
+        const params = url.URL.parseURL(target).params;
+        this.intercepted = true;
+        this.stopWeb();
+        this.clearIncognitoJar();
+        void this.oauth.callback(params.get('code') ?? '', params.get('state') ?? '',
+          params.get('error') ?? '', params.get('error_description') ?? '');
+      }
+    } catch (error) {
+      // A malformed callback is not an OAuth completion.
+      return false;
     }
     return true;
   }
@@ -227,7 +228,7 @@ export struct McpApprovalCard {
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
-      if (this.status() === 'pending' && !this.oauthState().setup) {
+      if (this.status() === 'pending' && !this.readOnly && !this.oauthState().setup) {
         Row({ space: 8 }) {
           ActionButton({
             label: t('Connect'), kind: 'primary', busy: this.busy(),
@@ -242,7 +243,7 @@ export struct McpApprovalCard {
         }
         .width('100%')
       }
-      if (this.status() === 'pending' && this.oauthState().setup && this.threadId && this.messageId) {
+      if (this.status() === 'pending' && !this.readOnly && this.oauthState().setup && this.threadId && this.messageId) {
         McpOAuthClientSetup({
           server: this.oauthState().setup!, busy: this.busy(),
           onSave: (values: McpOAuthClientValues): Promise<boolean> => this.saveClient(values),

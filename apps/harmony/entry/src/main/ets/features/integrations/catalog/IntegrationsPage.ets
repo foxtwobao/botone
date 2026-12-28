@@ -3,7 +3,6 @@ import { url } from '@kit.ArkTS';
 import { appearance } from '../../../uikit/theme';
 import { ActionButton, ErrorText } from '../../../uikit/controls';
 import { t } from '../../../i18n/i18n';
-import { MARKET_CATEGORY_SALES } from '../../../i18n/harmony-strings';
 import { currentApiBase } from '../../../net/server-store';
 import { loadLastBotId } from '../../../net/last-bot';
 import { currentSessionGeneration, currentSpaceSelectionGeneration, selectedSpaceId } from '../../../net/session';
@@ -303,7 +302,7 @@ export struct IntegrationsPage {
   private categoryLabel(category: string): string {
     if (category === 'productivity') return t('Productivity');
     if (category === 'communication') return t('Communication');
-    if (category === 'sales') return MARKET_CATEGORY_SALES;
+    if (category === 'sales') return t('Sales');
     if (category === 'marketing') return t('Marketing');
     if (category === 'finance') return t('Finance');
     if (category === 'people') return t('People');
@@ -637,6 +636,15 @@ export struct IntegrationsPage {
                     onOpenPlugin: (install: CapabilityInstallView): void => { this.openInstalledPlugin(install); },
                     onAvailability: (id: string, all: boolean, ids: string[]): void => { void this.changeAvailability(id, all, ids); },
                   })
+                }
+                if (!this.query.trim() && !this.category) {
+                  IntegrationNavigationRow({ title: t('Templates'), skill: true,
+                    onTap: (): void => {
+                      const route: ThreadRoute = {
+                        botId: '', groupId: '', title: t('Bot templates'), spaceId: this.spaceId || selectedSpaceId(),
+                      };
+                      this.stack.pushPathByName('botTemplates', route);
+                    } })
                 }
                 if (this.query.trim() && !this.category) {
                   ForEach(this.state().servers.filter((server: McpServerIntegrationView): boolean => matchesWordPrefixes(`${server.name} ${server.description}`, this.query)),

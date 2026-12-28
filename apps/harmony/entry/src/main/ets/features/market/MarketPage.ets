@@ -6,8 +6,6 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar } from '../../uikit/avatar';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
-import { MARKET_BOT, MARKET_CATEGORY_ENGINEERING, MARKET_CATEGORY_OPERATIONS,
-  MARKET_CATEGORY_SALES, MARKET_EMPTY_CATALOG } from '../../i18n/harmony-strings';
 import { marketStore } from '../../stores/market-store';
 import { groupCatalogEntries } from './market-rules';
 import type { MarketCatalogEntryView } from '../../contract/decode-market';
@@ -18,12 +16,12 @@ function categoryLabel(category: string): string {
     return t('Personal');
   }
   if (category === 'engineering') {
-    return MARKET_CATEGORY_ENGINEERING;
+    return t('Engineering');
   }
   if (category === 'sales') {
-    return MARKET_CATEGORY_SALES;
+    return t('Sales');
   }
-  return MARKET_CATEGORY_OPERATIONS;
+  return t('Operations');
 }
 
 @ComponentV2
@@ -67,7 +65,7 @@ export struct MarketPage {
               .onClick((): void => {
                 this.stack.pop();
               })
-            Text(MARKET_BOT)
+            Text(t('Bot market'))
               .fontSize(typeScale.title.fontSize)
               .fontWeight(FontWeight.Bold)
               .fontColor(appearance.tokens().foreground)
@@ -95,7 +93,7 @@ export struct MarketPage {
             })
           }
           if (marketStore.loaded && marketStore.entries.length === 0) {
-            Text(MARKET_EMPTY_CATALOG)
+            Text(t('No bots on the market yet.'))
               .fontSize(typeScale.secondary.fontSize)
               .fontColor(appearance.tokens().mutedForeground)
               .width('100%')

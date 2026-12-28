@@ -53,6 +53,7 @@ export struct AppConnectCard {
   @Param botId: string = '';
   @Param threadId: string = '';
   @Param messageId: string = '';
+  @Param readOnly: boolean = false;
   @Local revision: number = 0;
   @Local localStatus: string = 'pending';
   @Local preset: McpSourcePresetView | null = null;
@@ -306,6 +307,7 @@ export struct AppConnectCard {
   }
 
   private async completeCard(): Promise<boolean> {
+    if (this.readOnly) return false;
     // Every caller has server proof: already_connected, a cardError-free OAuth completion, or a
     // successful device/token install. Fixed preset OAuth has already marked this card on server.
     if (!this.presetCardOnServer()) {
@@ -317,7 +319,7 @@ export struct AppConnectCard {
   }
 
   private async startManaged(): Promise<void> {
-    if (this.busy() || !this.threadId || !this.canAuthorize() || this.needsParent()) return;
+    if (this.readOnly || this.busy() || !this.threadId || !this.canAuthorize() || this.needsParent()) return;
     const generation = ++this.managedGeneration;
     this.actionPending = true;
     this.actionError = '';
@@ -341,7 +343,7 @@ export struct AppConnectCard {
 
   private async startDevice(): Promise<void> {
     const preset = this.preset;
-    if (preset === null || this.busy()) return;
+    if (preset === null || this.readOnly || this.busy()) return;
     this.actionPending = true;
     this.actionError = '';
     this.deviceCopied = false;
@@ -372,7 +374,7 @@ export struct AppConnectCard {
 
   private async startMcpOAuth(editClient: boolean, useExisting: boolean): Promise<void> {
     const preset = this.preset;
-    if (preset === null || this.busy() || !this.threadId || !this.messageId || this.missingAccountName() || this.needsParent()) return;
+    if (preset === null || this.readOnly || this.busy() || !this.threadId || !this.messageId || this.missingAccountName() || this.needsParent()) return;
     this.actionPending = true;
     this.actionError = '';
     try {
@@ -409,7 +411,7 @@ export struct AppConnectCard {
 
   private async saveSetup(values: McpOAuthClientValues): Promise<boolean> {
     const server = this.setupServer;
-    if (server === null) return false;
+    if (this.readOnly || server === null) return false;
     const update = mcpOAuthClientUpdateInput(server, values);
     update['card'] = this.appCard();
     const begin = mcpOAuthBeginInput(this.botId, server.id, this.threadId, this.messageId, server.endpoint);
@@ -420,7 +422,7 @@ export struct AppConnectCard {
 
   private async installPreset(): Promise<void> {
     const preset = this.preset;
-    if (preset === null || this.busy() || !this.formState().canSubmit) return;
+    if (preset === null || this.readOnly || this.busy() || !this.formState().canSubmit) return;
     this.actionPending = true;
     this.actionError = '';
     try {
@@ -435,7 +437,7 @@ export struct AppConnectCard {
   }
 
   private authorize(): void {
-    if (this.busy() || this.status() === 'connected' || !this.threadId || !this.canAuthorize() || this.missingAccountName() || this.needsParent()) return;
+    if (this.readOnly || this.busy() || this.status() === 'connected' || !this.threadId || !this.canAuthorize() || this.missingAccountName() || this.needsParent()) return;
     if (this.card.connectorId !== 'mcp_preset') {
       void this.startManaged();
       return;
@@ -502,7 +504,7 @@ export struct AppConnectCard {
         }
       }
       .width('100%')
-      if (this.status() !== 'connected' && this.canAuthorize() && this.threadId) {
+      if (this.status() !== 'connected' && !this.readOnly && this.canAuthorize() && this.threadId) {
         if (this.setupServer === null) {
           if (this.retryParent()) {
             ErrorText({ message: this.accountError })
