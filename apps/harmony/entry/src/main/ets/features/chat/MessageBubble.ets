@@ -143,6 +143,7 @@ export struct MessageBubble {
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param canReply: boolean = false;
+  @Param readOnly: boolean = false;
   /** The chat names its bots (a group, other people in it, or several bots): the page's rule. */
   @Param showSender: boolean = false;
   /** The row continues the same sender's previous row: no label, and a tight space above it. */
@@ -380,6 +381,7 @@ export struct MessageBubble {
         botMessage: message.role !== 'user',
         color: color,
         busy: this.busy,
+        readOnly: this.readOnly,
         active: message.runId !== undefined,
         botId: this.botId,
         groupId: this.groupId,

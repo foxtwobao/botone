@@ -17,6 +17,7 @@ const STALE = new Set(["space-stale"]);
 let bots = [];
 // One answer held in flight (the in-flight switch case); released on demand or dropped on reset.
 let holdNext = false;
+let failNext = false;
 let held = [];
 let failArchiveSpace = "";
 let holdArchiveSpace = "";
@@ -74,7 +75,7 @@ function spaces() {
   ];
 }
 
-function navigation(spaceId) {
+export function navigation(spaceId) {
   if (spaceId === SPACE_SECOND) {
     return {
       current: {
@@ -82,6 +83,7 @@ function navigation(spaceId) {
         name: "Second Space",
         bots: secondBots.filter((bot) => bot.archivedAt === null),
         groups: [],
+        externalConversations: [],
         botSections: [],
       },
       spaces: spaces(),
@@ -94,6 +96,7 @@ function navigation(spaceId) {
       name: "Ada’s Space",
       bots: bots.filter((bot) => bot.archivedAt === null),
       groups: activeGroups(),
+      externalConversations: [],
       botSections: [],
     },
     spaces: spaces(),
@@ -110,6 +113,7 @@ export function resetSpaces(rosterBots) {
   archiveWrites = [];
   for (const entry of heldArchiveWrites.splice(0)) entry.res.destroy();
   holdNext = false;
+  failNext = false;
   for (const entry of held.splice(0)) entry.res.destroy();
 }
 
@@ -121,6 +125,10 @@ function answerSpacesList(req, res) {
   if (STALE.has(space)) {
     return rpcError(res, 401, "UNAUTHORIZED", "Space inaccessible");
   }
+  if (failNext) {
+    res.destroy();
+    return;
+  }
   if (holdNext) {
     holdNext = false;
     held.push({ res, space });
@@ -129,7 +137,7 @@ function answerSpacesList(req, res) {
     });
     return;
   }
-  json(res, 200, { json: navigation(space) });
+  outputJson(res, "spaces.list", navigation(space));
 }
 
 function applyArchivedWrite(entry, signal) {
@@ -230,15 +238,25 @@ export function handleSpaceRoute(req, res, body, signal) {
     answerSpacesList(req, res);
     return true;
   }
+  if (req.url === "/__spacesState") {
+    json(res, 200, { held: held.length, failNext });
+    return true;
+  }
+  if (req.url === "/__failSpacesList") {
+    failNext = true;
+    json(res, 200, { ok: true });
+    return true;
+  }
   if (req.url === "/__holdSpacesList") {
     holdNext = true;
     json(res, 200, { ok: true });
     return true;
   }
   if (req.url === "/__releaseSpacesList") {
+    failNext = false;
     for (const entry of held.splice(0)) {
       if (!entry.res.destroyed) {
-        json(entry.res, 200, { json: navigation(entry.space) });
+        outputJson(entry.res, "spaces.list", navigation(entry.space));
       }
     }
     json(res, 200, { ok: true });

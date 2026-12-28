@@ -79,10 +79,39 @@ export function createB06bSmokeSteps({
       step("cross-Space archive, delete confirmation and read-only chat", () => {
         sh('hdc shell "uitest uiInput keyEvent Back"');
         waitFor("inbox before archive", ["Alpha", "Beta"]);
+        tapText("Alpha copy");
+        waitFor("chat before active bot deletion", ["thread-send"]);
+        tapText("Alpha copy");
+        waitFor("profile before active bot deletion", ["Edit", "编辑", "編輯"]);
+        tapText("⋯");
+        tapExact("Delete", "删除", "刪除");
+        waitFor("active bot delete confirmation", ["Keep memories", "保留记忆", "保留記憶"]);
+        fixture("/__botControl", { holdRemove: true });
+        tapExact("Keep memories", "保留记忆", "保留記憶");
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        waitFor("inbox during active bot deletion", ["Alpha", "Beta"]);
         tapExact("Archived", "已归档", "已歸檔");
         waitFor("cross-Space archive", ["Second Archive"]);
         waitFor("default Space archive", ["Gamma"]);
         shot("archive-cross-space-light");
+        const archiveState = () => JSON.parse(fixture("/__archiveState"));
+        const restoresBefore = archiveState().writes.filter(
+          (row) => row.path === "/rpc/bots/restore",
+        ).length;
+        longPressText("Gamma");
+        waitFor("blocked archive restore menu", ["Restore", "恢复", "復原"]);
+        shot("archive-restore-blocked-light");
+        tapExact("Restore", "恢复", "復原");
+        const restoresAfter = archiveState().writes.filter(
+          (row) => row.path === "/rpc/bots/restore",
+        ).length;
+        if (restoresAfter !== restoresBefore) {
+          throw new Error("blocked Restore emitted bots/restore during active bot deletion");
+        }
+        sh('hdc shell "uitest uiInput keyEvent Back"');
+        fixture("/__botControl", { releaseRemove: true });
+        sleep(900);
         fixture("/__archiveControl", { failSpace: "space-second" });
         fixture("/__signal", { type: "roster" });
         waitFor("partial archive failure", [
@@ -107,8 +136,29 @@ export function createB06bSmokeSteps({
         ]);
         shot("archive-delete-confirmation-light");
         tapExact("Cancel", "取消");
+        fixture("/__threadEvent", {
+          botId: "bot-3",
+          type: "thread.message.created",
+          runId: "archived-read-only-run",
+          payload: {
+            messageId: "archived-read-only-ask",
+            role: "bot",
+            blocks: [
+              {
+                kind: "ask",
+                text: "Allow archived write?",
+                status: "pending",
+                actions: [{ id: "allow", label: "Allow" }],
+              },
+            ],
+          },
+        });
         tapText("Gamma");
         waitFor("archived read-only chat", ["Gamma"]);
+        waitFor("archived pending ask", ["Allow archived write?"]);
+        if (dumpNodes().some((entry) => entry.text === "Allow" || entry.text === "允许")) {
+          throw new Error("archived read-only ask still has an answer button");
+        }
         sleep(1000);
         if (findNode("thread-send"))
           throw new Error("archived chat still has an editable composer");

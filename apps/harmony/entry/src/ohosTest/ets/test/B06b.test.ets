@@ -19,6 +19,8 @@ import { archivedChatRoute } from '../../../main/ets/features/archived/archived-
 import { groupBotTemplates, createFromTemplateInput, isBotTemplateChanged,
   shareTemplateInput, templateApps, unshareTemplateInput } from '../../../main/ets/features/bots/templates/bot-template-rules';
 import type { ArchivedRowView } from '../../../main/ets/features/archived/archived-rules';
+import { answerThreadWrite, runThreadWrite, threadInteractions } from '../../../main/ets/features/chat/thread-write-gate';
+import { beginBotDeletion } from '../../../main/ets/stores/bot-deletion-registry';
 
 const BASE = 'http://10.0.2.2:8787';
 function pause(ms: number): Promise<void> {
@@ -36,12 +38,31 @@ async function archiveHeld(): Promise<number> {
   const body = await state('/__archiveState');
   return typeof body['held'] === 'number' ? body['held'] as number : 0;
 }
+async function requestCount(path: string): Promise<number> {
+  const body = await state('/__requests');
+  const requests = body['requests'] as Object[];
+  return requests.filter((value: Object): boolean => {
+    const request = value as Record<string, Object>;
+    return request['path'] === path;
+  }).length;
+}
+async function spacesHeld(): Promise<number> {
+  const body = await state('/__spacesState');
+  return typeof body['held'] === 'number' ? body['held'] as number : 0;
+}
 async function waitForHeld(): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     if (await archiveHeld() === 1) return;
     await pause(25);
   }
   throw new Error('timed out waiting for the held archive write');
+}
+async function waitForSpacesHeld(): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (await spacesHeld() === 1) return;
+    await pause(25);
+  }
+  throw new Error('timed out waiting for the held spaces/list read');
 }
 function findRow(store: ArchivedStore, id: string): ArchivedRowView {
   for (const row of store.rows) if (row.id === id) return row;
@@ -71,6 +92,7 @@ export default function b06bTest() {
       const release: Record<string, Object> = {};
       release['release'] = true;
       await control('/__archiveControl', release);
+      await control('/__releaseSpacesList', {});
       await clearSessionToken();
       setSelectedSpace('');
       queryCache.clear();
@@ -121,7 +143,9 @@ export default function b06bTest() {
 
     it('shares_for_review_lists_after_approval_and_stops_sharing', 0, async () => {
       const store = new BotTemplateShareStore();
+      const botReads = await requestCount('/rpc/bots/get');
       expect(await store.load('bot-1')).assertTrue();
+      expect(await requestCount('/rpc/bots/get')).assertEqual(botReads);
       const sharing = store.sharing!;
       const sent = decodeBotTemplateShare(await rpc('bots/shareTemplate',
         shareTemplateInput('bot-1', sharing.fingerprint, 'A concise research helper')));
@@ -186,6 +210,98 @@ export default function b06bTest() {
       expect(await store.load('org-second')).assertTrue();
       expect(store.rows.length).assertEqual(1);
       expect(store.rows[0].spaceId).assertEqual('space-second');
+      store.reset();
+    });
+
+    it('drops_old_organization_rows_on_failure_but_keeps_them_on_same_organization_refresh', 0, async () => {
+      const store = new ArchivedStore();
+      expect(await store.load('org-home')).assertTrue();
+      expect(findRow(store, 'bot-3').spaceId).assertEqual('space-fake');
+      const previous = store.rows.length;
+      await control('/__failSpacesList', {});
+      expect(await store.load('org-home')).assertFalse();
+      expect(store.rows.length).assertEqual(previous);
+      expect(findRow(store, 'bot-3').spaceId).assertEqual('space-fake');
+
+      await control('/__failSpacesList', {});
+      expect(await store.load('org-second')).assertFalse();
+      expect(store.rows.length).assertEqual(0);
+      expect(store.completeSpaces.size).assertEqual(0);
+      expect(store.loaded).assertFalse();
+      expect(store.error.length > 0).assertTrue();
+      store.reset();
+    });
+
+    it('ignores_a_late_previous_organization_response_after_the_next_one_completes', 0, async () => {
+      const store = new ArchivedStore();
+      await control('/__holdSpacesList', {});
+      const first = store.load('org-home');
+      await waitForSpacesHeld();
+      expect(await store.load('org-second')).assertTrue();
+      expect(store.rows.length).assertEqual(1);
+      expect(store.rows[0].spaceId).assertEqual('space-second');
+      await control('/__releaseSpacesList', {});
+      expect(await first).assertFalse();
+      expect(store.rows.length).assertEqual(1);
+      expect(store.rows[0].id).assertEqual('bot-s2');
+      expect(store.rows[0].spaceId).assertEqual('space-second');
+      store.reset();
+    });
+
+    it('blocks_read_only_card_and_outbox_callbacks_without_leaking_to_normal_chat', 0, async () => {
+      const store = new ArchivedStore();
+      await store.load('org-second');
+      const route = archivedChatRoute(findRow(store, 'bot-s2'));
+      const interactions = threadInteractions(route.readOnly === true, false);
+      expect(interactions.canAnswer).assertFalse();
+      expect(interactions.canReply).assertFalse();
+      expect(interactions.canRetry).assertFalse();
+      const before = await requestCount('/rpc/threads/answer');
+      const input: Record<string, Object> = {};
+      input['botId'] = 'bot-s2';
+      input['runId'] = 'read-only-run';
+      input['messageId'] = 'read-only-ask';
+      input['answer'] = 'allow';
+      const answer = async (): Promise<boolean> => {
+        await rpc('threads/answer', input);
+        return true;
+      };
+      expect(await answerThreadWrite(route.readOnly === true, answer)).assertFalse();
+      expect(await requestCount('/rpc/threads/answer')).assertEqual(before);
+      let retries = 0;
+      runThreadWrite(route.readOnly === true, (): void => { retries += 1; });
+      expect(retries).assertEqual(0);
+
+      const consent: Record<string, Object> = {};
+      consent['scope'] = 'fake-consent-scope';
+      consent['version'] = '2026-11-12';
+      consent['keys'] = ['model-key', 'memory-key'];
+      await rpc('aiConsent/allow', consent);
+      expect(await answerThreadWrite(false, answer)).assertTrue();
+      expect(await requestCount('/rpc/threads/answer')).assertEqual(before + 1);
+      runThreadWrite(false, (): void => { retries += 1; });
+      expect(retries).assertEqual(1);
+      store.reset();
+    });
+
+    it('blocks_restore_during_an_active_bot_delete_and_restores_after_it_finishes', 0, async () => {
+      const store = new ArchivedStore();
+      expect(await store.load('org-second')).assertTrue();
+      const second = findRow(store, 'bot-s2');
+      const before = await requestCount('/rpc/bots/restore');
+      const finish = beginBotDeletion('active-bot', 'space-second');
+      try {
+        setSelectedSpace('space-fake');
+        expect(store.restoreBlocked(second)).assertTrue();
+        setSelectedSpace('space-second');
+        expect(await store.restoreRow(second)).assertFalse();
+        expect(await requestCount('/rpc/bots/restore')).assertEqual(before);
+      } finally {
+        finish();
+      }
+      expect(store.restoreBlocked(second)).assertFalse();
+      expect(await store.restoreRow(second)).assertTrue();
+      expect(await requestCount('/rpc/bots/restore')).assertEqual(before + 1);
       store.reset();
     });
 

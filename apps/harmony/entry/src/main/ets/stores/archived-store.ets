@@ -7,7 +7,7 @@ import type { BotView, GroupView, SpaceSummaryView } from '../contract/decode';
 import { decodeGroupWithMembers } from '../contract/decode-groups';
 import { decodeRemovedGroups } from '../contract/decode-bots';
 import type { RemovedGroupView } from '../contract/decode-bots';
-import { subscribeSpaceSelection } from '../net/session';
+import { subscribeSession, subscribeSpaceSelection } from '../net/session';
 import { subscribeRoster } from '../realtime/roster';
 import { foreground } from '../realtime/foreground';
 import { queryCache } from '../query/query-cache';
@@ -16,6 +16,8 @@ import { archivedRowKey, mergeArchivedRows, removeArchivedBotInput, restoreArchi
   blockedArchivedRestores } from '../features/archived/archived-rules';
 import type { ArchivedDeletionView, ArchivedRowView, ArchivedSpaceRowsView }
   from '../features/archived/archived-rules';
+import { beginBotDeletion, isBotDeletionPending, pendingBotDeletions, subscribeBotDeletion }
+  from './bot-deletion-registry';
 
 const EMPTY_INPUT: Record<string, Object> = {};
 const DELETE_TIMEOUT_MS = 120000;
@@ -75,13 +77,15 @@ export class ArchivedStore {
   start(): void {
     if (this.unlisten !== null) return;
     const offSpace = subscribeSpaceSelection((): void => { this.reset(); });
+    const offSession = subscribeSession((): void => { this.reset(); });
+    const offDeletion = subscribeBotDeletion((): void => { this.notifyChanges(); });
     const offRoster = subscribeRoster((): void => {
       if (this.holds > 0) void this.load(this.organizationId);
     });
     const offForeground = foreground.subscribe((active: boolean): void => {
       if (active && this.holds > 0) void this.load(this.organizationId);
     });
-    this.unlisten = (): void => { offSpace(); offRoster(); offForeground(); };
+    this.unlisten = (): void => { offSpace(); offSession(); offDeletion(); offRoster(); offForeground(); };
   }
 
   stop(): void {
@@ -139,15 +143,28 @@ export class ArchivedStore {
   }
 
   async load(organizationId: string = ''): Promise<boolean> {
-    this.organizationId = organizationId;
+    const organizationChanged = this.organizationId !== organizationId;
+    if (organizationChanged) {
+      this.organizationId = organizationId;
+      this.rows = [];
+      this.completeSpaces = new Set<string>();
+      this.spaceCount = 0;
+      this.loaded = false;
+      this.actionPending = false;
+      this.actionError = '';
+      this.deleting = [];
+      this.deletePreview = null;
+    }
     const requestId = ++this.requestId;
     this.loading = true;
     this.error = '';
     this.offline = false;
+    if (organizationChanged) this.notifyChanges();
     try {
       const input: Record<string, Object> = {};
       input['inbox'] = true;
       const navigation = decodeSpaceSummaries(await rpc('spaces/list', input));
+      if (requestId !== this.requestId) return false;
       if (navigation === null) throw new RpcError('Unexpected response from the server');
       const visible = navigation.filter((space: SpaceSummaryView): boolean =>
         !organizationId || space.inboxOrganizationId === organizationId);
@@ -201,13 +218,13 @@ export class ArchivedStore {
   }
 
   isDeleting(row: ArchivedRowView): boolean {
-    return this.deleting.some((entry: ArchivedDeletionView): boolean => entry.botId === row.id)
-      || this.deletePreview?.id === row.id;
+    return isBotDeletionPending(row.id) || this.deletePreview?.id === row.id;
   }
 
   restoreBlocked(row: ArchivedRowView): boolean {
-    const pending = this.deleting.slice();
-    if (this.deletePreview !== null) {
+    const pending = pendingBotDeletions();
+    if (this.deletePreview !== null && !pending.some((entry: ArchivedDeletionView): boolean =>
+      entry.botId === this.deletePreview!.id)) {
       pending.push({ botId: this.deletePreview.id, spaceId: this.deletePreview.spaceId });
     }
     return blockedArchivedRestores(this.rows, this.completeSpaces, pending).has(archivedRowKey(row));
@@ -253,10 +270,10 @@ export class ArchivedStore {
   }
 
   async removeBot(row: ArchivedRowView, deleteMemories: boolean): Promise<boolean> {
-    if (row.kind !== 'bot' || this.deleting.some((entry: ArchivedDeletionView): boolean =>
-      entry.botId === row.id)) return false;
+    if (row.kind !== 'bot' || isBotDeletionPending(row.id)) return false;
     this.requestId += 1;
     this.actionError = '';
+    const finishDeletion = beginBotDeletion(row.id, row.spaceId);
     this.deleting = [...this.deleting, { botId: row.id, spaceId: row.spaceId }];
     this.deletePreview = null;
     this.notifyChanges();
@@ -281,6 +298,7 @@ export class ArchivedStore {
       this.actionError = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not delete bot'));
       return false;
     } finally {
+      finishDeletion();
       this.deleting = this.deleting.filter((entry: ArchivedDeletionView): boolean => entry.botId !== row.id);
       this.notifyChanges();
     }

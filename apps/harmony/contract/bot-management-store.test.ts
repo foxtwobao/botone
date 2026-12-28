@@ -6,6 +6,7 @@ import { deferred } from "@rakazo/core/test-async";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type * as botStorePort from "../entry/src/main/ets/features/bots/bot-management-store.ets";
 import type { IntegrationSend } from "../entry/src/main/ets/features/integrations/catalog/integration-transport.ets";
+import type * as registryPort from "../entry/src/main/ets/stores/bot-deletion-registry.ets";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(path.join(tmpdir(), "harmony-bot-store-"));
@@ -17,6 +18,18 @@ writeFileSync(
   handler: async () => ({}),
 };
 export const focusCalls: { allowed: string[]; scheduled: [string, boolean][] } = { allowed: [], scheduled: [] };
+let sessionGeneration = 0;
+const sessionListeners = new Set<() => void>();
+export interface ArchivedDeletionView { botId: string; spaceId: string }
+export function currentSessionGeneration(): number { return sessionGeneration; }
+export function subscribeSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+export function advanceSession(): void {
+  sessionGeneration += 1;
+  for (const listener of sessionListeners) listener();
+}
 export function integrationSender(_spaceId: string) {
   return (proc: string, body: Record<string, Object>): Promise<Object> => control.handler(proc, body);
 }
@@ -49,6 +62,16 @@ export function scheduleFocusPrompt(botId: string, first: boolean, _send: Object
 }
 `,
 );
+writeFileSync(
+  path.join(outDir, "bot-deletion-registry.ts"),
+  readFileSync(path.join(appRoot, "entry/src/main/ets/stores/bot-deletion-registry.ets"), "utf8")
+    .replace("from '../net/session'", "from './dependencies.ts'")
+    .replace("from '../features/archived/archived-rules'", "from './dependencies.ts'"),
+);
+const deletionRegistry = (await import(
+  pathToFileURL(path.join(outDir, "bot-deletion-registry.ts")).href
+)) as typeof registryPort;
+
 const source = readFileSync(
   path.join(appRoot, "entry/src/main/ets/features/bots/bot-management-store.ets"),
   "utf8",
@@ -64,7 +87,7 @@ writeFileSync(
     decodeChatExport, decodeClaimedAddress, decodeEmailRecipients, decodeMemoryDocument,
     decodeMemoryList, decodeMemorySuggestions, decodeRemovedGroups, decodeScratchpadItem,
     decodeScratchpadList, decodeSpacePolicy, RpcError, errorText, queryCache, t, integrationSender,
-    allowFocusPrompt, scheduleFocusPrompt } from './dependencies.ts';\n${transformed}`,
+    allowFocusPrompt, scheduleFocusPrompt } from './dependencies.ts';\nimport { beginBotDeletion, isBotDeletionPending } from './bot-deletion-registry.ts';\n${transformed}`,
 );
 const { BotManagementStore } = (await import(
   pathToFileURL(path.join(outDir, "bot-management-store.ts")).href
@@ -73,9 +96,11 @@ const dependencies = (await import(pathToFileURL(path.join(outDir, "dependencies
   control: { handler: IntegrationSend };
   focusCalls: { allowed: string[]; scheduled: [string, boolean][] };
   RpcError: new (message: string, code?: string) => Error;
+  advanceSession: () => void;
 };
 
 beforeEach(() => {
+  dependencies.advanceSession();
   dependencies.control.handler = async () => ({});
   dependencies.focusCalls.allowed.length = 0;
   dependencies.focusCalls.scheduled.length = 0;
@@ -153,5 +178,44 @@ describe("Harmony bot management read/write ordering", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(dependencies.focusCalls.scheduled).toEqual([["bot-new", true]]);
+  });
+
+  it("registers an active bot deletion until the request succeeds", async () => {
+    const removal = deferred<object>();
+    dependencies.control.handler = (proc) => {
+      if (proc === "bots/remove") return removal.promise;
+      throw new Error(`Unexpected ${proc}`);
+    };
+    const store = new BotManagementStore("space-a");
+    const removing = store.removeBot("active-bot", false);
+    expect(deletionRegistry.pendingBotDeletions()).toEqual([
+      { botId: "active-bot", spaceId: "space-a" },
+    ]);
+    removal.resolve({ ok: true });
+    expect(await removing).toBe(true);
+    expect(deletionRegistry.pendingBotDeletions()).toEqual([]);
+  });
+
+  it("clears an active bot deletion after failure and after the account session changes", async () => {
+    dependencies.control.handler = async (proc) => {
+      if (proc === "bots/remove") throw new dependencies.RpcError("Offline");
+      throw new Error(`Unexpected ${proc}`);
+    };
+    const store = new BotManagementStore("space-a");
+    expect(await store.removeBot("active-bot", false)).toBe(false);
+    expect(deletionRegistry.pendingBotDeletions()).toEqual([]);
+
+    const removal = deferred<object>();
+    dependencies.control.handler = (proc) => {
+      if (proc === "bots/remove") return removal.promise;
+      throw new Error(`Unexpected ${proc}`);
+    };
+    const removing = store.removeBot("active-bot", false);
+    expect(deletionRegistry.isBotDeletionPending("active-bot")).toBe(true);
+    dependencies.advanceSession();
+    expect(deletionRegistry.pendingBotDeletions()).toEqual([]);
+    removal.resolve({ ok: true });
+    expect(await removing).toBe(true);
+    expect(deletionRegistry.pendingBotDeletions()).toEqual([]);
   });
 });

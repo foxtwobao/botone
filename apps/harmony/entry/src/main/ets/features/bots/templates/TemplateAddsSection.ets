@@ -30,25 +30,35 @@ export struct TemplateAddsSection {
   }
 
   @Builder
-  rowIcon(kind: string, name: string) {
+  rowIcon(kind: string) {
     Row() {
-      SymbolGlyph($r('sys.symbol.doc'))
-        .fontSize('17vp')
-        .fontColor([appearance.tokens().foreground])
+      if (kind === 'instructions') {
+        SymbolGlyph($r('sys.symbol.text_alignleft'))
+          .fontSize('17vp')
+          .fontColor([appearance.tokens().foreground])
+      } else if (kind === 'routine') {
+        SymbolGlyph($r('sys.symbol.clock'))
+          .fontSize('17vp')
+          .fontColor([appearance.tokens().foreground])
+      } else {
+        SymbolGlyph($r('sys.symbol.doc_text'))
+          .fontSize('17vp')
+          .fontColor([appearance.tokens().foreground])
+      }
     }
     .width(32)
     .height(32)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(appearance.tokens().secondary)
     .borderRadius(9)
-    .accessibilityText(name)
+    .accessibilityLevel('no')
   }
 
   @Builder
   addedRow(row: TemplateAddedRowView) {
     Column() {
       Row({ space: 10 }) {
-        this.rowIcon(row.kind, row.title)
+        this.rowIcon(row.kind)
         Column({ space: 2 }) {
           Text(row.title)
             .fontSize(typeScale.body.fontSize)
@@ -83,7 +93,7 @@ export struct TemplateAddsSection {
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: 16, right: 16, top: 4, bottom: 16 })
+        .padding({ left: 16, right: 16, top: 10, bottom: 14 })
       }
     }
     .width('100%')
@@ -125,14 +135,12 @@ export struct TemplateAddsSection {
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
               if (app.connected) {
-                Row({ space: 5 }) {
-                  SymbolGlyph($r('sys.symbol.checkmark'))
-                    .fontSize('17vp')
+                Row() {
+                  SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
+                    .fontSize('18vp')
                     .fontColor([appearance.tokens().success])
-                  Text(t('Connected'))
-                    .fontSize(typeScale.secondary.fontSize)
-                    .fontColor(appearance.tokens().mutedForeground)
                 }
+                .id('template-connected-check')
                 .accessibilityText(t('Connected'))
               }
             }
@@ -159,15 +167,33 @@ export struct BotTemplateIcon {
 
   build() {
     Row() {
-      SymbolGlyph($r('sys.symbol.doc'))
-        .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
-        .fontColor([appearance.tokens().foreground])
+      if (this.templateId === 'morning-briefing') {
+        SymbolGlyph($r('sys.symbol.sun_max'))
+          .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
+          .fontColor([appearance.tokens().foreground])
+      } else if (this.templateId === 'inbox-triage') {
+        SymbolGlyph($r('sys.symbol.inbox'))
+          .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
+          .fontColor([appearance.tokens().foreground])
+      } else if (this.templateId === 'pr-reviewer') {
+        SymbolGlyph($r('sys.symbol.arrow_triangle_merge'))
+          .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
+          .fontColor([appearance.tokens().foreground])
+      } else if (this.templateId === 'topic-watch') {
+        SymbolGlyph($r('sys.symbol.telescope'))
+          .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
+          .fontColor([appearance.tokens().foreground])
+      } else {
+        SymbolGlyph($r('sys.symbol.square_grid_2x2'))
+          .fontSize(`${Math.round(this.dimension * 0.48)}vp`)
+          .fontColor([appearance.tokens().foreground])
+      }
     }
     .width(this.dimension)
     .height(this.dimension)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(appearance.tokens().secondary)
     .borderRadius(Math.round(this.dimension * 0.3))
-    .accessibilityText(this.templateId || t('Bot templates'))
+    .accessibilityLevel('no')
   }
 }

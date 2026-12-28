@@ -8,6 +8,8 @@ import type * as decoderPort from "../entry/src/main/ets/contract/decode.ets";
 import type * as groupDecoderPort from "../entry/src/main/ets/contract/decode-groups.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/archived/archived-rules.ets";
 import { seededBot } from "../scripts/bots/fixture.mjs";
+import { resetGroups } from "../scripts/group-fixture.mjs";
+import { navigation, resetSpaces } from "../scripts/space-fixture.mjs";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(path.join(tmpdir(), "harmony-archived-spaces-"));
@@ -122,6 +124,15 @@ describe("B06b cross-Space archive contracts", () => {
     expect(decoded?.[0].members[0].botId).toBe("bot-archived");
   });
 
+  it("parses both fixture spaces/list navigation responses with the real output schema", () => {
+    resetGroups([]);
+    resetSpaces([]);
+    for (const spaceId of ["space-fake", "space-second"]) {
+      const result = schema("spaces.list", "output").safeParse(clean(navigation(spaceId)));
+      expect(result.success, spaceId).toBe(true);
+    }
+  });
+
   it("keeps failed Space rows while replacing successful lists independently", () => {
     const previous = [row("old-a", "a"), row("old-b", "b"), row("group-b", "b", "group")];
     const merged = rules.mergeArchivedRows(previous, [
@@ -154,6 +165,20 @@ describe("B06b cross-Space archive contracts", () => {
     expect(incomplete.has("a:bot:member")).toBe(true);
     expect(rules.spacesMayShareGroups("", "b")).toBe(true);
     expect(rules.spacesMayShareGroups("a", "b")).toBe(false);
+  });
+
+  it("pauses restores when an active bot deletion may affect an unlisted group", () => {
+    const rows = [
+      row("archived", "a"),
+      row("group-a", "a", "group", ["other-member"]),
+      row("other", "b"),
+    ];
+    const deleting = [{ botId: "active-bot", spaceId: "a" }];
+    const blocked = rules.blockedArchivedRestores(rows, new Set(["a", "b"]), deleting);
+    expect(blocked.has("a:bot:archived")).toBe(true);
+    expect(blocked.has("a:group:group-a")).toBe(true);
+    expect(blocked.has("b:bot:other")).toBe(false);
+    expect(rules.blockedArchivedRestores(rows, new Set(["a", "b"]), []).size).toBe(0);
   });
 
   it("opens only a read-only chat pinned to the archived bot's Space", () => {

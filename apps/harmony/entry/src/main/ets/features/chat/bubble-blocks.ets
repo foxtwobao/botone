@@ -25,6 +25,7 @@ struct AskCard {
     text: '', detail: '', actions: [], answerable: false, textInput: false, answered: false, answer: '',
   };
   @Param busy: boolean = false;
+  @Param readOnly: boolean = false;
   @Event onAnswer: (answer: string) => void = (_answer: string): void => {};
   @Local draft: string = '';
 
@@ -49,6 +50,10 @@ struct AskCard {
         Text(this.ask.expired ? t('Expired') : this.ask.dismissed ? t('Dismissed')
           : this.ask.answer ? t('Answered: {answer}', this.answerValues()) : t('Done'))
           .fontSize(typeScale.secondary.fontSize)
+          .fontColor(appearance.tokens().mutedForeground)
+      } else if (this.readOnly) {
+        Text(t('No longer active'))
+          .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
       } else if (this.ask.answerable) {
         if (this.ask.actions.length > 0) {
@@ -265,6 +270,7 @@ export struct BlockContent {
   @Param color: string = '';
   @Param busy: boolean = false;
   @Param active: boolean = false;
+  @Param readOnly: boolean = false;
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param gallery: AttachmentView[] = [];
@@ -315,19 +321,19 @@ export struct BlockContent {
         .width('100%')
     } else if (this.view.kind === 'app_connect' && this.view.appConnect !== undefined) {
       AppConnectCard({ card: this.view.appConnect, botId: this.botId, threadId: this.threadId,
-        messageId: this.messageId })
+        messageId: this.messageId, readOnly: this.readOnly })
     } else if (this.view.kind === 'mcp_approval' && this.view.mcp !== undefined) {
       McpApprovalCard({ card: this.view.mcp, botId: this.botId, threadId: this.threadId,
-        messageId: this.messageId })
+        messageId: this.messageId, readOnly: this.readOnly })
     } else if (this.view.kind === 'ask' && this.view.ask !== null) {
       if (this.view.ask.approval) {
-        ApprovalAskCard({ ask: this.view.ask, active: this.active, busy: this.busy,
-          onAnswer: this.onAnswer, onOpenApprovals: this.onOpenApprovals })
+        ApprovalAskCard({ ask: this.view.ask, active: this.active && !this.readOnly, busy: this.busy,
+          readOnly: this.readOnly, onAnswer: this.onAnswer, onOpenApprovals: this.onOpenApprovals })
       } else {
-        AskCard({ ask: this.view.ask, busy: this.busy, onAnswer: this.onAnswer })
+        AskCard({ ask: this.view.ask, busy: this.busy, readOnly: this.readOnly, onAnswer: this.onAnswer })
       }
     } else if (this.view.kind === 'choice' && this.view.choice !== null) {
-      ChoiceCard({ choice: this.view.choice!, botId: this.botId })
+      ChoiceCard({ choice: this.view.choice!, botId: this.readOnly ? '' : this.botId })
     } else if (this.view.kind === 'card') {
       Column({ space: 4 }) {
         ForEach(this.view.lines, (line: BlockLine): void => {

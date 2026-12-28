@@ -17,10 +17,6 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar } from '../../uikit/avatar';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
-import { MARKET_BOT, MARKET_BOT_UPDATED_NOTICE, MARKET_CATEGORY_ENGINEERING,
-  MARKET_CATEGORY_OPERATIONS, MARKET_CATEGORY_SALES, MARKET_COULD_NOT_ADD,
-  MARKET_DEMO_DATA_NOTE, MARKET_NEWER_VERSION_NOTICE, MARKET_WHAT_YOU_GET, ADD_BOT }
-  from '../../i18n/harmony-strings';
 import { selectedSpaceId } from '../../net/session';
 import { rosterStore } from '../../stores/roster-store';
 import { marketStore } from '../../stores/market-store';
@@ -86,12 +82,12 @@ export struct MarketBotPage {
         // its own copy, so forget it and refresh the listing the user is looking at. The
         // refused version stays un-submittable until a read confirms a fresh one.
         this.install.reset();
-        this.changed = MARKET_BOT_UPDATED_NOTICE;
+        this.changed = t('This bot was just updated. Check it again.');
         marketStore.markListingStale();
         void marketStore.loadListing(this.slug);
       } else {
         this.changed = '';
-        this.installError = errorText(error, MARKET_COULD_NOT_ADD);
+        this.installError = errorText(error, t('Could not add the bot'));
       }
     },
   });
@@ -203,7 +199,7 @@ export struct MarketBotPage {
         .onClick((): void => {
           this.stack.pop();
         })
-      Text(MARKET_BOT)
+      Text('')
         .fontSize(typeScale.title.fontSize)
         .fontWeight(FontWeight.Bold)
         .fontColor(appearance.tokens().foreground)
@@ -242,7 +238,7 @@ export struct MarketBotPage {
     .width('100%')
     if (listingHasNewerVersion(listing.installedVersion, listing.listing.version)) {
       Column({ space: 4 }) {
-        Text(MARKET_NEWER_VERSION_NOTICE)
+        Text(t('A newer version of this bot is available.'))
           .fontSize(typeScale.body.fontSize)
           .fontWeight(FontWeight.Medium)
           .fontColor(appearance.tokens().foreground)
@@ -264,7 +260,7 @@ export struct MarketBotPage {
       .fontColor(appearance.tokens().foreground)
       .width('100%')
     Column({ space: 8 }) {
-      Text(MARKET_WHAT_YOU_GET)
+      Text(t('What you get'))
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
         .width('100%')
@@ -297,7 +293,7 @@ export struct MarketBotPage {
       .alignItems(HorizontalAlign.Start)
     }
     ActionButton({
-      label: listing.botId !== null ? t('Open') : ADD_BOT,
+      label: listing.botId !== null ? t('Open') : t('Add bot'),
       busy: this.install.pending,
       // A re-read is refetching the version this button would send (412, install): the shown
       // one is stale, so the button waits rather than re-submitting it — and it stays disabled
@@ -325,7 +321,7 @@ export struct MarketBotPage {
     }
     Column({ space: 8 }) {
       MarkdownText({ text: listing.listing.sample, color: appearance.tokens().foreground })
-      Text(MARKET_DEMO_DATA_NOTE)
+      Text(t('Demo data, not your real content.'))
         .fontSize(typeScale.caption.fontSize)
         .fontColor(appearance.tokens().mutedForeground)
         .width('100%')
@@ -346,12 +342,12 @@ export struct MarketBotPage {
       return t('Personal');
     }
     if (category === 'engineering') {
-      return MARKET_CATEGORY_ENGINEERING;
+      return t('Engineering');
     }
     if (category === 'sales') {
-      return MARKET_CATEGORY_SALES;
+      return t('Sales');
     }
-    return MARKET_CATEGORY_OPERATIONS;
+    return t('Operations');
   }
 
   build() {

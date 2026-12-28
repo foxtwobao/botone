@@ -16,6 +16,7 @@ export struct FailedSendBubble {
   @Require @Param entry: OutboxEntry;
   /** The account still has no model: the caption names the cause instead of offering a retry. */
   @Param needsModel: boolean = false;
+  @Param canRetry: boolean = true;
   /** What your own bubbles wear in this chat: the bot's color in its own chat, else the neutral one. */
   @Param userBubble: BubbleColors | null = null;
   @Param onRetry: () => void = (): void => {};
@@ -28,7 +29,7 @@ export struct FailedSendBubble {
   }
 
   private retryable(): boolean {
-    return this.entry.record.state !== 'refused';
+    return this.canRetry && this.entry.record.state !== 'refused';
   }
 
   private caption(): string {
@@ -63,7 +64,7 @@ export struct FailedSendBubble {
           this.onAddModel();
         })
       }
-      if (this.entry.record.imageConfirmation) {
+      if (this.entry.record.imageConfirmation && this.canRetry) {
         MenuItem({ content: t('Send as file') }).onClick((): void => {
           this.onSendAsFile();
         })
@@ -165,7 +166,7 @@ export struct FailedSendBubble {
       : `${this.summary()}. ${this.caption()}. ${t('Long press to delete')}`)
     .bindContextMenu(this.actions, ResponseType.LongPress)
     .onClick((): void => {
-      if (this.entry.record.imageConfirmation) {
+      if (this.entry.record.imageConfirmation && this.canRetry) {
         // The choices are the point; a plain retry would repeat the refusal.
         this.showChoices();
         return;

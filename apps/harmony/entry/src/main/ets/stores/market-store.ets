@@ -12,7 +12,7 @@ import { RpcError, errorText } from '../net/errors';
 import { decodeMarketCatalog, decodeMarketListingResult } from '../contract/decode-market';
 import type { MarketCatalogEntryView, MarketListingResultView } from '../contract/decode-market';
 import { queryCache } from '../query/query-cache';
-import { MARKET_COULD_NOT_LOAD, MARKET_COULD_NOT_LOAD_BOT } from '../i18n/harmony-strings';
+import { t } from '../i18n/i18n';
 import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../net/session';
 import { subscribeRoster } from '../realtime/roster';
 import { foreground } from '../realtime/foreground';
@@ -155,7 +155,7 @@ export class MarketStore {
       if (error !== null && error.status === 401) {
         return;
       }
-      this.error = errorText(error, MARKET_COULD_NOT_LOAD);
+      this.error = errorText(error, t('Could not load the market'));
     } finally {
       if (requestId === this.requestId) {
         this.loading = false;
@@ -205,7 +205,7 @@ export class MarketStore {
       }
       // The server's own copy travels (a missing slug says "No bot has that slug.");
       // a transport failure becomes the local copy.
-      this.listingError = errorText(error, MARKET_COULD_NOT_LOAD_BOT);
+      this.listingError = errorText(error, t('Could not load the bot'));
     } finally {
       if (requestId === this.listingRequestId) {
         this.listingLoading = false;

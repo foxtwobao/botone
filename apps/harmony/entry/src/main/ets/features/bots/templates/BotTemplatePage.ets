@@ -94,7 +94,8 @@ export struct BotTemplatePage {
         if (template.botId === null && isBotTemplateChanged(error)) {
           this.stale = true;
           this.changed = t('This template was just updated. Check it again.');
-          this.getUIContext().showAlertDialog({ title: this.changed, message: t('Try again.'), autoCancel: true,
+          // ArkUI requires a message; empty keeps Expo's title-only alert.
+          this.getUIContext().showAlertDialog({ title: this.changed, message: '', autoCancel: true,
             confirm: { value: t('OK'), action: (): void => {} } });
           if (await botTemplatesStore.load()) this.stale = false;
         } else {

@@ -1,7 +1,6 @@
 // Pure bot-template decisions shared by the pages and the contract/device suites.
 import type { RpcError } from '../../../net/errors';
 import type { ConnectionCatalogItemView } from '../../../contract/decode-integrations';
-import type { BotDetailsView } from '../../../contract/decode-bots';
 import type {
   BotTemplateListingView,
   BotTemplateSharingView,
@@ -21,12 +20,6 @@ export interface TemplateAppView {
   name: string;
   logo: string;
   connected: boolean;
-}
-
-export interface TemplateConfigurationPreview {
-  name: string;
-  description: string;
-  instructions: string;
 }
 
 export function groupBotTemplates(templates: BotTemplateListingView[]): BotTemplateGroupView[] {
@@ -120,11 +113,6 @@ export function templateSharingStatus(sharing: BotTemplateSharingView): Template
   if (sharing.latest?.status === 'pending') return 'pending';
   if (sharing.latest?.status === 'rejected') return 'rejected';
   return sharing.listed ? 'listed' : 'none';
-}
-
-/** Explicit allowlist: raw chats, memory, files and connection secrets never enter the preview. */
-export function templateConfigurationPreview(bot: BotDetailsView): TemplateConfigurationPreview {
-  return { name: bot.name, description: bot.description, instructions: bot.instructions };
 }
 
 function normalizedConnectorKey(value: string): string {

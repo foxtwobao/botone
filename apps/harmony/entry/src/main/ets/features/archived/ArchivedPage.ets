@@ -11,7 +11,6 @@ import type { ArchivedStore } from '../../stores/archived-store';
 import { RosterHolder } from '../../realtime/roster-holder';
 import { archivedChatRoute, archivedRowKey } from './archived-rules';
 import type { ArchivedRowView } from './archived-rules';
-import type { ArchivedDeletionView } from './archived-rules';
 import { CreationLock } from '../../query/save-controller';
 import { captureContext, rpc } from '../../net/rpc';
 import { errorText, RpcError } from '../../net/errors';
@@ -172,7 +171,7 @@ export struct ArchivedPage {
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
-      if (this.store.deleting.some((entry: ArchivedDeletionView): boolean => entry.botId === row.id)) {
+      if (this.store.isDeleting(row)) {
         LoadingProgress().width(20).height(20).color(appearance.tokens().foreground)
       } else if (row.kind === 'bot') {
         SymbolGlyph($r('sys.symbol.chevron_right'))

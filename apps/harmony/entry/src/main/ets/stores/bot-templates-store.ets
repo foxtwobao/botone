@@ -9,8 +9,6 @@ import { subscribeSpaceChange } from '../realtime/roster';
 import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../net/session';
 import { decodeBotTemplateList, decodeBotTemplateSharing } from '../contract/decode-bot-templates';
 import type { BotTemplateListingView, BotTemplateSharingView } from '../contract/decode-bot-templates';
-import { decodeBotDetails } from '../contract/decode-bots';
-import type { BotDetailsView } from '../contract/decode-bots';
 import { t } from '../i18n/i18n';
 
 const EMPTY_INPUT: Record<string, Object> = {};
@@ -110,7 +108,6 @@ export class BotTemplatesStore {
 export class BotTemplateShareStore {
   @Trace botId: string = '';
   @Trace sharing: BotTemplateSharingView | null = null;
-  @Trace bot: BotDetailsView | null = null;
   @Trace loading: boolean = false;
   @Trace loaded: boolean = false;
   @Trace error: string = '';
@@ -121,7 +118,6 @@ export class BotTemplateShareStore {
     this.requestId += 1;
     this.botId = '';
     this.sharing = null;
-    this.bot = null;
     this.loading = false;
     this.loaded = false;
     this.error = '';
@@ -134,7 +130,6 @@ export class BotTemplateShareStore {
     if (this.botId !== botId) {
       this.botId = botId;
       this.sharing = null;
-      this.bot = null;
       this.loaded = false;
     }
     this.loading = true;
@@ -143,19 +138,13 @@ export class BotTemplateShareStore {
     const sharingInput: Record<string, Object> = {};
     sharingInput['botId'] = botId;
     try {
-      const values = await Promise.all([
-        queryCache.read('bots/templateSharing', sharingInput,
-          (context: RpcContext): Promise<Object> => rpc('bots/templateSharing', sharingInput,
-            { context: context })),
-        queryCache.read('bots/get', sharingInput,
-          (context: RpcContext): Promise<Object> => rpc('bots/get', sharingInput, { context: context })),
-      ]);
-      if (requestId !== this.requestId || values[0] === null || values[1] === null) return false;
-      const sharing = decodeBotTemplateSharing(values[0]);
-      const bot = decodeBotDetails(values[1]);
-      if (sharing === null || bot === null) throw new RpcError('Unexpected response from the server');
+      const value = await queryCache.read('bots/templateSharing', sharingInput,
+        (context: RpcContext): Promise<Object> => rpc('bots/templateSharing', sharingInput,
+          { context: context }));
+      if (requestId !== this.requestId || value === null) return false;
+      const sharing = decodeBotTemplateSharing(value);
+      if (sharing === null) throw new RpcError('Unexpected response from the server');
       this.sharing = sharing;
-      this.bot = bot;
       this.loaded = true;
       return true;
     } catch (err) {

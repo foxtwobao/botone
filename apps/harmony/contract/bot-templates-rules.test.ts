@@ -230,7 +230,7 @@ describe("B06b bot-template contracts", () => {
     expect(rules.isBotTemplateChanged({ status: 409, reason: "other" } as never)).toBe(false);
   });
 
-  it("keeps private bot data out of the configuration preview", () => {
+  it("keeps private bot data out of the share payload", () => {
     const bot = {
       ...seededBot("bot-private", "Private source"),
       chats: [{ text: "private-chat-probe" }],
@@ -238,9 +238,10 @@ describe("B06b bot-template contracts", () => {
       files: ["private-file-probe"],
       connections: [{ credential: "private-connection-probe" }],
     };
-    const preview = rules.templateConfigurationPreview(bot as never);
-    expect(Object.keys(preview).sort()).toEqual(["description", "instructions", "name"]);
-    const serialized = JSON.stringify(preview);
+    const shared = clean(rules.shareTemplateInput(bot.id, "fingerprint-1", "A useful bot"));
+    expect(Object.keys(shared).sort()).toEqual(["botId", "fingerprint", "summary"]);
+    expect(schema("bots.shareTemplate").safeParse(shared).success).toBe(true);
+    const serialized = JSON.stringify(shared);
     for (const secret of [
       "private-chat-probe",
       "private-memory-probe",
@@ -249,7 +250,7 @@ describe("B06b bot-template contracts", () => {
     ]) {
       expect(serialized).not.toContain(secret);
     }
-    expect(rules.templateInstructionsText(preview.description, preview.instructions)).toContain(
+    expect(rules.templateInstructionsText(bot.description, bot.instructions)).toContain(
       "Be concise",
     );
   });

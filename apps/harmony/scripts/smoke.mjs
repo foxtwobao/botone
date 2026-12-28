@@ -92,7 +92,7 @@ function dumpNodes() {
     const input = node.type === "TextInput" || node.type === "TextArea";
     const toggle = node.type === "Toggle";
     if (text || node.id || input || toggle) {
-      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle });
+      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle, type: node.type });
     }
     for (const child of node.children ?? []) walk(child);
   };
@@ -165,7 +165,7 @@ function typeAt(x, y, text) {
 
 function fixture(path, body) {
   const payload = body === undefined ? "" : ` -d '${JSON.stringify(body)}'`;
-  sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
+  return sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
 }
 
 function integrationState() {
@@ -456,8 +456,10 @@ try {
     tapText("+", "添加");
     tapText("Get a bot");
     waitFor("market list", [MARKET_BOT, "Added", "已添加", "暂无机器人"]);
+    shot("market-list-light");
     tapText(MARKET_BOT);
     waitFor("listing", ["Add bot", "添加机器人", "Open", "打开"]);
+    shot("market-detail-light");
     let installSent = false;
     for (let attempt = 0; attempt < 12 && !installSent; attempt += 1) {
       const add = findNode("Add bot", "添加机器人");
@@ -657,11 +659,11 @@ try {
     tapExact("Watch");
     waitFor("market skill body", ["skill text"]);
     shot("market-configuration-light");
-    for (let index = 0; index < 6 && !findNode("Connected", "已连接", "已連接"); index += 1) {
+    for (let index = 0; index < 6 && !findNode("template-connected-check"); index += 1) {
       sh("hdc shell uitest uiInput swipe 540 1500 540 650 350");
       sleep(400);
     }
-    waitFor("market connected app", ["Connected", "已连接", "已連接"]);
+    waitFor("market connected app", ["template-connected-check"]);
     shot("market-works-with-light");
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(900);

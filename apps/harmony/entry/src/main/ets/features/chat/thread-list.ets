@@ -25,6 +25,8 @@ export struct ThreadRowView {
   @Param botId: string = '';
   @Param groupId: string = '';
   @Param canReply: boolean = false;
+  @Param canRetry: boolean = true;
+  @Param readOnly: boolean = false;
   @Param showSender: boolean = false;
   /** The message this row's message answers, when the transcript holds it. */
   @Param parent: LiveMessage | null = null;
@@ -67,6 +69,7 @@ export struct ThreadRowView {
         // No model is configured yet: retrying cannot help, connecting one can (mobile's
         // failed-send bubble offers Add model in that case).
         needsModel: app.me !== null && app.me.needsModel,
+        canRetry: this.canRetry,
         userBubble: this.userBubble,
         onRetry: (): void => {
           this.onRetry(this.row.entry!.record.nonce);
@@ -92,6 +95,7 @@ export struct ThreadRowView {
         botId: this.botId,
         groupId: this.groupId,
         canReply: this.canReply,
+        readOnly: this.readOnly,
         showSender: this.showSender,
         continued: this.continued,
         userBubble: this.userBubble,

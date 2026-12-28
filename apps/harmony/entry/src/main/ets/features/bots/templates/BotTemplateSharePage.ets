@@ -12,10 +12,7 @@ import { decodeBotTemplateShare } from '../../../contract/decode-bot-templates';
 import { RpcError, errorText } from '../../../net/errors';
 import { subscribeSpaceChange } from '../../../realtime/roster';
 import { RosterHolder } from '../../../realtime/roster-holder';
-import { shareTemplateInput, templateConfigurationPreview, templateInstructionsText,
-  templateSharingStatus, unshareTemplateInput } from './bot-template-rules';
-import { TemplateAddsSection } from './TemplateAddsSection';
-import type { TemplateAddedRowView } from './TemplateAddsSection';
+import { shareTemplateInput, templateSharingStatus, unshareTemplateInput } from './bot-template-rules';
 import { t } from '../../../i18n/i18n';
 
 @ComponentV2
@@ -95,16 +92,6 @@ export struct BotTemplateSharePage {
     });
   }
 
-  private previewRows(): TemplateAddedRowView[] {
-    const bot = this.store.bot;
-    if (bot === null) return [];
-    const preview = templateConfigurationPreview(bot);
-    return [{
-      key: 'shared-bot', title: preview.name, detail: t('Instructions'),
-      body: templateInstructionsText(preview.description, preview.instructions), kind: 'instructions',
-    }];
-  }
-
   build() {
     NavDestination() {
       Column({ space: 14 }) {
@@ -133,7 +120,6 @@ export struct BotTemplateSharePage {
                   .fontColor(appearance.tokens().mutedForeground)
                   .width('100%')
               }
-              TemplateAddsSection({ sectionLabel: t('Adds'), rows: this.previewRows(), appSlugs: [] })
               ModelSectionLabel({ label: t('Summary') })
               TextArea({ text: this.summary, placeholder: t('What this bot does') })
                 .width('100%')

@@ -138,6 +138,7 @@ function seedMemory(botId) {
 }
 
 export function resetBotsFixture(bots) {
+  if (state) for (const entry of state.heldRemoves) entry.res.destroy();
   state = {
     bots,
     creates: 0,
@@ -151,6 +152,8 @@ export function resetBotsFixture(bots) {
     shares: new Map(),
     failTemplates: false,
     emptyRoster: false,
+    holdRemove: false,
+    heldRemoves: [],
   };
   for (const bot of bots) {
     state.work.set(bot.id, [
@@ -403,6 +406,20 @@ function handleScratchpadRpc(req, res, input) {
   return false;
 }
 
+function applyBotRemoval(res, bot, input, signal) {
+  const removedGroupIds = removeBotFromGroups(bot.id);
+  state.bots.splice(
+    state.bots.findIndex((entry) => entry.id === bot.id),
+    1,
+  );
+  if (input.deleteMemories) {
+    state.memories.delete(bot.id);
+    state.memberMemories.delete(bot.id);
+  }
+  signal("roster");
+  outputJson(res, "bots.remove", { ok: true, removedGroupIds });
+}
+
 export function handleBotsRpc(req, res, body, signal) {
   const botRoute =
     req.url.startsWith("/rpc/bots/") &&
@@ -650,17 +667,11 @@ export function handleBotsRpc(req, res, body, signal) {
       rpcError(res, 400, "BAD_REQUEST", "deleteMemories is required");
       return true;
     }
-    const removedGroupIds = removeBotFromGroups(bot.id);
-    state.bots.splice(
-      state.bots.findIndex((entry) => entry.id === bot.id),
-      1,
-    );
-    if (input.deleteMemories) {
-      state.memories.delete(bot.id);
-      state.memberMemories.delete(bot.id);
+    if (state.holdRemove) {
+      state.heldRemoves.push({ res, bot, input, signal });
+      return true;
     }
-    signal("roster");
-    outputJson(res, "bots.remove", { ok: true, removedGroupIds });
+    applyBotRemoval(res, bot, input, signal);
     return true;
   }
   if (req.url === "/rpc/bots/restoreInstructions") {
@@ -775,6 +786,7 @@ export function handleBotsControl(req, res, body) {
       groups: activeGroups(),
       templates: [...state.templates, ...sharedListings()],
       shares: Object.fromEntries(state.shares),
+      heldRemoves: state.heldRemoves.length,
     });
     return true;
   }
@@ -809,6 +821,13 @@ export function handleBotsControl(req, res, body) {
           const document = memoryRows(botId, scope).find((entry) => entry.id === input.documentId);
           if (document) document.revision = input.memoryRevision;
         }
+      }
+    }
+    if (input.holdRemove === true) state.holdRemove = true;
+    if (input.releaseRemove === true) {
+      state.holdRemove = false;
+      for (const entry of state.heldRemoves.splice(0)) {
+        applyBotRemoval(entry.res, entry.bot, entry.input, entry.signal);
       }
     }
     json(res, 200, { ok: true });
