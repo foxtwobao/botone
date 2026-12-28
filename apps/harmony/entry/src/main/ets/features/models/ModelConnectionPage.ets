@@ -25,6 +25,9 @@ import { HeaderRowsEditor } from './ui/header-rows-editor';
 import { ModelMenuRow, ModelPageHeader, ModelSearchField, ModelSecondaryText, ModelSettingsRow,
   ModelToggleRow } from './ui/model-controls';
 import type { ModelMenuChoice } from './ui/model-controls';
+import { modelAccountStore } from '../../stores/model-account-store';
+import { modelAccountGuardSpaceId } from './account/model-account-rules';
+import type { ModelAccountTargetRequest } from './account/model-account-rules';
 
 @ComponentV2
 export struct ModelConnectionPage {
@@ -33,11 +36,21 @@ export struct ModelConnectionPage {
   @Local ownKeyOpen: boolean = false;
   @Local connectionSearch: string = '';
   @Local connectionStore: ModelConnectionsStore = modelConnectionsStore;
+  @Local guardReady: boolean = false;
+  @Local guardFailed: boolean = false;
   private active: boolean = false;
   private boundRequestId: string = '';
+  private guardAttempt: number = 0;
+  private connectionLoadStarted: boolean = false;
 
   aboutToAppear(): void {
     this.active = true;
+    void this.checkAccountPolicy();
+  }
+
+  private loadConnection(): void {
+    if (this.connectionLoadStarted) return;
+    this.connectionLoadStarted = true;
     const request = modelConnectionRequest(this.requestId);
     if (request === undefined) {
       modelConnectionsStore.loadError = t('Could not load model settings');
@@ -55,8 +68,35 @@ export struct ModelConnectionPage {
     });
   }
 
+  private async checkAccountPolicy(): Promise<void> {
+    const attempt = ++this.guardAttempt;
+    const request = modelConnectionRequest(this.requestId);
+    const target: ModelAccountTargetRequest = { scope: request?.scope ?? 'account' };
+    if (request?.spaceId !== undefined) target.spaceId = request.spaceId;
+    const spaceId = modelAccountGuardSpaceId(undefined, target);
+    const cached = modelAccountStore.cachedConfig(spaceId);
+    if (cached !== null && cached.modelAccountOnly !== true) {
+      this.guardReady = true;
+      this.loadConnection();
+    }
+    const decision = await modelAccountStore.guard(spaceId);
+    if (!this.active || attempt !== this.guardAttempt) return;
+    if (decision.kind === 'redirect') {
+      this.guardReady = false;
+      this.closeRequest();
+      modelConnectionsStore.cancelInFlight();
+      const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: decision.spaceId };
+      this.stack.replacePathByName('modelAccount', route);
+      return;
+    }
+    this.guardFailed = decision.kind === 'failed';
+    this.guardReady = decision.kind === 'children';
+    if (this.guardReady) this.loadConnection();
+  }
+
   aboutToDisappear(): void {
     this.active = false;
+    this.guardAttempt += 1;
     modelConnectionsStore.cancelInFlight();
   }
 
@@ -568,16 +608,25 @@ export struct ModelConnectionPage {
       Scroll() {
         Column({ space: 18 }) {
           ModelPageHeader({ title: this.headerTitle(), onBack: (): void => { this.back(); } })
-          if (modelConnectionsStore.loading && !modelConnectionsStore.loaded) {
+          if (this.guardFailed) {
+            ErrorText({ message: t('Could not load model settings') })
+            ActionButton({ label: t('Retry'), kind: 'secondary',
+              onTap: (): void => { this.guardFailed = false; void this.checkAccountPolicy(); } })
+          }
+          if (!this.guardReady && !this.guardFailed) {
             Row() { LoadingProgress().width(28).height(28).color(appearance.tokens().foreground) }
               .width('100%').justifyContent(FlexAlign.Center).padding(30)
           }
-          ErrorText({ message: modelConnectionsStore.loadError })
-          if (modelConnectionsStore.loadError) {
+          if (this.guardReady && modelConnectionsStore.loading && !modelConnectionsStore.loaded) {
+            Row() { LoadingProgress().width(28).height(28).color(appearance.tokens().foreground) }
+              .width('100%').justifyContent(FlexAlign.Center).padding(30)
+          }
+          if (this.guardReady) ErrorText({ message: modelConnectionsStore.loadError })
+          if (this.guardReady && modelConnectionsStore.loadError) {
             ActionButton({ label: t('Retry'), kind: 'secondary',
               onTap: (): void => { void modelConnectionsStore.load(); } })
           }
-          if (modelConnectionsStore.loaded) {
+          if (this.guardReady && modelConnectionsStore.loaded) {
             if (!modelConnectionsStore.provider) {
               ModelSettingsRow({ title: t('Provider'), value: this.providerValue(), chevron: true, interactive: false })
                 .bindMenu(this.providerMenu)
@@ -622,7 +671,7 @@ export struct ModelConnectionPage {
           }
         }.width('100%').padding(20)
       }
-      .width('100%').height('100%').backgroundColor(appearance.tokens().background)
+      .width('100%').height('100%').align(Alignment.Top).backgroundColor(appearance.tokens().background)
       .scrollBar(BarState.Off)
     }
     .hideTitleBar(true)

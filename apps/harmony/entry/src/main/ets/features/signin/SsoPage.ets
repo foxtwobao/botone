@@ -94,7 +94,8 @@ export struct SsoPage {
     } catch (err) {
       return false;
     }
-    return parsed.protocol.toLowerCase() === 'rakazo:' && parsed.host === 'sign-in';
+    return parsed.protocol.toLowerCase() === 'rakazo:'
+      && parsed.host === (this.route?.callbackHost ?? 'sign-in');
   }
 
   /** The person closed the page (back gesture, dismiss, a failed load): not an error. Returns

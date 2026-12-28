@@ -119,6 +119,8 @@ export struct AppConnectCard {
   }
 
   aboutToDisappear(): void {
+    // A system authorization browser covers the card; its bounded connection flow must survive.
+    const externalAuthorization = this.connectionState().pending && this.connectionState().authorizationUrl.length > 0;
     this.active = false;
     this.offConnection?.();
     this.offConnection = null;
@@ -126,7 +128,12 @@ export struct AppConnectCard {
     this.offDevice = null;
     this.offMcp?.();
     this.offMcp = null;
-    this.cancelAttempts();
+    if (externalAuthorization) {
+      this.device.cancel();
+      this.mcpOAuth.cancel();
+    } else {
+      this.cancelAttempts();
+    }
   }
 
   @Monitor('card')
@@ -210,7 +217,8 @@ export struct AppConnectCard {
   }
 
   private status(): string {
-    if (this.card.status === 'connected' || this.sharedConnection()?.status === 'connected') return 'connected';
+    if (this.card.status === 'connected' || this.sharedConnection()?.status === 'connected'
+      || this.connectionState().status === 'connected') return 'connected';
     return this.localStatus;
   }
 

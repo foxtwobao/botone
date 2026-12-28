@@ -13,6 +13,8 @@ export interface ThreadRoute {
   requestId?: string;
   credentialId?: string;
   modelId?: string;
+  /** B07 hosted model account and its authorization return. */
+  modelAccountError?: string;
   /** B02: artifacts list bot filter; detail version/deep link and its media gallery. */
   artifactId?: string;
   version?: number;

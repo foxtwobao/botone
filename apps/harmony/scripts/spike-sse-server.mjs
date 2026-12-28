@@ -38,6 +38,11 @@ import {
 import { handleMarketControl, handleMarketRpc, resetMarketFixture } from "./market-fixture.mjs";
 import { handleModelsControl, handleModelsRpc, resetModelsFixture } from "./model-fixture.mjs";
 import {
+  handleModelAccountControl,
+  handleModelAccountHttp,
+  resetModelAccountFixture,
+} from "./models/model-account-fixture.mjs";
+import {
   handleOutboxControl,
   resetOutbox,
   takeDropSendResponse,
@@ -76,10 +81,8 @@ const ME = {
   defaultModel: "fake-model",
   templateSharingEnabled: true,
 };
-
-// The model catalog and its control routes live in model-fixture.mjs; the account answer here is
-// the one its connect updates (me.needsModel/defaultProvider/defaultModel).
-
+resetModelAccountFixture(ME);
+// Model connects update ME's needsModel/defaultProvider/defaultModel.
 // ---- M2 roster state: a mutable fake roster whose /rpc reads are all logged ----
 const SPACE = "space-fake";
 let seq = 0;
@@ -923,6 +926,7 @@ createServer((req, res) => {
       threadStall = null;
       threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
+      resetModelAccountFixture(ME);
       resetApprovalsFixture();
       resetIntegrationsFixture();
       resetRoutinesFixture();
@@ -952,6 +956,8 @@ createServer((req, res) => {
       consentScriptIndex = 0;
       return json(res, 200, { ok: true, count: consentScript.length });
     }
+    if (handleModelAccountControl(req, res, body)) return;
+    if (handleModelAccountHttp(req, res, body)) return;
     if (handleModelsControl(req, res, body, ME)) return;
     if (handleBotsHttp(req, res)) return;
     if (handleBotsControl(req, res, body)) return;

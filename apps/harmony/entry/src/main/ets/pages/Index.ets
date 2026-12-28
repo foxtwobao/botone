@@ -25,6 +25,8 @@ import { ModelConnectionPage } from '../features/models/ModelConnectionPage';
 import { ModelPickerPage } from '../features/models/ModelPickerPage';
 import { ModelSettingsPage } from '../features/models/ModelSettingsPage';
 import { ChatModelPage } from '../features/models/ChatModelPage';
+import { ModelAccountPage } from '../features/models/account/ModelAccountPage';
+import { ModelAuthorizationPage } from '../features/models/account/ModelAuthorizationPage';
 import { ArtifactsPage } from '../features/artifacts/ArtifactsPage';
 import { ArtifactPage } from '../features/artifacts/ArtifactPage';
 import { ApprovalsPage } from '../features/approvals/ApprovalsPage';
@@ -76,6 +78,12 @@ struct Index {
       ModelsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'modelConnection') {
       ModelConnectionPage({ stack: this.stack, requestId: route.requestId ?? '' })
+    } else if (name === 'modelAccount') {
+      ModelAccountPage({
+        stack: this.stack, spaceId: route.spaceId ?? '', modelAccountError: route.modelAccountError ?? '',
+      })
+    } else if (name === 'modelAuthorization') {
+      ModelAuthorizationPage({ stack: this.stack })
     } else if (name === 'modelPicker') {
       ModelPickerPage({ stack: this.stack, requestId: route.requestId ?? '' })
     } else if (name === 'modelSettings') {

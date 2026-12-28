@@ -37,6 +37,22 @@ export struct ModelRoleSection {
   @Param title: string = '';
   @Param defaultLabel: string = '';
   @Param hideHeading: boolean = false;
+  /** Account-only roles list just this managed connection, never custom providers or organizations. */
+  @Param accountCredentialId: string = '';
+
+  private managed(): boolean {
+    return this.accountCredentialId.length > 0;
+  }
+
+  private managedCredentials(): ModelCredentialView[] {
+    return modelConnectionsStore.credentials.filter((entry: ModelCredentialView): boolean =>
+      entry.id === this.accountCredentialId);
+  }
+
+  private managedCatalog(): ModelCatalogEntryView[] {
+    return this.catalog().filter((entry: ModelCatalogEntryView): boolean =>
+      entry.provider === 'openai-compatible');
+  }
 
   private controller() {
     return modelsPageStore.roleController(this.role);
@@ -54,7 +70,8 @@ export struct ModelRoleSection {
   }
 
   private organizationState() {
-    return modelRoleOrganizationState(this.role, this.settings(), modelsPageStore.selectedOrganizationId);
+    return modelRoleOrganizationState(this.role, this.settings(),
+      this.managed() ? null : modelsPageStore.selectedOrganizationId);
   }
 
   private hiddenPrimaryCount(): number {
@@ -73,7 +90,7 @@ export struct ModelRoleSection {
 
   private locked(): boolean {
     const state = this.controller().snapshot();
-    return state.busy || state.stale || !state.settings || (this.role === 'main'
+    return state.busy || state.stale || !state.settings || (!this.managed() && this.role === 'main'
       && (modelsPageStore.organizationSaving || (modelsPageStore.organization === null
         && !modelsPageStore.organizationError)));
   }
@@ -88,6 +105,7 @@ export struct ModelRoleSection {
   }
 
   private connectionFor(choice: ModelRoleChoice): ModelCredentialView | null {
+    if (this.managed() && choice.credentialId !== this.accountCredentialId) return null;
     if (choice.creditOfferingId) return null;
     if (choice.credentialId) {
       return modelConnectionsStore.credentials.find((entry: ModelCredentialView): boolean =>
@@ -101,16 +119,20 @@ export struct ModelRoleSection {
   }
 
   private options(): ConnectedBackupOption[] {
-    return connectedBackupOptions(this.catalog(), modelConnectionsStore.credentials,
+    return connectedBackupOptions(this.managed() ? this.managedCatalog() : this.catalog(),
+      this.managed() ? this.managedCredentials() : modelConnectionsStore.credentials,
       this.role === 'computer', false);
   }
 
   private primaryOptions(): ConnectedBackupOption[] {
-    return this.role === 'main' ? connectedBackupOptions(this.catalog(),
-      modelConnectionsStore.credentials, false, true) : this.options();
+    return this.role === 'main' ? connectedBackupOptions(
+      this.managed() ? this.managedCatalog() : this.catalog(),
+      this.managed() ? this.managedCredentials() : modelConnectionsStore.credentials, false, true)
+      : this.options();
   }
 
   private providers(): ProviderChoice[] {
+    if (this.managed()) return [];
     return modelConnectionsStore.providers.filter((provider: ProviderChoice): boolean => {
       if (provider.baseUrl !== undefined) {
         return !modelConnectionsStore.credentials.some((credential: ModelCredentialView): boolean =>
@@ -150,7 +172,12 @@ export struct ModelRoleSection {
     return this.connectionFor(choice)?.authKind === 'cli' || this.entryFor(choice)?.auth === 'cli';
   }
 
-  private thinkingLevels(choice: ModelRoleChoice): string[] {
+  private thinkingLevels(choice: ModelRoleChoice, index: number = 0): string[] {
+    if (this.managed()) {
+      if (this.role !== 'main' || index !== 0 || this.settings()?.primary == null) return [];
+      return ['', ...(this.entryFor(choice)?.thinkingLevels ?? [])
+        .filter((level: string): boolean => level !== 'off')];
+    }
     if (this.role !== 'main') return [];
     const onLevels = modelThinkingLevels(this.connectionFor(choice) ?? undefined,
       this.entryFor(choice), choice.modelId).filter((level: string): boolean => level !== 'off');
@@ -160,9 +187,16 @@ export struct ModelRoleSection {
   }
 
   private effectiveThinking(choice: ModelRoleChoice): string {
+    if (this.managed()) return choice.thinkingLevel ?? '';
     const levels = this.thinkingLevels(choice);
     return choice.thinkingLevel ?? modelDefaultThinkingLevel(this.connectionFor(choice) ?? undefined,
       choice.modelId, levels.filter((level: string): boolean => level !== 'off'));
+  }
+
+  private thinkingDetail(choice: ModelRoleChoice, index: number): string {
+    if (this.thinkingLevels(choice, index).length === 0) return '';
+    if (this.managed() && !choice.thinkingLevel) return '';
+    return thinkingLevelLabel(this.effectiveThinking(choice));
   }
 
   private async save(update: (current: ModelRoleView) => ModelRolePatch): Promise<void> {
@@ -204,8 +238,8 @@ export struct ModelRoleSection {
     const deployment = this.settings()?.deploymentPrimary ?? null;
     const offerDefault = primarySlot && this.role !== 'main' && narrowed === undefined
       && deployment !== null;
-    const offerOrganization = this.role === 'main' && primarySlot && narrowed === undefined
-      && modelsPageStore.organizationApplies;
+    const offerOrganization = !this.managed() && this.role === 'main' && primarySlot
+      && narrowed === undefined && modelsPageStore.organizationApplies;
     const currentKey = current !== undefined ? modelRoleChoiceKey(current) : undefined;
     const choices: ChatModelChoice[] = [];
     if (offerDefault) {
@@ -337,15 +371,16 @@ export struct ModelRoleSection {
   @Builder
   rowMenu(choice: ModelRoleChoice, index: number) {
     Menu() {
-      ForEach(this.thinkingLevels(choice), (level: string): void => {
-        MenuItem({ content: `${t('Thinking')}: ${thinkingLevelLabel(level)}` })
+      ForEach(this.thinkingLevels(choice, index), (level: string): void => {
+        MenuItem({ content: `${t('Thinking')}: ${this.managed() && !level ? t('Default') : thinkingLevelLabel(level)}` })
           .selected(this.effectiveThinking(choice) === level)
           .selectIcon(true)
           .onClick((): void => {
             void this.save((current: ModelRoleView): ModelRolePatch =>
               modelRoleThinkingPatch(current, choice,
-                level === modelDefaultThinkingLevel(this.connectionFor(choice) ?? undefined,
-                  choice.modelId, this.thinkingLevels(choice)) ? null : level));
+                this.managed() ? (level || null) :
+                  (level === modelDefaultThinkingLevel(this.connectionFor(choice) ?? undefined,
+                    choice.modelId, this.thinkingLevels(choice)) ? null : level)));
           })
       }, (level: string): string => `thinking:${level}`)
       if (canMoveModelRoleRow(this.rows(), index, index - 1, this.hiddenPrimaryCount(),
@@ -356,11 +391,11 @@ export struct ModelRoleSection {
         (row: ModelRoleChoice): boolean => this.isCliChoice(row))) {
         MenuItem({ content: t('Move down') }).onClick((): void => { this.move(index, index + 1); })
       }
-      if (this.connectionFor(choice) !== null && modelSettingsEditable(this.connectionFor(choice)!,
+      if (!this.managed() && this.connectionFor(choice) !== null && modelSettingsEditable(this.connectionFor(choice)!,
         this.entryFor(choice), choice.modelId)) {
         MenuItem({ content: t('Manage model') }).onClick((): void => { this.openModelSettings(choice); })
       }
-      if (this.connectionFor(choice) !== null) {
+      if (!this.managed() && this.connectionFor(choice) !== null) {
         MenuItem({ content: t('Manage provider') }).onClick((): void => { this.openManage(choice); })
       }
       MenuItem({ content: t('Remove') }).onClick((): void => {
@@ -432,9 +467,7 @@ export struct ModelRoleSection {
           if (index >= this.hiddenPrimaryCount()) {
             Row() {
               ModelSettingsRow({ title: this.modelLabel(choice),
-                detail: [this.connectionName(choice),
-                  this.thinkingLevels(choice).length > 0
-                    ? thinkingLevelLabel(this.effectiveThinking(choice)) : '']
+                detail: [this.connectionName(choice), this.thinkingDetail(choice, index)]
                   .filter((part: string): boolean => !!part).join(', '),
                 number: this.rows().length > 1 ? index + 1 : 0,
                 disabled: this.locked(),
@@ -446,8 +479,8 @@ export struct ModelRoleSection {
             }.width('100%').backgroundColor(appearance.tokens().card)
           }
         }, (choice: ModelRoleChoice): string => modelRoleChoiceKey(choice))
-        if (this.organizationState().showFallback
-          && (this.settings()?.backups.length ?? 0) < MAX_MODEL_BACKUPS) {
+        if ((this.managed() || this.organizationState().showFallback)
+          && this.settings() !== null && (this.settings()?.backups.length ?? 0) < MAX_MODEL_BACKUPS) {
           ModelSettingsRow({ title: t('Add fallback'), tinted: true, disabled: this.locked(),
             onTap: (): void => { this.pick('add'); } })
         }

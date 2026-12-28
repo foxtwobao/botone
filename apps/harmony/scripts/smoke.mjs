@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import process from "node:process";
 import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
+import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
 const EMAIL = "ada@example.com";
@@ -229,7 +230,7 @@ function scrollToSignOut() {
   throw new Error("sign-out action missing after scrolling settings");
 }
 
-const b06b = createB06bSmokeSteps({
+const smokeTools = {
   center,
   dumpNodes,
   findNode,
@@ -239,12 +240,14 @@ const b06b = createB06bSmokeSteps({
   shot,
   sleep,
   step,
+  tap,
   tapExact,
   tapText,
   typeAt,
   waitFor,
   waitForIntegration,
-});
+};
+const b06b = createB06bSmokeSteps(smokeTools);
 
 try {
   step("fixture reset", () => fixture("/__reset"));
@@ -882,16 +885,14 @@ try {
   });
 
   b06b.skills();
-
   b06b.skillsTemplates();
-
   step("models navigation", () => {
     tapText("模型", "Model");
     waitFor("models page", ["主模型", "Main model", "连接模型", "Connect a model"]);
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("settings after models", ["Settings", "设置"]);
   });
-
+  createB07SmokeSteps(smokeTools).modelAccount();
   step("approvals navigation", () => {
     tapText("Approvals", "审批", "審批");
     waitFor("approvals page", [
