@@ -696,7 +696,7 @@ export struct ThreadPage {
       row: row,
       continued: this.continued.has(row.key),
       busy: this.store.answer.pending,
-      members: this.store.snapshot?.members ?? [],
+      members: this.store.snapshot?.members ?? [], computerActive: row.message !== null && this.store.answerableComputerIds.has(row.message.id),
       fallbackAuthor: this.title,
       botId: this.botId,
       groupId: this.groupId,
@@ -751,6 +751,7 @@ export struct ThreadPage {
         const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined };
         this.stack.pushPathByName('approvals', route);
       },
+      onOpenComputer: (botId: string, name: string): void => { if (botId) this.stack.pushPathByName('computer', { botId: botId, groupId: '', title: name, name: name, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onRetry: (nonce: string): void => {
         runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.retry(nonce); });
       },

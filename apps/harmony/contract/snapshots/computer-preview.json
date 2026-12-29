@@ -1,0 +1,10 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "image": {
+      "type": ["string", "null"]
+    }
+  },
+  "required": ["image"],
+  "type": "object"
+}

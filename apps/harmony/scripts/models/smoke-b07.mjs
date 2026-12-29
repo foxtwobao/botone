@@ -1,5 +1,6 @@
 export function createB07SmokeSteps({
   fixture,
+  dumpNodes,
   findNode,
   sh,
   shot,
@@ -142,9 +143,9 @@ export function createB07SmokeSteps({
         sh("hdc shell 'aa force-stop com.botone.app' ; sleep 1");
         sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
         fixture("/__modelAccountWaitForConfig");
-        waitFor("cold config inbox", ["Alpha", "Beta"]);
+        const heldSince = Date.now();
+        // Release well before the client's 8s config GET timeout; layout dumps alone can exceed it.
         tapText("Alpha");
-        waitFor("cold config chat", ["thread-send"]);
         fixture("/__threadEvent", {
           botId: "bot-1",
           type: "run.started",
@@ -156,10 +157,28 @@ export function createB07SmokeSteps({
           runId: "run-managed-cold-config",
           payload: { error: "401: Invalid API key" },
         });
-        waitFor("ordinary failure before cold config arrives", ["401: Invalid API key"]);
-        if (findNode("Authorize again", "重新授权", "重新授權")) {
-          throw new Error("managed action appeared before config was cached");
+        let sawOrdinary = false;
+        for (;;) {
+          const nodes = dumpNodes();
+          const texts = nodes.map((node) => node.text).join("\n");
+          if (
+            nodes.some((node) => node.id === "thread-send") &&
+            texts.includes("401: Invalid API key")
+          ) {
+            if (
+              texts.includes("Authorize again") ||
+              texts.includes("重新授权") ||
+              texts.includes("重新授權")
+            ) {
+              throw new Error("managed action appeared before config was cached");
+            }
+            sawOrdinary = true;
+            break;
+          }
+          if (Date.now() - heldSince > 4_500) break;
+          sleep(200);
         }
+        if (!sawOrdinary) throw new Error("ordinary failure before cold config arrives timed out");
         const released = JSON.parse(fixture("/__modelAccountReleaseConfig"));
         if (!released.ok) throw new Error("cold config was not held when released");
         waitFor("managed action after cold config arrives", [

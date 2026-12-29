@@ -21,6 +21,9 @@ import { BotLookAvatar } from './bot-look-view';
 import { botProfileActionIds } from './bot-settings-rules';
 import { exportTextFile } from './export-text-file';
 import { parseBotEmailName, suggestedEmailName } from '../routines/routine-email-rules';
+import { rpc } from '../../net/rpc';
+import { computerProfileState, decodeComputerStatus } from '../computers/computer-rules';
+import type { ComputerStatusView } from '../computers/computer-rules';
 
 @ComponentV2
 export struct BotProfilePage {
@@ -34,6 +37,9 @@ export struct BotProfilePage {
   @Local emailEdited: boolean = false;
   @Local emailError: string = '';
   @Local recipient: string = '';
+  @Local computer: ComputerStatusView | null = null;
+  @Local computerLoaded: boolean = false;
+  private computerGeneration: number = 0;
   private active: boolean = false;
   private shownOnce: boolean = false;
 
@@ -44,9 +50,29 @@ export struct BotProfilePage {
 
   aboutToDisappear(): void {
     this.active = false;
+    this.computerGeneration += 1;
+  }
+
+  private async loadComputer(): Promise<void> {
+    const generation = ++this.computerGeneration;
+    this.computerLoaded = false;
+    const body: Record<string, Object> = {};
+    body['botId'] = this.botId;
+    try {
+      const status = decodeComputerStatus(await rpc('computer/status', body));
+      if (!this.active || generation !== this.computerGeneration) return;
+      this.computer = status;
+      this.computerLoaded = status !== null;
+    } catch (err) {
+      if (this.active && generation === this.computerGeneration) {
+        this.computer = null;
+        this.computerLoaded = false;
+      }
+    }
   }
 
   private async load(): Promise<void> {
+    void this.loadComputer();
     await this.store.loadProfile(this.botId);
     if (this.active && !this.emailEdited) this.emailName = suggestedEmailName(this.store.bot?.name ?? this.name);
   }
@@ -58,6 +84,11 @@ export struct BotProfilePage {
 
   private title(): string {
     return this.store.bot?.name ?? (this.name || t('Bot'));
+  }
+
+  private computerValue(): string {
+    const state = computerProfileState(this.computer);
+    return this.computerLoaded && state ? t(state) : '';
   }
 
   private host(): common.UIAbilityContext {
@@ -349,7 +380,17 @@ export struct BotProfilePage {
   @Builder
   resourceRows() {
     Column() {
-      // B08 inserts Computer here with { botId, name, spaceId }.
+      ModelSettingsRow({
+        title: t('Computer'), value: this.computerValue(),
+        chevron: true,
+        onTap: (): void => {
+          const route: ThreadRoute = {
+            botId: this.botId, groupId: '', title: this.title(), name: this.title(),
+            spaceId: this.spaceId || undefined,
+          };
+          this.stack.pushPathByName('computer', route);
+        },
+      })
       ModelSettingsRow({
         title: t('Routines'),
         value: this.store.routinesLoaded ? t('{count} on', { 'count': this.store.activeRoutines }) : '',

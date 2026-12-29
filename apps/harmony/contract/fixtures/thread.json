@@ -2977,7 +2977,9 @@
           "type": "computer.takeover.requested",
           "seq": 3,
           "runId": "run-1",
-          "payload": {}
+          "payload": {
+            "userId": "user-1"
+          }
         },
         {
           "createdAt": "2026-11-21T12:00:00.000Z",
@@ -3111,7 +3113,8 @@
             "error": null,
             "startedAt": "2026-11-21T12:00:00.000Z",
             "completedAt": null,
-            "createdAt": "2026-11-21T12:00:00.000Z"
+            "createdAt": "2026-11-21T12:00:00.000Z",
+            "userId": "user-1"
           },
           "activeRuns": [
             {
@@ -3127,7 +3130,8 @@
               "error": null,
               "startedAt": "2026-11-21T12:00:00.000Z",
               "completedAt": null,
-              "createdAt": "2026-11-21T12:00:00.000Z"
+              "createdAt": "2026-11-21T12:00:00.000Z",
+              "userId": "user-1"
             }
           ]
         },
@@ -3150,7 +3154,8 @@
             "error": null,
             "startedAt": "2026-11-21T12:00:00.000Z",
             "completedAt": null,
-            "createdAt": "2026-11-21T12:00:00.000Z"
+            "createdAt": "2026-11-21T12:00:00.000Z",
+            "userId": "user-1"
           },
           "activeRuns": [
             {
@@ -3166,7 +3171,8 @@
               "error": null,
               "startedAt": "2026-11-21T12:00:00.000Z",
               "completedAt": null,
-              "createdAt": "2026-11-21T12:00:00.000Z"
+              "createdAt": "2026-11-21T12:00:00.000Z",
+              "userId": "user-1"
             }
           ]
         },
@@ -3189,7 +3195,8 @@
             "error": null,
             "startedAt": "2026-11-21T12:00:00.000Z",
             "completedAt": null,
-            "createdAt": "2026-11-21T12:00:00.000Z"
+            "createdAt": "2026-11-21T12:00:00.000Z",
+            "userId": "user-1"
           },
           "activeRuns": [
             {
@@ -3205,7 +3212,8 @@
               "error": null,
               "startedAt": "2026-11-21T12:00:00.000Z",
               "completedAt": null,
-              "createdAt": "2026-11-21T12:00:00.000Z"
+              "createdAt": "2026-11-21T12:00:00.000Z",
+              "userId": "user-1"
             }
           ]
         }

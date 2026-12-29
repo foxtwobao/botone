@@ -20,13 +20,8 @@ import {
   trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
-import {
-  handleBotsControl,
-  handleBotsHttp,
-  handleBotsRpc,
-  resetBotsFixture,
-  seededBot,
-} from "./bots/fixture.mjs";
+import { handleBotsControl, handleBotsHttp, handleBotsRpc, seededBot } from "./bots/fixture.mjs";
+import * as computerFixture from "./computers/fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
 import {
@@ -124,12 +119,11 @@ function resetRoster() {
   ];
 }
 resetRoster();
-resetBotsFixture(bots);
+computerFixture.resetComputerBots(bots);
 resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
 resetRoutinesFixture();
-
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);
 
@@ -301,7 +295,12 @@ function threadSnapshotOf(state) {
     if (event.type === "run.completed" || event.type === "run.cancelled") run = null;
     if (event.type === "run.failed" && run)
       run = { ...run, status: "failed", error: event.payload.error ?? null };
-    if (event.type === "run.waiting_input" && run) run = { ...run, status: "waiting_input" };
+    if (["run.waiting_input", "computer.takeover.requested"].includes(event.type) && run) {
+      const status = event.type === "run.waiting_input" ? "waiting_input" : "waiting_takeover";
+      const userId =
+        typeof event.payload.userId === "string" ? { userId: event.payload.userId } : {};
+      run = { ...run, status, ...userId };
+    }
   }
   const page = messagePage(state, Number.MAX_SAFE_INTEGER);
   const snapshot = {
@@ -912,7 +911,7 @@ createServer((req, res) => {
       seq = 0;
       offline = false;
       resetRoster();
-      resetBotsFixture(bots);
+      computerFixture.resetComputerBots(bots);
       resetGroups(bots);
       resetSpaces(bots);
       THREAD_SCRIPTS.clear();
@@ -958,6 +957,7 @@ createServer((req, res) => {
     }
     if (handleModelAccountControl(req, res, body)) return;
     if (handleModelAccountHttp(req, res, body)) return;
+    if (computerFixture.handleComputerRequest(req, res, body, sendSignal)) return;
     if (handleModelsControl(req, res, body, ME)) return;
     if (handleBotsHttp(req, res)) return;
     if (handleBotsControl(req, res, body)) return;

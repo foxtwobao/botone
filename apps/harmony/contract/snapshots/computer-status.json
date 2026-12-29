@@ -1,0 +1,112 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "awakeUntil": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "botId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "busyBotName": {
+      "type": ["string", "null"]
+    },
+    "canUpdate": {
+      "type": "boolean"
+    },
+    "computerId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "controlBotId": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "controlHolder": {
+      "enum": ["bot", "user", "none"],
+      "type": "string"
+    },
+    "controlLeaseId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "controlledByOther": {
+      "type": "boolean"
+    },
+    "diskFullPercent": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "homeRevision": {
+      "type": ["string", "null"]
+    },
+    "kind": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "mode": {
+      "enum": ["team", "dedicated"],
+      "type": "string"
+    },
+    "screenAvailable": {
+      "type": "boolean"
+    },
+    "screenHeight": {
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "type": "integer"
+    },
+    "screenWidth": {
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "type": "integer"
+    },
+    "shared": {
+      "type": "boolean"
+    },
+    "state": {
+      "enum": ["stopped", "booting", "running", "suspended", "error"],
+      "type": "string"
+    },
+    "takeoverRequested": {
+      "type": "boolean"
+    },
+    "terminalAvailable": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "botId",
+    "mode",
+    "kind",
+    "state",
+    "controlHolder",
+    "controlBotId",
+    "takeoverRequested",
+    "screenAvailable",
+    "screenWidth",
+    "screenHeight",
+    "homeRevision",
+    "busyBotName",
+    "canUpdate",
+    "terminalAvailable"
+  ],
+  "type": "object"
+}

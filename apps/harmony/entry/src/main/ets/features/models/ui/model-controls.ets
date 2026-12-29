@@ -154,6 +154,7 @@ export struct ModelSettingsRow {
 export struct ModelMenuRow {
   @Param label: string = '';
   @Param value: string = '';
+  @Param detail: string = '';
   @Param choices: ModelMenuChoice[] = [];
   @Param selected: string = '';
   @Param disabled: boolean = false;
@@ -174,7 +175,7 @@ export struct ModelMenuRow {
   }
 
   build() {
-    ModelSettingsRow({ title: this.label, value: this.value, chevron: true, disabled: this.disabled, interactive: false })
+    ModelSettingsRow({ title: this.label, value: this.value, detail: this.detail, chevron: true, disabled: this.disabled, interactive: false })
       .bindMenu(this.menu)
   }
 }

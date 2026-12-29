@@ -1,5 +1,7 @@
 {
   "en": {
+    "Landscape": "Landscape",
+    "Portrait": "Portrait",
     "Bot market": "Bot market",
     "Add bot": "Add bot",
     "Engineering": "Engineering",
@@ -264,6 +266,8 @@
     "Home": "Home"
   },
   "zh-CN": {
+    "Landscape": "横屏",
+    "Portrait": "竖屏",
     "Bot market": "Bot 市场",
     "Add bot": "添加机器人",
     "Engineering": "工程",
@@ -528,6 +532,8 @@
     "Home": "平台首页"
   },
   "zh-TW": {
+    "Landscape": "橫向",
+    "Portrait": "直向",
     "Bot market": "Bot 市場",
     "Add bot": "新增機器人",
     "Engineering": "工程",

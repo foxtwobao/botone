@@ -55,7 +55,8 @@ export default function threadRenderTest() {
       expect(blockView(block('{"kind":"bot_message_sent","toBotName":"Helper","text":"go"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"bot_message_received","fromBotName":"Helper","text":"done"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"voice_call","title":"Call","farewell":"bye"}')).tier).assertEqual(TIER_TEXT);
-      expect(blockView(block('{"kind":"computer","state":"on","text":"clicking"}')).tier).assertEqual(TIER_TEXT);
+      expect(blockView(block('{"kind":"computer","state":"Needs you","text":"clicking"}')).tier).assertEqual(TIER_FULL);
+      expect(blockView(block('{"kind":"computer","state":"Needs you","text":"clicking"}')).computer!.state).assertEqual('Needs you');
       expect(blockView(block('{"kind":"subagent","name":"Scout","task":"search"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"cloud_agent","title":"Fix","status":"running"}')).tier).assertEqual(TIER_TEXT);
       expect(blockView(block('{"kind":"image","name":"photo.png"}')).tier).assertEqual(TIER_ATTACHMENT);

@@ -5,10 +5,13 @@
       "const": "computer",
       "type": "string"
     },
+    "state": {
+      "type": "string"
+    },
     "text": {
       "type": "string"
     }
   },
-  "required": ["kind", "text"],
+  "required": ["kind", "state", "text"],
   "type": "object"
 }
