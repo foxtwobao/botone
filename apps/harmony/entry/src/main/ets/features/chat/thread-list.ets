@@ -41,6 +41,7 @@ export struct ThreadRowView {
   @Event onAnswer: (message: LiveMessage, answer: string) => Promise<boolean> =
     (_message: LiveMessage, _answer: string): Promise<boolean> => Promise.resolve(false);
   @Event onOpenApprovals: () => void = (): void => {};
+  @Event onOpenComputer: (botId: string, name: string) => void = (_botId: string, _name: string): void => {};
   @Event onRetry: (nonce: string) => void = (_nonce: string): void => {};
   @Event onSendAsFile: (nonce: string) => void = (_nonce: string): void => {};
   @Event onDelete: (nonce: string) => void = (_nonce: string): void => {};
@@ -116,6 +117,9 @@ export struct ThreadRowView {
         },
         onOpenApprovals: (): void => {
           this.onOpenApprovals();
+        },
+        onOpenComputer: (botId: string, name: string): void => {
+          this.onOpenComputer(botId, name);
         },
       })
     }

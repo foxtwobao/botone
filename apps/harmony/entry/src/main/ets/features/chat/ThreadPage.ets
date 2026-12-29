@@ -751,6 +751,7 @@ export struct ThreadPage {
         const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined };
         this.stack.pushPathByName('approvals', route);
       },
+      onOpenComputer: (botId: string, name: string): void => { if (botId) this.stack.pushPathByName('computer', { botId: botId, groupId: '', title: name, name: name, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onRetry: (nonce: string): void => {
         runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.retry(nonce); });
       },

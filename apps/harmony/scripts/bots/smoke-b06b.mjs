@@ -150,14 +150,22 @@ export function createB06bSmokeSteps({
                 status: "pending",
                 actions: [{ id: "allow", label: "Allow" }],
               },
+              { kind: "computer", state: "Needs you", text: "Archived computer request" },
             ],
           },
         });
         tapText("Gamma");
         waitFor("archived read-only chat", ["Gamma"]);
         waitFor("archived pending ask", ["Allow archived write?"]);
+        waitFor("archived computer card", ["Archived computer request"]);
         if (dumpNodes().some((entry) => entry.text === "Allow" || entry.text === "允许")) {
           throw new Error("archived read-only ask still has an answer button");
+        }
+        if (findNode("Skip", "跳过", "跳過") || findNode("I’m done", "我已完成", "我做完了")) {
+          throw new Error("archived computer card still has release actions");
+        }
+        if (findNode("computer-card-open", "computer-card-open-single", "computer-card-preview")) {
+          throw new Error("archived computer card still opens or fetches its preview");
         }
         sleep(1000);
         if (findNode("thread-send"))

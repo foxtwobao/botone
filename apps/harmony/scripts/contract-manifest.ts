@@ -442,7 +442,7 @@ const blockVoiceCallView = blockVariant("voice_call").pick({
   title: true,
   farewell: true,
 });
-const blockComputerView = blockVariant("computer").pick({ kind: true, text: true });
+const blockComputerView = blockVariant("computer").pick({ kind: true, state: true, text: true });
 const blockSubagentView = blockVariant("subagent").pick({
   kind: true,
   name: true,
@@ -654,6 +654,36 @@ export const marketplaceInstallOutputView = MarketplaceBotInstallOutput.pick({
   created: true,
 }).extend({ bot: MarketplaceBotInstallOutput.shape.bot.pick({ id: true, name: true }) });
 
+/** B08a computer reads project only the fields the ArkTS decoders consume. */
+const computerStatusView = procedureOutput(appContract.computer.status).pick({
+  awakeUntil: true,
+  botId: true,
+  computerId: true,
+  mode: true,
+  kind: true,
+  state: true,
+  controlHolder: true,
+  controlBotId: true,
+  takeoverRequested: true,
+  screenAvailable: true,
+  screenWidth: true,
+  screenHeight: true,
+  homeRevision: true,
+  busyBotName: true,
+  canUpdate: true,
+  terminalAvailable: true,
+  shared: true,
+  controlledByOther: true,
+  controlLeaseId: true,
+  diskFullPercent: true,
+});
+const computerScreenView = procedureOutput(appContract.computer.screenUrl).pick({ url: true });
+const computerPreviewView = procedureOutput(appContract.computer.preview).pick({ image: true });
+const computerTakeoverView = procedureOutput(appContract.computer.takeover).pick({
+  leaseId: true,
+  expiresAt: true,
+});
+
 /** Every snapshot the layer-1 test pins, keyed by the file name under snapshots/. */
 export const snapshotViews: Record<string, z.ZodType> = {
   health: healthView,
@@ -679,6 +709,10 @@ export const snapshotViews: Record<string, z.ZodType> = {
   "group-remove-output": groupRemoveOutputView,
   "notifications-subscribe": notificationsSubscribeView,
   "space-change-kind": spaceChangeKindView,
+  "computer-status": computerStatusView,
+  "computer-screen": computerScreenView,
+  "computer-preview": computerPreviewView,
+  "computer-takeover": computerTakeoverView,
   "auth-capabilities": capabilitiesView,
   // M3 chat surface
   "thread-snapshot": threadSnapshotView,

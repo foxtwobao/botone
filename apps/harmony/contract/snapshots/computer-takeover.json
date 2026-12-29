@@ -1,0 +1,14 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "expiresAt": {
+      "type": "string"
+    },
+    "leaseId": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": ["leaseId", "expiresAt"],
+  "type": "object"
+}

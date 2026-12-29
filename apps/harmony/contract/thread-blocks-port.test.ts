@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { RoutineEventChange } from "@rakazo/contracts";
+import { MessageBlock, RoutineEventChange } from "@rakazo/contracts";
 import * as core from "@rakazo/core";
 import { routineEventLabel } from "@rakazo/mobile/lib/messages/routine-event-label.js";
 import { afterAll, describe, expect, it } from "vitest";
@@ -131,6 +131,21 @@ describe("harmony live blocks", () => {
 });
 
 describe("harmony block views", () => {
+  it("decodes a schema-parsed computer block into the native card", () => {
+    const block = MessageBlock.parse({
+      kind: "computer",
+      state: "Needs you",
+      text: "Please **sign in** to [Example](https://example.com)",
+    });
+    const decoded = view.blockView(block as Record<string, object>);
+    expect(decoded.tier).toBe(view.TIER_FULL);
+    expect(decoded.computer).toEqual({ state: "Needs you", text: block.text });
+    expect(view.drawsNothing([block as Record<string, object>])).toBe(false);
+    expect(view.blockView({ kind: "computer", text: "missing state" }).tier).toBe(
+      view.TIER_PLACEHOLDER,
+    );
+  });
+
   it("shows a protected ask read-only and never its answer", () => {
     const pending = view.blockView({
       kind: "ask",

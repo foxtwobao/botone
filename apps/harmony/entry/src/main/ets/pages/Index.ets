@@ -22,6 +22,7 @@ import { NewGroupPage } from '../features/groups/NewGroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { NewBotPage } from '../features/bots/NewBotPage';
 import { BotProfilePage } from '../features/bots/BotProfilePage';
+import { ComputerPage } from '../features/computers/ComputerPage';
 import { BotSettingsPage } from '../features/bots/BotSettingsPage';
 import { BotModelPage } from '../features/bots/BotModelPage';
 import { ModelsPage } from '../features/models/ModelsPage';
@@ -201,6 +202,10 @@ struct Index {
         messageId: route.messageId ?? '', threadId: route.threadId ?? '', gallery: route.gallery ?? '' })
     } else if (name === 'newBot') {
       NewBotPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
+    } else if (name === 'computer') {
+      ComputerPage({
+        stack: this.stack, botId: route.botId, name: route.name ?? route.title, spaceId: route.spaceId ?? '',
+      })
     } else if (name === 'botProfile') {
       BotProfilePage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title, spaceId: route.spaceId ?? '',

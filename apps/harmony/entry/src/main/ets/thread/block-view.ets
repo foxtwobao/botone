@@ -1,6 +1,6 @@
 // The three-tier block degradation (design §6.4), decided per block from its raw JSON record:
-// T1 renders fully (text, progress, thinking, ask, meta, card, steps summary, routine_event),
-// T2 extracts text (handoff, channel_message, bot_message_*, voice_call, computer, subagent,
+// T1 renders fully (text, progress, thinking, ask, meta, card, steps summary, routine_event, computer),
+// T2 extracts text (handoff, channel_message, bot_message_*, voice_call, subagent,
 // cloud_agent, image/file name cards), T3 is one localized placeholder for everything else —
 // including any unknown kind, so a new upstream block never crashes the transcript. A delivery
 // block hides its whole message (it is the wake prompt, not chat content). Decode is per-block:
@@ -39,6 +39,13 @@ export interface BlockView {
   mcp?: McpApprovalView;
   /** Inline app authorization card; absent on every other block kind. */
   appConnect?: AppConnectBlockView;
+  /** Computer takeover card; absent on every other block kind. */
+  computer?: ComputerBlockView;
+}
+
+export interface ComputerBlockView {
+  state: string;
+  text: string;
 }
 
 export interface AppConnectBlockView {
@@ -315,7 +322,15 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.choice = choiceView(block);
     return view;
   }
-  if (kind === 'handoff' || kind === 'channel_message' || kind === 'computer') {
+  if (kind === 'computer') {
+    if (typeof block['state'] !== 'string') return emptyView(kind, TIER_PLACEHOLDER);
+    const view = emptyView(kind, TIER_FULL);
+    const computer: ComputerBlockView = { state: str(block, 'state'), text: str(block, 'text') };
+    view.computer = computer;
+    view.text = computer.text;
+    return view;
+  }
+  if (kind === 'handoff' || kind === 'channel_message') {
     const view = emptyView(kind, TIER_TEXT);
     view.text = str(block, 'text');
     if (kind === 'channel_message') {
@@ -451,7 +466,7 @@ export function drawsNothing(blocks: Record<string, Object>[]): boolean {
   return messageBlockViews(blocks).every((view: BlockView): boolean =>
     isQuietView(view) || (view.text.trim() === '' && view.title === ''
       && view.tier !== TIER_PLACEHOLDER && view.kind !== 'feedback_receipt'
-      && view.attachment === null && view.mcp === undefined && view.appConnect === undefined && view.ask === null && view.lines.length === 0
+      && view.attachment === null && view.mcp === undefined && view.appConnect === undefined && view.computer === undefined && view.ask === null && view.lines.length === 0
       && view.steps.length === 0
       && (view.choice === null || view.choice.answerId === DISMISSED_CHOICE_ANSWER_ID)));
 }

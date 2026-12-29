@@ -20,13 +20,8 @@ import {
   trackArtifactUpload,
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
-import {
-  handleBotsControl,
-  handleBotsHttp,
-  handleBotsRpc,
-  resetBotsFixture,
-  seededBot,
-} from "./bots/fixture.mjs";
+import { handleBotsControl, handleBotsHttp, handleBotsRpc, seededBot } from "./bots/fixture.mjs";
+import * as computerFixture from "./computers/fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
 import {
@@ -124,12 +119,11 @@ function resetRoster() {
   ];
 }
 resetRoster();
-resetBotsFixture(bots);
+computerFixture.resetComputerBots(bots);
 resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
 resetRoutinesFixture();
-
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);
 
@@ -912,7 +906,7 @@ createServer((req, res) => {
       seq = 0;
       offline = false;
       resetRoster();
-      resetBotsFixture(bots);
+      computerFixture.resetComputerBots(bots);
       resetGroups(bots);
       resetSpaces(bots);
       THREAD_SCRIPTS.clear();
@@ -958,6 +952,7 @@ createServer((req, res) => {
     }
     if (handleModelAccountControl(req, res, body)) return;
     if (handleModelAccountHttp(req, res, body)) return;
+    if (computerFixture.handleComputerRequest(req, res, body, sendSignal)) return;
     if (handleModelsControl(req, res, body, ME)) return;
     if (handleBotsHttp(req, res)) return;
     if (handleBotsControl(req, res, body)) return;

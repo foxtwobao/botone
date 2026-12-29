@@ -1,0 +1,10 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "url": {
+      "type": ["string", "null"]
+    }
+  },
+  "required": ["url"],
+  "type": "object"
+}

@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import process from "node:process";
 import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
+import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
@@ -248,6 +249,7 @@ const smokeTools = {
   waitForIntegration,
 };
 const b06b = createB06bSmokeSteps(smokeTools);
+const b08a = createB08aSmokeSteps(smokeTools);
 
 try {
   step("fixture reset", () => fixture("/__reset"));
@@ -314,7 +316,7 @@ try {
     sh('hdc shell "uitest uiInput keyEvent 2054"');
     waitFor("inbox", ["Alpha", "Beta"]);
   });
-
+  if (SHOT_DIR) b08a.lightBaseline();
   step("open chat", () => {
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
@@ -374,7 +376,7 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("chat after settings", ["thread-send"]);
   });
-
+  b08a.profileAndDesktop();
   step("bot actions menu duplicates into a real chat", () => {
     tapText("Alpha");
     waitFor("profile for actions", ["Edit", "编辑", "編輯"]);
@@ -737,7 +739,7 @@ try {
     fixture("/__threadEvent", { botId: "bot-1", type: "run.completed", runId: "smoke-run" });
     waitFor("reply bubble", [REPLY], 15_000);
   });
-
+  b08a.chatCard();
   step("managed app_connect OAuth in the system browser", () => {
     fixture("/__threadEvent", {
       botId: "bot-1",
@@ -979,6 +981,7 @@ try {
           sh('hdc shell "uitest uiInput keyEvent Back"');
           sh('hdc shell "uitest uiInput keyEvent Back"');
           waitFor("settings after dark templates", ["Settings", "设置"]);
+          b08a.darkCaptures();
         }
       }
     });
