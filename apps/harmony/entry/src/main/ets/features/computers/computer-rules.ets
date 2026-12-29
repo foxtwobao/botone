@@ -1,6 +1,7 @@
 // Computer wire decoding and UI-independent rules, aligned with contracts/computers and mobile/lib/computers.
 import { url } from '@kit.ArkTS';
 import { asRecord, readBoolean, readNumber, readOptionalText, readString } from '../../contract/decode';
+import type { ThreadSnapshot } from '../../thread/thread-snapshot';
 
 export const COMPUTER_LIFECYCLE_TIMEOUT_MS = 120_000;
 export const SCREEN_URL_OPEN_ATTEMPTS = 5;
@@ -14,7 +15,8 @@ export const SCREEN_RECONNECT_WAIT_MS = 15_000;
 export const SCREEN_RECONNECT_PROBE_MS = 1_000;
 export const SCREEN_PAGE_TIMEOUT_MS = 15_000;
 export const SCREEN_URL_RENEW_MS = 50 * 60_000;
-export const COMPUTER_RECOVERY_REFRESH_MS = 2_000;
+// apps/mobile/lib/computers/computer-refresh.ts schedule(): the mounted status poll interval.
+export const COMPUTER_STATUS_REFRESH_MS = 2_000;
 export const DELETE_KEY_PRESS_MS = 50;
 
 export interface ComputerStatusView {
@@ -248,6 +250,43 @@ export function computerCardCanAnswer(state: string, canRelease: boolean, botId:
   return state === 'Needs you' && canRelease && botId !== '' && runId !== '' && !readOnly;
 }
 
+/** The computer branch of core answerableAskMessageIds: only this user's waiting run is answerable. */
+export function answerableComputerMessageIds(snapshot: ThreadSnapshot | null, userId: string): Set<string> {
+  const answerable = new Set<string>();
+  if (snapshot === null || userId === '') return answerable;
+  const waitingOwnRunIds = new Set<string>();
+  for (const run of snapshot.activeRuns) {
+    if (run.status === 'waiting_takeover' && run.userId === userId) waitingOwnRunIds.add(run.id);
+  }
+  for (const message of snapshot.messages) {
+    if (message.runId !== undefined && waitingOwnRunIds.has(message.runId)
+      && message.blocks.some((block: Record<string, Object>): boolean => block['kind'] === 'computer')) {
+      answerable.add(message.id);
+    }
+  }
+  return answerable;
+}
+
+export interface ComputerCardReleaseRequest {
+  state: string;
+  canRelease: boolean;
+  botId: string;
+  runId: string;
+  readOnly: boolean;
+  reason: string;
+}
+
+export type ComputerCardReleaseSend = (body: Record<string, Object>) => Promise<Object>;
+
+/** The action gate stays with the write so a direct callback cannot answer for someone else. */
+export async function releaseComputerCard(request: ComputerCardReleaseRequest,
+  send: ComputerCardReleaseSend): Promise<boolean> {
+  if (!computerCardCanAnswer(request.state, request.canRelease, request.botId, request.runId,
+    request.readOnly)) return false;
+  await send(computerReleaseBody(request.botId, request.reason, request.runId));
+  return true;
+}
+
 function loopback(host: string): boolean {
   const value = host.toLowerCase();
   return value === 'localhost' || value.endsWith('.localhost') || value === '[::1]' || value === '::1'
@@ -355,12 +394,62 @@ export function screenProbeUrl(target: string): string {
   return split.length > 1 ? `${joined}#${split.slice(1).join('#')}` : joined;
 }
 
-export function fromScreenPage(pageUrl: string, screenUrl: string): boolean {
+function screenStreamBase(target: string): string | null {
   try {
+    const parsed = url.URL.parseURL(target);
+    const match = parsed.pathname.match(/^(\/novnc\/session\/(?:view|control)\/)[^/]+/);
+    if (match) return `${parsed.origin}${match[1]}`;
+    return null;
+  } catch (err) {
+    return null;
+  }
+}
+
+export function fromScreenPage(pageUrl: string, screenUrl: string, loadedPageUrl: string | null = null): boolean {
+  try {
+    if (pageUrl === 'null') {
+      const loadedBase = loadedPageUrl ? screenStreamBase(loadedPageUrl) : null;
+      const screenBase = screenStreamBase(screenUrl);
+      return isProxiedScreenPage(screenUrl) && loadedBase !== null && loadedBase === screenBase;
+    }
     return pageUrl !== '' && url.URL.parseURL(pageUrl).origin === url.URL.parseURL(screenUrl).origin;
   } catch (err) {
     return false;
   }
+}
+
+export interface ComputerBridgeEnvelope {
+  pageUrl: string;
+  data: string;
+}
+
+/** Decode the message envelope produced by the injected ReactNativeWebView.postMessage shim. */
+export function decodeComputerBridgeEnvelope(raw: string): ComputerBridgeEnvelope | null {
+  try {
+    const message = JSON.parse(raw) as Record<string, Object>;
+    if (message === null || typeof message !== 'object' || Array.isArray(message)) return null;
+    const keys = Object.keys(message);
+    if (keys.length !== 2 || keys.indexOf('pageUrl') < 0 || keys.indexOf('data') < 0) return null;
+    const pageUrl = message['pageUrl'];
+    const data = message['data'];
+    if (typeof pageUrl !== 'string' || typeof data !== 'string') return null;
+    return { pageUrl, data };
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Return the inner message when it came from the screen page itself, or null to drop it. */
+export function trustedComputerBridgeMessage(
+  raw: string,
+  bridgeFrame: string,
+  screenUrl: string,
+  loadedPageUrl: string | null = null,
+): string | null {
+  const envelope = decodeComputerBridgeEnvelope(raw);
+  const pageUrl = envelope !== null ? envelope.pageUrl : bridgeFrame;
+  const data = envelope !== null ? envelope.data : raw;
+  return fromScreenPage(pageUrl, screenUrl, loadedPageUrl) ? data : null;
 }
 
 export type ComputerScreenState = 'loading' | 'connecting' | 'connected' | 'failed' | 'disconnected';

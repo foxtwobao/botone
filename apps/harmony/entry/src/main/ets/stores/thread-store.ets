@@ -29,6 +29,7 @@ import { formatThreadSeparator } from '../i18n/dates';
 import { outbox } from '../outbox/outbox';
 import type { OutboxEntry } from '../outbox/outbox';
 import { OutboxRecord } from '../outbox/outbox-record';
+import { answerableComputerMessageIds } from '../features/computers/computer-rules';
 
 /** A transcript row: a day separator, a message, or an unsent-message bubble from the outbox
  *  (delivery messages never become rows). The failed row joins the source in the screen, never
@@ -140,6 +141,10 @@ function prependPage(snapshot: ThreadSnapshot, page: ThreadSnapshot): ThreadSnap
 export class ThreadStore {
   @Trace rows: ThreadRow[] = [];
   @Trace snapshot: ThreadSnapshot | null = null;
+  @Computed
+  get answerableComputerIds(): Set<string> {
+    return answerableComputerMessageIds(this.snapshot, this.userId);
+  }
   @Trace loading: boolean = false;
   @Trace error: string = '';
   @Trace offline: boolean = false;

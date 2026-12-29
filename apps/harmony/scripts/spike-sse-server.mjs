@@ -295,7 +295,12 @@ function threadSnapshotOf(state) {
     if (event.type === "run.completed" || event.type === "run.cancelled") run = null;
     if (event.type === "run.failed" && run)
       run = { ...run, status: "failed", error: event.payload.error ?? null };
-    if (event.type === "run.waiting_input" && run) run = { ...run, status: "waiting_input" };
+    if (["run.waiting_input", "computer.takeover.requested"].includes(event.type) && run) {
+      const status = event.type === "run.waiting_input" ? "waiting_input" : "waiting_takeover";
+      const userId =
+        typeof event.payload.userId === "string" ? { userId: event.payload.userId } : {};
+      run = { ...run, status, ...userId };
+    }
   }
   const page = messagePage(state, Number.MAX_SAFE_INTEGER);
   const snapshot = {

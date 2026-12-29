@@ -138,6 +138,7 @@ export struct MessageBubble {
   @Param message: LiveMessage | null = null;
   @Param busy: boolean = false;
   @Param members: ThreadMember[] = [];
+  @Param computerActive: boolean = false;
   @Param meId: string = '';
   @Param fallbackAuthor: string = '';
   /** The thread's own target, so attachment downloads carry the authorized botId/groupId. */
@@ -389,6 +390,7 @@ export struct MessageBubble {
         busy: this.busy,
         readOnly: this.readOnly,
         active: message.runId !== undefined,
+        computerActive: this.computerActive,
         botId: view.kind === 'computer' ? this.computerTarget(message) : this.botId,
         groupId: this.groupId,
         gallery: this.attachments,

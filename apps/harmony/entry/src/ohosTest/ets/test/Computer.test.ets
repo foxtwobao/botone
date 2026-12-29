@@ -13,9 +13,11 @@ import { computerSessionDeps, computerSessionTimers } from '../../../main/ets/fe
 import { ComputerSession } from '../../../main/ets/features/computers/computer-session';
 import type { ComputerStatusView } from '../../../main/ets/features/computers/computer-rules';
 import {
-  ComputerReconnect, computerCardCanAnswer, computerPreviewBody, computerReleaseBody,
-  computerTargetBody, decodeComputerStatus, embeddableScreenUrl,
+  ComputerReconnect, answerableComputerMessageIds, computerCardCanAnswer, computerPreviewBody,
+  computerReleaseBody, computerTargetBody, decodeComputerStatus, embeddableScreenUrl, releaseComputerCard,
 } from '../../../main/ets/features/computers/computer-rules';
+import type { ComputerCardReleaseRequest } from '../../../main/ets/features/computers/computer-rules';
+import type { ThreadSnapshot } from '../../../main/ets/thread/thread-snapshot';
 import { blockView, TIER_FULL, TIER_PLACEHOLDER } from '../../../main/ets/thread/block-view';
 import { ComputerOrientationController } from '../../../main/ets/features/computers/computer-orientation';
 import type { ComputerOrientationHost } from '../../../main/ets/features/computers/computer-orientation';
@@ -60,6 +62,23 @@ async function mount(): Promise<ComputerSession> {
   return session;
 }
 
+function cardSnapshot(status: string, userId: string): ThreadSnapshot {
+  return {
+    threadId: 'thread-1', cursor: 1, olderCursor: null,
+    messages: [{
+      id: 'message-1', threadId: 'thread-1', role: 'bot', runId: 'run-1',
+      blocks: [{ 'kind': 'computer', 'state': 'Needs you', 'text': 'Sign in' }],
+      createdAt: '2026-12-28T00:00:00.000Z',
+    }],
+    run: null,
+    activeRuns: [{
+      id: 'run-1', botId: 'bot-1', threadId: 'thread-1', taskId: 'run-1', status: status,
+      trigger: 'user', routineId: null, userId: userId, modelProvider: null, modelId: null,
+      error: null, startedAt: null, completedAt: null, createdAt: '2026-12-28T00:00:00.000Z',
+    }],
+  };
+}
+
 export default function computerTest() {
   describe('ComputerAgainstFixtureServer', () => {
     beforeAll(async () => {
@@ -98,6 +117,60 @@ export default function computerTest() {
       expect(releases.length).assertEqual(1);
       expect((releases[0] as Record<string, Object>)['leaseId']).assertEqual('lease-bot-1-1');
       expect(session.open).assertFalse();
+    });
+
+    it('polls_new_status_without_a_signal_and_refreshes_on_foreground', 0, async () => {
+      const session = await mount();
+      const waiting: Record<string, Object> = {};
+      waiting['botId'] = 'bot-1';
+      waiting['takeoverRequested'] = true;
+      await control(waiting);
+      await until((): boolean => session.status?.takeoverRequested === true);
+      expect(session.status?.takeoverRequested).assertTrue();
+      session.setForeground(false);
+      waiting['takeoverRequested'] = false;
+      await control(waiting);
+      session.setForeground(true);
+      await until((): boolean => session.status?.takeoverRequested === false);
+      expect(session.status?.takeoverRequested).assertFalse();
+    });
+
+    it('answers_only_own_waiting_computer_run_and_blocks_direct_release_writes', 0, async () => {
+      const own = cardSnapshot('waiting_takeover', 'user-fake');
+      const other = cardSnapshot('waiting_takeover', 'user-other');
+      const ended = cardSnapshot('completed', 'user-fake');
+      expect(answerableComputerMessageIds(own, 'user-fake').has('message-1')).assertTrue();
+      expect(answerableComputerMessageIds(other, 'user-fake').has('message-1')).assertFalse();
+      expect(answerableComputerMessageIds(ended, 'user-fake').has('message-1')).assertFalse();
+      let sends = 0;
+      const send = async (_body: Record<string, Object>): Promise<Object> => {
+        sends += 1;
+        const response: Record<string, Object> = {};
+        return response;
+      };
+      const request: ComputerCardReleaseRequest = {
+        state: 'Needs you', canRelease: true, botId: 'bot-1', runId: 'run-1',
+        readOnly: false, reason: 'done',
+      };
+      expect(await releaseComputerCard(request, send)).assertTrue();
+      const otherRequest: ComputerCardReleaseRequest = {
+        state: request.state,
+        canRelease: answerableComputerMessageIds(other, 'user-fake').has('message-1'),
+        botId: request.botId, runId: request.runId, readOnly: false, reason: request.reason,
+      };
+      expect(await releaseComputerCard(otherRequest, send)).assertFalse();
+      const endedRequest: ComputerCardReleaseRequest = {
+        state: request.state,
+        canRelease: answerableComputerMessageIds(ended, 'user-fake').has('message-1'),
+        botId: request.botId, runId: request.runId, readOnly: false, reason: request.reason,
+      };
+      expect(await releaseComputerCard(endedRequest, send)).assertFalse();
+      const archivedRequest: ComputerCardReleaseRequest = {
+        state: request.state, canRelease: true, botId: request.botId, runId: request.runId,
+        readOnly: true, reason: request.reason,
+      };
+      expect(await releaseComputerCard(archivedRequest, send)).assertFalse();
+      expect(sends).assertEqual(1);
     });
 
     it('boots_an_asleep_computer_switches_private_mode_and_cleans_disk', 0, async () => {

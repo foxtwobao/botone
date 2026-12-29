@@ -271,6 +271,7 @@ export struct BlockContent {
   @Param color: string = '';
   @Param busy: boolean = false;
   @Param active: boolean = false;
+  @Param computerActive: boolean = false;
   @Param readOnly: boolean = false;
   @Param botId: string = '';
   @Param groupId: string = '';
@@ -325,7 +326,7 @@ export struct BlockContent {
     } else if (this.view.kind === 'computer' && this.view.computer !== undefined) {
       ComputerCardView({
         state: this.view.computer.state, text: this.view.computer.text, botId: this.botId,
-        runId: this.runId, canRelease: this.active, readOnly: this.readOnly,
+        runId: this.runId, canRelease: this.computerActive, readOnly: this.readOnly,
         onOpen: (): void => { this.onOpenComputer(); },
       })
     } else if (this.view.kind === 'app_connect' && this.view.appConnect !== undefined) {

@@ -120,7 +120,12 @@ export function runScenarios(): ReduceScenario[] {
     reduceScenario("takeover requested then released", baseSnapshot(), [
       event({ type: "run.started", seq: 1, runId: "run-1", payload: {} }),
       event({ type: "thread.progress", seq: 2, runId: "run-1", payload: { delta: "working" } }),
-      event({ type: "computer.takeover.requested", seq: 3, runId: "run-1", payload: {} }),
+      event({
+        type: "computer.takeover.requested",
+        seq: 3,
+        runId: "run-1",
+        payload: { userId: "user-1" },
+      }),
       event({ type: "computer.takeover.released", seq: 4, runId: "run-1", payload: {} }),
       event({ type: "computer.takeover.released", seq: 5, runId: "run-1", payload: {} }),
     ]),

@@ -696,7 +696,7 @@ export struct ThreadPage {
       row: row,
       continued: this.continued.has(row.key),
       busy: this.store.answer.pending,
-      members: this.store.snapshot?.members ?? [],
+      members: this.store.snapshot?.members ?? [], computerActive: row.message !== null && this.store.answerableComputerIds.has(row.message.id),
       fallbackAuthor: this.title,
       botId: this.botId,
       groupId: this.groupId,

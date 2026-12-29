@@ -254,9 +254,8 @@ const viewOnly=${JSON.stringify(viewOnly === true)};
 const screenEvent=decodeURIComponent("${encodeURIComponent(String(screenEvent))}");
 const post=(value)=>window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(value);
 if(window.__rakazoNativeKeys){window.rakazoComputerKeyboard={run(command){fetch('/__computerKeys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({botId,command})});document.getElementById('keys').textContent='Key: '+JSON.stringify(command);}};}
-window.addEventListener('pagehide',()=>post(JSON.stringify({rakazoScreen:'disconnected'})));
 if(!viewOnly)document.addEventListener('pointerdown',()=>post('{"rakazoScreen":"input"}'));
-if(screenEvent==='dropOnce'){post(JSON.stringify({rakazoScreen:'connected'}));setTimeout(()=>post(JSON.stringify({rakazoScreen:'disconnected'})),100);}else if(screenEvent!=='silent'){post(JSON.stringify({rakazoScreen:screenEvent}));}
+if(screenEvent==='dropOnce'){post(JSON.stringify({rakazoScreen:'connected'}));setTimeout(()=>post(JSON.stringify({rakazoScreen:'disconnected'})),50);}else if(screenEvent!=='silent'){post(JSON.stringify({rakazoScreen:screenEvent}));}
 </script></body></html>`;
 }
 

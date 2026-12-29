@@ -15,6 +15,11 @@ import {
   computerKeyboardScript as referenceScript,
 } from "@rakazo/mobile/lib/computers/computer-keyboard";
 import { describe, expect, it, vi } from "vitest";
+import type {
+  ComputerCardReleaseRequest,
+  ComputerCardReleaseSend,
+} from "../entry/src/main/ets/features/computers/computer-rules.ets";
+import type { ThreadSnapshot } from "../entry/src/main/ets/thread/thread-snapshot.ets";
 import { orientation, rules } from "./computer-port-loader";
 
 const keyboardEdits: [string, string][] = [
@@ -35,6 +40,69 @@ const keyboardEdits: [string, string][] = [
 ];
 
 describe("Harmony computer rules differential", () => {
+  it("matches upstream computer answerability and guards all four release scenarios", async () => {
+    const snapshot = (status: string, userId: string): ThreadSnapshot => ({
+      threadId: "thread-1",
+      cursor: 1,
+      olderCursor: null,
+      messages: [
+        {
+          id: "message-1",
+          threadId: "thread-1",
+          role: "bot",
+          runId: "run-1",
+          blocks: [{ kind: "computer", state: "Needs you", text: "Sign in" }],
+          createdAt: "2026-12-28T00:00:00.000Z",
+        },
+      ],
+      run: null,
+      activeRuns: [
+        {
+          id: "run-1",
+          botId: "bot-1",
+          threadId: "thread-1",
+          taskId: "run-1",
+          status,
+          trigger: "user",
+          routineId: null,
+          userId,
+          modelProvider: null,
+          modelId: null,
+          error: null,
+          startedAt: null,
+          completedAt: null,
+          createdAt: "2026-12-28T00:00:00.000Z",
+        },
+      ],
+    });
+    const own = snapshot("waiting_takeover", "user-fake");
+    const other = snapshot("waiting_takeover", "user-other");
+    const ended = snapshot("completed", "user-fake");
+    expect([...rules.answerableComputerMessageIds(own, "user-fake")]).toEqual(["message-1"]);
+    expect(rules.answerableComputerMessageIds(other, "user-fake").size).toBe(0);
+    expect(rules.answerableComputerMessageIds(ended, "user-fake").size).toBe(0);
+    expect(rules.answerableComputerMessageIds(own, "").size).toBe(0);
+    const send = vi.fn<ComputerCardReleaseSend>(async () => ({}));
+    const request: ComputerCardReleaseRequest = {
+      state: "Needs you",
+      canRelease: true,
+      botId: "bot-1",
+      runId: "run-1",
+      readOnly: false,
+      reason: "done",
+    };
+    await expect(rules.releaseComputerCard(request, send)).resolves.toBe(true);
+    expect(send).toHaveBeenCalledWith({ botId: "bot-1", reason: "done", runId: "run-1" });
+    for (const blocked of [
+      { ...request, canRelease: rules.answerableComputerMessageIds(other, "user-fake").size > 0 },
+      { ...request, canRelease: rules.answerableComputerMessageIds(ended, "user-fake").size > 0 },
+      { ...request, readOnly: true },
+    ]) {
+      await expect(rules.releaseComputerCard(blocked, send)).resolves.toBe(false);
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("matches every upstream keyboard edit and Ctrl chord", () => {
     for (const [before, after] of keyboardEdits) {
       const actual = rules.computerKeyboardChanges(before, after);
@@ -119,8 +187,26 @@ describe("Harmony computer rules differential", () => {
       }
     }
     const screen = "https://app.example.test/novnc/session/control/1.t/vnc.html";
-    for (const page of [screen, "https://elsewhere.example.test/", "", "not a url"]) {
-      expect(rules.fromScreenPage(page, screen)).toBe(referenceFromPage(page, screen));
+    for (const page of [screen, "https://elsewhere.example.test/", "", "not a url", "null"]) {
+      for (const loaded of [
+        null,
+        screen,
+        "https://app.example.test/novnc/session/control/1.t/embed.html",
+      ]) {
+        expect(rules.fromScreenPage(page, screen, loaded)).toBe(
+          referenceFromPage(page, screen, loaded),
+        );
+      }
+    }
+    const proxied = "https://app.example.test/novnc/session/control/1.t/embed.html";
+    for (const loaded of [
+      null,
+      proxied,
+      "https://app.example.test/novnc/session/view/2.t/embed.html",
+    ]) {
+      expect(rules.fromScreenPage("null", proxied, loaded)).toBe(
+        referenceFromPage("null", proxied, loaded),
+      );
     }
     expect(rules.screenProbeUrl(`${screen}#x`)).toBe(`${screen}?rakazo_probe=1#x`);
     expect(rules.computerScriptRules("http://10.0.2.2:8787/__computerScreen?botId=bot-1")).toEqual([
@@ -128,6 +214,30 @@ describe("Harmony computer rules differential", () => {
     ]);
     expect(rules.computerScriptRules(screen)).toEqual(["https://app.example.test/*"]);
     expect(rules.computerScriptRules("not a URL")).toEqual([]);
+  });
+
+  it("trusts the page's own location.href in the bridge envelope before ArkWeb commits its frame URL", () => {
+    const screen = "https://app.example.test/novnc/session/control/1.t/vnc.html";
+    const state = JSON.stringify({ rakazoScreen: "connected" });
+    const envelope = JSON.stringify({ pageUrl: screen, data: state });
+    for (const bridgeFrame of ["", "about:blank", "https://elsewhere.example.test/old"]) {
+      expect(rules.trustedComputerBridgeMessage(envelope, bridgeFrame, screen, null)).toBe(state);
+      expect(rules.trustedComputerBridgeMessage(state, bridgeFrame, screen, null)).toBeNull();
+    }
+    const foreign = JSON.stringify({ pageUrl: "https://elsewhere.example.test/evil", data: state });
+    expect(rules.trustedComputerBridgeMessage(foreign, screen, screen, null)).toBeNull();
+    expect(rules.trustedComputerBridgeMessage(state, screen, screen, null)).toBe(state);
+    expect(rules.trustedComputerBridgeMessage('{"pageUrl":1}', screen, screen, null)).toBe(
+      '{"pageUrl":1}',
+    );
+    expect(
+      rules.trustedComputerBridgeMessage(
+        '{"pageUrl":"https://elsewhere.example.test","data":"x"}',
+        "",
+        screen,
+        null,
+      ),
+    ).toBeNull();
   });
 
   it("retains a visible stream across token rotation and adopts renewals like Expo", () => {

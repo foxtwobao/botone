@@ -1,5 +1,6 @@
 // B08a real emulator steps. Native layout proves destinations and controls; fixture state proves writes.
 export function createB08aSmokeSteps({
+  dumpNodes,
   fixture,
   findNode,
   sh,
@@ -91,6 +92,32 @@ export function createB08aSmokeSteps({
         tapText("computer-orientation");
         waitFor("portrait restore action", ["Portrait", "竖屏", "直向"]);
         shot("computer-landscape-light");
+        // No /__signal: the mounted page's own status poll must reveal the lost control.
+        fixture("/__computerControl", { botId: "bot-1", control: "none" });
+        waitFor("take control after automatic status poll", ["computer-full-take-control"]);
+        tapText("computer-full-take-control");
+        waitFor(
+          "interactive desktop after landscape takeover",
+          ["computer-screen-control"],
+          15_000,
+        );
+        waitFor("landscape kept across open", ["Portrait", "竖屏", "直向"]);
+        shot("computer-landscape-retake-control");
+        // A takeover request also arrives through status, not a test-only notification.
+        fixture("/__computerControl", { botId: "bot-1", takeoverRequested: true });
+        waitFor("takeover answers after automatic status poll", [
+          "I’m done",
+          "我已完成",
+          "我做完了",
+        ]);
+        shot("computer-auto-refresh-no-signal");
+        fixture("/__computerControl", { botId: "bot-1", takeoverRequested: false });
+        signal();
+        waitFor("computer hand back after automatic poll", [
+          "Hand back control",
+          "交还控制权",
+          "交還控制權",
+        ]);
         tapText("computer-orientation");
         waitFor("landscape action restored", ["Landscape", "横屏", "橫向"]);
         fixture("/__computerControl", { botId: "bot-1", takeoverRequested: true });
@@ -108,7 +135,7 @@ export function createB08aSmokeSteps({
         tapText("computer-close");
         waitFor("closed full computer", ["computer-preview"]);
         waitForComputer("lease handed back on close", (state) =>
-          state.computers["bot-1"].releases.some((row) => row.leaseId === "lease-bot-1-1"),
+          state.computers["bot-1"].releases.some((row) => row.leaseId === "lease-bot-1-2"),
         );
 
         fixture("/__computerControl", { botId: "bot-1", diskFullPercent: 91 });
@@ -243,6 +270,12 @@ export function createB08aSmokeSteps({
       step("computer chat card preview, Skip and Open computer", () => {
         fixture("/__threadEvent", {
           botId: "bot-1",
+          type: "run.started",
+          runId: "smoke-computer-run",
+          payload: { userId: "user-fake" },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
           type: "thread.message.created",
           runId: "smoke-computer-run",
           payload: {
@@ -250,6 +283,12 @@ export function createB08aSmokeSteps({
             role: "bot",
             blocks: [{ kind: "computer", state: "Needs you", text: "Sign in to the test site" }],
           },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "computer.takeover.requested",
+          runId: "smoke-computer-run",
+          payload: { userId: "user-fake" },
         });
         waitFor("computer card", ["Sign in to the test site"]);
         waitFor("computer card preview", ["computer-card-preview"]);
@@ -286,6 +325,12 @@ export function createB08aSmokeSteps({
 
         fixture("/__threadEvent", {
           botId: "bot-1",
+          type: "run.started",
+          runId: "smoke-computer-open-run",
+          payload: { userId: "user-fake" },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
           type: "thread.message.created",
           runId: "smoke-computer-open-run",
           payload: {
@@ -293,6 +338,12 @@ export function createB08aSmokeSteps({
             role: "bot",
             blocks: [{ kind: "computer", state: "Needs you", text: "Open the desktop" }],
           },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "computer.takeover.requested",
+          runId: "smoke-computer-open-run",
+          payload: { userId: "user-fake" },
         });
         waitFor("second computer card", ["Open the desktop"]);
         for (let index = 0; index < 5 && !findNode("computer-card-open"); index += 1) {
@@ -309,6 +360,60 @@ export function createB08aSmokeSteps({
           type: "run.completed",
           runId: "smoke-computer-open-run",
         });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.started",
+          runId: "smoke-computer-other-run",
+          payload: { userId: "user-other" },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "thread.message.updated",
+          runId: "smoke-computer-other-run",
+          payload: {
+            messageId: "smoke-computer-open-card",
+            role: "bot",
+            blocks: [{ kind: "computer", state: "Needs you", text: "Wait for another member" }],
+          },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "computer.takeover.requested",
+          runId: "smoke-computer-other-run",
+          payload: { userId: "user-other" },
+        });
+        waitFor("other member computer card", ["Wait for another member"]);
+        waitFor("other member waiting label", ["Waiting", "等待中"]);
+        const answers = dumpNodes().filter((entry) =>
+          ["Skip", "跳过", "跳過", "I’m done", "我已完成", "我做完了"].includes(entry.text),
+        );
+        if (answers.length > 0) {
+          throw new Error("another member's computer request exposed answer buttons");
+        }
+        for (let index = 0; index < 5 && !findNode("computer-card-open-single"); index += 1) {
+          sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
+          sleep(400);
+        }
+        waitFor("other member full-width open", ["computer-card-open-single"]);
+        shot("chat-computer-card-other-member");
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "thread.message.updated",
+          runId: "smoke-computer-other-run",
+          payload: {
+            messageId: "smoke-computer-open-card",
+            role: "bot",
+            blocks: [{ kind: "computer", state: "Done", text: "Wait for another member" }],
+          },
+        });
+        fixture("/__threadEvent", {
+          botId: "bot-1",
+          type: "run.completed",
+          runId: "smoke-computer-other-run",
+        });
+        // Keep the next real card in the live viewport after these extra computer-card fixtures.
+        sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
+        sleep(400);
       });
     },
   };

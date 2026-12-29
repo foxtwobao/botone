@@ -1,3 +1,4 @@
+import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComputerStatusView } from "../entry/src/main/ets/features/computers/computer-rules.ets";
 import type {
@@ -344,13 +345,73 @@ describe("ComputerSession boot and control", () => {
 });
 
 describe("ComputerSession timers and recovery", () => {
-  it("does not poll a healthy running computer", async () => {
+  it("polls a healthy computer every 2s and sees a server change without a signal", async () => {
     const fixture = harness(computer());
     fixture.session.start("bot-1");
     await settle();
     const reads = fixture.calls.filter((row) => row.proc === "computer/status").length;
+    fixture.setCurrent(computer({ takeoverRequested: true }));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(reads);
+    expect(fixture.session.status?.takeoverRequested).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(reads + 1);
+    expect(fixture.session.status?.takeoverRequested).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(reads + 2);
+    fixture.session.dispose();
+  });
+
+  it("pauses status polling in the background, resumes immediately, and stops on dispose", async () => {
+    const fixture = harness(computer());
+    fixture.session.start("bot-1");
+    await settle();
+    fixture.session.setForeground(false);
+    const backgroundReads = fixture.calls.filter((row) => row.proc === "computer/status").length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(
+      backgroundReads,
+    );
+    fixture.session.setForeground(true);
+    await settle();
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(
+      backgroundReads + 1,
+    );
+    fixture.session.dispose();
+    const disposedReads = fixture.calls.filter((row) => row.proc === "computer/status").length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(
+      disposedReads,
+    );
+  });
+
+  it("defers scheduled reads during takeover and resumes one timer after the write", async () => {
+    const fixture = harness(computer());
+    fixture.session.start("bot-1");
+    await settle();
+    const takeover = deferred<Record<string, unknown>>();
+    const original = fixture.call.getMockImplementation()!;
+    fixture.call.mockImplementation(async (proc, body, timeoutMs) => {
+      if (proc === "computer/takeover") {
+        fixture.calls.push({ proc, body: body as Record<string, unknown>, timeoutMs });
+        return takeover.promise;
+      }
+      return original(proc, body, timeoutMs);
+    });
+    const opening = fixture.session.openComputer(true);
+    await settle();
+    const reads = fixture.calls.filter((row) => row.proc === "computer/status").length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(reads);
+    takeover.resolve({ leaseId: "lease-1", expiresAt: "2026-12-28T00:00:00.000Z" });
+    await expect(opening).resolves.toBe(true);
+    const refreshed = fixture.calls.filter((row) => row.proc === "computer/status").length;
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(refreshed);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fixture.calls.filter((row) => row.proc === "computer/status")).toHaveLength(
+      refreshed + 1,
+    );
     fixture.session.dispose();
   });
 

@@ -2,6 +2,7 @@
 // settled folding, and only the person asked may send Skip or I'm done.
 import { image } from '@kit.ImageKit';
 import { util } from '@kit.ArkTS';
+import { LengthMetrics } from '@kit.ArkUI';
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
@@ -11,8 +12,10 @@ import { foreground } from '../../realtime/foreground';
 import { plainTextFromMarkdown } from '../../thread/markdown-plain';
 import { MarkdownText } from '../chat/bubble-markdown';
 import {
-  computerCardCanAnswer, computerCardLabel, computerPreviewBody, computerReleaseBody, decodeComputerPreview,
+  computerCardCanAnswer, computerCardLabel, computerPreviewBody, decodeComputerPreview,
+  releaseComputerCard,
 } from './computer-rules';
+import type { ComputerCardReleaseRequest } from './computer-rules';
 
 @ComponentV2
 export struct ComputerCardView {
@@ -119,8 +122,12 @@ export struct ComputerCardView {
   private release(reason: string): void {
     if (!this.canAnswer() || this.releasing) return;
     this.releasing = true;
-    const body = computerReleaseBody(this.botId, reason, this.runId);
-    rpc('computer/release', body).catch((err: Error): void => {
+    const request: ComputerCardReleaseRequest = {
+      state: this.state, canRelease: this.canRelease, botId: this.botId, runId: this.runId,
+      readOnly: this.readOnly, reason: reason,
+    };
+    releaseComputerCard(request, (body: Record<string, Object>): Promise<Object> =>
+      rpc('computer/release', body)).catch((err: Error): void => {
       this.releasing = false;
       this.getUIContext().showAlertDialog({
         title: t('Could not continue'),
@@ -135,7 +142,7 @@ export struct ComputerCardView {
   header() {
     Row({ space: 8 }) {
       Row() {
-        SymbolGlyph($r('sys.symbol.doc'))
+        SymbolGlyph($r('sys.symbol.computer'))
           .fontSize('16vp').fontColor([appearance.tokens().mutedForeground])
       }
       .width(28).height(28).borderRadius(7).backgroundColor(appearance.tokens().muted)
@@ -166,7 +173,10 @@ export struct ComputerCardView {
         Text(this.label()).fontSize(typeScale.cardTitle.fontSize)
           .fontColor(appearance.tokens().foreground).width('100%')
         if (this.text) {
-          MarkdownText({ text: this.text, color: appearance.tokens().foreground })
+          Column() {
+            MarkdownText({ text: this.text, color: appearance.tokens().foreground })
+          }
+          .width('100%').alignItems(HorizontalAlign.Start)
         }
         if (this.pending() && this.preview !== null) {
           Image(this.preview)
@@ -179,17 +189,23 @@ export struct ComputerCardView {
         }
         if (this.canAct()) {
           if (this.canAnswer()) {
-            Row({ space: 8 }) {
+            Flex({
+              wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End,
+              space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) },
+            }) {
               Button(t('Skip'), { type: ButtonType.Capsule })
-                .layoutWeight(1).height(44).enabled(!this.releasing)
+                .height(36).enabled(!this.releasing)
+                .fontSize(typeScale.secondary.fontSize)
                 .fontColor(appearance.tokens().foreground).backgroundColor(appearance.tokens().muted)
                 .onClick((): void => { this.release('skipped'); })
               Button(t('I’m done'), { type: ButtonType.Capsule })
-                .layoutWeight(1).height(44).enabled(!this.releasing)
+                .height(36).enabled(!this.releasing)
+                .fontSize(typeScale.secondary.fontSize)
                 .fontColor(appearance.tokens().foreground).backgroundColor(appearance.tokens().muted)
                 .onClick((): void => { this.release('done'); })
               Button(t('Open computer'), { type: ButtonType.Capsule })
-                .id('computer-card-open').layoutWeight(1).height(44).enabled(!this.releasing)
+                .id('computer-card-open').height(36).enabled(!this.releasing)
+                .fontSize(typeScale.secondary.fontSize)
                 .fontColor(appearance.tokens().primaryForeground).backgroundColor(appearance.tokens().primary)
                 .onClick((): void => { this.onOpen(); })
             }.width('100%')

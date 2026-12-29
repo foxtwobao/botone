@@ -152,7 +152,6 @@ export struct ComputerPage {
     const opened = await this.session.openComputer(takeControl).catch((): boolean => false);
     if (opened && this.active) {
       this.computerOpen = true;
-      this.landscape = false;
     }
   }
 

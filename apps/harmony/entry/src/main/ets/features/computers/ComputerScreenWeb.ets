@@ -6,6 +6,7 @@ import type { ComputerKeyboardCommand, ComputerScreenState } from './computer-ru
 import {
   ComputerKeyboardBridge, computerKeyboardReadyProbe, computerKeyboardScript, computerScriptRules,
   fromScreenPage, isComputerKeyboardReadyMessage, retainScreenSource, screenPageState,
+  trustedComputerBridgeMessage,
 } from './computer-rules';
 
 export type ComputerWebMessage = (data: string, frameUrl: string) => void;
@@ -44,6 +45,7 @@ export struct ComputerScreenWeb {
   private attached = false;
   private mountedUrl = '';
   private mountedReload = -1;
+  private loadedPageUrl = '';
 
   aboutToAppear(): void {
     this.bridge.controller = this.controller;
@@ -101,8 +103,9 @@ export struct ComputerScreenWeb {
     return !fromScreenPage(target, this.url);
   }
 
-  private receive(data: string, frame: string): void {
-    if (!fromScreenPage(frame, this.url)) return;
+  private receive(raw: string, bridgeFrame: string): void {
+    const data = trustedComputerBridgeMessage(raw, bridgeFrame, this.url, this.loadedPageUrl || null);
+    if (data === null) return;
     if (this.interactive && data === '{"rakazoScreen":"input"}') {
       this.onInput();
       return;
@@ -124,7 +127,7 @@ export struct ComputerScreenWeb {
 
   private bootScript(): string {
     const native = this.nativeKeyboard ? 'window.__rakazoNativeKeys=true;' : '';
-    return `${native}window.ReactNativeWebView={postMessage:function(data){window.__rakazoComputer.postMessage(String(data));}};true;`;
+    return `${native}window.ReactNativeWebView={postMessage:function(data){window.__rakazoComputer.postMessage(JSON.stringify({pageUrl:String(location.href),data:String(data)}));}};true;`;
   }
 
   private scripts(): ScriptItem[] {
@@ -166,7 +169,8 @@ export struct ComputerScreenWeb {
         this.intercept(event.data.getRequestUrl(), event.data.isMainFrame()))
       .onOverrideUrlLoading((request: WebResourceRequest): boolean =>
         this.intercept(request.getRequestUrl(), request.isMainFrame()))
-      .onPageBegin((): void => {
+      .onPageBegin((event: OnPageBeginEvent): void => {
+        this.loadedPageUrl = event.url;
         this.onLoadStart();
       })
       .onPageEnd((): void => {

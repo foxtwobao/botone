@@ -1,9 +1,9 @@
-// Mounted computer lifecycle. All reads are explicit, signal-driven or foreground catch-up;
-// the only intervals are the protocol heartbeats from core/screen-reconnect.ts.
+// Mounted computer lifecycle. Status follows the upstream two-second poll while foregrounded;
+// explicit writes supersede scheduled reads, and protocol heartbeats keep their own intervals.
 import type { ComputerStatusView, ComputerScreenState } from './computer-rules';
 import {
   COMPUTER_CONTROL_HEARTBEAT_MS, COMPUTER_HEARTBEAT_MS, COMPUTER_LIFECYCLE_TIMEOUT_MS,
-  COMPUTER_RECOVERY_REFRESH_MS, ComputerReconnect, computerCanRetry, computerHasControl,
+  COMPUTER_STATUS_REFRESH_MS, ComputerReconnect, computerCanRetry, computerHasControl,
   computerCleanupBody, computerHeartbeatBody, computerKeepAwakeBody, computerModeBody,
   computerPreviewBody, computerReleaseBody, computerTargetBody,
   copyComputerStatus, decodeComputerLease, decodeComputerPreview, decodeComputerScreen, decodeComputerStatus,
@@ -59,6 +59,7 @@ export class ComputerSession {
   @Trace heartbeatCount = 0;
   private botId = '';
   private active = false;
+  private activeActions = 0;
   private generation = 0;
   private readRevision = 0;
   private screenLoaded = false;
@@ -67,7 +68,7 @@ export class ComputerSession {
   private autoBooted = false;
   private heartbeatTimer = -1;
   private heartbeatKey = '';
-  private recoveryTimer = -1;
+  private statusTimer = -1;
   private awakeTimer = -1;
   private screenRenewTimer = -1;
   private screenReportTimer = -1;
@@ -169,38 +170,61 @@ export class ComputerSession {
   }
 
   private scheduleRefreshes(retryRead: boolean): void {
-    if (!this.active || !this.foreground) return;
-    // No general UI polling: these reads follow a boot, recover an error, or meet a real deadline.
-    if (retryRead || this.bootFailed || this.status?.state === 'booting') {
-      this.recoveryTimer = this.timers.setTimeout((): void => {
-        this.recoveryTimer = -1;
-        void this.refresh(false);
-      }, COMPUTER_RECOVERY_REFRESH_MS);
+    if (!this.active || !this.foreground || this.activeActions > 0) return;
+    // Upstream computer-refresh schedule(): one completed read earns one later status read.
+    // A refused read stops here; retryable failures and healthy statuses both use this timer.
+    if (this.statusTimer >= 0) this.timers.clearTimeout(this.statusTimer);
+    this.statusTimer = -1;
+    if (retryRead || this.errorKind !== 'read') {
+      this.statusTimer = this.timers.setTimeout((): void => {
+        this.statusTimer = -1;
+        this.refreshScheduled();
+      }, COMPUTER_STATUS_REFRESH_MS);
     }
     const awakeUntil = this.status?.awakeUntil;
+    if (this.awakeTimer >= 0) this.timers.clearTimeout(this.awakeTimer);
+    this.awakeTimer = -1;
     if (this.status?.computerId && awakeUntil) {
       const delay = Date.parse(awakeUntil) - this.deps.now();
       if (Number.isFinite(delay)) {
         this.awakeTimer = this.timers.setTimeout((): void => {
           this.awakeTimer = -1;
-          void this.refresh(false);
+          this.refreshScheduled();
         }, Math.max(1, delay));
       }
     }
+    if (this.screenRenewTimer >= 0) this.timers.clearTimeout(this.screenRenewTimer);
+    this.screenRenewTimer = -1;
     if (this.screenLoaded && this.screenUrl) {
       const delay = this.screenReadAt + SCREEN_URL_RENEW_MS - this.deps.now();
       this.screenRenewTimer = this.timers.setTimeout((): void => {
         this.screenRenewTimer = -1;
-        void this.refresh(false);
-      }, Math.max(COMPUTER_RECOVERY_REFRESH_MS, delay));
+        this.refreshScheduled();
+      }, Math.max(COMPUTER_STATUS_REFRESH_MS, delay));
     }
   }
 
+  private refreshScheduled(): void {
+    if (this.activeActions === 0) void this.refresh(false);
+  }
+
+  private beginAction(): void {
+    this.activeActions += 1;
+    // The action owns the next read; an older timer or in-flight read cannot restore stale state.
+    this.readRevision += 1;
+    this.clearScheduledReads();
+  }
+
+  private endAction(): void {
+    this.activeActions = Math.max(0, this.activeActions - 1);
+    if (this.activeActions === 0) this.scheduleRefreshes(false);
+  }
+
   private clearScheduledReads(): void {
-    if (this.recoveryTimer >= 0) this.timers.clearTimeout(this.recoveryTimer);
+    if (this.statusTimer >= 0) this.timers.clearTimeout(this.statusTimer);
     if (this.awakeTimer >= 0) this.timers.clearTimeout(this.awakeTimer);
     if (this.screenRenewTimer >= 0) this.timers.clearTimeout(this.screenRenewTimer);
-    this.recoveryTimer = -1;
+    this.statusTimer = -1;
     this.awakeTimer = -1;
     this.screenRenewTimer = -1;
     this.cancelSleeps();
@@ -240,6 +264,7 @@ export class ComputerSession {
   private async boot(takeControl: boolean, showProgress: boolean, force: boolean,
     openAfter: boolean): Promise<boolean> {
     if (!this.active || this.booting || this.switching) return false;
+    this.beginAction();
     const generation = this.generation;
     const needsBoot = force || this.status?.state !== 'running' || !this.screenUrl;
     let starting = needsBoot;
@@ -307,6 +332,7 @@ export class ComputerSession {
       throw error;
     } finally {
       if (this.active && generation === this.generation && showProgress && needsBoot) this.booting = false;
+      this.endAction();
     }
   }
 
@@ -329,6 +355,7 @@ export class ComputerSession {
       this.cancelReconnect();
       return;
     }
+    if (this.activeActions > 0) return;
     void this.refresh(true).then((): void => {
       if (this.active && this.open) void this.reloadScreen(false);
     }).catch((): void => {});
@@ -391,13 +418,20 @@ export class ComputerSession {
   }
 
   async closeComputer(): Promise<void> {
+    const action = this.active;
+    if (action) this.beginAction();
     const release = this.releaseHeldLease();
     this.closeWithoutRelease();
-    await release?.catch((): void => {});
+    try {
+      await release?.catch((): void => {});
+    } finally {
+      if (action) this.endAction();
+    }
   }
 
   async releaseComputer(reason?: string): Promise<boolean> {
     if (!this.active || this.releasing) return false;
+    this.beginAction();
     this.releasing = true;
     try {
       const body = computerReleaseBody(this.botId, reason);
@@ -414,12 +448,14 @@ export class ComputerSession {
       return false;
     } finally {
       this.releasing = false;
+      this.endAction();
     }
   }
 
   async setMode(mode: string): Promise<boolean> {
     if (!this.active || this.switching || mode === this.status?.mode
       || (mode !== 'team' && mode !== 'dedicated')) return false;
+    this.beginAction();
     this.switching = true;
     this.error = '';
     this.errorKind = '';
@@ -450,6 +486,7 @@ export class ComputerSession {
     } finally {
       this.switching = false;
       if (refreshed) this.maybeAutoBoot();
+      this.endAction();
     }
   }
 
@@ -457,6 +494,7 @@ export class ComputerSession {
     const computerId = this.status?.computerId;
     if (!this.active || this.keepingAwake || !computerId || this.status?.awakeUntil === undefined
       || ![0, 1, 4, 8, 24].includes(hours)) return false;
+    this.beginAction();
     this.keepingAwake = true;
     try {
       await this.deps.call('computer/keepAwake', computerKeepAwakeBody(this.botId, computerId, hours));
@@ -471,6 +509,7 @@ export class ComputerSession {
       return false;
     } finally {
       this.keepingAwake = false;
+      this.endAction();
     }
   }
 
@@ -623,6 +662,7 @@ export class ComputerSession {
     const release = this.active ? this.releaseHeldLease() : null;
     void release?.catch((): void => {});
     this.active = false;
+    this.activeActions = 0;
     this.generation += 1;
     this.readRevision += 1;
     this.stopHeartbeat();

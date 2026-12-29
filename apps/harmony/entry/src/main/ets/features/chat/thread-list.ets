@@ -21,6 +21,7 @@ export struct ThreadRowView {
   @Param continued: boolean = false;
   @Param busy: boolean = false;
   @Param members: ThreadMember[] = [];
+  @Param computerActive: boolean = false;
   @Param fallbackAuthor: string = '';
   @Param botId: string = '';
   @Param groupId: string = '';
@@ -91,6 +92,7 @@ export struct ThreadRowView {
         parent: this.parent,
         busy: this.busy,
         members: this.members,
+        computerActive: this.computerActive,
         meId: app.me?.userId ?? '',
         fallbackAuthor: this.fallbackAuthor,
         botId: this.botId,

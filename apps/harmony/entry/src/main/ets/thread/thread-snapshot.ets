@@ -552,8 +552,7 @@ function reduceThreadEvent(prev: ThreadSnapshot | null, event: ThreadEvent): Thr
     const status = event.type === 'run.waiting_input' ? 'waiting_input' : 'waiting_takeover';
     const runId = event.runId;
     const payloadUserId = payloadString(payload, 'userId');
-    const userId = event.type === 'run.waiting_input' && payloadUserId !== undefined && payloadUserId.length > 0
-      ? payloadUserId : undefined;
+    const userId = payloadUserId !== undefined && payloadUserId.length > 0 ? payloadUserId : undefined;
     const knownInRun = runId !== undefined && base.run !== null && base.run.id === runId;
     const knownInActive = runId !== undefined
       && base.activeRuns.some((candidate: LiveRun): boolean => candidate.id === runId);
