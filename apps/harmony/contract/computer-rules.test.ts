@@ -220,8 +220,16 @@ describe("Harmony computer rules differential", () => {
     const screen = "https://app.example.test/novnc/session/control/1.t/vnc.html";
     const state = JSON.stringify({ rakazoScreen: "connected" });
     const envelope = JSON.stringify({ pageUrl: screen, data: state });
-    for (const bridgeFrame of ["", "about:blank", "https://elsewhere.example.test/old"]) {
+    for (const bridgeFrame of ["", "about:blank"]) {
       expect(rules.trustedComputerBridgeMessage(envelope, bridgeFrame, screen, null)).toBe(state);
+      expect(rules.trustedComputerBridgeMessage(state, bridgeFrame, screen, null)).toBeNull();
+    }
+    // A concrete foreign native frame is never overridden by an envelope's self-reported pageUrl.
+    for (const bridgeFrame of [
+      "https://elsewhere.example.test/old",
+      "https://elsewhere.example.test/novnc/session/control/1.t/vnc.html",
+    ]) {
+      expect(rules.trustedComputerBridgeMessage(envelope, bridgeFrame, screen, null)).toBeNull();
       expect(rules.trustedComputerBridgeMessage(state, bridgeFrame, screen, null)).toBeNull();
     }
     const foreign = JSON.stringify({ pageUrl: "https://elsewhere.example.test/evil", data: state });

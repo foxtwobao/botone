@@ -446,10 +446,17 @@ export function trustedComputerBridgeMessage(
   screenUrl: string,
   loadedPageUrl: string | null = null,
 ): string | null {
+  // Concrete native frame URLs are authoritative; envelopes only bridge pre-commit transients.
+  const transient = bridgeFrame === '' || bridgeFrame === 'about:blank';
+  if (!transient && !fromScreenPage(bridgeFrame, screenUrl, loadedPageUrl)) return null;
   const envelope = decodeComputerBridgeEnvelope(raw);
-  const pageUrl = envelope !== null ? envelope.pageUrl : bridgeFrame;
-  const data = envelope !== null ? envelope.data : raw;
-  return fromScreenPage(pageUrl, screenUrl, loadedPageUrl) ? data : null;
+  if (transient) {
+    return envelope !== null && fromScreenPage(envelope.pageUrl, screenUrl, loadedPageUrl)
+      ? envelope.data
+      : null;
+  }
+  if (envelope !== null && !fromScreenPage(envelope.pageUrl, screenUrl, loadedPageUrl)) return null;
+  return envelope !== null ? envelope.data : raw;
 }
 
 export type ComputerScreenState = 'loading' | 'connecting' | 'connected' | 'failed' | 'disconnected';
