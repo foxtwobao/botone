@@ -1,19 +1,13 @@
-// Emulator smoke (design §7.2 M4): one scripted pass over the whole Phase-1 flow with
-// loud-failure verification at every step — launch, server page, sign-in, inbox, open chat,
-// send (through the AI-consent gate), receive an injected reply, settings, sign-out. Run it
-// twice back to back on an unchanged build to prove repeatability:
-//
-//   node apps/harmony/scripts/smoke.mjs            # one pass
-//   node apps/harmony/scripts/smoke.mjs && node apps/harmony/scripts/smoke.mjs
-//
-// Preconditions: the fixture server on port 8787 (scripts/spike-sse-server.mjs), a connected
-// emulator (hdc list targets), devecocli on PATH, and the app installed. The app follows the
-// system language, so every assertion accepts the zh-CN and en strings of the same msgid.
+// Emulator smoke: one loud-failure pass over launch, sign-in, chat, settings and sign-out.
+// Run twice to prove repeatability: node apps/harmony/scripts/smoke.mjs && node apps/harmony/scripts/smoke.mjs
+// Requires the fixture on 8787, a connected emulator, devecocli and the installed app.
+// Assertions accept the zh-CN and en strings of each msgid.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import process from "node:process";
 import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
+import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
@@ -250,7 +244,7 @@ const smokeTools = {
 };
 const b06b = createB06bSmokeSteps(smokeTools);
 const b08a = createB08aSmokeSteps(smokeTools);
-
+const b08b = createB08bSmokeSteps(smokeTools);
 try {
   step("fixture reset", () => fixture("/__reset"));
   step("launch", launch);
@@ -316,6 +310,7 @@ try {
     sh('hdc shell "uitest uiInput keyEvent 2054"');
     waitFor("inbox", ["Alpha", "Beta"]);
   });
+  b08b.globalUpdates();
   if (SHOT_DIR) b08a.lightBaseline();
   step("open chat", () => {
     tapText("Alpha");
@@ -376,6 +371,9 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("chat after settings", ["thread-send"]);
   });
+  b08b.executionSettings();
+  b08b.ownComputer();
+  b08b.maintenanceAndHome();
   b08a.profileAndDesktop();
   step("bot actions menu duplicates into a real chat", () => {
     tapText("Alpha");
@@ -768,9 +766,9 @@ try {
       state.connections.some((row) => row.provider === "gmail"),
     );
     const connection = started.connections.find((row) => row.provider === "gmail");
-    // The provider normally marks this while the system browser is open. Doing it through the
-    // fixture keeps the emulator pass deterministic; returning to the app drives the real poll.
+    // Fixture readiness models the provider; returning to the app drives the real completion.
     fixture("/__integrationControl", { readyConnection: connection.id });
+    waitFor("OAuth browser callback", ["You can close this window."], 15_000);
     sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
     waitFor("app_connect connected", ["Connected", "已连接", "已連線"], 20_000);
     const completed = waitForIntegration("app_connect onboarding notification", (state) =>
@@ -841,7 +839,7 @@ try {
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
   });
-
+  b08b.computersSettings();
   step("integrations navigation", () => {
     tapText("Integrations", "集成", "整合");
     waitFor("integrations catalog", ["Add custom", "添加自定义", "新增自訂項目"]);
@@ -982,15 +980,17 @@ try {
           sh('hdc shell "uitest uiInput keyEvent Back"');
           waitFor("settings after dark templates", ["Settings", "设置"]);
           b08a.darkCaptures();
+          b08b.darkCaptures();
         }
       }
     });
   }
-
   step("sign out", () => {
+    b08b.prepareSignOut();
     scrollToSignOut();
     tapText("退出登录", "Sign out");
     waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
+    b08b.verifySignedOut();
   });
 
   console.log("SMOKE PASS");

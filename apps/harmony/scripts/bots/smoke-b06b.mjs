@@ -122,7 +122,7 @@ export function createB06bSmokeSteps({
         waitFor("successful archive rows retained", ["Gamma", "Second Archive"]);
         shot("archive-partial-failure-light");
         fixture("/__archiveControl", { failSpace: "" });
-        tapExact("Retry", "重试", "重試");
+        tapText("Retry", "重试", "重試");
         sleep(900);
         longPressText("Second Archive");
         waitFor("archive row menu", ["Restore", "恢复", "復原"]);
@@ -249,7 +249,10 @@ export function createB06bSmokeSteps({
         const search = dumpNodes().find((entry) => entry.input);
         if (!search) throw new Error("skill search field missing");
         typeAt(...center(search.bounds), "gmail");
-        sh('hdc shell "uitest uiInput keyEvent Back"');
+        sh('hdc shell "uitest uiInput keyEvent 2054"');
+        if (dumpNodes().find((entry) => entry.input)?.text !== "gmail") {
+          throw new Error("skill search did not retain the exact query");
+        }
         for (let index = 0; index < 4 && !findNode("Gmail Helper"); index += 1) {
           sh("hdc shell uitest uiInput swipe 540 1500 540 750 350");
           sleep(400);
@@ -262,7 +265,10 @@ export function createB06bSmokeSteps({
               row.input?.query === "gmail",
           ),
         );
-        sh('hdc shell "uitest uiInput keyEvent Back"');
+        for (let index = 0; index < 2 && !findNode("Settings", "设置", "設定"); index += 1) {
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          sleep(700);
+        }
         waitFor("settings after skills", ["Settings", "设置"]);
       });
     },

@@ -45,6 +45,14 @@ export function createB08aSmokeSteps({
 
     profileAndDesktop() {
       step("bot computer preview, control, keyboard, orientation and disk cleanup", () => {
+        fixture("/__computerControl", {
+          botId: "bot-1",
+          state: "running",
+          mode: "team",
+          awakeSupported: true,
+          canUpdate: true,
+        });
+        signal();
         tapText("Alpha");
         waitFor("profile computer row", ["Computer", "电脑", "電腦"]);
         waitFor("computer running subtitle", ["Running", "运行中", "執行中"]);

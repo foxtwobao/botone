@@ -126,8 +126,8 @@ async function rejectSession(): Promise<void> {
   await clearSessionToken();
 }
 
-/** Calls a procedure; the result is the response's `json` value, decoded by the caller. */
-export async function rpc(proc: string, body: Record<string, Object>, options?: RpcOptions): Promise<Object> {
+async function requestRpc(proc: string, body: Record<string, Object>, options: RpcOptions | undefined,
+  allowNull: boolean): Promise<Object | null> {
   const context = options?.context ?? await captureContext();
   // The AI data consent gate runs before any gated mutation dispatches (design §5.2); it uses
   // the same pinned context, so a refusal or a stale generation never sends the private body.
@@ -224,8 +224,19 @@ export async function rpc(proc: string, body: Record<string, Object>, options?: 
     }
     throw error;
   }
-  if (parsed === null || parsed['json'] === undefined || parsed['json'] === null) {
+  if (parsed === null || parsed['json'] === undefined || (parsed['json'] === null && !allowNull)) {
     throw new RpcError('Unexpected response from the server', response.status);
   }
-  return parsed['json'];
+  return parsed['json'] === null ? null : parsed['json'];
+}
+
+/** Calls a procedure whose contract explicitly permits a null result. */
+export function rpcNullable(proc: string, body: Record<string, Object>, options?: RpcOptions): Promise<Object | null> {
+  return requestRpc(proc, body, options, true);
+}
+
+/** Calls a non-null procedure; nullable contracts use rpcNullable explicitly. */
+export async function rpc(proc: string, body: Record<string, Object>, options?: RpcOptions): Promise<Object> {
+  const value = await requestRpc(proc, body, options, false);
+  return value as Object;
 }

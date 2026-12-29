@@ -1,5 +1,5 @@
 // Chat settings: read first, immediate switches, and one Save for the form fields Expo saves together.
-// Computer execution/home sections are deliberately left to B08; no unavailable destination is shown.
+// B08b adds execution profiles and the Own computer/maintenance/home-version group in Advanced.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
@@ -23,7 +23,6 @@ import {
   ModelSectionLabel,
   ModelSettingsRow,
   ModelToggleRow,
-  thinkingLevelLabel,
 } from '../models/ui/model-controls';
 import type { ModelMenuChoice } from '../models/ui/model-controls';
 import { BotManagementStore } from './bot-management-store';
@@ -63,6 +62,7 @@ import { voiceLabel } from '../../voice/bot-voices';
 import type { ListedVoice } from '../../voice/bot-voices';
 import { speakQueue, stopVoicePlayback } from '../../voice/speech';
 import type { SpeechQueueItem } from '../../voice/speech';
+import { BotAdvancedSettings } from '../computers/BotAdvancedSettings';
 
 function emptyDraft(): BotSettingsDraft {
   return {
@@ -79,6 +79,7 @@ export struct BotSettingsPage {
   @Local store: BotManagementStore = new BotManagementStore(this.spaceId);
   @Local draft: BotSettingsDraft = emptyDraft();
   @Local advancedOpen: boolean = false;
+  @Local computerMode: string = 'team';
   @Local sheet: string = '';
   @Local nameDraft: string = '';
   @Local workDraft: string = '';
@@ -137,6 +138,8 @@ export struct BotSettingsPage {
     if (bot === null) return;
     const previous = this.baseline;
     const current = this.draft;
+    this.computerMode = previous === null || this.computerMode === previous.computerMode
+      ? bot.computerMode : this.computerMode;
     const next = botSettingsDraft(bot);
     const followed: BotSettingsDraft = {
       description: previous === null || current.description.trim() === previous.description.trim()
@@ -169,7 +172,8 @@ export struct BotSettingsPage {
   }
 
   private dirty(): boolean {
-    return this.store.bot !== null && botSettingsDirty(this.store.bot, this.draft);
+    return this.store.bot !== null && (botSettingsDirty(this.store.bot, this.draft)
+      || this.computerMode !== this.store.bot.computerMode);
   }
 
   private setDescription(value: string): void {
@@ -191,8 +195,12 @@ export struct BotSettingsPage {
   private async saveDraft(): Promise<void> {
     const bot = this.store.bot;
     if (bot === null || !this.dirty() || this.store.pending) return;
-    const saved = await this.store.saveBot(this.botId,
-      draftUpdateBody(botSettingsUpdate(bot, this.draft)), 'save');
+    if (this.computerMode !== bot.computerMode
+      && !await this.store.setComputer(this.botId, this.computerMode)) return;
+    const body = draftUpdateBody(botSettingsUpdate(bot, this.draft));
+    // bots/setComputer already saved a computer-only change; an empty bots/update is not sent.
+    const saved = Object.keys(body).length > 1
+      ? await this.store.saveBot(this.botId, body, 'save') : true;
     if (!saved) return;
     this.applyBot(this.store.bot);
     void chatModelStore.load(this.botId, this.spaceId);
@@ -628,30 +636,17 @@ export struct BotSettingsPage {
 
   @Builder
   modelSection() {
-    ModelSectionLabel({ label: t('Model') })
-    Column() {
-      // B08 inserts Agent/execution profile immediately before this model group.
-      if (this.store.policy?.provider) {
-        ModelSettingsRow({ title: t('Model'), value: lockedBotModelLabel(this.store.policy, chatModelStore.catalog), disabled: true, interactive: false })
-      } else {
-        ModelSettingsRow({ title: t('Model'), value: botModelValue(this.modelState()), chevron: true,
-          disabled: this.store.bot?.canEdit === false,
-          onTap: (): void => { void this.openModel(); } })
-        if ((this.modelState()?.thinkingLevels.length ?? 0) > 0) {
-          ModelMenuRow({
-            label: t('Thinking'), value: thinkingLevelLabel(botThinkingValue(this.draft, this.modelState())),
-            choices: botThinkingChoices(this.modelState()), selected: botThinkingValue(this.draft, this.modelState()),
-            disabled: this.store.bot?.canEdit === false,
-            onSelect: (level: string): void => { this.selectThinking(level); },
-          })
-        }
-      }
-      // B08 inserts Own computer, maintenance and home-version rows immediately after this group.
-    }
-    .width('100%')
-    .clip(true)
-    .borderRadius(12)
-    if (chatModelStore.error) ErrorText({ message: chatModelStore.error })
+    BotAdvancedSettings({
+      botId: this.botId, spaceId: this.spaceId, computerMode: this.computerMode,
+      canEdit: this.store.bot?.canEdit ?? true, access: this.store.bot?.access ?? '',
+      modelState: this.modelState(), modelValue: botModelValue(this.modelState()),
+      lockedModel: this.store.policy?.provider ? lockedBotModelLabel(this.store.policy, chatModelStore.catalog) : '',
+      thinkingValue: botThinkingValue(this.draft, this.modelState()), thinkingChoices: botThinkingChoices(this.modelState()),
+      modelError: chatModelStore.error,
+      onOpenModel: (): void => { void this.openModel(); },
+      onThinking: (level: string): void => { this.selectThinking(level); },
+      onComputerModeChange: (mode: string): void => { this.computerMode = mode; },
+    })
   }
 
   @Builder

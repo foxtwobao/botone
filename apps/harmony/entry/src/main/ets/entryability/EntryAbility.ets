@@ -22,6 +22,7 @@ import { appearance } from '../uikit/theme';
 import { foreground } from '../realtime/foreground';
 import { i18nStore } from '../i18n/i18n';
 import { incomingShare } from '../stores/incoming-share-store';
+import { requestSmokeNavigation } from '../app/navigation-smoke';
 
 const DOMAIN = 0x0000;
 
@@ -31,10 +32,12 @@ export default class EntryAbility extends UIAbility {
     // window exists; setting a color mode here would override a saved manual choice.
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
     void incomingShare.receive(want);
+    requestSmokeNavigation(want);
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void incomingShare.receive(want);
+    requestSmokeNavigation(want);
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
