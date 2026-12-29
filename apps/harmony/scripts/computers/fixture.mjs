@@ -249,9 +249,9 @@ function screenPage(botId, viewOnly, screenEvent) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 html,body{margin:0;width:100%;height:100%;background:#102a43;color:white;font-family:sans-serif}main{height:100%;box-sizing:border-box;padding:8%;background:linear-gradient(135deg,#0b7285,#1864ab)}h1{font-size:9vw;margin:0 0 5vw}.badge{display:inline-block;padding:3vw;background:#ffd43b;color:#102a43;font-weight:700;border-radius:2vw}#keys{margin-top:6vw;font-size:5vw;word-break:break-word}
 </style></head><body><main><h1>FAKE REMOTE DESKTOP</h1><div class="badge">${viewOnly ? "VIEW ONLY" : "CONTROL ENABLED"}</div><div id="keys">Keyboard bridge ready</div></main><script>
-const botId=${JSON.stringify(botId)};
-const viewOnly=${JSON.stringify(viewOnly)};
-const screenEvent=${JSON.stringify(screenEvent)};
+const botId=decodeURIComponent("${encodeURIComponent(botId)}");
+const viewOnly=${JSON.stringify(viewOnly === true)};
+const screenEvent=decodeURIComponent("${encodeURIComponent(String(screenEvent))}");
 const post=(value)=>window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(value);
 if(window.__rakazoNativeKeys){window.rakazoComputerKeyboard={run(command){fetch('/__computerKeys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({botId,command})});document.getElementById('keys').textContent='Key: '+JSON.stringify(command);}};}
 window.addEventListener('pagehide',()=>post(JSON.stringify({rakazoScreen:'disconnected'})));
