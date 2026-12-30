@@ -94,6 +94,17 @@ describe("Harmony B08b pure ports", () => {
     }
   });
 
+  it("hides maintenance errors as soon as their owning branch disappears", () => {
+    expect(settings.computerRepairErrorVisible(true, "repair failed")).toBe(true);
+    expect(settings.computerRepairErrorVisible(false, "repair failed")).toBe(false);
+    expect(settings.computerRepairErrorVisible(true, "")).toBe(false);
+
+    expect(settings.computerRestoreErrorVisible(false, 2, "restore failed")).toBe(true);
+    expect(settings.computerRestoreErrorVisible(true, 2, "restore failed")).toBe(false);
+    expect(settings.computerRestoreErrorVisible(false, 0, "restore failed")).toBe(false);
+    expect(settings.computerRestoreErrorVisible(false, 2, "")).toBe(false);
+  });
+
   it("matches every size selection branch and saved projection", () => {
     for (const scope of ["account", "space"] as const) {
       expect(settings.computerSizeOptions(scope)).toEqual(computerSizeOptions(scope));

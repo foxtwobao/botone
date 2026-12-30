@@ -122,7 +122,7 @@ export function createB06bSmokeSteps({
         waitFor("successful archive rows retained", ["Gamma", "Second Archive"]);
         shot("archive-partial-failure-light");
         fixture("/__archiveControl", { failSpace: "" });
-        tapText("Retry", "重试", "重試");
+        tapExact("Retry", "重试", "重試");
         sleep(900);
         longPressText("Second Archive");
         waitFor("archive row menu", ["Restore", "恢复", "復原"]);

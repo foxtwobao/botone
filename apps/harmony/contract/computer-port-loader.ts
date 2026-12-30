@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
+import type * as navigationPort from "../entry/src/main/ets/app/navigation-smoke-rules.ets";
 import type * as copyPort from "../entry/src/main/ets/features/computers/computer-copy.ets";
 import type * as orientationPort from "../entry/src/main/ets/features/computers/computer-orientation.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/computers/computer-rules.ets";
@@ -41,6 +42,7 @@ function copySource(relative: string): void {
 }
 
 for (const relative of [
+  "app/navigation-smoke-rules.ets",
   "contract/decode.ets",
   "features/computers/computer-rules.ets",
   "features/computers/computer-session.ets",
@@ -56,6 +58,9 @@ for (const relative of [
 export const rules = (await import(
   pathToFileURL(path.join(outDir, "features/computers/computer-rules.ts")).href
 )) as typeof rulesPort;
+export const navigation = (await import(
+  pathToFileURL(path.join(outDir, "app/navigation-smoke-rules.ts")).href
+)) as typeof navigationPort;
 export const sessions = (await import(
   pathToFileURL(path.join(outDir, "features/computers/computer-session.ts")).href
 )) as typeof sessionPort;

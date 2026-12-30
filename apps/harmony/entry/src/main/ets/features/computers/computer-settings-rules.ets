@@ -237,6 +237,14 @@ export function computerUpdateNeedsAttention(update: ComputerUpdateView): boolea
   return update.status === 'failed' || update.status === 'interrupted';
 }
 
+export function computerRepairErrorVisible(repairVisible: boolean, error: string): boolean {
+  return repairVisible && error.length > 0;
+}
+
+export function computerRestoreErrorVisible(homeError: boolean, choiceCount: number, error: string): boolean {
+  return !homeError && choiceCount > 0 && error.length > 0;
+}
+
 export function applySavedComputerSize(setting: ComputerSizeSettingView | null | undefined,
   size: string | null): ComputerSizeSettingView | undefined {
   if (!setting) return undefined;

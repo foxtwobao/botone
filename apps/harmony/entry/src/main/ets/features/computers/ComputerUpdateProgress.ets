@@ -110,7 +110,8 @@ export struct ComputerUpdateProgress {
 
   @Builder
   sheet() {
-    Column({ space: 24 }) {
+    Scroll() {
+      Column({ space: 24 }) {
       if (this.selected() !== null) {
         Text(computerUpdateTitle(this.selected()!))
           .fontSize(typeScale.title.fontSize)
@@ -166,11 +167,18 @@ export struct ComputerUpdateProgress {
             }
           },
         })
+        .id(this.selected()!.status === 'failed' ? 'computer-update-dismiss' : 'computer-update-background')
       }
     }
     .width('100%')
-    .padding(24)
+    .padding({ left: 24, right: 24, top: 24, bottom: 48 })
     .backgroundColor(appearance.tokens().background)
+    }
+    .width('100%')
+    .scrollBar(BarState.Off)
+    .align(Alignment.Top)
+    .backgroundColor(appearance.tokens().background)
+    .id('computer-update-sheet')
   }
 
   build() {
@@ -215,7 +223,7 @@ export struct ComputerUpdateProgress {
     .position({ x: 0, y: 40 })
     .zIndex(100)
     .bindSheet(this.selected() !== null, this.sheet(), {
-      height: SheetSize.MEDIUM,
+      height: SheetSize.LARGE,
       showClose: true,
       onWillDismiss: (action: DismissSheetAction): void => {
         computerUpdates.open(null);

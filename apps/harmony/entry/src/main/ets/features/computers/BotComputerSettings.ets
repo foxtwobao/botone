@@ -15,7 +15,8 @@ import type { ComputerStatusView } from './computer-rules';
 import { awakeChoices } from './computer-copy';
 import type { AwakeChoiceView } from './computer-copy';
 import {
-  decodeComputerUpdate, decodeHomeVersions, homeVersionChoices,
+  computerRepairErrorVisible, computerRestoreErrorVisible, decodeComputerUpdate, decodeHomeVersions,
+  homeVersionChoices,
 } from './computer-settings-rules';
 import type { ComputerHomeVersionView, ComputerUpdateView, HomeVersionChoiceView } from './computer-settings-rules';
 import { computerUpdates } from './computer-updates-client';
@@ -269,7 +270,9 @@ export struct BotComputerSettings {
           onTap: (): void => { this.confirmRepair(); },
         })
       }
-      if (this.repairError) ModelSettingsRow({ title: this.repairError, destructive: true, interactive: false })
+      if (computerRepairErrorVisible(this.repairVisible(), this.repairError)) {
+        ModelSettingsRow({ title: this.repairError, destructive: true, interactive: false })
+      }
       if (this.homeError) {
         ModelSettingsRow({ title: t('Could not load earlier versions'), interactive: false })
       } else if (this.homeChoices().length > 0) {
@@ -281,7 +284,9 @@ export struct BotComputerSettings {
           onSelect: (versionId: string): void => { this.confirmRestore(versionId); },
         })
       }
-      if (this.restoreError) ModelSettingsRow({ title: this.restoreError, destructive: true, interactive: false })
+      if (computerRestoreErrorVisible(this.homeError, this.homeChoices().length, this.restoreError)) {
+        ModelSettingsRow({ title: this.restoreError, destructive: true, interactive: false })
+      }
     }
     .width('100%')
     .clip(true)

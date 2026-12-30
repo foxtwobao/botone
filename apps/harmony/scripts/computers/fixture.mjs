@@ -41,6 +41,7 @@ let homeVersions = [];
 let executionConnections = [];
 let executionConfigurations = new Map();
 let executionConflict = false;
+let repairError = false;
 let restoreError = false;
 let homeReadError = false;
 let cloudSize = null;
@@ -122,6 +123,7 @@ export function resetComputersFixture(currentBots) {
   ];
   executionConfigurations = new Map();
   executionConflict = false;
+  repairError = false;
   restoreError = false;
   homeReadError = false;
   cloudSize = {
@@ -237,6 +239,11 @@ export function handleComputerRpc(req, res, body, signal) {
     updates = [update, ...updates.filter((item) => item.id !== update.id)];
     outputJson(res, procedure, update);
   } else if (procedure === "computer.reset") {
+    if (repairError) {
+      repairError = false;
+      rpcError(res, 500, "INTERNAL_SERVER_ERROR", "Could not update computer");
+      return true;
+    }
     computer.state = "stopped";
     computer.control = "none";
     computer.leaseId = null;
@@ -412,6 +419,7 @@ export function configureComputerSettings(input) {
     executionConfigurations.set(input.botId ?? "bot-1", input.configuration);
   }
   if (typeof input.executionConflict === "boolean") executionConflict = input.executionConflict;
+  if (typeof input.repairError === "boolean") repairError = input.repairError;
   if (typeof input.restoreError === "boolean") restoreError = input.restoreError;
   if (typeof input.homeReadError === "boolean") homeReadError = input.homeReadError;
   if (input.cloud !== undefined) cloudSize = input.cloud;
@@ -429,6 +437,7 @@ function settingsState() {
     executionConnections,
     executionConfigurations: Object.fromEntries(executionConfigurations),
     executionConflict,
+    repairError,
     restoreError,
     homeReadError,
     cloud: cloudSize,

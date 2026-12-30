@@ -7,6 +7,7 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ModelPageHeader, ModelSectionLabel, ModelSettingsRow } from '../models/ui/model-controls';
 import { ComputerSizeRow, computerSizeRead } from './ComputerSizeRow';
 import type { ComputerSizeSettingView } from './computer-settings-rules';
+import { computerUpdates } from './computer-updates-client';
 import { listUserDevices, removeUserDevice } from './user-devices';
 import type { UserDeviceSummaryView } from './user-device-client';
 
@@ -21,20 +22,28 @@ export struct ComputersPage {
   @Local loadError: string = '';
   @Local removeError: string = '';
   @Local removingId: string = '';
+  @Local updatePillVisible: boolean = false;
   private active: boolean = false;
   private shownOnce: boolean = false;
   private generation: number = 0;
   private devicesRevision: number = 0;
   private cloudRevision: number = 0;
+  private offUpdates: (() => void) | null = null;
 
   aboutToAppear(): void {
     this.active = true;
+    this.updatePillVisible = computerUpdates.getSnapshot().updates.length > 0;
+    this.offUpdates = computerUpdates.subscribe((): void => {
+      this.updatePillVisible = computerUpdates.getSnapshot().updates.length > 0;
+    });
     void this.load();
   }
 
   aboutToDisappear(): void {
     this.active = false;
     this.generation += 1;
+    this.offUpdates?.();
+    this.offUpdates = null;
   }
 
   private onShown(): void {
@@ -204,7 +213,8 @@ export struct ComputersPage {
               }
             }
             .width('100%')
-            .padding({ bottom: 32 })
+            // The account's first interactive row starts below the global update pill and can scroll clear.
+            .padding({ top: this.updatePillVisible ? 64 : 0, bottom: 32 })
           }
           .width('100%')
           .height('100%')

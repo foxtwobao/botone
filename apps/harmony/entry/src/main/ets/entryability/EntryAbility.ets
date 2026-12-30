@@ -16,6 +16,7 @@
 import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import BuildProfile from 'BuildProfile';
 import { app } from '../app/app-state';
 import { installVoice } from '../voice/install';
 import { appearance } from '../uikit/theme';
@@ -23,6 +24,7 @@ import { foreground } from '../realtime/foreground';
 import { i18nStore } from '../i18n/i18n';
 import { incomingShare } from '../stores/incoming-share-store';
 import { requestSmokeNavigation } from '../app/navigation-smoke';
+import { smokeNavigationEnabled } from '../app/navigation-smoke-rules';
 
 const DOMAIN = 0x0000;
 
@@ -32,12 +34,12 @@ export default class EntryAbility extends UIAbility {
     // window exists; setting a color mode here would override a saved manual choice.
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
     void incomingShare.receive(want);
-    requestSmokeNavigation(want);
+    if (smokeNavigationEnabled(BuildProfile.DEBUG, app.phase)) requestSmokeNavigation(want);
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void incomingShare.receive(want);
-    requestSmokeNavigation(want);
+    if (smokeNavigationEnabled(BuildProfile.DEBUG, app.phase)) requestSmokeNavigation(want);
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {

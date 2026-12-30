@@ -37,6 +37,30 @@ export function createB08bSmokeSteps({
       sleep(350);
     }
   };
+  const assertSheetActionVisible = (label, actionId, copyVariants) => {
+    waitFor(`${label} label`, copyVariants);
+    const action = waitFor(label, [actionId]);
+    const sheet = findNode("computer-update-sheet");
+    if (!sheet) throw new Error(`B08b ${label} sheet bounds missing`);
+    const [left, top, right, bottom] = action.bounds;
+    const [sheetLeft, sheetTop, sheetRight, sheetBottom] = sheet.bounds;
+    if (left < sheetLeft || top < sheetTop || right > sheetRight || bottom > sheetBottom) {
+      throw new Error(`B08b ${label} is clipped: action=${action.bounds}, sheet=${sheet.bounds}`);
+    }
+    return action;
+  };
+  const assertComputerSizeClearOfPill = (theme) => {
+    const size = waitFor(`${theme} computer size`, ["Computer size", "电脑规格", "電腦規格"]);
+    const pill = dumpNodes().find((node) => node.id?.startsWith("computer-update-"));
+    if (!pill) throw new Error(`B08b ${theme} update pill missing beside computer size`);
+    const [left, top, right, bottom] = size.bounds;
+    const [pillLeft, pillTop, pillRight, pillBottom] = pill.bounds;
+    if (left < pillRight && right > pillLeft && top < pillBottom && bottom > pillTop) {
+      throw new Error(
+        `B08b ${theme} update pill covers computer size: size=${size.bounds}, pill=${pill.bounds}`,
+      );
+    }
+  };
   const scrollTo = (label, variants) => {
     for (let index = 0; index < 12; index += 1) {
       const hit = findNode(...variants);
@@ -106,7 +130,13 @@ export function createB08bSmokeSteps({
           "正在保存工作区",
           "正在儲存工作空間",
         ]);
+        assertSheetActionVisible("global update background action", "computer-update-background", [
+          "Continue in Background",
+          "在后台继续",
+          "在背景繼續",
+        ]);
         shot("global-update-sheet-light");
+        shot("fix-global-update-sheet-light");
         tapText("Continue in Background", "在后台继续", "在背景繼續");
         waitGone("update sheet", ["Continue in Background", "在后台继续", "在背景繼續"]);
 
@@ -141,6 +171,11 @@ export function createB08bSmokeSteps({
           current.writes.some((row) => row.procedure === "computer.recover"),
         );
         waitFor("recovery progress sheet", ["Continue in Background", "在后台继续", "在背景繼續"]);
+        assertSheetActionVisible("recovery background action", "computer-update-background", [
+          "Continue in Background",
+          "在后台继续",
+          "在背景繼續",
+        ]);
         tapText("Continue in Background", "在后台继续", "在背景繼續");
         tapText("computer-update-update-global");
         tapText("Dismiss", "忽略");
@@ -302,12 +337,34 @@ export function createB08bSmokeSteps({
           awakeSupported: false,
           canUpdate: false,
         });
+        fixture("/__computerSettings", { repairError: true });
         signal();
         scrollTo("reset repair", ["Restore last save", "恢复上次保存", "恢復上次儲存"]);
         tapText("Restore last save", "恢复上次保存", "恢復上次儲存");
         tapExact("Restore", "恢复", "恢復");
-        waitState("bot-settings reset", (current) =>
-          current.writes.some((row) => row.procedure === "computer.reset"),
+        scrollTo("maintenance repair error", [
+          "Could not update computer",
+          "无法更新电脑",
+          "無法更新電腦",
+        ]);
+        fixture("/__computerControl", { botId: "bot-1", state: "running" });
+        signal();
+        waitGone("repair error after the repair branch disappears", [
+          "Could not update computer",
+          "无法更新电脑",
+          "無法更新電腦",
+        ]);
+
+        fixture("/__computerControl", { botId: "bot-1", state: "error", canUpdate: false });
+        signal();
+        scrollTo("reset repair retry", ["Restore last save", "恢复上次保存", "恢復上次儲存"]);
+        tapText("Restore last save", "恢复上次保存", "恢復上次儲存");
+        tapExact("Restore", "恢复", "恢復");
+        waitState(
+          "bot-settings reset",
+          (current) =>
+            current.writes.filter((row) => row.procedure === "computer.reset").length === 2 &&
+            current.computers["bot-1"].state === "stopped",
         );
 
         fixture("/__computerSettings", { restoreError: true });
@@ -401,12 +458,17 @@ export function createB08bSmokeSteps({
             deviceListStatus: 200,
             removeStatus: 200,
             resetDeletes: true,
+            updates: [updateFixture],
           });
+          signal();
+          waitFor("computers update pill", ["computer-update-update-global"]);
           openComputers();
           waitFor("computers destination", ["Office Mac"]);
           waitFor("account computer size", ["Computer size", "电脑规格", "電腦規格"]);
           waitFor("connected device", ["Connected", "已连接", "已連接"]);
           waitFor("offline device", ["Offline", "离线", "離線"]);
+          assertComputerSizeClearOfPill("light");
+          shot("fix-computers-pill-light");
           tapText("Computer size", "电脑规格", "電腦規格");
           tapText("Extra large", "超大", "特大");
           waitFor("size plan guard", [
@@ -429,6 +491,9 @@ export function createB08bSmokeSteps({
             "下次啟動時生效。",
           ]);
           shot("computers-light");
+          fixture("/__computerSettings", { updates: [] });
+          signal();
+          waitGone("computers update pill after size save", ["computer-update-update-global"]);
 
           tapText("Offline PC");
           waitFor("device remove confirmation", ["Remove Offline PC?", "移除 Offline PC？"]);
@@ -518,9 +583,20 @@ export function createB08bSmokeSteps({
         shot("global-update-dark");
         openComputers();
         waitFor("dark computers destination", ["Office Mac"]);
+        assertComputerSizeClearOfPill("dark");
+        shot("fix-computers-pill-dark");
         shot("computers-dark");
         back();
         waitFor("settings after dark computers", ["Settings", "设置", "設定"]);
+        tapText("computer-update-update-dark");
+        assertSheetActionVisible(
+          "dark global update background action",
+          "computer-update-background",
+          ["Continue in Background", "在后台继续", "在背景繼續"],
+        );
+        shot("fix-global-update-sheet-dark");
+        tapText("Continue in Background", "在后台继续", "在背景繼續");
+        waitGone("dark update sheet", ["Continue in Background", "在后台继续", "在背景繼續"]);
         fixture("/__computerSettings", { updates: [] });
         signal();
       });
@@ -541,6 +617,16 @@ export function createB08bSmokeSteps({
       if (findNode("Update failed", "更新失败", "更新失敗")) {
         throw new Error("signed-out screen retained update failure copy");
       }
+      openComputers();
+      if (findNode("account-computer-size", "Office Mac")) {
+        throw new Error("signed-out smoke Want opened the computers destination");
+      }
+      waitFor("signed-out smoke Want ignored", [
+        "登录 BotONE",
+        "Sign in to BotONE",
+        "注册 BotONE",
+        "Sign up for BotONE",
+      ]);
     },
   };
 }
