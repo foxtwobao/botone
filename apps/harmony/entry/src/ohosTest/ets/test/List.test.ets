@@ -56,6 +56,7 @@ import botManagementTest from './BotManagement.test';
 import focusPromptTest from './FocusPrompt.test';
 import b06bTest from './B06b.test';
 import computerTest from './Computer.test';
+import computerSettingsTest from './ComputerSettings.test';
 
 export default function testsuite() {
   // Pure-logic fixture replays: no network, no device state.
@@ -124,6 +125,8 @@ export default function testsuite() {
   b06bTest();
   // B08a: computer boot, screen, lease, mode, disk and card writes against the fixture.
   computerTest();
+  // B08b: execution profiles, account size, paired-device HTTP and global recovery.
+  computerSettingsTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.
   spaceSelectionTest();
   // M10 A2: the switch's claim, proof read, rollback and retry against the fixture server.

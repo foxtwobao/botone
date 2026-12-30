@@ -2,7 +2,7 @@
 import { tsImport } from "tsx/esm/api";
 import { json } from "../fixture-http.mjs";
 
-const { appContract } = await tsImport("@rakazo/contracts", import.meta.url);
+const { appContract, userDeviceListSchema } = await tsImport("@rakazo/contracts", import.meta.url);
 
 function contractSchema(path, kind) {
   const procedure = path.split(".").reduce((current, key) => current[key], appContract);
@@ -14,5 +14,10 @@ export function outputJson(res, path, value) {
 }
 
 export function validInput(path, value) {
-  return contractSchema(path, "input").safeParse(value).success;
+  const schema = contractSchema(path, "input");
+  return schema ? schema.safeParse(value).success : Object.keys(value).length === 0;
+}
+
+export function pairedDevicesJson(res, value) {
+  json(res, 200, userDeviceListSchema.parse(value));
 }

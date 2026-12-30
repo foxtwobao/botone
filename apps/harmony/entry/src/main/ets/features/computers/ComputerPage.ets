@@ -1,5 +1,6 @@
-// B08a computer core: status/boot, read-only preview, full-screen remote desktop, control lease,
-// keyboard bridge, Team/Private mode and disk cleanup. Maintenance and sizing belong to B08b.
+// B08 computer core: status/boot, read-only preview, full-screen remote desktop, control lease,
+// keyboard bridge, Team/Private mode and disk cleanup. Bot maintenance lives in bot-settings;
+// account default sizing and paired devices live in the computers settings destination.
 import { appearance } from '../../uikit/theme';
 import { window } from '@kit.ArkUI';
 import { typeScale } from '../../uikit/tokens.generated';
@@ -450,9 +451,7 @@ export struct ComputerPage {
             }
             this.awakeRow()
             this.modePicker()
-            // B08b insertion map: keep this section empty to match Expo. Update progress belongs in
-            // Index after Navigation/before VoicePlayerBar; repair/home rows follow BotSettingsPage's
-            // Model group; default size belongs in the computers settings destination.
+            // Expo keeps repair/home rows in bot-settings and account sizing in computers settings.
           }
           .width('100%').padding({ bottom: 32 })
         }.layoutWeight(1).width('100%').scrollBar(BarState.Off).align(Alignment.Top)

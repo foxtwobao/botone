@@ -2,7 +2,7 @@
 // The desktop is a real HTTP page so ArkWeb rendering and its keyboard bridge are exercised.
 
 import { resetBotsFixture } from "../bots/fixture.mjs";
-import { outputJson, validInput } from "../bots/fixture-contract.mjs";
+import { outputJson, pairedDevicesJson, validInput } from "../bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 
 const PNG =
@@ -17,6 +17,18 @@ const PROCEDURES = new Map([
   ["/rpc/computer/preview", "computer.preview"],
   ["/rpc/computer/heartbeat", "computer.heartbeat"],
   ["/rpc/computer/dismissDiskWarning", "computer.dismissDiskWarning"],
+  ["/rpc/computer/updates", "computer.updates"],
+  ["/rpc/computer/dismissUpdate", "computer.dismissUpdate"],
+  ["/rpc/computer/reset", "computer.reset"],
+  ["/rpc/computer/recover", "computer.recover"],
+  ["/rpc/computer/update", "computer.update"],
+  ["/rpc/computer/homeVersions", "computer.homeVersions"],
+  ["/rpc/computer/restoreHomeVersion", "computer.restoreHomeVersion"],
+  ["/rpc/executions/list", "executions.list"],
+  ["/rpc/executions/get", "executions.get"],
+  ["/rpc/executions/configure", "executions.configure"],
+  ["/rpc/cloudComputers/size/get", "cloudComputers.size.get"],
+  ["/rpc/cloudComputers/size/set", "cloudComputers.size.set"],
   ["/rpc/bots/setComputer", "bots.setComputer"],
 ]);
 
@@ -24,6 +36,20 @@ let bots = [];
 let computers = new Map();
 let writes = [];
 let pendingBoots = new Set();
+let updates = [];
+let homeVersions = [];
+let executionConnections = [];
+let executionConfigurations = new Map();
+let executionConflict = false;
+let repairError = false;
+let restoreError = false;
+let homeReadError = false;
+let cloudSize = null;
+let devices = [];
+let deviceListStatus = 200;
+let removeStatus = 200;
+let deviceDeletes = [];
+let deviceRequests = [];
 
 function initial(botId) {
   return {
@@ -32,6 +58,7 @@ function initial(botId) {
     mode: "team",
     awakeUntil: null,
     awakeHours: 0,
+    awakeSupported: true,
     control: "none",
     leaseSequence: 0,
     leaseId: null,
@@ -49,6 +76,8 @@ function initial(botId) {
     screenLoads: 0,
     shared: true,
     previewEmpty: false,
+    canUpdate: true,
+    repairBlocked: false,
   };
 }
 
@@ -58,6 +87,59 @@ export function resetComputersFixture(currentBots) {
   bots = currentBots;
   computers = new Map(bots.map((bot) => [bot.id, initial(bot.id)]));
   writes = [];
+  updates = [];
+  homeVersions = [
+    { id: "home-version-2", savedAt: "2026-12-29T10:30:00.000Z" },
+    { id: "home-version-1", savedAt: "2026-12-28T09:00:00.000Z" },
+  ];
+  executionConnections = [
+    {
+      id: "connection-fixture",
+      computerId: "computer-bot-1",
+      label: "Fixture computer",
+      online: true,
+      profiles: [
+        {
+          id: "fixture-agent",
+          revision: 1,
+          label: "Fixture Agent",
+          engineVersion: "1.0.0",
+          status: "ready",
+          defaultModel: "fake-model",
+          models: [
+            { id: "fake-model", label: "Fake Fast Model" },
+            { id: "fake-slow", label: "Fake Careful Model" },
+          ],
+        },
+        {
+          id: "missing-agent",
+          revision: 1,
+          label: "Missing Agent",
+          engineVersion: "1.0.0",
+          status: "missing",
+        },
+      ],
+    },
+  ];
+  executionConfigurations = new Map();
+  executionConflict = false;
+  repairError = false;
+  restoreError = false;
+  homeReadError = false;
+  cloudSize = {
+    savedSize: "standard",
+    size: "standard",
+    available: ["standard", "large"],
+    canManage: true,
+  };
+  devices = [
+    { deviceId: "device-office", name: "Office Mac", platform: "darwin", connected: true },
+    { deviceId: "device-offline", name: "Offline PC", platform: "linux", connected: false },
+  ];
+  deviceListStatus = 200;
+  removeStatus = 200;
+  deviceDeletes = [];
+  deviceRequests = [];
 }
 
 export function resetComputerBots(currentBots) {
@@ -76,7 +158,7 @@ function statusOf(computer) {
   return {
     botId: computer.botId,
     computerId: `computer-${computer.botId}`,
-    awakeUntil: computer.awakeUntil,
+    ...(computer.awakeSupported ? { awakeUntil: computer.awakeUntil } : {}),
     mode: computer.mode,
     kind: "fake",
     state: computer.state,
@@ -88,8 +170,9 @@ function statusOf(computer) {
     screenHeight: 800,
     homeRevision: "home-fake-1",
     busyBotName: computer.busyBotName,
-    canUpdate: true,
+    canUpdate: computer.canUpdate,
     terminalAvailable: true,
+    ...(computer.repairBlocked ? { repairBlocked: true } : {}),
     shared: computer.shared,
     ...(other ? { controlledByOther: true } : {}),
     ...(own ? { controlLeaseId: computer.leaseId } : {}),
@@ -110,6 +193,19 @@ function bootError(res, kind) {
   }
 }
 
+function updateOf(computer, action = "recover", status = "running") {
+  const bot = bots.find((entry) => entry.id === computer.botId);
+  return {
+    id: `update-${computer.botId}-${action}`,
+    botId: computer.botId,
+    name: bot?.name ?? computer.botId,
+    action,
+    mode: computer.mode,
+    status,
+    stage: action === "recover" ? "restoring" : "preparing",
+  };
+}
+
 export function handleComputerRequest(req, res, body, signal) {
   return handleComputerHttp(req, res, body) || handleComputerRpc(req, res, body, signal);
 }
@@ -126,9 +222,63 @@ export function handleComputerRpc(req, res, body, signal) {
     rpcError(res, 400, "BAD_REQUEST", "Invalid computer input");
     return true;
   }
-  const computer = computerOf(input.botId);
+  const computer = input.botId ? computerOf(input.botId) : null;
   writes.push({ procedure, input });
-  if (procedure === "computer.status") {
+  if (procedure === "computer.updates") {
+    outputJson(res, procedure, updates);
+  } else if (procedure === "computer.dismissUpdate") {
+    updates = updates.filter((update) => update.id !== input.id);
+    outputJson(res, procedure, { ok: true });
+  } else if (procedure === "computer.recover") {
+    const update = updateOf(computer, "recover");
+    updates = [update, ...updates.filter((item) => item.id !== update.id)];
+    computer.state = "booting";
+    outputJson(res, procedure, update);
+  } else if (procedure === "computer.update") {
+    const update = updateOf(computer, "update");
+    updates = [update, ...updates.filter((item) => item.id !== update.id)];
+    outputJson(res, procedure, update);
+  } else if (procedure === "computer.reset") {
+    if (repairError) {
+      repairError = false;
+      rpcError(res, 500, "INTERNAL_SERVER_ERROR", "Could not update computer");
+      return true;
+    }
+    computer.state = "stopped";
+    computer.control = "none";
+    computer.leaseId = null;
+    outputJson(res, procedure, statusOf(computer));
+  } else if (procedure === "computer.homeVersions") {
+    if (homeReadError) {
+      rpcError(res, 500, "INTERNAL_SERVER_ERROR", "Could not load earlier versions");
+      return true;
+    }
+    outputJson(res, procedure, homeVersions);
+  } else if (procedure === "computer.restoreHomeVersion") {
+    if (restoreError) {
+      restoreError = false;
+      rpcError(res, 500, "INTERNAL_SERVER_ERROR", "Could not restore files");
+      return true;
+    }
+    outputJson(res, procedure, { ok: true });
+  } else if (procedure === "executions.list") {
+    outputJson(res, procedure, executionConnections);
+  } else if (procedure === "executions.get") {
+    outputJson(res, procedure, executionConfigurations.get(input.botId) ?? null);
+  } else if (procedure === "executions.configure") {
+    if (executionConflict && !input.stopActiveRuns) {
+      rpcError(res, 409, "CONFLICT", "Active tasks are running");
+      return true;
+    }
+    executionConflict = false;
+    executionConfigurations.set(input.botId, input.configuration);
+    outputJson(res, procedure, { ok: true });
+  } else if (procedure === "cloudComputers.size.get") {
+    outputJson(res, procedure, cloudSize);
+  } else if (procedure === "cloudComputers.size.set") {
+    cloudSize = { ...cloudSize, savedSize: input.size, size: input.size };
+    outputJson(res, procedure, { ok: true });
+  } else if (procedure === "computer.status") {
     outputJson(res, procedure, statusOf(computer));
   } else if (procedure === "computer.boot") {
     computer.bootAttempts += 1;
@@ -214,9 +364,17 @@ export function handleComputerRpc(req, res, body, signal) {
     outputJson(res, procedure, bot);
   }
   if (
-    !["computer.status", "computer.screenUrl", "computer.preview", "computer.heartbeat"].includes(
-      procedure,
-    )
+    ![
+      "computer.status",
+      "computer.screenUrl",
+      "computer.preview",
+      "computer.heartbeat",
+      "computer.updates",
+      "computer.homeVersions",
+      "executions.list",
+      "executions.get",
+      "cloudComputers.size.get",
+    ].includes(procedure)
   ) {
     signal("computerUpdates");
   }
@@ -228,7 +386,15 @@ export function configureComputer(input) {
   for (const field of ["state", "mode", "control", "failNextBoot", "busyBotName", "screenEvent"]) {
     if (input[field] !== undefined) computer[field] = input[field];
   }
-  for (const field of ["takeoverRequested", "screenAvailable", "shared", "previewEmpty"]) {
+  for (const field of [
+    "takeoverRequested",
+    "screenAvailable",
+    "shared",
+    "previewEmpty",
+    "awakeSupported",
+    "canUpdate",
+    "repairBlocked",
+  ]) {
     if (typeof input[field] === "boolean") computer[field] = input[field];
   }
   if (Number.isInteger(input.bootDelayMs) && input.bootDelayMs >= 0) {
@@ -243,6 +409,44 @@ export function configureComputer(input) {
   }
   if (input.action === "reset") computers.set(computer.botId, initial(computer.botId));
   return computer;
+}
+
+export function configureComputerSettings(input) {
+  if (Array.isArray(input.updates)) updates = input.updates;
+  if (Array.isArray(input.homeVersions)) homeVersions = input.homeVersions;
+  if (Array.isArray(input.executionConnections)) executionConnections = input.executionConnections;
+  if (input.configuration !== undefined) {
+    executionConfigurations.set(input.botId ?? "bot-1", input.configuration);
+  }
+  if (typeof input.executionConflict === "boolean") executionConflict = input.executionConflict;
+  if (typeof input.repairError === "boolean") repairError = input.repairError;
+  if (typeof input.restoreError === "boolean") restoreError = input.restoreError;
+  if (typeof input.homeReadError === "boolean") homeReadError = input.homeReadError;
+  if (input.cloud !== undefined) cloudSize = input.cloud;
+  if (Array.isArray(input.devices)) devices = input.devices;
+  if (Number.isInteger(input.deviceListStatus)) deviceListStatus = input.deviceListStatus;
+  if (Number.isInteger(input.removeStatus)) removeStatus = input.removeStatus;
+  if (input.resetDeletes === true) deviceDeletes = [];
+  return settingsState();
+}
+
+function settingsState() {
+  return {
+    updates,
+    homeVersions,
+    executionConnections,
+    executionConfigurations: Object.fromEntries(executionConfigurations),
+    executionConflict,
+    repairError,
+    restoreError,
+    homeReadError,
+    cloud: cloudSize,
+    devices,
+    deviceListStatus,
+    removeStatus,
+    deviceDeletes,
+    deviceRequests,
+  };
 }
 
 function screenPage(botId, viewOnly, screenEvent) {
@@ -260,6 +464,49 @@ if(screenEvent==='dropOnce'){post(JSON.stringify({rakazoScreen:'connected'}));se
 }
 
 export function handleComputerHttp(req, res, body) {
+  if (req.url === "/api/devices" && req.method === "GET") {
+    if (bearer(req) !== "fake-token") {
+      json(res, 401, { message: "Session expired" });
+      return true;
+    }
+    deviceRequests.push({
+      method: "GET",
+      path: req.url,
+      space: req.headers["x-rakazo-space-id"] ?? "",
+    });
+    if (deviceListStatus !== 200) {
+      json(res, deviceListStatus, { message: "Could not load" });
+      return true;
+    }
+    pairedDevicesJson(res, { devices, phones: [] });
+    return true;
+  }
+  if (req.url?.startsWith("/api/devices/") && req.method === "DELETE") {
+    if (bearer(req) !== "fake-token") {
+      json(res, 401, { message: "Session expired" });
+      return true;
+    }
+    deviceRequests.push({
+      method: "DELETE",
+      path: req.url,
+      space: req.headers["x-rakazo-space-id"] ?? "",
+    });
+    const deviceId = decodeURIComponent(req.url.slice("/api/devices/".length));
+    deviceDeletes.push(deviceId);
+    if (removeStatus === 200 || removeStatus === 404) {
+      devices = devices.filter((device) => device.deviceId !== deviceId);
+    }
+    json(res, removeStatus, removeStatus === 200 ? { ok: true } : { message: "Could not remove" });
+    return true;
+  }
+  if (req.url === "/__computerSettings") {
+    json(res, 200, configureComputerSettings(body ? JSON.parse(body) : {}));
+    return true;
+  }
+  if (req.url === "/__computerSettingsState") {
+    json(res, 200, settingsState());
+    return true;
+  }
   if (req.url.startsWith("/__computerScreen")) {
     const target = new URL(req.url, "http://fixture.example");
     const botId = target.searchParams.get("botId") ?? "bot-1";
@@ -289,7 +536,7 @@ export function handleComputerHttp(req, res, body) {
     return true;
   }
   if (req.url === "/__computerState") {
-    json(res, 200, { computers: Object.fromEntries(computers), writes });
+    json(res, 200, { computers: Object.fromEntries(computers), writes, settings: settingsState() });
     return true;
   }
   return false;

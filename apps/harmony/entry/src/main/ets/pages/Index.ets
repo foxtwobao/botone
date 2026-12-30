@@ -1,6 +1,7 @@
 // Navigation root (design §6.2): one Navigation + NavPathStack. The session phase picks the
 // root screen — sign-in, or the inbox once signed in. Account, archived and server are pushed
 // destinations; system back is Navigation's own.
+import BuildProfile from 'BuildProfile';
 import { app } from '../app/app-state';
 import { currentSessionGeneration, loadSessionToken, selectedSpaceId, subscribeSession,
   subscribeSpaceSelection } from '../net/session';
@@ -23,6 +24,8 @@ import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { NewBotPage } from '../features/bots/NewBotPage';
 import { BotProfilePage } from '../features/bots/BotProfilePage';
 import { ComputerPage } from '../features/computers/ComputerPage';
+import { ComputersPage } from '../features/computers/ComputersPage';
+import { ComputerUpdateProgress } from '../features/computers/ComputerUpdateProgress';
 import { BotSettingsPage } from '../features/bots/BotSettingsPage';
 import { BotModelPage } from '../features/bots/BotModelPage';
 import { ModelsPage } from '../features/models/ModelsPage';
@@ -57,6 +60,8 @@ import { RoutinePage } from '../features/routines/RoutinePage';
 import { RoutineRunsPage } from '../features/routines/RoutineRunsPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
 import { incomingShare } from '../stores/incoming-share-store';
+import { clearSmokeNavigation, consumeSmokeNavigation } from '../app/navigation-smoke';
+import { smokeNavigationEnabled } from '../app/navigation-smoke-rules';
 
 @Entry
 @ComponentV2
@@ -85,7 +90,18 @@ struct Index {
     },
   });
 
+  private syncSmokeNavigation(): void {
+    if (!smokeNavigationEnabled(BuildProfile.DEBUG, app.phase)) {
+      if (BuildProfile.DEBUG) clearSmokeNavigation();
+      return;
+    }
+    consumeSmokeNavigation(this.stack);
+  }
+
   aboutToAppear(): void {
+    // Device smoke drives real destinations through this same stack without adding product-only entries.
+    AppStorage.setOrCreate<NavPathStack>('rakazo.navigation.stack', this.stack);
+    this.syncSmokeNavigation();
     this.offAccountSession = subscribeSession((): void => { void this.accountAuthorization.refresh(); });
     this.offAccountSpace = subscribeSpaceSelection((): void => { void this.accountAuthorization.refresh(); });
     this.offAccountForeground = foreground.subscribe((active: boolean): void => {
@@ -94,7 +110,10 @@ struct Index {
     this.offAccountStatus = modelAccountStore.subscribeStatus((status: ModelAccountStatusView): void => {
       this.accountAuthorization.acceptStatus(status);
     });
-    this.offAccountPhase = app.subscribePhase((): void => { this.accountAuthorization.routeChanged(); });
+    this.offAccountPhase = app.subscribePhase((): void => {
+      this.accountAuthorization.routeChanged();
+      this.syncSmokeNavigation();
+    });
     this.offAccountServer = app.subscribeServer((): void => { void this.accountAuthorization.refresh(); });
     this.offAccountShare = incomingShare.subscribe((): void => { this.accountAuthorization.routeChanged(); });
     const interception: NavigationInterception = {
@@ -206,6 +225,8 @@ struct Index {
       ComputerPage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title, spaceId: route.spaceId ?? '',
       })
+    } else if (name === 'computers') {
+      ComputersPage({ stack: this.stack })
     } else if (name === 'botProfile') {
       BotProfilePage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title, spaceId: route.spaceId ?? '',
@@ -284,6 +305,7 @@ struct Index {
     .mode(NavigationMode.Stack)
     .backgroundColor(appearance.tokens().background)
     .layoutWeight(1)
+    ComputerUpdateProgress()
     VoicePlayerBar()
     }
     .width('100%')

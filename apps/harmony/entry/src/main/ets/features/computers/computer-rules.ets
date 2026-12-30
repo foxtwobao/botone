@@ -39,8 +39,17 @@ export interface ComputerStatusView {
   terminalAvailable: boolean;
   shared?: boolean;
   controlledByOther?: boolean;
+  repairBlocked?: boolean;
   controlLeaseId?: string;
   diskFullPercent?: number;
+}
+
+export function computerRepairAction(status: ComputerStatusView): string {
+  return status.canUpdate ? 'recover' : 'reset';
+}
+
+export function computerRepairBlocked(status: ComputerStatusView): boolean {
+  return Boolean(status.repairBlocked || status.busyBotName || status.controlledByOther);
 }
 
 export interface ComputerScreenView {
@@ -148,11 +157,12 @@ export function decodeComputerStatus(value: Object | null | undefined): Computer
   if (computerId === undefined || leaseId === undefined) return null;
   if (computerId !== null) status.computerId = computerId;
   if (leaseId !== null) status.controlLeaseId = leaseId;
-  for (const key of ['shared', 'controlledByOther']) {
+  for (const key of ['shared', 'controlledByOther', 'repairBlocked']) {
     const raw = record[key];
     if (raw !== undefined && typeof raw !== 'boolean') return null;
     if (key === 'shared' && typeof raw === 'boolean') status.shared = raw as boolean;
     if (key === 'controlledByOther' && typeof raw === 'boolean') status.controlledByOther = raw as boolean;
+    if (key === 'repairBlocked' && typeof raw === 'boolean') status.repairBlocked = raw as boolean;
   }
   const disk = record['diskFullPercent'];
   if (typeof disk === 'number') status.diskFullPercent = disk as number;
@@ -194,6 +204,7 @@ export function copyComputerStatus(status: ComputerStatusView): ComputerStatusVi
   if (status.computerId !== undefined) copy.computerId = status.computerId;
   if (status.shared !== undefined) copy.shared = status.shared;
   if (status.controlledByOther !== undefined) copy.controlledByOther = status.controlledByOther;
+  if (status.repairBlocked !== undefined) copy.repairBlocked = status.repairBlocked;
   if (status.controlLeaseId !== undefined) copy.controlLeaseId = status.controlLeaseId;
   if (status.diskFullPercent !== undefined) copy.diskFullPercent = status.diskFullPercent;
   return copy;

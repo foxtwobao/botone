@@ -35,6 +35,7 @@ import { integrationSender } from '../integrations/catalog/integration-transport
 import type { IntegrationSend } from '../integrations/catalog/integration-transport';
 import { allowFocusPrompt, scheduleFocusPrompt } from '../../thread/focus-prompt';
 import { beginBotDeletion, isBotDeletionPending } from '../../stores/bot-deletion-registry';
+import { COMPUTER_LIFECYCLE_TIMEOUT_MS, computerModeBody } from '../computers/computer-rules';
 
 export interface FirstBotGate {
   bots: BotView[];
@@ -198,6 +199,27 @@ export class BotManagementStore {
     } catch (err) {
       this.actionError = failure(err as Object, t('Could not save bot'));
       // A failed write did not change the server; replace any baseline invalidated above.
+      this.mutationVersion += 1;
+      await this.loadBot(botId);
+      return false;
+    } finally {
+      this.pending = '';
+    }
+  }
+
+  async setComputer(botId: string, mode: string): Promise<boolean> {
+    if (this.pending || (mode !== 'team' && mode !== 'dedicated')) return false;
+    this.pending = 'save';
+    this.actionError = '';
+    this.mutationVersion += 1;
+    try {
+      await this.send('bots/setComputer', computerModeBody(botId, mode), COMPUTER_LIFECYCLE_TIMEOUT_MS);
+      // The procedure returns BotSchema, not the richer settings view; patch the one field it changed.
+      if (this.bot !== null && this.bot.id === botId) this.bot.computerMode = mode;
+      invalidateBotReads();
+      return true;
+    } catch (err) {
+      this.actionError = failure(err as Object, t('Could not save bot'));
       this.mutationVersion += 1;
       await this.loadBot(botId);
       return false;
