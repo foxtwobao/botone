@@ -118,6 +118,107 @@ describe("Pages async ownership", () => {
     }
   });
 
+  it.each([
+    ["commitRename", "togglePin"],
+    ["togglePin", "commitRename"],
+    ["commitRename", "commitRename"],
+    ["togglePin", "togglePin"],
+  ])(
+    "keeps the newer rows when %s's answer arrives after a refresh and %s",
+    async (first, second) => {
+      for (const delayed of [false, true]) {
+        const h = pageHarness();
+        h.control.space = "space-a";
+        const page = open(h.list());
+        const store = page.store as PageHost;
+        const held = deferred<Record<string, unknown>>();
+        let server: Record<string, unknown> = { ...summary };
+        let answer: Record<string, unknown> = {};
+        let writes = 0;
+        h.control.handler = (call) => {
+          if (call.proc === "pages/list")
+            return Promise.resolve({ items: [server], nextCursor: "" });
+          writes += 1;
+          server =
+            call.proc === "pages/rename"
+              ? {
+                  ...server,
+                  title: call.input.title,
+                  updatedAt: `2026-12-30T0${writes}:00:00.000Z`,
+                }
+              : { ...server, pinned: call.input.pinned };
+          if (writes === 1) answer = server;
+          // The server signals before it answers, so each write refreshes the list first.
+          for (const signal of h.control.signals) signal("pages");
+          return writes === 1 && delayed ? held.promise : Promise.resolve(server);
+        };
+        callPage(page, "aboutToAppear");
+        await flush();
+        const act = (method: string, step: number): unknown => {
+          if (method === "togglePin") return callPage(page, method, store.items[0]);
+          page.renamingId = summary.id;
+          page.renameDraft = `Renamed ${step}`;
+          return callPage(page, "commitRename");
+        };
+        const pending = act(first, 1);
+        await flush();
+        expect(store.items).toMatchObject([server]);
+        await act(second, 2);
+        await flush();
+        expect(writes).toBe(2);
+        const newest = store.items;
+        expect(newest).toMatchObject([server]);
+        held.resolve(answer);
+        await pending;
+        await flush();
+        expect(store.items, delayed ? "delayed" : "in order").toEqual(newest);
+        expect(h.control.calls.map(({ proc }) => proc)).toEqual([
+          "pages/list",
+          `pages/${first === "commitRename" ? "rename" : "pin"}`,
+          "pages/list",
+          `pages/${second === "commitRename" ? "rename" : "pin"}`,
+          "pages/list",
+        ]);
+        expect(page.problem).toBe("");
+        expect(store.error).toBe("");
+        callPage(page, "aboutToDisappear");
+      }
+    },
+  );
+
+  it.each(["rename", "remove"])("still applies a late %s no newer row replaced", async (method) => {
+    const h = pageHarness();
+    const page = open(h.list());
+    const store = page.store as PageHost;
+    const gate = deferred<unknown>();
+    h.control.handler = ({ proc, input }) =>
+      proc === "pages/list"
+        ? Promise.resolve(
+            input.cursor ? { items: [{ ...summary, id: "older" }], nextCursor: "" } : list,
+          )
+        : gate.promise;
+    callPage(page, "aboutToAppear");
+    await flush();
+    const pending =
+      method === "rename"
+        ? callPage(store, "rename", summary.id, "Renamed")
+        : callPage(store, "remove", summary.id);
+    await flush();
+    // Appending older rows replaces nothing; neither does a list the server read before the delete.
+    if (method === "rename") await callPage(store, "loadMore");
+    else {
+      for (const signal of h.control.signals) signal("pages");
+      await flush();
+      expect(store.items).toMatchObject([summary]);
+    }
+    gate.resolve(method === "remove" ? { ok: true } : { ...summary, title: "Renamed" });
+    await pending;
+    expect(store.items).toMatchObject(
+      method === "remove" ? [] : [{ id: summary.id, title: "Renamed" }, { id: "older" }],
+    );
+    callPage(page, "aboutToDisappear");
+  });
+
   it.each(mutations)(
     "still reports a current %s failure after paging or a refresh",
     async (method) => {

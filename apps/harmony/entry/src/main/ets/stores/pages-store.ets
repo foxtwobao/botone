@@ -18,6 +18,8 @@ export class PagesStore {
   @Trace nextCursor: string = '';
   private scopeGeneration: number = 0;
   private readGeneration: number = 0;
+  /** Counts each full refresh and each row a write replaced, so an older answer cannot undo them. */
+  private rowsVersion: number = 0;
   private spaceId: string = '';
   private offChanges: (() => void) | null = null;
 
@@ -91,6 +93,7 @@ export class PagesStore {
       if (page === null) throw new RpcError('PAGE_DECODE_FAILED');
       this.items = sortPagesPinnedFirst(more ? this.items.concat(page.items) : page.items);
       this.nextCursor = page.nextCursor ?? '';
+      if (!more) this.rowsVersion += 1;
     } catch (err) {
       if (generation !== this.readGeneration || !current()) return;
       if (more) this.actionError = errorText(err);
@@ -103,13 +106,19 @@ export class PagesStore {
     }
   }
 
-  private async mutate(proc: string, input: Record<string, Object>, apply: (value: Object) => void): Promise<void> {
+  /** `row` marks a write answered with the whole row. The server signals first, so a refresh or a
+   *  later write that landed meanwhile holds rows newer than that answer describes. */
+  private async mutate(proc: string, input: Record<string, Object>, row: boolean,
+    apply: (value: Object) => void): Promise<void> {
     const current = this.captureScope();
+    const rows = this.rowsVersion;
     try {
       const context = await captureContext(this.spaceId || null);
       if (!current()) return;
       const value = await rpc(proc, input, { context: context });
-      if (current()) apply(value);
+      if (!current() || (row && rows !== this.rowsVersion)) return;
+      apply(value);
+      if (row) this.rowsVersion += 1;
     } catch (err) {
       if (current()) throw err instanceof Error ? err as Error : new RpcError(String(err));
     }
@@ -119,7 +128,7 @@ export class PagesStore {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['title'] = title;
-    return this.mutate('pages/rename', input, (value: Object): void => {
+    return this.mutate('pages/rename', input, true, (value: Object): void => {
       const summary = decodePageSummary(value);
       if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
       this.items = this.items.map((row: PageSummaryView): PageSummaryView => row.id === pageId ? summary : row);
@@ -129,7 +138,7 @@ export class PagesStore {
   remove(pageId: string): Promise<void> {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
-    return this.mutate('pages/remove', input, (): void => {
+    return this.mutate('pages/remove', input, false, (): void => {
       this.items = this.items.filter((row: PageSummaryView): boolean => row.id !== pageId);
     });
   }
@@ -138,7 +147,7 @@ export class PagesStore {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['pinned'] = pinned;
-    return this.mutate('pages/pin', input, (value: Object): void => {
+    return this.mutate('pages/pin', input, true, (value: Object): void => {
       const summary = decodePageSummary(value);
       if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
       this.items = sortPagesPinnedFirst(this.items.map((row: PageSummaryView): PageSummaryView =>
