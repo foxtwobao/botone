@@ -423,7 +423,7 @@ export struct ThreadPage {
     else cancelFocusPrompt();
     if (this.shownOnce && this.active) {
       void rosterStore.load();
-      this.store.retry();
+      this.store.refresh();
       if (this.botId) void chatModelStore.load(this.botId, this.sourceSpace);
     }
     this.shownOnce = true;
