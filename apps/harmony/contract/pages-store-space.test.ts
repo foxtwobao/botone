@@ -1,3 +1,4 @@
+import { uniquePages } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { describe, expect, it } from "vitest";
 import type { PageCall, PageHost } from "./pages-context-test-support";
@@ -179,6 +180,8 @@ describe("Pages async ownership", () => {
           `pages/${second === "commitRename" ? "rename" : "pin"}`,
           "pages/list",
         ]);
+        expect(new Set(h.control.calls.map(spaceOf))).toEqual(new Set(["space-a"]));
+        expect(store.nextCursor).toBe("");
         expect(page.problem).toBe("");
         expect(store.error).toBe("");
         callPage(page, "aboutToDisappear");
@@ -321,6 +324,217 @@ describe("Pages async ownership", () => {
   );
 });
 
+describe("Pages write recovery and cursor overlap", () => {
+  it.each(["same row", "different rows"])(
+    "recovers overlapping renames on %s when the last signal is lost",
+    async (pair) => {
+      for (const notifyFirst of [true, false]) {
+        const h = pageHarness();
+        const page = open(h.list());
+        const store = page.store as PageHost;
+        const server = [
+          { ...summary, id: "x", title: "X" },
+          { ...summary, id: "y", title: "Y" },
+        ];
+        const gates = [deferred(), deferred()];
+        let started = 0;
+        let committed = 0;
+        h.control.handler = async ({ proc, input }) => {
+          if (proc === "pages/list") return { items: [...server], nextCursor: "next" };
+          await gates[started++]!.promise;
+          const index = server.findIndex((row) => row.id === input.pageId);
+          const updated = { ...server[index]!, title: String(input.title) };
+          server[index] = updated;
+          if (++committed === 1 && notifyFirst) {
+            for (const signal of h.control.signals) signal("pages");
+          }
+          return updated;
+        };
+        callPage(page, "aboutToAppear");
+        await flush();
+        const rename = (id: string, title: string) => {
+          page.renamingId = id;
+          page.renameDraft = title;
+          return callPage(page, "commitRename");
+        };
+        const same = pair === "same row";
+        const pending = [rename("x", "X1"), same ? rename("x", "X2") : rename("y", "Y1")];
+        await flush();
+        expect(started).toBe(2);
+        for (const index of same ? [0, 1] : [1, 0]) {
+          gates[index]!.resolve();
+          await pending[index];
+          await flush();
+        }
+        expect(store.items).toMatchObject(server);
+        expect(store).toMatchObject({ error: "", nextCursor: "next" });
+        expect(page.problem).toBe("");
+        expect(h.control.calls.map(spaceOf).every((id) => id === "space-a")).toBe(true);
+        const reads = h.control.calls.filter(({ proc }) => proc === "pages/list");
+        // A read that included X1 or an earlier write to X needs a single reconciliation for X2.
+        expect(reads).toHaveLength(notifyFirst ? 3 : same ? 2 : 1);
+        callPage(page, "aboutToDisappear");
+      }
+    },
+  );
+
+  it.each(["route", "selection", "new read", "stop", "read error"])(
+    "guards the recovery read on %s",
+    async (change) => {
+      const h = pageHarness();
+      const page = open(h.list());
+      const store = page.store as PageHost;
+      const pin = deferred<unknown>();
+      const recovery = deferred<unknown>();
+      const renamed = { ...summary, title: "X1" };
+      h.control.handler = async ({ proc }) => (proc === "pages/pin" ? pin.promise : list);
+      callPage(page, "aboutToAppear");
+      await flush();
+      const pending = callPage(page, "togglePin", summary);
+      await flush();
+      h.control.handler = async () => ({ items: [renamed], nextCursor: "before" });
+      for (const signal of h.control.signals) signal("pages");
+      await flush();
+      h.control.handler = () => recovery.promise;
+      pin.resolve({ ...summary, pinned: true });
+      await flush();
+      expect(h.control.calls.map(({ proc }) => proc)).toEqual([
+        "pages/list",
+        "pages/pin",
+        "pages/list",
+        "pages/list",
+      ]);
+      expect(spaceOf(h.control.calls.at(-1)!)).toBe("space-a");
+      expect(store.items).toMatchObject([renamed]);
+      h.control.handler = async () => ({
+        items: [{ ...summary, id: "latest" }],
+        nextCursor: "latest-cursor",
+      });
+      if (change === "route") {
+        page.spaceId = "space-c";
+        callPage(page, "onScopeChange");
+      } else if (change === "selection") h.control.selection++;
+      else if (change === "stop") callPage(page, "aboutToDisappear");
+      else if (change === "new read") await callPage(store, "load");
+      if (change === "read error") recovery.reject(new Error("unavailable"));
+      else recovery.resolve({ items: [{ ...summary, id: "late" }], nextCursor: "late" });
+      await pending;
+      await flush();
+      const reloaded = change === "route" || change === "new read";
+      expect(store.items).toMatchObject(reloaded ? [{ id: "latest" }] : [renamed]);
+      expect(store.nextCursor).toBe(reloaded ? "latest-cursor" : "before");
+      expect(store.error).toBe(change === "read error" ? "failed" : "");
+      expect(h.control.calls).toHaveLength(reloaded ? 5 : 4);
+      expect(page.problem).toBe("");
+      callPage(page, "aboutToDisappear");
+    },
+  );
+
+  it.each(["refresh", "pagination"])(
+    "recovers a successful write while a %s read is still pending",
+    async (read) => {
+      const h = pageHarness();
+      const page = open(h.list());
+      const store = page.store as PageHost;
+      const write = deferred<unknown>();
+      const oldRead = deferred<unknown>();
+      const renamed = { ...summary, title: "Renamed" };
+      h.control.handler = async ({ proc }) => (proc === "pages/rename" ? write.promise : list);
+      callPage(page, "aboutToAppear");
+      await flush();
+      const pending = startListAction(page, "commitRename");
+      await flush();
+      h.control.handler = () => oldRead.promise;
+      const reading = callPage(
+        store,
+        read === "refresh" ? "load" : "loadMore",
+        ...(read === "refresh" ? [true] : []),
+      );
+      await flush();
+      h.control.handler = async () => ({ items: [renamed], nextCursor: "committed" });
+      write.resolve(renamed);
+      await flush();
+      const older = { ...summary, id: "older" };
+      oldRead.resolve(read === "refresh" ? list : { items: [summary, older], nextCursor: "more" });
+      await reading;
+      await pending;
+      if (read === "refresh") {
+        expect(store.items).toMatchObject([renamed]);
+        expect(store.nextCursor).toBe("committed");
+        expect(h.control.calls.map(({ proc }) => proc)).toEqual([
+          "pages/list",
+          "pages/rename",
+          "pages/list",
+          "pages/list",
+        ]);
+      } else {
+        expect(store.items).toMatchObject([renamed, older]);
+        expect(store.nextCursor).toBe("more");
+        expect(h.control.calls).toHaveLength(3);
+      }
+      callPage(page, "aboutToDisappear");
+    },
+  );
+
+  it.each(["same", "different"])(
+    "keeps the first row for duplicate IDs with %s fields and advances the cursor",
+    async (fields) => {
+      const h = pageHarness();
+      const store = h.store();
+      const duplicate =
+        fields === "same" ? { ...summary } : { ...summary, title: "Stale", pinned: true };
+      const next = { ...summary, id: "page-2" };
+      h.control.handler = async ({ input }) =>
+        input.cursor ? { items: [duplicate, next, next], nextCursor: "next" } : list;
+      await callPage(store, "load");
+      await callPage(store, "loadMore");
+      expect(store.items).toMatchObject(uniquePages([summary, duplicate, next, next]));
+      expect(store.nextCursor).toBe("next");
+    },
+  );
+
+  it.each(["local", "external"])(
+    "keeps 31 distinct pages when a %s unpin moves the oldest past the cursor",
+    async (source) => {
+      const h = pageHarness();
+      const page = open(h.list());
+      const store = page.store as PageHost;
+      const rows = Array.from({ length: 31 }, (_, index) => ({
+        ...summary,
+        id: `demo-${index}`,
+        updatedAt: new Date(Date.UTC(2026, 0, 31 - index)).toISOString(),
+      }));
+      const oldest = rows[30]!;
+      const pinned = { ...oldest, pinned: true };
+      h.control.handler = async ({ proc, input }) => {
+        if (proc === "pages/pin") return oldest;
+        return input.cursor
+          ? { items: rows.slice(29), nextCursor: null }
+          : { items: [pinned, ...rows.slice(0, 29)], nextCursor: "after-28" };
+      };
+      callPage(page, "aboutToAppear");
+      await flush();
+      expect(store.items).toHaveLength(30);
+      if (source === "local") await callPage(page, "togglePin", pinned);
+      const existing = store.items as (typeof summary)[];
+      await callPage(store, "loadMore");
+      const actual = store.items as (typeof summary)[];
+      expect(actual).toHaveLength(31);
+      expect(actual).toEqual(
+        expect.arrayContaining(
+          uniquePages([...existing, ...rows.slice(29)]).map((row) => expect.objectContaining(row)),
+        ),
+      );
+      expect(actual.filter(({ id }) => id === oldest.id)).toMatchObject([
+        source === "local" ? oldest : pinned,
+      ]);
+      expect(store.nextCursor).toBe("");
+      expect(h.control.calls.at(-1)?.input.cursor).toBe("after-28");
+      callPage(page, "aboutToDisappear");
+    },
+  );
+});
+
 describe("Pages retain the route Space independently of the selected Space", () => {
   it("pins list, cursor, copy and mutations to A and accepts the result while B is selected", async () => {
     const h = pageHarness();
@@ -340,7 +554,7 @@ describe("Pages retain the route Space independently of the selected Space", () 
     await callPage(page, "copyLink", summary);
     await callPage(store, "rename", summary.id, "New");
     await callPage(store, "pin", summary.id, true);
-    expect(store.items).toMatchObject([{ pinned: true }, { pinned: true }]);
+    expect(store.items).toMatchObject([{ id: summary.id, pinned: true }]);
     await callPage(store, "remove", summary.id);
     expect(store.items).toEqual([]);
     expect(h.control.calls.map(({ proc }) => proc)).toEqual([

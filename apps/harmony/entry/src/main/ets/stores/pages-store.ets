@@ -6,6 +6,23 @@ import { decodePageList, decodePageSummary, type PageSummaryView } from '../cont
 import { sortPagesPinnedFirst } from '../features/pages/page-rules';
 import { capturePageScope } from '../features/pages/page-scope';
 
+interface PendingPageWrite {
+  start?: PageSummaryView;
+  superseded?: PageSummaryView;
+}
+
+/** Keep the first occurrence before sorting: a pin change can move a page past the cursor. */
+function uniquePages(items: PageSummaryView[]): PageSummaryView[] {
+  const seen: Set<string> = new Set();
+  const unique: PageSummaryView[] = [];
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    unique.push(item);
+  }
+  return unique;
+}
+
 @ObservedV2
 export class PagesStore {
   @Trace items: PageSummaryView[] = [];
@@ -18,8 +35,7 @@ export class PagesStore {
   @Trace nextCursor: string = '';
   private scopeGeneration: number = 0;
   private readGeneration: number = 0;
-  /** Counts each full refresh and each row a write replaced, so an older answer cannot undo them. */
-  private rowsVersion: number = 0;
+  private pendingWrites: Set<PendingPageWrite> = new Set();
   private spaceId: string = '';
   private offChanges: (() => void) | null = null;
 
@@ -39,6 +55,7 @@ export class PagesStore {
   private invalidateScope(): void {
     this.scopeGeneration += 1;
     this.readGeneration += 1;
+    this.pendingWrites.clear();
     this.loading = false;
     this.loadingMore = false;
   }
@@ -91,9 +108,8 @@ export class PagesStore {
       if (generation !== this.readGeneration || !contextIsCurrent(context)) return;
       const page = decodePageList(value);
       if (page === null) throw new RpcError('PAGE_DECODE_FAILED');
-      this.items = sortPagesPinnedFirst(more ? this.items.concat(page.items) : page.items);
+      this.items = sortPagesPinnedFirst(uniquePages(more ? this.items.concat(page.items) : page.items));
       this.nextCursor = page.nextCursor ?? '';
-      if (!more) this.rowsVersion += 1;
     } catch (err) {
       if (generation !== this.readGeneration || !current()) return;
       if (more) this.actionError = errorText(err);
@@ -106,21 +122,42 @@ export class PagesStore {
     }
   }
 
-  /** `row` marks a write answered with the whole row. The server signals first, so a refresh or a
-   *  later write that landed meanwhile holds rows newer than that answer describes. */
-  private async mutate(proc: string, input: Record<string, Object>, row: boolean,
-    apply: (value: Object) => void): Promise<void> {
+  private async mutate(proc: string, input: Record<string, Object>, pageId: string): Promise<void> {
     const current = this.captureScope();
-    const rows = this.rowsVersion;
+    const start = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
+    const pending: PendingPageWrite = { start: start };
+    if (proc !== 'pages/remove') this.pendingWrites.add(pending);
     try {
       const context = await captureContext(this.spaceId || null);
       if (!current()) return;
       const value = await rpc(proc, input, { context: context });
-      if (!current() || (row && rows !== this.rowsVersion)) return;
-      apply(value);
-      if (row) this.rowsVersion += 1;
+      if (!current()) return;
+      if (proc === 'pages/remove') {
+        this.items = this.items.filter((item: PageSummaryView): boolean => item.id !== pageId);
+        return;
+      }
+      const summary = decodePageSummary(value);
+      if (summary === null || summary.id !== pageId) throw new RpcError('PAGE_DECODE_FAILED');
+      // A later successful edit may already have started from this write's published row.
+      for (const write of this.pendingWrites) {
+        if (write === pending) break;
+        if (start !== undefined && write.start?.id === pageId && write.start !== start) write.superseded = start;
+      }
+      const latest = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
+      if (this.loading || latest === undefined || latest !== start) {
+        const answer = JSON.stringify(summary);
+        if (pending.superseded !== undefined && JSON.stringify(pending.superseded) === answer) return;
+        if (!this.loading && latest !== undefined && JSON.stringify(latest) === answer) return;
+        // A notification can be lost. Do not choose between conflicting snapshots by arrival order.
+        await this.load();
+        return;
+      }
+      const updated = this.items.map((item: PageSummaryView): PageSummaryView => item.id === pageId ? summary : item);
+      this.items = proc === 'pages/pin' ? sortPagesPinnedFirst(updated) : updated;
     } catch (err) {
       if (current()) throw err instanceof Error ? err as Error : new RpcError(String(err));
+    } finally {
+      this.pendingWrites.delete(pending);
     }
   }
 
@@ -128,30 +165,19 @@ export class PagesStore {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['title'] = title;
-    return this.mutate('pages/rename', input, true, (value: Object): void => {
-      const summary = decodePageSummary(value);
-      if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
-      this.items = this.items.map((row: PageSummaryView): PageSummaryView => row.id === pageId ? summary : row);
-    });
+    return this.mutate('pages/rename', input, pageId);
   }
 
   remove(pageId: string): Promise<void> {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
-    return this.mutate('pages/remove', input, false, (): void => {
-      this.items = this.items.filter((row: PageSummaryView): boolean => row.id !== pageId);
-    });
+    return this.mutate('pages/remove', input, pageId);
   }
 
   pin(pageId: string, pinned: boolean): Promise<void> {
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['pinned'] = pinned;
-    return this.mutate('pages/pin', input, true, (value: Object): void => {
-      const summary = decodePageSummary(value);
-      if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
-      this.items = sortPagesPinnedFirst(this.items.map((row: PageSummaryView): PageSummaryView =>
-        row.id === pageId ? summary : row));
-    });
+    return this.mutate('pages/pin', input, pageId);
   }
 }
