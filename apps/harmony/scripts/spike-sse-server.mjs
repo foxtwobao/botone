@@ -770,7 +770,10 @@ export const spikeServer = createServer((req, res) => {
       requests.push({
         seq,
         path: req.url,
-        body: req.url.startsWith("/rpc/bots/import") || organizations.isKeyWrite(req.url) ? "" : loggedBody(req.url, body),
+        body:
+          req.url.startsWith("/rpc/bots/import") || organizations.isKeyWrite(req.url)
+            ? ""
+            : loggedBody(req.url, body),
         t: Date.now(),
         space: req.headers["x-rakazo-space-id"] ?? "",
       });
