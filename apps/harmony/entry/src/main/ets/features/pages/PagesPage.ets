@@ -72,19 +72,21 @@ export struct PagesPage {
     const page = this.store.items.find((item: PageSummaryView): boolean => item.id === pageId);
     if (!page || !title || title === page.title) return;
     this.problem = '';
+    const current = this.store.captureScope();
     try {
       await this.store.rename(pageId, title);
     } catch (err) {
-      this.problem = t('Could not rename the page.');
-      void this.store.load(true);
+      if (current()) this.problem = t('Could not rename the page.');
     }
   }
 
   private async copyLink(page: PageSummaryView): Promise<void> {
     const attempt = ++this.copyAttempt;
     this.problem = '';
+    const current = this.store.captureScope();
     try {
       const context = await captureContext(this.spaceId || null);
+      if (attempt !== this.copyAttempt || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = page.id;
       input['link'] = true;
@@ -92,21 +94,24 @@ export struct PagesPage {
       if (attempt !== this.copyAttempt || !contextIsCurrent(context)) return;
       if (detail !== null && detail.id === page.id && detail.visibility === 'link' && detail.shareUrl !== null
         && /^https?:/i.test(detail.shareUrl) && safePageUrl(detail.shareUrl)) {
-        if (!await putClipboard(detail.shareUrl)) this.problem = t('Could not copy the link.');
+        const copied = await putClipboard(detail.shareUrl);
+        if (attempt !== this.copyAttempt || !contextIsCurrent(context)) return;
+        if (!copied) this.problem = t('Could not copy the link.');
       } else {
         this.share(page);
       }
     } catch (err) {
-      this.problem = t('Could not copy the link.');
+      if (attempt === this.copyAttempt && current()) this.problem = t('Could not copy the link.');
     }
   }
 
   private async togglePin(page: PageSummaryView): Promise<void> {
     this.problem = '';
+    const current = this.store.captureScope();
     try {
       await this.store.pin(page.id, !page.pinned);
     } catch (err) {
-      this.problem = t('Could not pin the page.');
+      if (current()) this.problem = t('Could not pin the page.');
     }
   }
 
@@ -126,10 +131,11 @@ export struct PagesPage {
 
   private async remove(page: PageSummaryView): Promise<void> {
     this.problem = '';
+    const current = this.store.captureScope();
     try {
       await this.store.remove(page.id);
     } catch (err) {
-      this.problem = t('Could not delete the page.');
+      if (current()) this.problem = t('Could not delete the page.');
     }
   }
 

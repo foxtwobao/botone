@@ -251,10 +251,28 @@ function pageStateValue(value: Object | null, depth: number): boolean {
   }
   const record = value as Record<string, Object>;
   for (const key of Object.keys(record)) {
-    if (PAGE_STATE_RESERVED_KEY.test(key)) return false;
     if (!pageStateValue(record[key], depth + 1)) return false;
   }
   return true;
+}
+
+/** A reserved key at any depth refuses the whole batch. An explicit stack keeps very deep JSON safe. */
+function hasReservedStateKey(values: Object): boolean {
+  const pending: (Object | null)[] = [values];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (value === null || value === undefined || typeof value !== 'object') continue;
+    if (Array.isArray(value)) {
+      for (const item of value as (Object | null)[]) pending.push(item);
+      continue;
+    }
+    const record = value as Record<string, Object>;
+    for (const key of Object.keys(record)) {
+      if (PAGE_STATE_RESERVED_KEY.test(key)) return true;
+      pending.push(record[key]);
+    }
+  }
+  return false;
 }
 
 export function pageStateRequest(data: Object | null): Record<string, Object> | null {
@@ -264,13 +282,20 @@ export function pageStateRequest(data: Object | null): Record<string, Object> | 
   if (!exactKeys(message, ['type', 'values'])) return null;
   const values = message['values'];
   if (values === null || typeof values !== 'object' || Array.isArray(values)) return null;
+  if (hasReservedStateKey(values)) return null;
   const record = values as Record<string, Object>;
   const keys = Object.keys(record);
-  if (keys.length > PAGE_STATE_MAX_KEYS || !pageStateValue(values, 0)) return null;
+  if (keys.length > PAGE_STATE_MAX_KEYS) return null;
   const kept: Record<string, Object> = {};
   for (const key of keys) {
     if (!PAGE_STATE_KEY.test(key)) continue;
-    kept[key] = record[key];
+    const value = record[key];
+    if (!pageStateValue(value, 1)) continue;
+    // Each entry must also fit a save on its own, so one huge value never drops the others.
+    const single: Record<string, Object> = {};
+    single[key] = value;
+    if (pageStateBytes(single) > PAGE_STATE_MAX_BYTES) continue;
+    kept[key] = value;
   }
   if (Object.keys(kept).length === 0 || pageStateBytes(kept) > PAGE_STATE_MAX_BYTES) return null;
   return kept;

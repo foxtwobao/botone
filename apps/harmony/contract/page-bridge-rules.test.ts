@@ -139,6 +139,24 @@ describe("page bridge rules port", () => {
     }
   });
 
+  it("keeps the valid entries of a mixed batch exactly as core does", () => {
+    // The sender clears what it sent, so an entry dropped here is never resent.
+    const cases: Array<[Record<string, unknown>, Record<string, unknown> | null]> = [
+      [{ note: "kept", huge: "x".repeat(70_000), deep: [[[[[[[1]]]]]]] }, { note: "kept" }],
+      [{ note: "kept", deep: [[[[[[[1]]]]]]] }, { note: "kept" }],
+      [{ a: "x".repeat(40_000), b: "y".repeat(40_000) }, null],
+      [
+        { note: "kept", "bad key": 1, n: 2 },
+        { note: "kept", n: 2 },
+      ],
+    ];
+    for (const [values, expected] of cases) {
+      const data = JSON.parse(JSON.stringify({ type: "rakazo-page:state", values }));
+      expect(coreStateRequest(data)).toEqual(expected);
+      expect(bridge.pageStateRequest(data)).toEqual(expected);
+    }
+  });
+
   it("refuses reserved state keys at every object and array depth", () => {
     // These JSON fields stay own properties, unlike __proto__ in an object literal.
     for (const key of ["__proto__", "constructor", "prototype"]) {

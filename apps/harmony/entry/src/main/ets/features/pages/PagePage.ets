@@ -16,6 +16,7 @@ import { PageSandboxedHtmlPreview } from '../web/sandboxed-html/PageSandboxedHtm
 import { PageTapTracker, pageChatTarget } from './page-rules';
 import { PageData } from './page-data';
 import { contextIsCurrent } from '../../query/query-cache';
+import { capturePageScope } from './page-scope';
 import type { PageListAnswer } from './page-lists';
 import { trackPageTouch } from './page-touch';
 import {
@@ -119,6 +120,7 @@ export struct PagePage {
     this.stateFailed = false;
     this.loading = true;
     this.error = '';
+    const current = capturePageScope();
     try {
       // Without a native widget binding a URL cannot choose a Space. A new launch still reloads.
       const context = await captureContext(this.widgetOpen ? null : (this.spaceId || null));
@@ -158,7 +160,7 @@ export struct PagePage {
         lang: currentLocale(),
       });
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.loading = false;
     }
@@ -166,6 +168,7 @@ export struct PagePage {
 
   private async setPin(destination: string, pinned: boolean): Promise<void> {
     const generation = this.generation;
+    let scope: RpcContext | null = null;
     try {
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
@@ -173,6 +176,7 @@ export struct PagePage {
       input['destination'] = destination;
       const context = this.pinnedContext();
       if (context === null) return;
+      scope = context;
       const value = await rpc('pages/pin', input, { context: context });
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       const summary = decodePageSummary(value as Object);
@@ -181,7 +185,7 @@ export struct PagePage {
         this.chatPinned = summary.chatPinned;
       }
     } catch (err) {
-      if (generation === this.generation) this.error = t('Could not update pin');
+      if (generation === this.generation && (scope === null || contextIsCurrent(scope))) this.error = t('Could not update pin');
     }
   }
 
@@ -301,13 +305,15 @@ export struct PagePage {
     input['routineId'] = routineId;
     input['revision'] = revision;
     input['clientNonce'] = newClientNonce();
+    let scope: RpcContext | null = null;
     try {
       const context = this.pinnedContext();
       if (context === null) return;
+      scope = context;
       await rpc('routines/runFromPage', input, { context: context });
       if (generation === this.generation && contextIsCurrent(context)) this.showNotice(t('Routine started'));
     } catch (err) {
-      if (generation === this.generation) this.showNotice(t('Could not run routine'));
+      if (generation === this.generation && (scope === null || contextIsCurrent(scope))) this.showNotice(t('Could not run routine'));
     }
   }
 

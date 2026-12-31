@@ -16,6 +16,7 @@ import { PageSandboxedHtmlPreview } from '../web/sandboxed-html/PageSandboxedHtm
 import { PageTapTracker } from './page-rules';
 import { PageData } from './page-data';
 import { contextIsCurrent } from '../../query/query-cache';
+import { capturePageScope } from './page-scope';
 import type { PageListAnswer } from './page-lists';
 import { trackPageTouch } from './page-touch';
 import {
@@ -122,6 +123,7 @@ export struct PageReviewPage {
 
   private async refresh(): Promise<void> {
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -135,7 +137,7 @@ export struct PageReviewPage {
         await this.loadComments(context, generation);
       }
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     }
   }
 
@@ -144,6 +146,7 @@ export struct PageReviewPage {
     const generation = this.generation;
     this.loading = true;
     this.error = '';
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -168,7 +171,7 @@ export struct PageReviewPage {
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.loadDocument(context, generation, review, null);
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.loading = false;
     }
@@ -275,6 +278,7 @@ export struct PageReviewPage {
     const submission = pageCommentSubmission(draft, this.lastSubmission, newClientNonce);
     this.lastSubmission = submission;
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -295,7 +299,7 @@ export struct PageReviewPage {
       this.cursor = '';
       await this.loadComments(context, generation);
     } catch (err) {
-      if (generation === this.generation) this.commentError = errorText(err);
+      if (generation === this.generation && current()) this.commentError = errorText(err);
     } finally {
       if (generation === this.generation) this.submitting = false;
     }
@@ -307,6 +311,7 @@ export struct PageReviewPage {
     this.submitting = true;
     this.commentError = '';
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -318,7 +323,7 @@ export struct PageReviewPage {
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.loadComments(context, generation);
     } catch (err) {
-      if (generation === this.generation) this.commentError = errorText(err);
+      if (generation === this.generation && current()) this.commentError = errorText(err);
     } finally {
       if (generation === this.generation) this.submitting = false;
     }
@@ -371,6 +376,7 @@ export struct PageReviewPage {
     this.error = '';
     this.releaseDocument();
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -389,7 +395,7 @@ export struct PageReviewPage {
       this.showComments = false;
       await this.loadDocument(context, generation, review, { code: code, images: images, version: review.version });
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.loading = false;
     }
@@ -400,6 +406,7 @@ export struct PageReviewPage {
     this.publishing = true;
     this.error = '';
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -416,7 +423,7 @@ export struct PageReviewPage {
       this.cursor = '';
       await this.load();
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.publishing = false;
     }

@@ -3,6 +3,7 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
 import { rpc, captureContext } from '../../net/rpc';
+import { capturePageScope } from './page-scope';
 import { errorText } from '../../net/errors';
 import { decodeRows } from '../../contract/decode';
 import { ModelPageHeader, ModelSettingsRow } from '../models/ui/model-controls';
@@ -48,10 +49,12 @@ export struct SharedPagesPage {
     const cursor = more ? this.nextCursor : '';
     this.loading = true;
     this.error = '';
+    const current = capturePageScope();
     try {
       const input: Record<string, Object> = {};
       if (cursor) input['cursor'] = cursor;
       const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const value = await rpc('pageReviews/list', input, { context: context });
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       const record = value as Record<string, Object>;
@@ -60,7 +63,7 @@ export struct SharedPagesPage {
       const next = record['nextCursor'];
       this.nextCursor = typeof next === 'string' ? next as string : '';
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.loading = false;
     }

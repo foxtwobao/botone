@@ -34,6 +34,192 @@ function open(host: PageHost, spaceId = "space-a"): PageHost {
   return Object.assign(host, { spaceId, pageId: summary.id });
 }
 
+function startListAction(page: PageHost, method: string) {
+  if (method === "commitRename") {
+    page.renamingId = summary.id;
+    page.renameDraft = "Renamed";
+    return callPage(page, method);
+  }
+  if (method === "load" || method === "loadMore") return callPage(page.store as PageHost, method);
+  return callPage(page, method, summary);
+}
+
+const mutations = ["commitRename", "togglePin", "remove"];
+
+describe("Pages async ownership", () => {
+  it.each(["load", "loadMore", ...mutations])(
+    "keeps C intact when the route switches between A's response and %s writing it back",
+    async (method) => {
+      // Step across the promise continuations (transport, store, component), not a wall clock.
+      for (let turn = 0; turn <= 6; turn++) {
+        const h = pageHarness();
+        const page = open(h.list());
+        const store = page.store as PageHost;
+        h.control.handler = async () => list;
+        callPage(page, "aboutToAppear");
+        await flush();
+        const a = deferred<unknown>();
+        const c = deferred<unknown>();
+        h.control.handler = (call) => (spaceOf(call) === "space-a" ? a.promise : c.promise);
+        const pending = startListAction(page, method);
+        await flush();
+        expect(h.control.calls.map(spaceOf)).toEqual(["space-a", "space-a"]);
+        if (mutations.includes(method)) a.reject(new Error("forbidden"));
+        else a.resolve({ items: [{ ...summary, id: "a-late" }], nextCursor: "a3" });
+        for (let step = 0; step < turn; step++) await Promise.resolve();
+        page.spaceId = "space-c";
+        callPage(page, "onScopeChange");
+        await pending;
+        await flush();
+        expect(store, `turn ${turn}`).toMatchObject({
+          loading: true,
+          items: [],
+          nextCursor: "",
+          error: "",
+          actionError: "",
+        });
+        expect(page.problem, `turn ${turn}`).toBe("");
+        expect(h.control.calls.slice(2).map(spaceOf)).toEqual(["space-c"]);
+        c.resolve({ items: [{ ...summary, id: "c1" }], nextCursor: "c2" });
+        await flush();
+        expect(store).toMatchObject({ items: [{ id: "c1" }], nextCursor: "c2", loading: false });
+        callPage(page, "aboutToDisappear");
+      }
+    },
+  );
+
+  it.each(mutations)("applies a successful %s only to its own rows", async (method) => {
+    for (const change of ["route", "selection", "stop", "current"]) {
+      const h = pageHarness();
+      const page = open(h.list());
+      const store = page.store as PageHost;
+      const gate = deferred<unknown>();
+      h.control.handler = ({ proc }) =>
+        proc === "pages/list" ? Promise.resolve(list) : gate.promise;
+      callPage(page, "aboutToAppear");
+      await flush();
+      const pending = startListAction(page, method);
+      await flush();
+      expect(h.control.calls.map(spaceOf)).toEqual(["space-a", "space-a"]);
+      if (change === "selection") h.control.selection++;
+      if (change === "stop") callPage(page, "aboutToDisappear");
+      if (change === "route") {
+        page.spaceId = "space-c";
+        callPage(page, "onScopeChange");
+        await flush();
+      }
+      const updated =
+        method === "togglePin" ? { ...summary, pinned: true } : { ...summary, title: "Renamed" };
+      gate.resolve(method === "remove" ? { ok: true } : updated);
+      await pending;
+      const expected = method === "remove" ? [] : [updated];
+      expect(store.items, change).toMatchObject(change === "current" ? expected : [summary]);
+      expect(page.problem).toBe("");
+    }
+  });
+
+  it.each(mutations)(
+    "still reports a current %s failure after paging or a refresh",
+    async (method) => {
+      for (const change of ["paginate", "signal", "unchanged"]) {
+        const h = pageHarness();
+        const page = open(h.list());
+        const store = page.store as PageHost;
+        const gate = deferred<unknown>();
+        h.control.handler = async ({ proc, input }) => {
+          if (proc !== "pages/list") return gate.promise;
+          return input.cursor ? { items: [{ ...summary, id: "a2" }], nextCursor: "a3" } : list;
+        };
+        callPage(page, "aboutToAppear");
+        await flush();
+        const pending = startListAction(page, method);
+        await flush();
+        expect(h.control.calls).toHaveLength(2);
+        if (change === "paginate") await callPage(store, "loadMore");
+        if (change === "signal") for (const signal of h.control.signals) signal("pages");
+        await flush();
+        const before = h.control.calls.length;
+        expect(before).toBe(change === "unchanged" ? 2 : 3);
+        gate.reject(new Error("forbidden"));
+        await pending;
+        await flush();
+        expect(page.problem, change).not.toBe("");
+        expect(h.control.calls).toHaveLength(before);
+        expect(store.nextCursor).toBe(change === "paginate" ? "a3" : "older");
+        callPage(page, "aboutToDisappear");
+      }
+    },
+  );
+
+  it.each(["store", "page", "review", "share", "shared", "commitRename", "copyLink"] as const)(
+    "checks ownership even if %s cannot finish capturing its context",
+    async (kind) => {
+      for (const change of ["session", "server", "selection", "selection-error", "current"]) {
+        const h = pageHarness();
+        const action = kind === "commitRename" || kind === "copyLink";
+        const host = action ? h.list() : open(h[kind]());
+        if (action) {
+          h.control.handler = async () => list;
+          callPage(host, "aboutToAppear");
+          await flush();
+          expect(h.control.calls.map(spaceOf)).toEqual(["space-b"]);
+        }
+        const token = deferred<string>();
+        h.control.loadToken = () => token.promise;
+        const pending = action ? startListAction(host, kind) : callPage(host, "load");
+        await flush();
+        if (change === "session") {
+          h.control.session++;
+          h.control.space = "space-c";
+        }
+        if (change === "server") h.control.apiBase = "https://example.com";
+        if (change === "selection" || change === "selection-error") h.control.selection++;
+        if (change === "current" || change === "selection-error")
+          token.reject(new Error("unavailable"));
+        else token.resolve("fake-token");
+        await pending;
+        await flush();
+        const error = action ? host.problem : host.error;
+        if (change === "current") expect(error).not.toBe("");
+        else expect(error, change).toBe("");
+        expect(h.control.calls).toHaveLength(action ? 1 : 0);
+      }
+    },
+  );
+
+  it.each(["copy", "open", "share"])(
+    "only shows native %s failures in the originating selection",
+    async (action) => {
+      for (const change of ["selection", "current"]) {
+        const h = pageHarness();
+        const page = open(h.share());
+        page.getUIContext = () => ({ getHostContext: () => ({}) });
+        h.control.handler = async () => ({
+          ...detail,
+          visibility: "link",
+          shareUrl: "https://example.com/page",
+        });
+        await callPage(page, "load");
+        const gate = deferred<boolean>();
+        const calls: string[] = [];
+        h.control.nativeLink = (kind) => {
+          calls.push(kind);
+          return gate.promise;
+        };
+        const pending = callPage(page, "linkAction", action);
+        await flush();
+        expect(calls).toEqual([action]);
+        if (change === "selection") h.control.selection++;
+        if (action === "share") gate.reject(new Error("dismissed"));
+        else gate.resolve(false);
+        await pending;
+        if (change === "selection") expect(page.error).toBe("");
+        else expect(page.error).not.toBe("");
+      }
+    },
+  );
+});
+
 describe("Pages retain the route Space independently of the selected Space", () => {
   it("pins list, cursor, copy and mutations to A and accepts the result while B is selected", async () => {
     const h = pageHarness();
@@ -85,6 +271,101 @@ describe("Pages retain the route Space independently of the selected Space", () 
       await pending;
       expect(store.items).toEqual([]);
       expect(store.nextCursor).toBe("");
+    }
+  });
+
+  it("keeps C's list, cursor and request count when A's write is rejected late", async () => {
+    const h = pageHarness();
+    const page = open(h.list());
+    const store = page.store as PageHost;
+    const pageOf = (cursor: unknown) =>
+      cursor
+        ? { items: [{ ...summary, id: "c2" }], nextCursor: "c3" }
+        : { items: [{ ...summary, id: "c1" }], nextCursor: "c2" };
+    h.control.handler = async (call) => {
+      if (call.proc === "pages/list")
+        return spaceOf(call) === "space-a" ? list : pageOf(call.input.cursor);
+      return { ...summary, title: "Renamed" };
+    };
+    callPage(page, "aboutToAppear");
+    await flush();
+    expect(store.items).toMatchObject([{ id: summary.id }]);
+    const gate = deferred<unknown>();
+    h.control.handler = async (call) => {
+      if (call.proc === "pages/rename") return gate.promise;
+      return spaceOf(call) === "space-a" ? list : pageOf(call.input.cursor);
+    };
+    page.renamingId = summary.id;
+    page.renameDraft = "Renamed";
+    const pending = callPage(page, "commitRename");
+    await flush();
+    expect(h.control.calls.at(-1)).toMatchObject({ proc: "pages/rename" });
+    expect(spaceOf(h.control.calls.at(-1)!)).toBe("space-a");
+    page.spaceId = "space-c";
+    callPage(page, "onScopeChange");
+    await flush();
+    await callPage(store, "loadMore");
+    expect(store.items).toMatchObject([{ id: "c1" }, { id: "c2" }]);
+    expect(store.nextCursor).toBe("c3");
+    const before = h.control.calls.length;
+    gate.reject(new Error("forbidden"));
+    await pending;
+    expect(store.items).toMatchObject([{ id: "c1" }, { id: "c2" }]);
+    expect(store.nextCursor).toBe("c3");
+    expect(page.problem).toBe("");
+    expect(store.actionError).toBe("");
+    expect(h.control.calls).toHaveLength(before);
+    for (const signal of h.control.signals) signal("pages");
+    await flush();
+    expect(h.control.calls.slice(before).map(({ proc }) => proc)).toEqual(["pages/list"]);
+    expect(h.control.calls.slice(before).map(spaceOf)).toEqual(["space-c"]);
+    callPage(page, "aboutToDisappear");
+  });
+
+  it("swallows a rejected list mutation whose scope moved on", async () => {
+    for (const method of ["rename", "pin", "remove"]) {
+      for (const change of ["route", "selection"]) {
+        const h = pageHarness();
+        const store = h.store();
+        callPage(store, "setScope", "", "", "space-a");
+        const gate = deferred<unknown>();
+        h.control.handler = () => gate.promise;
+        const pending = callPage(
+          store,
+          method,
+          summary.id,
+          method === "rename" ? "New" : true,
+        ) as Promise<unknown>;
+        await flush();
+        expect(h.control.calls.map(({ proc }) => proc)).toEqual([`pages/${method}`]);
+        if (change === "route") callPage(store, "setScope", "", "", "space-c");
+        else h.control.selection += 1;
+        gate.reject(new Error("forbidden"));
+        await expect(pending).resolves.toBeUndefined();
+        expect(h.control.calls).toHaveLength(1);
+        expect(store.items).toEqual([]);
+        expect(store.actionError).toBe("");
+      }
+    }
+  });
+
+  it("writes no error for a late 403 after the Space selection changed", async () => {
+    for (const kind of ["store", "page", "review", "share", "shared"] as const) {
+      const h = pageHarness();
+      const host = kind === "store" ? h.store() : open(h[kind]());
+      if (kind === "store") callPage(host, "setScope", "", "", "space-a");
+      const gate = deferred<unknown>();
+      h.control.handler = () => gate.promise;
+      const pending = callPage(host, "load", ...(kind === "store" ? [true] : []));
+      await flush();
+      expect(h.control.calls).toHaveLength(1);
+      expect(spaceOf(h.control.calls[0]!)).toBe("space-a");
+      h.control.selection += 1;
+      gate.reject(new Error("forbidden"));
+      await pending;
+      expect(host.error).toBe("");
+      expect(host.actionError ?? "").toBe("");
+      expect(host.commentError ?? "").toBe("");
     }
   });
 

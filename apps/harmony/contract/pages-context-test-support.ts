@@ -39,10 +39,14 @@ function sourceFunction(file: string, name: string): string {
 export function pageHarness() {
   const control = {
     space: "space-b",
+    apiBase: "https://example.invalid",
+    loadToken: async () => "fake-token",
+    nativeLink: async (_action: string) => true,
     selection: 0,
     session: 1,
     calls: [] as PageCall[],
     streams: [] as PageCall[],
+    signals: [] as ((kind: string) => void)[],
     handler: async (_call: PageCall): Promise<unknown> => ({ ok: true }),
   };
   const bindings: Record<string, unknown> = {
@@ -50,20 +54,35 @@ export function pageHarness() {
     ...rules,
     ...bridge,
     decodeRows: rows.decodeRows,
-    currentApiBase: () => "https://example.invalid",
+    currentApiBase: () => control.apiBase,
     currentSessionGeneration: () => control.session,
     currentSpaceSelectionGeneration: () => control.selection,
     selectedSpaceId: () => control.space,
     clientBuildHeaders: () => ({}),
     serverHeaders: () => ({}),
-    loadSessionToken: async () => "fake-token",
+    loadSessionToken: () => control.loadToken(),
     ...review,
-    putClipboard: async () => true,
+    putClipboard: () => control.nativeLink("copy"),
+    app: { openExternal: () => control.nativeLink("open") },
+    uniformTypeDescriptor: { UniformDataType: { HYPERLINK: "hyperlink" } },
+    systemShare: {
+      SharedData: class {},
+      SelectionMode: { SINGLE: "single" },
+      ShareController: class {
+        on() {}
+        show() {
+          return control.nativeLink("share");
+        }
+      },
+    },
     t: (text: string) => text,
     currentLocale: () => "en",
     RpcError: Error,
     errorText: () => "failed",
-    subscribeSpaceChange: () => () => {},
+    subscribeSpaceChange: (listener: (kind: string) => void) => {
+      control.signals.push(listener);
+      return () => {};
+    },
     subscribeSession: () => () => {},
     subscribeSpaceSelection: () => () => {},
     installConsentDialog: () => () => {},
@@ -111,18 +130,22 @@ export function pageHarness() {
       return { done: Promise.resolve(), close: () => {} };
     },
   };
-  const contextSource =
-    ["authHeaders", "captureContext"]
-      .map((name) => sourceFunction("net/rpc.ets", name))
-      .join("\n") +
-    "\n" +
-    sourceFunction("query/query-cache.ets", "contextIsCurrent");
+  const contextSource = [
+    sourceFunction("net/rpc.ets", "authHeaders"),
+    sourceFunction("net/rpc.ets", "captureContext"),
+    sourceFunction("query/query-cache.ets", "currentScope"),
+    sourceFunction("query/query-cache.ets", "contextIsCurrent"),
+    sourceFunction("features/pages/page-scope.ets", "capturePageScope"),
+  ].join("\n");
   const context = runInNewContext(
-    stripTypeScriptTypes(`${contextSource}\n({ captureContext, contextIsCurrent });`),
+    stripTypeScriptTypes(
+      `${contextSource}\n({ captureContext, contextIsCurrent, capturePageScope });`,
+    ),
     bindings,
   ) as {
     captureContext: (space?: string | null) => Promise<PageTestContext>;
     contextIsCurrent: (context: PageTestContext) => boolean;
+    capturePageScope: () => () => boolean;
   };
   Object.assign(bindings, context);
 

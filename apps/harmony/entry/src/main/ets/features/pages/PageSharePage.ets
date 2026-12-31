@@ -3,6 +3,7 @@ import { systemShare } from '@kit.ShareKit';
 import { uniformTypeDescriptor } from '@kit.ArkData';
 import { subscribeSpaceChange } from '../../realtime/roster';
 import { contextIsCurrent } from '../../query/query-cache';
+import { capturePageScope } from './page-scope';
 import { safePageUrl } from './page-bridge-rules';
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
@@ -58,6 +59,7 @@ export struct PageSharePage {
     const generation = ++this.generation;
     this.error = '';
     this.busy = true;
+    const current = capturePageScope();
     try {
       const context = await captureContext(this.spaceId || null);
       if (generation !== this.generation || !contextIsCurrent(context)) return;
@@ -77,7 +79,7 @@ export struct PageSharePage {
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       this.grants = decodeRows(people as Object, decodePageGrant) ?? [];
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.busy = false;
     }
@@ -89,6 +91,7 @@ export struct PageSharePage {
     this.busy = true;
     this.error = '';
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
@@ -100,7 +103,7 @@ export struct PageSharePage {
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.load();
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.busy = false;
     }
@@ -111,6 +114,7 @@ export struct PageSharePage {
     this.busy = true;
     this.error = '';
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
@@ -123,7 +127,7 @@ export struct PageSharePage {
       if (access === null) this.email = '';
       await this.load();
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.busy = false;
     }
@@ -155,26 +159,30 @@ export struct PageSharePage {
     if (!link) return;
     this.error = '';
     const generation = this.generation;
+    const current = capturePageScope();
+    let controller: systemShare.ShareController | null = null;
     try {
       if (action === 'copy') {
-        if (!await putClipboard(link) && generation === this.generation) this.error = t('Could not copy the link.');
+        if (!await putClipboard(link) && generation === this.generation && current()) {
+          this.error = t('Could not copy the link.');
+        }
       } else if (action === 'open') {
-        if (!await app.openExternal(link) && generation === this.generation) this.error = t('Something went wrong. Try again.');
+        if (!await app.openExternal(link) && generation === this.generation && current()) {
+          this.error = t('Something went wrong. Try again.');
+        }
       } else {
         const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
         const record: systemShare.SharedRecord = {
           utd: uniformTypeDescriptor.UniformDataType.HYPERLINK, content: link, title: this.page?.title ?? '',
         };
-        const controller = new systemShare.ShareController(new systemShare.SharedData(record));
+        controller = new systemShare.ShareController(new systemShare.SharedData(record));
         this.share = controller;
         controller.on('dismiss', (): void => { if (this.share === controller) this.share = null; });
         await controller.show(context, { selectionMode: systemShare.SelectionMode.SINGLE });
       }
     } catch (err) {
-      if (generation === this.generation) {
-        this.share = null;
-        this.error = t('Something went wrong. Try again.');
-      }
+      if (this.share === controller) this.share = null;
+      if (generation === this.generation && current()) this.error = t('Something went wrong. Try again.');
     }
   }
 
@@ -198,6 +206,7 @@ export struct PageSharePage {
     this.busy = true;
     this.error = '';
     const generation = this.generation;
+    const current = capturePageScope();
     try {
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
@@ -208,7 +217,7 @@ export struct PageSharePage {
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.load();
     } catch (err) {
-      if (generation === this.generation) this.error = errorText(err);
+      if (generation === this.generation && current()) this.error = errorText(err);
     } finally {
       if (generation === this.generation) this.busy = false;
     }
