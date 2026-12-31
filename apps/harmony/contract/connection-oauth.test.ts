@@ -307,6 +307,56 @@ describe("Harmony managed connection OAuth", () => {
     expect(controller.snapshot().status).toBe("idle");
   });
 
+  it.each([
+    ["timer", "cancel"],
+    ["timer", "begin"],
+    ["deferred", "cancel"],
+    ["deferred", "begin"],
+  ])(
+    "does not retry the old connection after a foreground %s resolves before %s",
+    async (source, action) => {
+      vi.useFakeTimers();
+      try {
+        const wait = deferred<boolean>();
+        let connectionId = "old";
+        let oldReads = 0;
+        const controller = new connection.ConnectionOAuthController(
+          async (procedure, input) => {
+            if (procedure === "connections/begin") return { connectionId, authorizationUrl };
+            if (procedure === "connections/complete" && input.connectionId === "old") {
+              oldReads += 1;
+              return { ...connectedRow, id: "old", status: "pending" };
+            }
+            return connectedRow;
+          },
+          open,
+          null,
+          source === "timer" ? null : () => (oldReads <= 60 ? Promise.resolve(true) : wait.promise),
+        );
+        await controller.begin("connections/begin", beginInput, true);
+        const previous = controller.settled();
+        await vi.advanceTimersByTimeAsync(59 * 2_000);
+        expect(controller.snapshot().slow).toBe(true);
+        expect(oldReads).toBe(61);
+
+        // Resolve the wait, then invalidate the attempt before the foreground loop resumes.
+        if (source === "timer") vi.advanceTimersByTime(2_000);
+        else wait.resolve(true);
+        await Promise.resolve();
+        if (action === "cancel") controller.cancel();
+        else {
+          connectionId = connectedRow.id;
+          await controller.begin("connections/begin", beginInput, true);
+        }
+        await vi.advanceTimersByTimeAsync(0);
+        expect(oldReads).toBe(61);
+        expect(await previous).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("isolates late begin and completion responses from a cancelled generation", async () => {
     const started = deferred<Record<string, object>>();
     let opened = 0;

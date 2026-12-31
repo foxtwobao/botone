@@ -191,6 +191,7 @@ export class ConnectionOAuthController {
     if (this.returnReading || generation !== this.generation) return;
     this.returnReading = true;
     for (let attempt = 0; attempt < RETURN_READ_ATTEMPTS; attempt += 1) {
+      if (generation !== this.generation) return;
       const result = await this.read(connectionId);
       if (generation !== this.generation) return;
       if (result.row?.status === 'connected') {
