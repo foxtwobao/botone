@@ -254,6 +254,16 @@ describe("page bridge rules port", () => {
     expect(
       bridge.pageAskRequest({ type: "rakazo-page:ask", id: "a1", text: "x", extra: true }),
     ).toBeNull();
+    // A newer runtime may add a field to an anchor; upstream reads the known ones and keeps going.
+    const anchors = {
+      type: "rakazo-page:sections",
+      sections: ["Sales"],
+      anchors: [{ section: "Sales", sectionOccurrence: 0, newer: true }],
+    };
+    expect(bridge.trustedPageBridgePayload(JSON.stringify(anchors), DOC, DOC)).toEqual(anchors);
+    expect(bridge.pageReviewSections(anchors)).toEqual([
+      { section: "Sales", sectionOccurrence: 0 },
+    ]);
   });
 
   it("executes the actual window bridge and rejects wrong frame or origin", () => {

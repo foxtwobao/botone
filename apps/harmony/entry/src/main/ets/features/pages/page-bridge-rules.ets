@@ -335,7 +335,6 @@ export function pageReviewSections(message: Object | null): PageSectionAnchorVie
     for (const item of limited) {
       if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
       const anchor = item as Record<string, Object>;
-      if (!exactKeys(anchor, ['section', 'sectionOccurrence'])) return null;
       const section = cleanSectionLabel(anchor['section']);
       const occurrence = sectionOccurrence(anchor['sectionOccurrence']);
       if (!section || occurrence === null || occurrence === undefined) continue;
