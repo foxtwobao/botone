@@ -105,6 +105,15 @@ export struct OrganizationIntegrationsPage {
     }
   }
 
+  private failure(): string {
+    return this.listError || (this.available() ? this.loadError : '');
+  }
+
+  private async retry(): Promise<void> {
+    if (this.listError) await organizationStore.refresh();
+    else await this.load();
+  }
+
   build() {
     NavDestination() {
       Column({ space: 18 }) {
@@ -114,17 +123,11 @@ export struct OrganizationIntegrationsPage {
         })
         Scroll() {
           Column({ space: 18 }) {
-            if (this.listError && !this.listLoaded) {
-              ErrorText({ message: this.listError })
+            if (this.failure()) {
+              ErrorText({ message: this.failure() })
               ActionButton({
                 label: t('Retry'), kind: 'secondary',
-                onTap: (): void => { void organizationStore.refresh(); },
-              })
-            } else if (this.loadError && this.listLoaded) {
-              ErrorText({ message: this.loadError })
-              ActionButton({
-                label: t('Retry'), kind: 'secondary',
-                onTap: (): void => { void this.load(); },
+                onTap: (): void => { void this.retry(); },
               })
             } else if (!this.listLoaded) {
               Row({ space: 10 }) {
@@ -142,9 +145,6 @@ export struct OrganizationIntegrationsPage {
                   ? inventoryUnavailable() : t('Only owners and admins can view integrations.'),
                 interactive: false,
               })
-            } else if (this.loadError) {
-              ErrorText({ message: this.loadError })
-              ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.load(); } })
             } else if (!this.loaded) {
               Row({ space: 10 }) {
                 LoadingProgress().width(24).height(24).color(appearance.tokens().foreground)

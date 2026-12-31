@@ -8,7 +8,6 @@ import { t } from '../../i18n/i18n';
 import type { ThreadRoute } from '../chat/thread-route';
 import type { OrganizationView } from '../../contract/decode-organizations';
 import { organizationStore } from '../../stores/organization-store';
-import { hasMultipleOrganizations } from './organization-rules';
 
 @ComponentV2
 export struct OrganizationRow {
@@ -17,8 +16,6 @@ export struct OrganizationRow {
   @Local active: OrganizationView | null = null;
   @Local shown: boolean = false;
   @Local switching: boolean = false;
-  /** The menu lists the organizations to switch between only once there is a second one. */
-  @Local multiple: boolean = false;
   private offStore: (() => void) | null = null;
 
   aboutToAppear(): void {
@@ -38,7 +35,6 @@ export struct OrganizationRow {
     this.active = organizationStore.active();
     this.shown = organizationStore.list !== null;
     this.switching = organizationStore.switching;
-    this.multiple = hasMultipleOrganizations(organizationStore.list);
   }
 
   /** Opens the organization where this device last left it; a completed switch leaves no old page in front. */
@@ -71,15 +67,15 @@ export struct OrganizationRow {
   menu() {
     Menu() {
       ForEach(this.organizations, (organization: OrganizationView): void => {
-          MenuItem({ content: organization.name })
-            .selected(organization.id === this.active?.id)
-            .selectIcon(true)
-            .contentFontColor(organization.id !== this.active?.id && organization.hasUnread
-              ? appearance.tokens().unread : appearance.tokens().foreground)
-            .onClick((): void => {
-              if (organization.id !== this.active?.id) this.switchTo(organization);
-            })
-        }, (organization: OrganizationView): string => JSON.stringify(organization))
+        MenuItem({ content: organization.name })
+          .selected(organization.id === this.active?.id)
+          .selectIcon(true)
+          .contentFontColor(organization.id !== this.active?.id && organization.hasUnread
+            ? appearance.tokens().unread : appearance.tokens().foreground)
+          .onClick((): void => {
+            if (organization.id !== this.active?.id) this.switchTo(organization);
+          })
+      }, (organization: OrganizationView): string => JSON.stringify(organization))
       MenuItem({ content: t('New organization') })
         .contentFontColor(appearance.tokens().foreground)
         .onClick((): void => { this.open('newOrganization'); })

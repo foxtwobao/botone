@@ -174,6 +174,46 @@ describe("Harmony organization decoders", () => {
     ).toEqual(["Gmail", null]);
   });
 
+  it("decode the success answers the real output schemas produce", () => {
+    const output = (path: string, value: unknown): object =>
+      must(contractSchema(appContract, path, "output")).parse(value) as object;
+    expect(
+      decodeOrganizations.decodeCreatedOrganization(
+        output("organizations.create", { id: "org-1", name: "Probe", defaultSpaceId: "space-1" }),
+      ),
+    ).toEqual({ id: "org-1", name: "Probe", defaultSpaceId: "space-1" });
+    expect(
+      decodeOrganizations.decodeInviteResult(
+        output("organizations.invitations.createMany", {
+          failed: ["outsider@elsewhere.example"],
+          manual: [{ email: "kai@silent.example", url: "https://fixture.example/join/invite-2" }],
+        }),
+      ),
+    ).toEqual({
+      failed: ["outsider@elsewhere.example"],
+      manual: [{ email: "kai@silent.example", url: "https://fixture.example/join/invite-2" }],
+    });
+    expect(
+      decodeOrganizations.decodeRemovedOrganization(
+        output("organizations.remove", { ok: true, activeSpaceId: "space-1" }),
+      ),
+    ).toBe("space-1");
+  });
+
+  it("accept what the contracts accept: an empty member email, and no unknown audit actor", () => {
+    const empty = { ...members, members: [{ ...members.members[0], email: "" }] };
+    expect(
+      must(contractSchema(appContract, "organizations.members.list", "output")).safeParse(empty)
+        .success,
+    ).toBe(true);
+    expect(decodeOrganizations.decodeOrganizationMembers(empty as object)).not.toBeNull();
+    const unknown = { events: [{ ...events[0], actorType: "robot" }], nextCursor: null };
+    expect(
+      must(contractSchema(appContract, "audit.events", "output")).safeParse(unknown).success,
+    ).toBe(false);
+    expect(decodeOrganizations.decodeAuditEvents(unknown as object)).toBeNull();
+  });
+
   it("refuse an answer a field of which is missing or of another kind", () => {
     const listBroken = (value: unknown): void => {
       expect(decodeOrganizations.decodeOrganizationList(value as object)).toBeNull();
@@ -566,11 +606,29 @@ describe("Harmony organization presenters beside i18n", () => {
 describe("Harmony shared model rules beside contracts and i18n", () => {
   it("offer the providers the shared i18n does, from the same catalog", () => {
     const entries = [...catalog, { ...catalog[0]!, id: "other", providerName: "Latest label" }];
-    const ported = modelRules.organizationProviderChoices(must(decode.decodeModelCatalog(entries)));
+    const message = (id: string): string => i18n._(id);
+    const ported = modelRules.organizationProviderChoices(
+      must(decode.decodeModelCatalog(entries)),
+      message,
+    );
     expect(ported.map((choice) => [choice.id, choice.name])).toEqual(
       organizationProviderChoices(entries).map((choice) => [choice.id, choice.name]),
     );
     expect(ported.length).toBeGreaterThan(1);
+    // A subscription name the catalog sends in English is looked up by its msgid, as upstream does.
+    const subscription = entries.find((entry) => entry.subscriptionName)!;
+    i18n.load("en", { [subscription.subscriptionName!]: "Localized Subscription" });
+    const localized = modelRules.organizationProviderChoices(
+      must(decode.decodeModelCatalog(entries)),
+      message,
+    );
+    expect(localized.map((choice) => [choice.id, choice.name])).toEqual(
+      organizationProviderChoices(entries).map((choice) => [choice.id, choice.name]),
+    );
+    expect(localized.find((choice) => choice.id === subscription.provider)?.name).toBe(
+      "Localized Subscription",
+    );
+    i18n.load("en", {});
   });
 
   it("take a form exactly when the contract takes the request it builds", () => {

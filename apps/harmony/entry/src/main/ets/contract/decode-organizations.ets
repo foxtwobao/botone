@@ -170,7 +170,7 @@ export function decodeInviteResult(value: Object | undefined): InviteResultView 
   const manual: ManualInviteView[] = [];
   for (const item of rawManual as Object[]) {
     const entry = asRecord(item);
-    if (entry === null || !text(entry, 'email') || !text(entry, 'url')) return null;
+    if (entry === null || typeof entry['email'] !== 'string' || !text(entry, 'url')) return null;
     const invite: ManualInviteView = { email: text(entry, 'email'), url: text(entry, 'url') };
     manual.push(invite);
   }
@@ -264,7 +264,8 @@ export function decodeOrganizationMembers(value: Object | undefined): Organizati
     const row = asRecord(item);
     if (row === null || typeof row['manageable'] !== 'boolean'
       || typeof row['roleChangeable'] !== 'boolean' || optionalFlag(row, 'guest') === null
-      || !text(row, 'userId') || !text(row, 'email') || !['owner', 'admin', 'member'].includes(text(row, 'role'))) {
+      || !text(row, 'userId') || typeof row['email'] !== 'string'
+      || !['owner', 'admin', 'member'].includes(text(row, 'role'))) {
       return null;
     }
     const member: OrganizationMemberView = {
@@ -330,7 +331,8 @@ export function decodeAuditEvents(value: Object | undefined): AuditEventPageView
   const events: AuditEventView[] = [];
   for (const item of raw as Object[]) {
     const row = asRecord(item);
-    if (row === null || !text(row, 'id') || !text(row, 'createdAt') || !text(row, 'actorType')
+    if (row === null || !text(row, 'id') || !text(row, 'createdAt')
+      || !['user', 'bot', 'system'].includes(text(row, 'actorType'))
       || !text(row, 'action') || !['success', 'denied', 'failure'].includes(text(row, 'outcome'))
       || !Number.isFinite(Date.parse(text(row, 'createdAt')))) {
       return null;

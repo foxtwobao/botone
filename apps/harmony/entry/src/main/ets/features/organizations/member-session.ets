@@ -22,12 +22,6 @@ export function endMemberSession(state: MemberSessionState): MemberSessionState 
   return next;
 }
 
-/** Ends the session when the screen is still open under another generation. */
-export function memberSessionChanged(state: MemberSessionState, current: number): MemberSessionState {
-  if (state.generation !== current) return endMemberSession(state);
-  return state;
-}
-
 /** Takes a ticket for one request or share; null once the session ended. */
 export function memberSessionTicket(state: MemberSessionState, current: number): number | null {
   if (state.ended || state.generation !== current || state.epoch === 0) return null;

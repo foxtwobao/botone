@@ -23,10 +23,15 @@ export async function saveSelectedSpace(id: string): Promise<void> {
   await assetPutString(SPACE_KEY, id);
 }
 
+/** Unlike sign-out, recovery from a deleted Space needs to know if storage refused the removal. */
+export async function removeStoredSpace(): Promise<void> {
+  await assetRemoveString(SPACE_KEY);
+}
+
 /** Forgets the selection and the Space remembered per organization; a failure is only reported. */
 export async function clearSelectedSpace(): Promise<void> {
   try {
-    await assetRemoveString(SPACE_KEY);
+    await removeStoredSpace();
   } catch (err) {
     hilog.warn(0, 'SpaceSelection', 'Could not clear the stored Space');
   }

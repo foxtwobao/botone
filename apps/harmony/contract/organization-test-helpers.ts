@@ -9,6 +9,7 @@ import {
 
 interface ZodLike {
   safeParse(value: unknown): { success: boolean; data?: unknown };
+  parse(value: unknown): unknown;
 }
 
 export const AUTH = { authorization: "Bearer fake-token" };

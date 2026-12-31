@@ -8,7 +8,11 @@
 import { tsImport } from "tsx/esm/api";
 import { outputJson, requestInput } from "../bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
-import { sharedModelConnections } from "../model-fixture.mjs";
+import {
+  forgetSharedSelection,
+  nextSharedModelId,
+  sharedModelConnections,
+} from "../model-fixture.mjs";
 import { navigation as spaceNavigation } from "../space-fixture.mjs";
 
 const { appContract, AuditEventFilterSchema } = await tsImport(
@@ -236,8 +240,14 @@ function organization(id, name, spaceId) {
   };
 }
 
-/** Rebuilds every organization, member, invitation, event and key; called on start and on reset. */
+function dropModels(spaceId) {
+  sharedModelConnections(spaceId).length = 0;
+  forgetSharedSelection(spaceId);
+}
+
+/** A partial reset owns temporary Spaces, not the model picker's existing Spaces and selections. */
 export function resetOrganizationsFixture() {
+  for (const spaceId of state?.createdSpaces.keys() ?? []) dropModels(spaceId);
   state = {
     organizations: [
       organization(ORG_HOME, "Fake Organization", SPACE_HOME),
@@ -248,7 +258,6 @@ export function resetOrganizationsFixture() {
       [ORG_SECOND, seedRoster(ORG_SECOND)],
     ]),
     events: seedEvents(),
-    modelCreates: 0,
     // The Space each organization created in this run opens on, by Space id.
     createdSpaces: new Map(),
     activeOrganizationId: ORG_HOME,
@@ -415,7 +424,7 @@ function removeOrganization(_req, input, signal) {
   state.organizations = state.organizations.filter((entry) => entry.id !== org.id);
   state.rosters.delete(org.id);
   state.createdSpaces.delete(org.defaultSpaceId);
-  sharedModelConnections(org.defaultSpaceId).length = 0;
+  dropModels(org.defaultSpaceId);
   state.events = state.events.filter((item) => item.organizationId !== org.id);
   state.activeOrganizationId = state.organizations[0].id;
   signal("organizations");
@@ -576,7 +585,7 @@ function listModelConnections(req) {
 
 function createModelConnection(req, input, signal) {
   const connection = {
-    id: `org-model-${++state.modelCreates}`,
+    id: nextSharedModelId(),
     provider: input.provider.trim(),
     modelId: input.modelId.trim(),
     label: input.label.trim(),
@@ -591,6 +600,7 @@ function removeModelConnection(req, input, signal) {
   const index = connections.findIndex((entry) => entry.id === input.id);
   if (index < 0) refuse(404, "NOT_FOUND", "Model connection not found");
   connections.splice(index, 1);
+  forgetSharedSelection(spaceOf(req), input.id);
   signal("organizations");
   return { ok: true };
 }
@@ -789,7 +799,13 @@ export function handleOrganizationsControl(req, res, body, signal = () => {}) {
         ),
       );
     }
-    if (input.reset || input.addMember || input.pausedSpaceId) signal("organizations");
+    if (
+      input.reset ||
+      input.addMember ||
+      input.pausedSpaceId ||
+      typeof input.storeCancelRequired === "boolean"
+    )
+      signal("organizations");
     json(res, 200, { ok: true });
     return true;
   }

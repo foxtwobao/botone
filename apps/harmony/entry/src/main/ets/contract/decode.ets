@@ -696,6 +696,7 @@ export interface ModelCatalogEntryView {
   creditOfferingId?: string;
   offeringLabel?: string;
   subscriptionName?: string;
+  subscriptionNameId?: string;
   oauthLabel?: string;
   keyPlaceholder?: string;
   signIn?: string;
@@ -729,6 +730,7 @@ export function decodeModelCatalogEntry(json: Object | null): ModelCatalogEntryV
   const creditOfferingId = readOptionalText(record, 'creditOfferingId');
   const offeringLabel = readOptionalText(record, 'offeringLabel');
   const subscriptionName = readOptionalText(record, 'subscriptionName');
+  const subscriptionNameId = readOptionalText(record, 'subscriptionNameId');
   const oauthLabel = readOptionalText(record, 'oauthLabel');
   const keyPlaceholder = readOptionalText(record, 'keyPlaceholder');
   const signIn = readOptionalText(record, 'signIn');
@@ -755,7 +757,8 @@ export function decodeModelCatalogEntry(json: Object | null): ModelCatalogEntryV
     || providerName === undefined || recommended === undefined || placeholder === undefined
     || auth === undefined || protocol === undefined || credentialIds === undefined
     || managed === undefined || creditOfferingId === undefined || offeringLabel === undefined
-    || subscriptionName === undefined || oauthLabel === undefined || keyPlaceholder === undefined
+    || subscriptionName === undefined || subscriptionNameId === undefined
+    || oauthLabel === undefined || keyPlaceholder === undefined
     || signIn === undefined || signInSetup === undefined || reasoning === undefined
     || thinkingLevels === undefined || defaultCapabilities === undefined || images === undefined
     || contextWindow === undefined || maxTokens === undefined || routingFields === undefined
@@ -772,6 +775,7 @@ export function decodeModelCatalogEntry(json: Object | null): ModelCatalogEntryV
   if (creditOfferingId !== null) result.creditOfferingId = creditOfferingId;
   if (offeringLabel !== null) result.offeringLabel = offeringLabel;
   if (subscriptionName !== null) result.subscriptionName = subscriptionName;
+  if (subscriptionNameId !== null) result.subscriptionNameId = subscriptionNameId;
   if (oauthLabel !== null) result.oauthLabel = oauthLabel;
   if (keyPlaceholder !== null) result.keyPlaceholder = keyPlaceholder;
   if (signIn !== null) result.signIn = signIn;

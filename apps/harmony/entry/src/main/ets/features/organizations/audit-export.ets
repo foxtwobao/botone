@@ -7,7 +7,7 @@ import { http } from '@kit.NetworkKit';
 import type { systemShare } from '@kit.ShareKit';
 import { t } from '../../i18n/i18n';
 import { RpcError } from '../../net/errors';
-import { RPC_TIMEOUT_MS } from '../../net/http';
+import { responseHeaders, RPC_TIMEOUT_MS } from '../../net/http';
 import type { RequestCancellation } from '../../net/request-cancellation';
 import { captureContext } from '../../net/rpc';
 import type { RpcContext } from '../../net/rpc';
@@ -18,21 +18,13 @@ import { showOrganizationShare } from './organization-share';
 
 const EXPORT_IDLE_MS = 60_000;
 
-function parseContentLength(header: Record<string, string> | undefined): number {
-  if (header === undefined) return -1;
-  const raw = header['content-length'] ?? header['Content-Length'];
-  if (raw === undefined) return -1;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : -1;
-}
-
 async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel: RequestCancellation): Promise<void> {
   const request = http.createHttp();
   const failure = new RpcError(t('Could not export the log.'));
   let timer = -1;
   let finished = false;
   let totalBytes = 0;
-  let contentLength = -1;
+  let contentLength: number | null = null;
   try {
     await new Promise<void>((resolve: () => void, reject: (error: RpcError) => void): void => {
       let ended = false;
@@ -41,12 +33,29 @@ async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel:
         finished = true;
         reject(failure);
       };
+      // NetworkKit may deliver the last byte before the status promise settles.
+      const finish = (): void => {
+        if (finished || !ended || !accepted) return;
+        if (contentLength !== null && totalBytes !== contentLength) {
+          fail();
+          return;
+        }
+        finished = true;
+        resolve();
+      };
       cancel.listen(fail);
       const armIdle = (): void => {
         if (timer !== -1) clearTimeout(timer);
         timer = setTimeout(fail, EXPORT_IDLE_MS);
       };
       armIdle();
+      request.on('headersReceive', (raw: Object): void => {
+        if (finished) return;
+        armIdle();
+        const headers = responseHeaders(raw);
+        const declared = headers['content-length'];
+        contentLength = declared !== undefined && headers['content-encoding'] === undefined ? Number(declared) : null;
+      });
       request.on('dataReceive', (chunk: ArrayBuffer): void => {
         if (finished) return;
         armIdle();
@@ -59,8 +68,7 @@ async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel:
       });
       request.on('dataEnd', (): void => {
         ended = true;
-        if (accepted && contentLength >= 0 && totalBytes !== contentLength) fail();
-        if (accepted) resolve();
+        finish();
       });
       try {
         const header: Record<string, string> = {};
@@ -74,15 +82,15 @@ async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel:
           usingCache: false,
           maxRedirects: 0,
           connectTimeout: RPC_TIMEOUT_MS,
-          readTimeout: EXPORT_IDLE_MS,
-        }).then((status: number, header?: Record<string, string>): void => {
+          // A nonzero native readTimeout caps the whole download, not the gap between chunks.
+          readTimeout: 0,
+        }).then((status: number): void => {
           if (status !== 200) {
             fail();
             return;
           }
-          contentLength = parseContentLength(header);
           accepted = true;
-          if (ended) resolve();
+          finish();
         }, fail);
       } catch (err) {
         fail();
@@ -106,6 +114,7 @@ export async function shareAuditExport(context: common.UIAbilityContext,
     try {
       fileIo.unlinkSync(path);
     } catch (err) {
+      // The cache file may already have been reclaimed.
     }
   };
   try {

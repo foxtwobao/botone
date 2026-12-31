@@ -11,8 +11,8 @@ import { ModelMenuChoice, ModelMenuRow, ModelPageHeader, ModelSearchField, Model
   ModelSettingsRow } from '../models/ui/model-controls';
 import { SaveController } from '../../query/save-controller';
 import type { SaveSend } from '../../query/save-controller';
-import { currentScope } from '../../query/query-cache';
-import { currentSessionGeneration, subscribeSession } from '../../net/session';
+import { app } from '../../app/app-state';
+import { currentSessionGeneration, selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../../net/session';
 import { rpc } from '../../net/rpc';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeInviteResult, decodeOrganizationMembers } from '../../contract/decode-organizations';
@@ -26,7 +26,7 @@ import { actionBody, allowedDomainBody, invitationAddresses, invitationsBody,
   invitationCancelBody, memberBudgetBody, memberRoleBody, memberTargetBody, organizationTargetBody,
   parseCreditBudget } from './organization-rules';
 import { shareLink } from './organization-share';
-import { endMemberSession, memberSessionAccepts, memberSessionChanged, memberSessionTicket, openMemberSession } from './member-session';
+import { endMemberSession, memberSessionAccepts, memberSessionTicket, openMemberSession } from './member-session';
 import type { MemberSessionState } from './member-session';
 
 @ComponentV2
@@ -47,16 +47,20 @@ export struct OrganizationMembersPage {
   private requestId: number = 0;
   private offStore: (() => void) | null = null;
   private offSignal: (() => void) | null = null;
+  private offSpace: (() => void) | null = null;
   private offSession: (() => void) | null = null;
   private session: MemberSessionState = openMemberSession(-1);
   @Local change: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
+      const session = this.session;
+      if (!this.canWrite()) return;
       const organizationId = this.targetId();
       const kind = String(input['kind'] ?? '');
       const target = String(input['target'] ?? '');
       if (kind === 'invite') {
         const decoded = decodeInviteResult(await send('organizations/invitations/createMany',
           invitationsBody(organizationId, invitationAddresses(target))));
+        if (session !== this.session || !this.canWrite()) return;
         if (decoded === null) throw new RpcError('Unexpected response from the server');
         this.invited = decoded;
       } else if (kind === 'cancel') {
@@ -68,20 +72,22 @@ export struct OrganizationMembersPage {
           memberRoleBody(organizationId, target, String(input['role'] ?? '')));
       }
       // The member count shows on the Organization screen.
-      await organizationStore.refresh();
+      if (session === this.session && this.live()) await organizationStore.refresh();
     },
     onSaved: (): void => {
-      if (this.offSignal === null) return;
+      if (!this.live()) return;
       if (String(this.change.input?.['kind'] ?? '') === 'invite') this.reportInvited();
       void this.load();
     },
     onFailed: (error: RpcError): void => {
+      if (this.rejected(error)) return;
       const kind = String(this.change.input?.['kind'] ?? '');
       this.notice(this.changeTitle(kind), errorText(error, t('Try again.')));
     },
   });
   @Local budget: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
+      if (!this.canWrite()) return;
       await send('organizations/members/setBudget', input);
     },
     onSaved: (): void => {
@@ -90,11 +96,13 @@ export struct OrganizationMembersPage {
       void this.load();
     },
     onFailed: (error: RpcError): void => {
+      if (this.rejected(error)) return;
       this.notice(t('Could not save budget'), errorText(error, t('Try again.')));
     },
   });
   @Local domains: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
+      if (!this.canWrite()) return;
       await send(String(input['kind'] ?? '') === 'addDomain'
         ? 'organizations/members/addAllowedDomain' : 'organizations/members/removeAllowedDomain',
         allowedDomainBody(this.targetId(), String(input['target'] ?? '')));
@@ -104,15 +112,15 @@ export struct OrganizationMembersPage {
       void this.load();
     },
     onFailed: (error: RpcError): void => {
+      if (this.rejected(error)) return;
       this.notice(t('Could not update allowed domains'), errorText(error, t('Try again.')));
     },
   });
 
   aboutToAppear(): void {
     this.session = openMemberSession(currentSessionGeneration());
-    this.offSession = subscribeSession((): void => {
-      this.sessionChanged();
-    });
+    this.offSession = subscribeSession((): void => { this.close(true); });
+    this.offSpace = subscribeSpaceSelection((): void => { this.close(true); });
     // Someone else's change to the members reaches this screen as a signal on the live stream.
     this.offSignal = followOrganizationChanges((): void => { void this.load(); });
     if (this.targetId()) {
@@ -127,32 +135,60 @@ export struct OrganizationMembersPage {
   }
 
   aboutToDisappear(): void {
-    this.requestId += 1;
+    this.close(false);
+  }
+
+  private live(): boolean {
+    return this.offSignal !== null && memberSessionTicket(this.session, currentSessionGeneration()) !== null;
+  }
+
+  private canWrite(): boolean {
+    return this.live() && this.members?.canManage === true;
+  }
+
+  private close(exit: boolean): void {
+    if (this.session.ended) return;
     this.session = endMemberSession(this.session);
+    this.requestId += 1;
     this.offStore?.();
     this.offStore = null;
     this.offSignal?.();
     this.offSignal = null;
     this.offSession?.();
     this.offSession = null;
-  }
-
-  private sessionChanged(): void {
-    const next = memberSessionChanged(this.session, currentSessionGeneration());
-    if (next === this.session) return;
-    this.session = next;
-    this.requestId += 1;
+    this.offSpace?.();
+    this.offSpace = null;
     this.members = null;
+    this.invited = null;
     this.loadError = '';
+    this.search = '';
+    this.filter = 'all';
     this.email = '';
     this.domain = '';
-    this.invited = null;
-    this.editingBudgetFor = '';
-    this.budgetAmount = '';
-    this.change.reset();
-    this.budget.reset();
-    this.domains.reset();
-    this.stack.clear();
+    this.closeBudget();
+    // reset() leaves pending inputs (including addresses) intact until the write settles.
+    this.change.input = null;
+    this.budget.input = null;
+    this.domains.input = null;
+    if (exit) this.stack.clear();
+  }
+
+  private rejected(error: RpcError): boolean {
+    if (!this.live()) return true;
+    if (error.status !== 401) return false;
+    this.close(true);
+    // A pinned write cannot recover authentication. Only an unpinned read may probe the
+    // selected Space, then the session without it. Never send the mutation again.
+    void this.checkAccess(currentSessionGeneration());
+    return true;
+  }
+
+  private async checkAccess(session: number): Promise<void> {
+    try {
+      await rpc('spaces/list', {});
+    } catch (err) {
+      if (session === currentSessionGeneration() && !selectedSpaceId()) void app.loadMe();
+    }
   }
 
   private targetId(): string {
@@ -225,7 +261,7 @@ export struct OrganizationMembersPage {
 
   /** A failure as the mobile screen reports it: what did not work, and what to do. */
   private notice(title: string, message: string): void {
-    if (this.offSignal === null) return;
+    if (!this.live()) return;
     this.getUIContext().showAlertDialog({
       title: title,
       message: message,
@@ -256,7 +292,7 @@ export struct OrganizationMembersPage {
 
   private async shareInvite(email: string, url: string): Promise<void> {
     const ticket = memberSessionTicket(this.session, currentSessionGeneration());
-    if (ticket === null || this.offSignal === null || !this.view.canManage) return;
+    if (ticket === null || !this.canWrite()) return;
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       await shareLink(context, url, email);

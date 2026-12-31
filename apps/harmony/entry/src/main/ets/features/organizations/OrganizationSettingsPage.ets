@@ -12,12 +12,12 @@ import { SaveController } from '../../query/save-controller';
 import type { SaveSend } from '../../query/save-controller';
 import { RpcError, errorText } from '../../net/errors';
 import { rpc } from '../../net/rpc';
-import { currentSessionGeneration } from '../../net/session';
+import { currentSessionGeneration, subscribeSession } from '../../net/session';
+import { DeletedSpaceFallback } from '../../net/deleted-space-fallback';
 import { asRecord } from '../../contract/decode';
 import { decodeRemovedOrganization } from '../../contract/decode-organizations';
 import type { OrganizationView } from '../../contract/decode-organizations';
 import { followOrganizationChanges, organizationStore } from '../../stores/organization-store';
-import { foreground } from '../../realtime/foreground';
 import type { ThreadRoute } from '../chat/thread-route';
 import {
   canDeleteOrganization,
@@ -50,7 +50,8 @@ export struct OrganizationSettingsPage {
   private billingRequest: number = 0;
   private offStore: (() => void) | null = null;
   private offSignal: (() => void) | null = null;
-  private offForeground: (() => void) | null = null;
+  private offSession: (() => void) | null = null;
+  @Local recovery: DeletedSpaceFallback | null = null;
   @Local rename: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
       // The name shows in the list behind every Space, not only this one.
@@ -70,13 +71,19 @@ export struct OrganizationSettingsPage {
   @Local removal: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
       const session = currentSessionGeneration();
-      const activeSpaceId = decodeRemovedOrganization(await send('organizations/remove', input));
-      if (!activeSpaceId) throw new RpcError('Unexpected response from the server');
-      if (session !== currentSessionGeneration()) return;
-      if (!(await organizationStore.leaveDeleted(activeSpaceId))) {
+      if (this.recovery === null) {
+        const activeSpaceId = decodeRemovedOrganization(await send('organizations/remove', input));
+        if (!activeSpaceId) throw new RpcError('Unexpected response from the server');
+        if (session !== currentSessionGeneration()) return;
+        this.recovery = new DeletedSpaceFallback(activeSpaceId);
+        this.confirmation = '';
+        this.confirmingDelete = false;
+        this.billingRequest += 1;
+      }
+      if (!(await organizationStore.leaveDeleted(this.recovery))) {
         throw new RpcError(t('Could not switch spaces'));
       }
-      this.stack.clear();
+      if (this.offStore !== null && session === currentSessionGeneration()) this.stack.clear();
     },
   });
 
@@ -86,10 +93,12 @@ export struct OrganizationSettingsPage {
       this.sync();
     });
     this.offSignal = followOrganizationChanges((): void => {
-      if (this.confirmingDelete) void organizationStore.refresh();
+      if (this.confirmingDelete) void this.loadBilling();
     });
-    this.offForeground = foreground.subscribe((active: boolean): void => {
-      if (active && this.confirmingDelete) void organizationStore.refresh();
+    this.offSession = subscribeSession((): void => {
+      this.billingRequest += 1;
+      this.recovery = null;
+      this.stack.clear();
     });
     this.sync();
     void organizationStore.refresh();
@@ -99,10 +108,10 @@ export struct OrganizationSettingsPage {
     this.billingRequest += 1;
     this.offStore?.();
     this.offSignal?.();
-    this.offForeground?.();
+    this.offSession?.();
     this.offStore = null;
     this.offSignal = null;
-    this.offForeground = null;
+    this.offSession = null;
   }
 
   /** What this page renders, mirrored from the store so the rows follow its signals. */
@@ -130,7 +139,7 @@ export struct OrganizationSettingsPage {
 
   private renameNow(): void {
     const organization = this.organization;
-    if (organization === null) return;
+    if (organization === null || this.recovery !== null) return;
     const next = (this.nameEdited ? this.nameDraft : organization.name).trim();
     if (!next || next === organization.name || this.pending()) {
       this.nameEdited = false;
@@ -167,7 +176,7 @@ export struct OrganizationSettingsPage {
 
   /** Only while confirming: whether the store keeps billing after deletion. */
   private async loadBilling(): Promise<void> {
-    const request = this.billingRequest;
+    const request = ++this.billingRequest;
     this.billingPending = true;
     try {
       const status = asRecord(await rpc('billing/status', EMPTY_INPUT));
@@ -180,7 +189,12 @@ export struct OrganizationSettingsPage {
     }
   }
 
+  private retrySwitch(): void {
+    if (this.recovery !== null && !this.removal.pending) void this.removal.run(EMPTY_INPUT);
+  }
+
   private removeNow(): void {
+    if (this.recovery !== null) return;
     const organization = this.organization;
     if (organization === null || !this.canDelete() || this.pending() || this.billingPending) return;
     if (this.confirmation.trim() !== organization.name.trim()) return;
@@ -210,11 +224,17 @@ export struct OrganizationSettingsPage {
       Column({ space: 18 }) {
         ModelPageHeader({
           title: t('Organization'),
-          onBack: (): void => { this.stack.pop(); },
+          onBack: (): void => { if (!this.removal.pending) this.stack.pop(); },
         })
         Scroll() {
           Column({ space: 18 }) {
-            if (this.loading) {
+            if (this.recovery !== null && !this.removal.pending) {
+              ErrorText({ message: this.removal.error || t('Could not switch spaces') })
+              ActionButton({
+                label: t('Retry'), kind: 'secondary',
+                onTap: (): void => { this.retrySwitch(); },
+              })
+            } else if (this.loading || this.recovery !== null) {
               Row({ space: 10 }) {
                 LoadingProgress().width(24).height(24).color(appearance.tokens().foreground)
                 Text(t('Loading…'))
@@ -355,6 +375,7 @@ export struct OrganizationSettingsPage {
       .backgroundColor(appearance.tokens().background)
     }
     .hideTitleBar(true)
+    .onBackPressed((): boolean => this.removal.pending || this.recovery !== null)
     .backgroundColor(appearance.tokens().background)
   }
 

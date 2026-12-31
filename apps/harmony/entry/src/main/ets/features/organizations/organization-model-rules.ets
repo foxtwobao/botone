@@ -6,11 +6,18 @@ import { OPENAI_COMPATIBLE_PROVIDER_ID, popularModelProvidersFirst, providerDisp
 import type { ProviderChoice } from '../models/model-providers';
 
 /** The providers an organization admin can add a shared model for, popular ones first. */
-export function organizationProviderChoices(catalog: ModelCatalogEntryView[]): ProviderChoice[] {
+export function organizationProviderChoices(catalog: ModelCatalogEntryView[],
+  message: (id: string) => string): ProviderChoice[] {
   const providers = new Map<string, ProviderChoice>();
   for (const entry of catalog) {
     if (entry.auth === 'cli') continue;
-    const choice: ProviderChoice = { id: entry.provider, name: providerDisplayName(entry) };
+    let name = providerDisplayName(entry);
+    if (entry.auth === 'oauth' && entry.subscriptionName) {
+      const id = entry.subscriptionNameId ?? entry.subscriptionName;
+      const translated = message(id);
+      if (translated !== id) name = translated;
+    }
+    const choice: ProviderChoice = { id: entry.provider, name: name };
     providers.set(choice.id, choice);
   }
   return popularModelProvidersFirst(Array.from(providers.values()));

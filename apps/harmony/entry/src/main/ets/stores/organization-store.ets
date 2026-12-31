@@ -7,10 +7,9 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { rpc } from '../net/rpc';
 import { app } from '../app/app-state';
-import { adoptDeletedSpaceFallback } from '../net/deleted-space-fallback';
-import { spaceStore } from './space-store';
+import type { DeletedSpaceFallback } from '../net/deleted-space-fallback';
 import { RpcError, errorText } from '../net/errors';
-import { currentSessionGeneration, selectedSpaceId, setSelectedSpace, subscribeSession, subscribeSpaceSelection } from '../net/session';
+import { currentSessionGeneration, selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../net/session';
 import { subscribeOrganizations, subscribeRoster } from '../realtime/roster';
 import { foreground } from '../realtime/foreground';
 import { queryCache } from '../query/query-cache';
@@ -181,22 +180,25 @@ class OrganizationStore {
   }
 
   /** Once deletion commits, a rollback to the removed Space is no longer possible. */
-  async leaveDeleted(activeSpaceId: string): Promise<boolean> {
+  async leaveDeleted(recovery: DeletedSpaceFallback): Promise<boolean> {
+    if (this.switching) return false;
     const session = currentSessionGeneration();
     this.switching = true;
     this.requestId += 1;
+    this.notify();
+    let landed = false;
     try {
-      let landed = selectedSpaceId() === activeSpaceId || await spaceSwitcher.switchTo(activeSpaceId);
-      if (!landed && session === currentSessionGeneration()) {
-        landed = await adoptDeletedSpaceFallback(activeSpaceId);
-      }
+      landed = await recovery.recover();
       if (!landed || session !== currentSessionGeneration()) return false;
       void app.loadMe();
       return true;
+    } catch (err) {
+      return false;
     } finally {
       if (session === currentSessionGeneration()) {
         this.switching = false;
-        void this.refresh();
+        this.notify();
+        if (landed) void this.refresh();
       }
     }
   }

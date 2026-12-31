@@ -5,7 +5,7 @@
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
-import { t } from '../../i18n/i18n';
+import { i18nStore, t } from '../../i18n/i18n';
 import { ModelMenuChoice, ModelMenuRow, ModelPageHeader, ModelSettingsRow } from '../models/ui/model-controls';
 import { CreationLock } from '../../query/save-controller';
 import { contextIsCurrent, queryCache } from '../../query/query-cache';
@@ -84,6 +84,7 @@ export struct OrganizationModelsPage {
       this.apiKey = '';
       this.adding = false;
       this.loaded = false;
+      this.providers = [];
       this.canManage = false;
       this.connections = [];
       this.spaceId = spaceId;
@@ -104,55 +105,57 @@ export struct OrganizationModelsPage {
     }
     try {
       const context = await captureContext(this.spaceId);
-      let connections = this.connections;
-      let canManage = this.canManage;
-      try {
-        const available = decodeOrganizationModels(await rpc('models/organizationConnections/available',
-          EMPTY_INPUT, { context: context }));
-        if (available === null) throw new RpcError('Unexpected response from the server');
-        if (requestId !== this.requestId || !contextIsCurrent(context)) return;
-        connections = available.connections;
-        canManage = available.canManage;
-        this.loadError = '';
-      } catch (err) {
-        if (requestId !== this.requestId) return;
-        this.loadError = errorText(err instanceof RpcError ? err as RpcError : null);
-      }
-      let providers = this.providers;
-      try {
-        const catalog = decodeModelCatalog(await rpc('models/list', EMPTY_INPUT, { context: context }));
-        if (catalog === null) throw new RpcError('Unexpected response from the server');
-        if (requestId !== this.requestId || !contextIsCurrent(context)) return;
-        providers = organizationProviderChoices(catalog);
-        this.catalogError = '';
-      } catch (err) {
-        if (requestId !== this.requestId) return;
-        this.catalogError = errorText(err instanceof RpcError ? err as RpcError : null);
-      }
       if (requestId !== this.requestId || !contextIsCurrent(context)) return;
-      this.connections = connections;
-      this.canManage = canManage;
-      this.providers = providers;
+      const available = decodeOrganizationModels(await rpc('models/organizationConnections/available',
+        EMPTY_INPUT, { context: context }));
+      if (requestId !== this.requestId || !contextIsCurrent(context)) return;
+      if (available === null) throw new RpcError('Unexpected response from the server');
+      this.connections = available.connections;
+      this.canManage = available.canManage;
+      this.loaded = true;
       if (!this.canManage) {
         this.adding = false;
         this.apiKey = '';
+        this.providers = [];
+        return;
       }
-      this.loaded = true;
+      // The catalog only controls adding. Never delay a permission change or block removal on it.
+      void this.loadCatalog(requestId, context);
     } catch (err) {
       if (requestId !== this.requestId) return;
+      this.canManage = false;
+      this.adding = false;
+      this.apiKey = '';
       this.loadError = errorText(err instanceof RpcError ? err as RpcError : null);
     }
   }
 
-  private async write(work: OrganizationWrite): Promise<void> {
-    if (!this.spaceId || !this.canManage || this.offStore === null) return;
-    const creating = this.adding;
+  private async loadCatalog(requestId: number, context: RpcContext): Promise<void> {
+    try {
+      const catalog = decodeModelCatalog(await rpc('models/list', EMPTY_INPUT, { context: context }));
+      if (requestId !== this.requestId || !contextIsCurrent(context)) return;
+      if (catalog === null) throw new RpcError('Unexpected response from the server');
+      this.providers = organizationProviderChoices(catalog, (id: string): string => i18nStore.message(id));
+    } catch (err) {
+      if (requestId !== this.requestId || !contextIsCurrent(context)) return;
+      this.providers = [];
+      this.catalogError = errorText(err instanceof RpcError ? err as RpcError : null);
+    }
+  }
+
+  private writable(): boolean {
+    return this.offStore !== null && this.spaceId !== '' && this.canManage && !this.listError && !this.loadError;
+  }
+
+  private async write(work: OrganizationWrite, creating: boolean = false): Promise<void> {
+    if (!this.writable() || (creating && !this.providers.length)) return;
     await this.saving.run(async (): Promise<void> => {
       this.saveError = '';
       try {
         const spaceId = this.spaceId;
         const context = await captureContext(spaceId);
-        if (!contextIsCurrent(context) || this.spaceId !== spaceId || !this.canManage) return;
+        if (!contextIsCurrent(context) || this.spaceId !== spaceId || !this.writable()
+          || (creating && !this.providers.length)) return;
         await work(context);
         queryCache.invalidate('models/organizationConnections/available');
         queryCache.invalidate('me');
@@ -204,7 +207,7 @@ export struct OrganizationModelsPage {
         { context: context });
       this.adding = false;
       this.apiKey = '';
-    });
+    }, true);
   }
 
   private confirmRemove(connection: OrganizationModelConnection): void {
@@ -240,14 +243,14 @@ export struct OrganizationModelsPage {
         ModelPageHeader({
           title: t('Models'),
           actionLabel: this.adding ? t('Add') : '',
-          actionEnabled: this.canManage && this.catalogError === '' && this.input() !== null,
+          actionEnabled: this.writable() && this.providers.length > 0 && this.input() !== null,
           actionBusy: this.saving.pending,
           onBack: (): void => { this.stack.pop(); },
           onAction: (): void => { this.addKey(); },
         })
         Scroll() {
           Column({ space: 18 }) {
-            if (this.listError && !this.listLoaded) {
+            if (this.listError) {
               ErrorText({ message: this.listError })
               ActionButton({
                 label: t('Retry'), kind: 'secondary',
@@ -259,7 +262,7 @@ export struct OrganizationModelsPage {
                 label: t('Retry'), kind: 'secondary',
                 onTap: (): void => { void organizationStore.refresh(); },
               })
-            } else if (!this.loaded && !this.loadError && !this.listError) {
+            } else if (!this.loaded && !this.loadError) {
               Row({ space: 10 }) {
                 LoadingProgress().width(24).height(24).color(appearance.tokens().foreground)
                 Text(t('Loading…'))
@@ -269,12 +272,13 @@ export struct OrganizationModelsPage {
               .width('100%')
               .justifyContent(FlexAlign.Center)
               .padding(24)
-            } else if (this.loadError && this.connections.length === 0) {
+            } else if (this.loadError) {
               ErrorText({ message: this.loadError })
               ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.load(); } })
             } else if (this.spaceId) {
               if (this.catalogError !== '') {
                 ErrorText({ message: this.catalogError })
+                ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.load(); } })
               }
               Column() {
                 ForEach(this.connections, (connection: OrganizationModelConnection): void => {

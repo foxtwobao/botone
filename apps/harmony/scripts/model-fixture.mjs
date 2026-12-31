@@ -81,6 +81,7 @@ let connectionCount = 0;
 let roles = seedRoles();
 let media = { image: null, video: null };
 const organizationSelectedIds = new Map();
+let sharedModelCount = 0;
 const sharedModels = new Map();
 let modelLocked = false;
 let overrides = [];
@@ -97,6 +98,7 @@ let oauthCount = 0;
 let oauthMode = "device-code";
 
 export function resetModelsFixture(me) {
+  sharedModelCount = 0;
   organizationSelectedIds.clear();
   catalog = seedCatalog();
   credentials = [];
@@ -104,7 +106,6 @@ export function resetModelsFixture(me) {
   connectionCount = 0;
   roles = seedRoles();
   media = { image: null, video: null };
-
   sharedModels.clear();
   modelLocked = false;
   overrides = [];
@@ -251,17 +252,22 @@ export function sharedModelConnections(spaceId = SPACE) {
   return sharedModels.get(spaceId);
 }
 
-function selectedOrganizationModelId(spaceId = SPACE) {
-  return organizationSelectedIds.get(spaceId) ?? null;
+export function nextSharedModelId() {
+  let id;
+  do {
+    id = `org-model-${++sharedModelCount}`;
+  } while ([...sharedModels.values()].some((rows) => rows.some((row) => row.id === id)));
+  return id;
 }
+
+export function forgetSharedSelection(spaceId, id = organizationSelectedIds.get(spaceId)) {
+  if (organizationSelectedIds.get(spaceId) === id) organizationSelectedIds.delete(spaceId);
+}
+
 function organizationWire(spaceId = SPACE) {
   const connections = sharedModelConnections(spaceId);
-  const selectedId = selectedOrganizationModelId(spaceId);
-  return {
-    connections,
-    selectedId: connections.some((row) => row.id === selectedId) ? selectedId : null,
-    canManage: true,
-  };
+  const selectedId = organizationSelectedIds.get(spaceId) ?? null;
+  return { connections, selectedId, canManage: true };
 }
 
 function finishRoleWrite(res, role, input) {
@@ -689,16 +695,16 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
   if (req.url === "/rpc/models/organizationConnections/select") {
     const spaceId = req.headers["x-rakazo-space-id"] || SPACE;
     const connections = sharedModelConnections(spaceId);
-    const row = connections.find((entry) => entry.id === input.id);
-    if (!row) {
+    if (input.id !== null && !connections.some((entry) => entry.id === input.id)) {
       rpcError(res, 404, "NOT_FOUND", "Organization model connection not found");
       return true;
     }
-    if (input.expectedId && input.expectedId !== selectedOrganizationModelId(spaceId)) {
+    if (input.expectedId && input.expectedId !== organizationSelectedIds.get(spaceId)) {
       rpcError(res, 409, "CONFLICT", "The selected organization model changed.");
       return true;
     }
-    organizationSelectedIds.set(spaceId, input.id);
+    if (input.id === null) forgetSharedSelection(spaceId);
+    else organizationSelectedIds.set(spaceId, input.id);
     outputJson(res, "models.organizationConnections.select", { ok: true });
     return true;
   }
@@ -951,6 +957,7 @@ export function handleModelsControl(req, res, body, me) {
     if (typeof input.modelLocked === "boolean") modelLocked = input.modelLocked;
     if (Array.isArray(input.overrides)) overrides = input.overrides;
     if (Array.isArray(input.organizationConnections)) {
+      forgetSharedSelection(SPACE);
       sharedModels.set(SPACE, input.organizationConnections);
     }
     if (input.oauthMode === "device-code" || input.oauthMode === "auth-url") {

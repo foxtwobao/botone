@@ -505,6 +505,70 @@ describe("Harmony organization fixture", () => {
       expect(response.status).toBe(400);
     }
     expect(state().writes).toHaveLength(0);
+    // The read routes take no arguments, so they are the ones a malformed envelope slips past.
+    const reads: [string, (body: string) => boolean][] = [
+      [
+        "/rpc/organizations/list",
+        (body: string): boolean =>
+          handleOrganizationsRpc(
+            { url: "/rpc/organizations/list", headers: AUTH },
+            respond(response),
+            body,
+            () => {},
+          ),
+      ],
+      [
+        "/rpc/audit/events",
+        (body: string): boolean =>
+          handleOrganizationsRpc(
+            { url: "/rpc/audit/events", headers: AT_HOME },
+            respond(response),
+            body,
+            () => {},
+          ),
+      ],
+      [
+        "/rpc/models/list",
+        (body: string): boolean =>
+          handleModelsRpc(
+            { url: "/rpc/models/list", headers: AT_HOME },
+            respond(response),
+            body,
+            {},
+          ),
+      ],
+      [
+        "/rpc/models/organizationConnections/available",
+        (body: string): boolean =>
+          handleModelsRpc(
+            { url: "/rpc/models/organizationConnections/available", headers: AT_HOME },
+            respond(response),
+            body,
+            {},
+          ),
+      ],
+    ];
+    for (const [url, call] of reads) {
+      const logged = state().writes.length;
+      for (const body of ["[]", "42", '{"wrong":1}']) {
+        expect(call(body), `${url} ${body}`).toBe(true);
+        expect(response.status, `${url} ${body}`).toBe(400);
+        expect(json<Record<string, unknown>>(response).json).toMatchObject({
+          code: "BAD_REQUEST",
+          status: 400,
+        });
+      }
+      // A malformed envelope never reaches a handler.
+      expect(state().writes).toHaveLength(logged);
+      // An empty envelope is still the no-argument read.
+      call("{}");
+      expect(response.status, `${url} {}`).toBe(200);
+    }
+    // Only the two organization reads answered; nothing was written.
+    expect(state().writes.map((row) => row.path)).toEqual([
+      "/rpc/organizations/list",
+      "/rpc/audit/events",
+    ]);
     for (const url of [
       "/rpc/models/list",
       "/rpc/models/organizationConnections/available",
@@ -517,6 +581,63 @@ describe("Harmony organization fixture", () => {
         status: 400,
       });
     }
+  });
+
+  it("selects and clears a shared model per Space without reusing an id", () => {
+    const select = "/rpc/models/organizationConnections/select";
+    const call = (url: string, input: Record<string, unknown>, spaceId: string): Answer => {
+      const answer: Answer = { status: 0, body: "", handled: false };
+      handleModelsRpc(
+        { url, headers: { ...AUTH, "x-rakazo-space-id": spaceId } },
+        respond(answer),
+        JSON.stringify({ json: input }),
+        {},
+      );
+      return answer;
+    };
+    const available = (
+      spaceId: string,
+    ): { selectedId: string | null; connections: { id: string }[] } =>
+      json<{ json: { selectedId: string | null; connections: { id: string }[] } }>(
+        call("/rpc/models/organizationConnections/available", {}, spaceId),
+      ).json;
+    const first = served<ConnectionWire>("/rpc/models/organizationConnections/create", KEY);
+    const second = served<ConnectionWire>(
+      "/rpc/models/organizationConnections/create",
+      { ...KEY, label: "Second key" },
+      { ...AUTH, "x-rakazo-space-id": "space-second" },
+    );
+    expect(call(select, { id: first.id }, "space-fake").status).toBe(200);
+    expect(call(select, { id: second.id }, "space-second").status).toBe(200);
+    expect(available("space-fake").selectedId).toBe(first.id);
+    expect(available("space-second").selectedId).toBe(second.id);
+    // A connection of another Space is unknown here; a changed selection is a conflict.
+    expect(call(select, { id: second.id }, "space-fake").status).toBe(404);
+    expect(call(select, { id: first.id, expectedId: second.id }, "space-fake").status).toBe(409);
+    expect(available("space-fake").selectedId).toBe(first.id);
+    // Null takes the selection off without touching the list, and only for this Space.
+    expect(call(select, { id: null, expectedId: first.id }, "space-fake").status).toBe(200);
+    expect(available("space-fake").selectedId).toBeNull();
+    expect(available("space-fake").connections.map((row) => row.id)).toEqual([first.id]);
+    expect(available("space-second").selectedId).toBe(second.id);
+    // Removing the selected key leaves nothing selected.
+    expect(call(select, { id: second.id }, "space-second").status).toBe(200);
+    served(
+      "/rpc/models/organizationConnections/remove",
+      { id: second.id },
+      { ...AUTH, "x-rakazo-space-id": "space-second" },
+    );
+    expect(available("space-second").selectedId).toBeNull();
+    // A partial organization reset keeps the rows another suite created and never repeats an id.
+    resetOrganizationsFixture();
+    expect(available("space-fake").connections.map((row) => row.id)).toEqual([first.id]);
+    const third = served<ConnectionWire>("/rpc/models/organizationConnections/create", {
+      ...KEY,
+      label: "Third key",
+    });
+    expect([first.id, second.id]).not.toContain(third.id);
+    resetModelsFixture({});
+    expect(available("space-fake").connections).toEqual([]);
   });
 
   it("publishes organization signals for changes and hides a paused Space's inventory", () => {

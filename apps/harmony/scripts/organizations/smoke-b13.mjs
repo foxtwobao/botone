@@ -124,13 +124,16 @@ export function createB13SmokeSteps({
         returnToOrganization();
         press("Members");
         wait("Filter members");
+        wait("grace@example.com");
         press("Filter members");
         press("Guest");
-        typeAt(...field(1), "henry@other.example");
-        enter();
         wait("henry@other.example");
         if (dumpNodes().some((row) => row.text === "grace@example.com"))
           throw new Error("B13: guest filter did not narrow the roster");
+        typeAt(...field(1), "henry@other.example");
+        enter();
+        if (!dumpNodes().some((row) => !row.input && row.text === "henry@other.example"))
+          throw new Error("B13: guest missing from search results");
         shot("organization-guests");
         returnToOrganization();
       });
@@ -144,7 +147,7 @@ export function createB13SmokeSteps({
         const budget = inputs().find(
           (node) =>
             visible(node) &&
-            !node.text.includes("Grace") &&
+            !node.text.includes("grace@example.com") &&
             node.bounds[1] > center(wait("Usage this month (UTC)").bounds)[1],
         );
         if (!budget) throw new Error("B13: no budget editor");
@@ -167,25 +170,35 @@ export function createB13SmokeSteps({
         returnToOrganization();
       });
       step("organization shared model and read-only inventory", () => {
+        const before = state().modelConnections;
+        let label = "Shared probe";
+        while (before.some((row) => row.label === label)) label += " X";
         press("Models");
-        press("Add model");
+        reveal("Add model");
         press("Provider");
         press("Fake Maker");
         typeAt(...field(0), "fake-model");
         enter();
-        typeAt(...field(1), "Shared probe");
+        typeAt(...field(1), label);
         enter();
         typeAt(...field(2), "fixture-only");
         enter();
         press("Add");
-        verify("created a shared model", (s) => s.modelConnections[0]?.label === "Shared probe");
-        wait("Shared probe");
+        const created = verify("created a shared model", (s) =>
+          s.modelConnections.some((row) => row.label === label),
+        ).modelConnections.find((row) => row.label === label);
+        scrollTo(label);
         shot("organization-models");
-        actions("Shared probe");
+        actions(label);
         press("Remove");
-        wait("Shared probe");
+        wait(label);
         press("Remove");
-        verify("removed a shared model", (s) => !s.modelConnections.length);
+        verify(
+          "removed only the probe model",
+          (s) =>
+            !s.modelConnections.some((row) => row.id === created.id) &&
+            before.every(({ id }) => s.modelConnections.some((row) => row.id === id)),
+        );
         returnToOrganization();
         press("Integrations");
         wait("Gmail");
@@ -213,9 +226,18 @@ export function createB13SmokeSteps({
           ),
         );
         wait("tool.call");
-        wait("Export");
+        const oldEvents = new Set(state().eventIds);
         press("Export");
-        sleep(800);
+        verify("audit export request", (s) =>
+          s.eventIds.some((id) => id.startsWith("audit-export-") && !oldEvents.has(id)),
+        );
+        // The system panel previews either the file name or its share title. Never tap a recipient.
+        waitFor("B13 audit share preview", [".jsonl", "audit-log", "audit-"]);
+        shot("organization-audit-share");
+        back();
+        wait("Edit filters");
+        if (dumpNodes().some((node) => node.text.includes(".jsonl")))
+          throw new Error("B13: audit share preview did not close");
         shot("organization-audit-filtered");
         press("Edit filters");
         reveal("Clear");
