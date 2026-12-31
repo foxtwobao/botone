@@ -3,20 +3,29 @@ export function smokeNavigationEnabled(debug: boolean, phase: string): boolean {
   return debug && phase === 'me';
 }
 
-export class SmokeNavigationPending {
-  private value: boolean = false;
+export function smokeDestination(action: string, value: string): string {
+  if (action !== 'ohos.want.action.viewData') return '';
+  return ['computers', 'board', 'collections', 'agentImport'].includes(value) ? value : '';
+}
 
-  set(): void {
-    this.value = true;
+export class SmokeNavigationPending {
+  private value: string = '';
+
+  set(destination: string = 'computers'): void {
+    this.value = destination;
+  }
+
+  destination(): string {
+    return this.value;
   }
 
   take(signedIn: boolean): boolean {
-    const pending = this.value && signedIn;
-    this.value = false;
+    const pending = this.value.length > 0 && signedIn;
+    this.clear();
     return pending;
   }
 
   clear(): void {
-    this.value = false;
+    this.value = '';
   }
 }

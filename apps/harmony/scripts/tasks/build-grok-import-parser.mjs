@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -7,13 +7,13 @@ import { tsImport } from "tsx/esm/api";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, "../..");
 const repoRoot = path.resolve(appRoot, "../..");
-const outJs = path.join(appRoot, "entry/src/main/resources/rawfile/grok-import-parser.js");
-const outHtml = path.join(appRoot, "entry/src/main/resources/rawfile/grok-import-host.html");
-
-mkdirSync(path.dirname(outJs), { recursive: true });
+const outJs = path.join(appRoot, "entry/src/main/ets/features/bots/import/grok-core.generated.js");
 
 const contracts = await tsImport("@rakazo/contracts", import.meta.url);
+const { AGENT_IMPORT_NOT_FOUND } = await tsImport("@rakazo/core", import.meta.url);
 const constants = [
+  "GROK_BOT_EXPORT_PATH",
+  "BOT_INSTRUCTIONS_MAX_LENGTH",
   "AGENT_IMPORT_MAX_FILE_LENGTH",
   "AGENT_IMPORT_MAX_PATH_LENGTH",
   "AGENT_IMPORT_MAX_TOTAL_LENGTH",
@@ -29,19 +29,35 @@ const constants = [
   "GROUP_MEMBER_MIN",
 ];
 
+// Bundle the same offline parser, credential guards, selection and group resolver as Expo.
+// No WebView, script injection, or account/session APIs are needed to read an export.
 const entry = `
-import { parseGrokBotBundle, grokBotExportJson, mergeGrokGroups, mergeGrokBots } from "${path.join(repoRoot, "packages/core/src/agent-import/grok-bot.ts")}";
-import { readGrokBotArchive, resolveGrokBotGroups } from "${path.join(repoRoot, "packages/core/src/agent-import/grok-bot-archive.ts")}";
-export { GROK_BOT_EXPORT_PROMPT } from "${path.join(repoRoot, "packages/core/src/agent-import/grok-bot.prompt.ts")}";
-export { looksLikeCredential } from "${path.join(repoRoot, "packages/core/src/agent-import/credentials.ts")}";
-export { parseGrokBotBundle, grokBotExportJson, mergeGrokGroups, mergeGrokBots, readGrokBotArchive, resolveGrokBotGroups };
+  export {parseGrokBotBundle, grokBotExportJson, mergeGrokGroups, GROK_BOT_REPLY_MAX_LENGTH} from "./grok-bot";
+  export const AGENT_IMPORT_NOT_FOUND = ${JSON.stringify(AGENT_IMPORT_NOT_FOUND)};
+  export {readGrokBotArchive, resolveGrokBotGroups, importBotBatch} from "./grok-bot-archive";
+  export {GROK_BOT_EXPORT_PROMPT} from "./grok-bot.prompt";
+  export {AGENT_IMPORT_ARCHIVE_LIMITS} from "./archive";
+  export {agentImportUncheckedByDefault, agentImportSelection} from "./selection";
+  export {GROUP_MEMBER_MIN, GROUP_MEMBER_MAX, AGENT_IMPORT_MAX_TOTAL_LENGTH, AGENT_IMPORT_MAX_BATCH,
+    GROK_BOT_EXPORT_PATH, GROK_BOT_EXPORT_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH,
+    BOT_NAME_MAX_LENGTH, BOT_DESCRIPTION_MAX_LENGTH} from "@rakazo/contracts";
 `;
+
+// Ark's codecs use encodeInto and decodeToString; the shared parser uses the Web API names.
+const nativeCodecs = `import util from '@ohos.util';
+class TextEncoder {
+  encode(text) { return util.TextEncoder.create().encodeInto(text); }
+}
+class TextDecoder {
+  constructor(encoding = 'utf-8', options = {}) { this.decoder = util.TextDecoder.create(encoding, options); }
+  decode(bytes) { return this.decoder.decodeToString(bytes); }
+}`;
 
 const contractSource = `${constants.map((key) => `export const ${key}=${JSON.stringify(contracts[key])};`).join("")}export { trimEndChars } from "./packages/contracts/src/text/trim-chars.ts";export { containsMeetingTranscript } from "./packages/contracts/src/meetings/meeting-transcript.prompt.ts";`;
 
 export async function buildGrokImportParser() {
   const result = await build({
-    stdin: { contents: entry, resolveDir: repoRoot },
+    stdin: { contents: entry, resolveDir: path.join(repoRoot, "packages/core/src/agent-import") },
     bundle: true,
     format: "iife",
     globalName: "grokImport",
@@ -72,13 +88,11 @@ export async function buildGrokImportParser() {
     throw new Error(`grok parser build failed: ${JSON.stringify(result.errors)}`);
   }
   const js = result.outputFiles?.[0]?.text ?? "";
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><script>${js}</script><script>window.__grokReady=true;</script></head><body></body></html>`;
-  return { js, html };
+  return { js };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { js, html } = await buildGrokImportParser();
-  writeFileSync(outJs, js);
-  writeFileSync(outHtml, html);
-  console.log(`build-grok-import-parser: ${outJs} (${js.length} bytes), host html`);
+if (import.meta.main) {
+  const { js } = await buildGrokImportParser();
+  writeFileSync(outJs, `${nativeCodecs}\n${js}\nexport default grokImport;\n`);
+  console.log(`build-grok-import-parser: native core module (${js.length} chars)`);
 }

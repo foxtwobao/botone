@@ -3,14 +3,14 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';
 import { ModelMenuChoice, ModelMenuRow, ModelPageHeader, ModelSettingsRow, ModelToggleRow } from '../models/ui/model-controls';
 import { t } from '../../i18n/i18n';
-import { collectionsStore, type CollectionView } from './collections-store';
+import { CollectionsStore, type CollectionView } from './collections-store';
 import { collectionRecordTitle, formatFieldValue, type CollectionFieldOptionView, type CollectionFieldView, type CollectionRecordView } from './record-format-rules';
 import {
   buildRecordSubmitValues, createRecordDraft, defaultCollectionFields, editableRecordFields,
   isRecordDraftValid, updateRecordDraft,
 } from './record-draft-rules';
 import type { RecordDraftView } from './record-draft-rules';
-import type { ThreadRoute } from '../chat/thread-route';
+import { AskBotSheet } from './workspace-session';
 
 interface CollectionRecordRowView {
   id: string;
@@ -28,44 +28,42 @@ export struct CollectionsPage {
   @Local editingRecordId: string = '';
   @Local editingOpen: boolean = false;
   @Local draft: RecordDraftView = { values: {}, dirty: new Set<string>() };
-  private shown: boolean = false;
+  @Local store: CollectionsStore = new CollectionsStore();
+  private editingListId: string = '';
 
   aboutToAppear(): void {
-    this.shown = true;
-    collectionsStore.start();
-    void collectionsStore.loadLists().then((): void => {
-      if (this.collectionId) {
-        collectionsStore.activeCollectionId = this.collectionId;
-        void collectionsStore.loadRecords();
-      }
-    });
+    this.store.start(this.collectionId, (): void => { this.closeSheet(); });
   }
 
   aboutToDisappear(): void {
-    this.shown = false;
-    collectionsStore.stop();
+    this.store.session.stop();
+  }
+
+  private closeSheet(): void {
+    this.showNewList = false;
+    this.listName = '';
+    this.withStatus = true;
+    this.editingOpen = false;
+    this.editingRecordId = '';
+    this.editingListId = '';
+    this.store.save.reset();
   }
 
   private currentCollection(): CollectionView | null {
-    return collectionsStore.activeCollection();
+    return this.store.activeCollection();
   }
 
-  private collectionChoices(): ModelMenuChoice[] {
-    const choices: ModelMenuChoice[] = [];
-    for (const entry of collectionsStore.collections) {
-      choices.push({ key: entry.id, label: entry.name });
-    }
-    return choices;
+  private canAsk(): boolean {
+    const collection = this.currentCollection();
+    return !!collection && this.store.session.targets(!!collection.memberUserId).length > 0;
   }
 
-  private openAsk(collection: CollectionView): void {
-    const route: ThreadRoute = {
-      botId: '',
-      groupId: '',
-      title: '',
-      share: { text: t('Add records to the "{0}" list: ', { '0': collection.name }), files: [] },
-    };
-    this.stack.pushPathByName('chat', route);
+  private openAsk(row?: CollectionRecordRowView): void {
+    const list = this.currentCollection();
+    if (!list) return;
+    const text = row ? [t('List'), list.name, row.title, row.secondary].filter((item: string): boolean => !!item).join(' · ') + '\n' :
+      t('Add records to the "{0}" list: ', { '0': list.name });
+    this.store.session.ask(this.stack, text, !!list.memberUserId);
   }
 
   private beginRecord(recordId: string = ''): void {
@@ -74,8 +72,11 @@ export struct CollectionsPage {
       return;
     }
     const source = recordId
-      ? collectionsStore.records.find((row) => row.id === recordId)?.values
+      ? this.store.records.find((row) => row.id === recordId)?.values
       : null;
+    if (this.store.save.pending || (recordId && !source)) return;
+    this.store.save.reset();
+    this.editingListId = collection.id;
     this.draft = createRecordDraft(collection.fields, source ?? null);
     this.editingRecordId = recordId;
     this.editingOpen = true;
@@ -92,14 +93,18 @@ export struct CollectionsPage {
     input['kind'] = 'createList';
     input['name'] = this.listName.trim();
     input['fields'] = fields;
-    this.showNewList = false;
-    this.listName = '';
-    await collectionsStore.save.run(input);
+    if (await this.store.save.run(input)) this.closeSheet();
+  }
+
+  private canSaveRecord(): boolean {
+    const list = this.currentCollection();
+    return !!list && list.id === this.editingListId && isRecordDraftValid(list.fields, this.draft) &&
+      (!this.editingRecordId || this.draft.dirty.size > 0);
   }
 
   private async saveRecord(): Promise<void> {
     const collection = this.currentCollection();
-    if (collection === null || !isRecordDraftValid(collection.fields, this.draft)) {
+    if (collection === null || !this.canSaveRecord()) {
       return;
     }
     const input: Record<string, Object> = {};
@@ -109,11 +114,8 @@ export struct CollectionsPage {
     if (this.editingRecordId) {
       input['recordId'] = this.editingRecordId;
     }
-    const ok = await collectionsStore.save.run(input);
-    if (ok) {
-      this.editingOpen = false;
-      this.editingRecordId = '';
-    }
+    const ok = await this.store.save.run(input);
+    if (ok) this.closeSheet();
   }
 
   private async togglePin(): Promise<void> {
@@ -124,7 +126,7 @@ export struct CollectionsPage {
     const input: Record<string, Object> = {};
     input['kind'] = collection.pinned ? 'unpin' : 'pin';
     input['collectionId'] = collection.id;
-    await collectionsStore.save.run(input);
+    await this.store.save.run(input);
   }
 
   private confirmDeleteList(): void {
@@ -149,10 +151,10 @@ export struct CollectionsPage {
 
   private async deleteList(id: string): Promise<void> {
     const input: Record<string, Object> = {};
+    if (id !== this.store.activeCollectionId) return;
     input['kind'] = 'archiveList';
     input['collectionId'] = id;
-    collectionsStore.activeCollectionId = '';
-    await collectionsStore.save.run(input);
+    await this.store.save.run(input);
   }
 
   private confirmDeleteRecord(): void {
@@ -178,14 +180,12 @@ export struct CollectionsPage {
 
   private async deleteRecord(collectionId: string, recordId: string): Promise<void> {
     const input: Record<string, Object> = {};
+    if (collectionId !== this.store.activeCollectionId || recordId !== this.editingRecordId) return;
     input['kind'] = 'archiveRecord';
     input['collectionId'] = collectionId;
     input['recordId'] = recordId;
-    const ok = await collectionsStore.save.run(input);
-    if (ok) {
-      this.editingOpen = false;
-      this.editingRecordId = '';
-    }
+    const ok = await this.store.save.run(input);
+    if (ok) this.closeSheet();
   }
 
   private recordRows(): CollectionRecordRowView[] {
@@ -195,7 +195,7 @@ export struct CollectionsPage {
       return rows;
     }
     const summaryField = collection.fields.find((field) => !field.primary && field.type !== 'relation');
-    for (const record of collectionsStore.records) {
+    for (const record of this.store.records) {
       const secondary = summaryField
         ? formatFieldValue(summaryField, record.values[summaryField.id] as Object, t('Yes'), t('No'))
         : '';
@@ -283,9 +283,9 @@ export struct CollectionsPage {
   private pickDate(fieldId: string): void {
     const raw = this.draft.values[fieldId];
     const dayText = typeof raw === 'string' && raw.length === 10 ? `${raw}T12:00:00` : '';
-    const selected = dayText ? new Date(dayText) : new Date();
+    const selected = dayText && Number.isFinite(Date.parse(dayText)) ? new Date(dayText) : new Date();
     this.getUIContext().showDatePickerDialog({
-      start: new Date(2000, 0, 1),
+      start: new Date(1900, 0, 1),
       end: new Date(2100, 11, 31),
       selected: selected,
       onDateAccept: (value: Date): void => {
@@ -299,18 +299,17 @@ export struct CollectionsPage {
   @Builder
   listMenu() {
     Menu() {
-      ForEach(collectionsStore.collections, (entry: CollectionView): void => {
+      ForEach(this.store.collections, (entry: CollectionView): void => {
         MenuItem({ content: entry.name })
-          .selected(entry.id === collectionsStore.activeCollectionId)
+          .selected(entry.id === this.store.activeCollectionId)
           .contentFontColor(appearance.tokens().foreground)
           .onClick((): void => {
-            collectionsStore.activeCollectionId = entry.id;
-            void collectionsStore.loadRecords();
+            this.store.select(entry.id);
           })
       }, (entry: CollectionView): string => entry.id)
       MenuItem({ content: t('New list') })
         .contentFontColor(appearance.tokens().foreground)
-        .onClick((): void => { this.showNewList = true; })
+        .onClick((): void => { this.store.save.reset(); this.showNewList = true; })
       if (this.currentCollection() !== null) {
         MenuItem({ content: this.currentCollection()!.pinned ? t('Unpin from sidebar') : t('Pin to sidebar') })
           .contentFontColor(appearance.tokens().foreground)
@@ -322,6 +321,14 @@ export struct CollectionsPage {
         }
       }
     }
+  }
+
+  private inputType(field: CollectionFieldView): InputType {
+    if (field.type === 'number') return InputType.NUMBER_DECIMAL;
+    if (field.type === 'phone') return InputType.PhoneNumber;
+    if (field.type === 'email') return InputType.Email;
+    if (field.type === 'url') return InputType.URL;
+    return InputType.Normal;
   }
 
   @Builder
@@ -358,122 +365,129 @@ export struct CollectionsPage {
         value: this.fieldText(field.id) || t('Set date'),
         onTap: (): void => { this.pickDate(field.id); },
       })
+      if (!field.required && this.fieldText(field.id)) {
+        ModelSettingsRow({ title: t('Clear {0}', { '0': field.name }), tinted: true,
+          onTap: (): void => { this.setField(field.id, ''); } })
+      }
     } else {
-      Field({
-        label: field.name,
-        value: this.fieldText(field.id),
-        onChange: (value: string): void => { this.setField(field.id, value); },
+      Text(field.name).fontSize(typeScale.secondary.fontSize).fontColor(appearance.tokens().mutedForeground).width('100%')
+      TextInput({ text: this.fieldText(field.id), placeholder: field.name })
+        .type(this.inputType(field)).height(48).accessibilityText(field.name)
+        .onChange((value: string): void => { this.setField(field.id, value); })
+    }
+  }
+
+  @Builder
+  editorSheet() {
+    Scroll() {
+      Column({ space: 12 }) {
+        ModelPageHeader({ title: this.showNewList ? t('New list') : this.editingRecordId ? t('Edit record') : t('New record'),
+          onBack: (): void => { if (!this.store.save.pending) this.closeSheet(); } })
+        if (this.showNewList) {
+          Field({ label: t('Name'), value: this.listName, maxLength: 120,
+            onChange: (value: string): void => { this.listName = value; } })
+          ModelToggleRow({ label: t('Include status field'), value: this.withStatus,
+            onChange: (value: boolean): void => { this.withStatus = value; } })
+          ActionButton({ label: t('Create'), busy: this.store.save.pending, disabled: !this.listName.trim(),
+            onTap: (): void => { void this.createList(); } })
+        } else if (this.editingOpen) {
+          ForEach(this.editableFieldRows(), (field: CollectionFieldView) => {
+            this.fieldEditor(field)
+          })
+          ActionButton({ label: t('Save'), busy: this.store.save.pending, disabled: !this.canSaveRecord(),
+            onTap: (): void => { void this.saveRecord(); } })
+          if (this.editingRecordId) {
+            ActionButton({ label: t('Delete record'), kind: 'destructive', disabled: this.store.save.pending,
+              onTap: (): void => { this.confirmDeleteRecord(); } })
+          }
+        }
+        ErrorText({ message: this.store.save.error })
+        ActionButton({ label: t('Cancel'), kind: 'secondary', disabled: this.store.save.pending,
+          onTap: (): void => { this.closeSheet(); } })
+      }.padding(20).enabled(!this.store.save.pending).width('100%')
+    }.align(Alignment.Top)
+  }
+
+  @Builder
+  askSheet() {
+    AskBotSheet({ session: this.store.session, stack: this.stack })
+  }
+
+  @Builder
+  recordMenu(row: CollectionRecordRowView) {
+    Menu() {
+      MenuItem({ content: t('Edit record') }).onClick((): void => { this.beginRecord(row.id); })
+      MenuItem({ content: t('Ask a bot') }).onClick((): void => { this.openAsk(row); })
+    }
+  }
+
+  @Builder
+  recordList() {
+    if (this.store.recordsLoading && !this.store.records.length) {
+      LoadingProgress().width(44).height(44)
+    } else if (!this.store.records.length && !this.store.recordError) {
+      Text(t('No records yet')).fontColor(appearance.tokens().mutedForeground).padding(16)
+      ActionButton({ label: t('New record'), onTap: (): void => { this.beginRecord(); } })
+    } else {
+      ForEach(this.recordRows(), (row: CollectionRecordRowView) => {
+        Row() {
+          ModelSettingsRow({ title: row.title, detail: row.secondary, chevron: true,
+            onTap: (): void => { this.beginRecord(row.id); } }).layoutWeight(1)
+          if (this.canAsk()) {
+            Text('⋯').width(44).height(44).textAlign(TextAlign.Center).fontColor(appearance.tokens().foreground)
+              .accessibilityText(t('More')).bindMenu(this.recordMenu(row))
+          }
+        }.width('100%')
       })
+    }
+    if (this.canAsk()) {
+      ActionButton({ label: t('Ask a bot'), kind: 'secondary', onTap: (): void => { this.openAsk(); } })
     }
   }
 
   build() {
     NavDestination() {
       Column({ space: 12 }) {
-        ModelPageHeader({
-          title: this.currentCollection()?.name ?? t('Lists'),
-          actionLabel: t('New record'),
-          actionEnabled: this.currentCollection() !== null,
-          onBack: (): void => { if (!collectionsStore.save.pending) this.stack.pop(); },
-          onAction: (): void => { this.beginRecord(''); },
-        })
-        if (collectionsStore.collections.length > 0) {
-          ModelSettingsRow({
-            title: t('List options'),
-            value: this.currentCollection()?.name ?? '',
-            chevron: true,
-            interactive: false,
-          })
-            .clip(true)
-            .borderRadius(12)
-            .bindMenu(this.listMenu)
+        ModelPageHeader({ title: this.currentCollection()?.name ?? t('Lists'), actionLabel: t('New record'),
+          actionEnabled: this.currentCollection() !== null && !this.store.save.pending,
+          onBack: (): void => { if (!this.store.save.pending) this.stack.pop(); },
+          onAction: (): void => { this.beginRecord(); } })
+          .bindSheet(this.showNewList || this.editingOpen, this.editorSheet(), {
+            height: this.showNewList ? SheetSize.MEDIUM : SheetSize.LARGE, showClose: false,
+            onWillDismiss: (action: DismissSheetAction): void => {
+              if (!this.store.save.pending) { this.closeSheet(); action.dismiss(); }
+            } })
+        if (this.store.collections.length) {
+          ModelSettingsRow({ title: t('List options'), value: this.currentCollection()?.name ?? '',
+            chevron: true, interactive: false }).enabled(!this.store.save.pending).bindMenu(this.listMenu)
         }
-        if (collectionsStore.loading && collectionsStore.collections.length === 0) {
-          LoadingProgress().width(28).height(28).color(appearance.tokens().foreground)
-        } else if (collectionsStore.error && collectionsStore.collections.length === 0) {
-          ErrorText({ message: collectionsStore.error })
-          ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void collectionsStore.reload(); } })
-        } else if (collectionsStore.collections.length === 0) {
-          Text(t('No lists yet'))
-            .fontSize(typeScale.body.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-            .padding(24)
-          ActionButton({ label: t('New list'), onTap: (): void => { this.showNewList = true; } })
-        } else {
+        if (this.store.error || this.store.recordError) {
+          ErrorText({ message: this.store.error || this.store.recordError })
+          ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.store.reload(); } })
+        }
+        if (!this.showNewList && !this.editingOpen && this.store.save.error) {
+          ErrorText({ message: this.store.save.error })
+        }
+        if (this.store.session.botError) {
+          ErrorText({ message: this.store.session.botError })
+          ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.store.session.loadBots(); } })
+        }
+        if (this.store.loading && !this.store.collections.length) {
+          LoadingProgress().width(44).height(44)
+        } else if (!this.store.collections.length && !this.store.error) {
+          Text(t('No lists yet')).fontSize(typeScale.body.fontSize).fontColor(appearance.tokens().mutedForeground).padding(24)
+          ActionButton({ label: t('New list'), onTap: (): void => { this.store.save.reset(); this.showNewList = true; } })
+        } else if (this.currentCollection()) {
           Scroll() {
             Column({ space: 10 }) {
-              ForEach(this.recordRows(), (row: CollectionRecordRowView) => {
-                ModelSettingsRow({
-                  title: row.title,
-                  detail: row.secondary,
-                  chevron: true,
-                  onTap: (): void => { this.beginRecord(row.id); },
-                })
-              }, (row: CollectionRecordRowView): string => row.id)
-              if (collectionsStore.records.length === 0 && !collectionsStore.recordsLoading) {
-                Text(t('No records yet'))
-                  .fontColor(appearance.tokens().mutedForeground)
-                  .padding(16)
-                ActionButton({ label: t('New record'), onTap: (): void => { this.beginRecord(''); } })
-              }
-              if (this.currentCollection() !== null) {
-                ActionButton({
-                  label: t('Ask a bot'),
-                  kind: 'secondary',
-                  onTap: (): void => {
-                    const collection = this.currentCollection();
-                    if (collection !== null) {
-                      this.openAsk(collection);
-                    }
-                  },
-                })
-              }
-            }
-            .width('100%')
-          }
-          .layoutWeight(1)
-          .scrollBar(BarState.Off)
-        }
-        if (this.showNewList) {
-          Column({ space: 8 }) {
-            Field({ label: t('Name'), value: this.listName, onChange: (value: string): void => { this.listName = value; } })
-            ModelToggleRow({ label: t('Include status field'), value: this.withStatus,
-              onChange: (value: boolean): void => { this.withStatus = value; } })
-            ActionButton({ label: t('Create'), busy: collectionsStore.save.pending,
-              onTap: (): void => { void this.createList(); } })
-            ActionButton({ label: t('Cancel'), kind: 'secondary',
-              onTap: (): void => { this.showNewList = false; } })
-          }
-          .padding(12)
-          .backgroundColor(appearance.tokens().card)
-          .borderRadius(12)
-        }
-        if (this.editingOpen) {
-          Scroll() {
-            Column({ space: 8 }) {
-              ForEach(this.editableFieldRows(), (field: CollectionFieldView) => {
-                this.fieldEditor(field)
-              }, (field: CollectionFieldView): string => field.id)
-              ActionButton({ label: t('Save'), busy: collectionsStore.save.pending,
-                onTap: (): void => { void this.saveRecord(); } })
-              if (this.editingRecordId) {
-                ActionButton({ label: t('Delete record'), kind: 'destructive',
-                  disabled: collectionsStore.save.pending,
-                  onTap: (): void => { this.confirmDeleteRecord(); } })
-              }
-              ActionButton({ label: t('Cancel'), kind: 'secondary',
-                onTap: (): void => { this.editingOpen = false; this.editingRecordId = ''; } })
-            }
-            .padding(12)
-            .backgroundColor(appearance.tokens().card)
-            .borderRadius(12)
-          }
-          .constraintSize({ maxHeight: '55%' })
+              this.recordList()
+            }.width('100%')
+          }.layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
         }
       }
-      .padding({ left: 20, right: 20, top: 12, bottom: 20 })
-      .backgroundColor(appearance.tokens().background)
-      .height('100%')
+      .padding({ left: 20, right: 20, top: 12, bottom: 20 }).height('100%').width('100%')
+      .bindSheet(this.store.session.choosing, this.askSheet(), { height: SheetSize.MEDIUM, showClose: false,
+        onWillDismiss: (action: DismissSheetAction): void => { this.store.session.dismiss(); action.dismiss(); } })
     }
     .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)

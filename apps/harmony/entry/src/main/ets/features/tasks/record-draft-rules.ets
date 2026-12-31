@@ -1,4 +1,4 @@
-import type { CollectionFieldView } from './record-format-rules';
+import { localDayOfIso, type CollectionFieldView } from './record-format-rules';
 
 export interface RecordDraftView {
   values: Record<string, Object>;
@@ -31,9 +31,12 @@ export function isFreeformMultiSelect(field: CollectionFieldView): boolean {
   return field.type === 'multi_select' && (field.options === undefined || field.options.length === 0);
 }
 
-function recordDateDay(raw: string): string {
-  const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
-  return match !== null ? match[1]! : raw.trim().slice(0, 10);
+function validDay(raw: string): boolean {
+  const text = raw.trim();
+  if (text.length !== 10 || localDayOfIso(text) !== text) return false;
+  const date = new Date(1970, 0, 1);
+  date.setFullYear(Number(text.slice(0, 4)), Number(text.slice(5, 7)) - 1, Number(text.slice(8)));
+  return date.getDate() === Number(text.slice(8));
 }
 
 function parseFreeformList(raw: Object): string[] {
@@ -60,7 +63,7 @@ function parseFreeformList(raw: Object): string[] {
   return parts;
 }
 
-function parseNumberDraft(raw: Object): ParsedNumber {
+function parseNumberDraft(raw: Object | undefined): ParsedNumber {
   if (raw === undefined || raw === null) {
     return { ok: true, hasValue: false, value: 0 };
   }
@@ -91,7 +94,7 @@ export function createRecordDraft(fields: readonly CollectionFieldView[],
       if (field.type === 'number' && raw !== null) {
         values[field.id] = String(raw);
       } else if (field.type === 'date' && typeof raw === 'string') {
-        values[field.id] = recordDateDay(raw);
+        values[field.id] = localDayOfIso(raw) ?? raw.trim().slice(0, 10);
       } else if (isFreeformMultiSelect(field) && Array.isArray(raw)) {
         const items = raw as Object[];
         const parts: string[] = [];
@@ -119,7 +122,7 @@ export function updateRecordDraft(draft: RecordDraftView, fieldId: string, value
   return { values: values, dirty: dirty };
 }
 
-function isEmptyValue(field: CollectionFieldView, raw: Object): boolean {
+function isEmptyValue(field: CollectionFieldView, raw: Object | undefined): boolean {
   if (raw === undefined || raw === null) {
     return true;
   }
@@ -137,7 +140,7 @@ function isEmptyValue(field: CollectionFieldView, raw: Object): boolean {
 
 export function isRecordDraftValid(fields: readonly CollectionFieldView[], draft: RecordDraftView): boolean {
   for (const field of editableRecordFields(fields)) {
-    const raw = draft.values[field.id];
+    const raw = hasOwn(draft.values, field.id) ? draft.values[field.id] : undefined;
     if (field.required === true && isEmptyValue(field, raw)) {
       return false;
     }
@@ -145,7 +148,7 @@ export function isRecordDraftValid(fields: readonly CollectionFieldView[], draft
       return false;
     }
     if (field.type === 'date' && raw !== undefined && raw !== null && String(raw).trim() !== '') {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(raw).trim())) {
+      if (!validDay(String(raw))) {
         return false;
       }
     }
@@ -154,8 +157,8 @@ export function isRecordDraftValid(fields: readonly CollectionFieldView[], draft
 }
 
 export function buildRecordSubmitValues(fields: readonly CollectionFieldView[], draft: RecordDraftView,
-  isEdit: boolean): Record<string, Object> {
-  const payload: Record<string, Object> = {};
+  isEdit: boolean): Record<string, Object | null> {
+  const payload: Record<string, Object | null> = {};
   for (const field of editableRecordFields(fields)) {
     if (isEdit && !draft.dirty.has(field.id)) {
       continue;
@@ -163,11 +166,12 @@ export function buildRecordSubmitValues(fields: readonly CollectionFieldView[], 
     if (!isEdit && !hasOwn(draft.values, field.id)) {
       continue;
     }
-    const raw = draft.values[field.id];
+    const raw = hasOwn(draft.values, field.id) ? draft.values[field.id] : undefined;
+    if (raw === undefined) continue;
     if (field.type === 'number') {
       const parsed = parseNumberDraft(raw);
       if (parsed.ok) {
-        payload[field.id] = parsed.hasValue ? parsed.value : (JSON.parse('null') as Object);
+        payload[field.id] = parsed.hasValue ? parsed.value : null;
       }
     } else if (field.type === 'date') {
       payload[field.id] = typeof raw === 'string' ? raw.trim() : '';
@@ -185,7 +189,6 @@ export function defaultCollectionFields(title: string, status: string, open: str
   const fields: CollectionFieldView[] = [];
   fields.push({ id: 'title', name: title, type: 'text', primary: true, required: true });
   if (withStatus) {
-    const options = [];
     fields.push({
       id: 'status', name: status, type: 'select', options: [
         { id: 'open', label: open },

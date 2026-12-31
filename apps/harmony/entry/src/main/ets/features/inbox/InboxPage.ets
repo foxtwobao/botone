@@ -216,12 +216,20 @@ export struct InboxPage {
     .padding({ left: 16, right: 16, top: 8 })
   }
 
-  private hasWorkspaceApp(id: string): boolean {
-    const labs = app.me?.labs;
-    if (labs === undefined) {
-      return false;
+  @Builder
+  workspaceMenu() {
+    Menu() {
+      if (app.me?.labs?.includes('board')) {
+        MenuItem({ content: t('Tasks') })
+          .contentFontColor(appearance.tokens().foreground)
+          .onClick((): void => { this.stack.pushPathByName('board', null); })
+      }
+      if (app.me?.labs?.includes('collections')) {
+        MenuItem({ content: t('Lists') })
+          .contentFontColor(appearance.tokens().foreground)
+          .onClick((): void => { this.stack.pushPathByName('collections', null); })
+      }
     }
-    return labs.includes(id);
   }
 
   @Builder
@@ -240,16 +248,6 @@ export struct InboxPage {
         .onClick((): void => {
           this.stack.pushPathByName('newGroup', null);
         })
-      if (this.hasWorkspaceApp('board')) {
-        MenuItem({ content: t('Tasks') })
-          .contentFontColor(appearance.tokens().foreground)
-          .onClick((): void => { this.stack.pushPathByName('board', null); })
-      }
-      if (this.hasWorkspaceApp('collections')) {
-        MenuItem({ content: t('Lists') })
-          .contentFontColor(appearance.tokens().foreground)
-          .onClick((): void => { this.stack.pushPathByName('collections', null); })
-      }
       MenuItem({ content: GET_A_BOT })
         .contentFontColor(appearance.tokens().foreground)
         .onClick((): void => {
@@ -279,7 +277,7 @@ export struct InboxPage {
 
   build() {
     Column() {
-      Row({ space: 12 }) {
+      Row({ space: 4 }) {
         if (this.switchable) {
           Row({ space: 4 }) {
             Text(this.spaceTitle)
@@ -293,6 +291,7 @@ export struct InboxPage {
               .fontColor([appearance.tokens().mutedForeground])
               .accessibilityLevel('no')
           }
+          .layoutWeight(1)
           .bindMenu(this.spaceMenu)
         } else {
           Text(this.spaceTitle)
@@ -301,8 +300,22 @@ export struct InboxPage {
             .fontColor(appearance.tokens().foreground)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
         }
-        Blank()
+        if (app.me?.labs?.includes('board') || app.me?.labs?.includes('collections')) {
+          Column({ space: 3 }) {
+            ForEach([0, 1], () => {
+              Row({ space: 3 }) {
+                Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
+                Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
+              }
+            })
+          }
+          .width(44).height(44).justifyContent(FlexAlign.Center)
+          .id('workspace-apps')
+          .accessibilityText(t('Apps'))
+          .bindMenu(this.workspaceMenu)
+        }
         Text('+')
           .fontSize(24)
           .fontColor(appearance.tokens().foreground)

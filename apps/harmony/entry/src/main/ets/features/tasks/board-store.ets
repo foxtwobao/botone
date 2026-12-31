@@ -1,6 +1,6 @@
-import { rpc } from '../../net/rpc';
+import { WorkspaceSession } from './workspace-session';
+import { LatestRead } from './workspace-rules';
 import { RpcError, errorText } from '../../net/errors';
-import { subscribeSpaceChange } from '../../realtime/roster';
 import { SaveController } from '../../query/save-controller';
 import type { TicketView } from './board-rules';
 import { asRecord, readString } from '../../contract/decode';
@@ -17,8 +17,9 @@ function decodeTicket(json: Object): TicketView | null {
   if (id === null || ref === null || title === null || status === null) {
     return null;
   }
-  const archivedAt = readString(record, 'archivedAt');
-  return { id: id, ref: ref, title: title, status: status, archivedAt: archivedAt };
+  const archivedAt = record['archivedAt'] === undefined ? undefined : readString(record, 'archivedAt');
+  const description = readString(record, 'description');
+  return { id: id, ref: ref, title: title, status: status, description: description, archivedAt: archivedAt };
 }
 
 @ObservedV2
@@ -26,8 +27,12 @@ export class BoardStore {
   @Trace tickets: TicketView[] = [];
   @Trace loading: boolean = false;
   @Trace error: string = '';
+  @Trace scope: string = 'board';
+  readonly session: WorkspaceSession = new WorkspaceSession();
+  private reads: LatestRead = new LatestRead();
   readonly mutate: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send) => {
+      if (!this.session.active()) throw new RpcError('');
       const kind = String(input['kind'] ?? '');
       const body: Record<string, Object> = {};
       body['id'] = input['id'];
@@ -51,31 +56,17 @@ export class BoardStore {
       }
     },
     stale: ['tickets/list'],
-    onSaved: (): void => { void this.load(); },
-    onFailed: (err: RpcError): void => { this.error = errorText(err); },
+    onSaved: (): void => {
+      if (!this.session.active()) return;
+      const fromArchive = this.scope === 'archived' && this.mutate.input?.['kind'] === 'create';
+      void this.load(fromArchive ? 'board' : this.scope);
+    },
   });
-  private offChange: (() => void) | null = null;
-  private active: boolean = false;
 
-  start(): void {
-    if (this.offChange !== null) {
-      return;
-    }
-    this.active = true;
-    this.offChange = subscribeSpaceChange((kind: string): void => {
-      if (kind === 'board') {
-        void this.load();
-      }
-    });
-  }
-
-  stop(): void {
-    this.active = false;
-    this.offChange?.();
-    this.offChange = null;
-  }
-
-  async load(scope: string = 'board'): Promise<void> {
+  async load(scope: string = this.scope): Promise<void> {
+    const revision = this.reads.begin();
+    if (scope !== this.scope) this.tickets = [];
+    this.scope = scope;
     this.loading = true;
     this.error = '';
     try {
@@ -83,7 +74,8 @@ export class BoardStore {
       if (scope !== 'board') {
         body['scope'] = scope;
       }
-      const output = await rpc('tickets/list', body);
+      const output = await this.session.read('tickets/list', body);
+      if (output === null || !this.reads.current(revision)) return;
       const record = asRecord(output);
       const raw = record?.['tickets'] as Object[] | undefined;
       const tickets: TicketView[] = [];
@@ -95,19 +87,15 @@ export class BoardStore {
           }
         }
       }
-      if (this.active) {
-        this.tickets = tickets;
-      }
+      this.tickets = tickets;
     } catch (err) {
-      if (this.active) {
+      if (this.session.active() && this.reads.current(revision)) {
         this.error = errorText(err instanceof RpcError ? err as RpcError : null);
       }
     } finally {
-      if (this.active) {
+      if (this.session.active() && this.reads.current(revision)) {
         this.loading = false;
       }
     }
   }
 }
-
-export const boardStore: BoardStore = new BoardStore();

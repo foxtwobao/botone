@@ -1,6 +1,7 @@
-import { rpc } from '../../net/rpc';
+import { currentScope } from '../../query/query-cache';
+import { WorkspaceSession } from './workspace-session';
+import { LatestRead, pinOrder, selectedList } from './workspace-rules';
 import { RpcError, errorText } from '../../net/errors';
-import { subscribeSpaceChange } from '../../realtime/roster';
 import { SaveController } from '../../query/save-controller';
 import { asRecord, readBoolean, readString } from '../../contract/decode';
 import type { CollectionFieldView, CollectionFieldOptionView } from './record-format-rules';
@@ -96,12 +97,10 @@ function decodeRecord(json: Object): CollectionRecordRow | null {
     return null;
   }
   const values = asRecord(record['values'] as Object) ?? {};
-  const payload: Record<string, Object> = {};
-  for (const key of Object.keys(values)) {
-    payload[key] = values[key] as Object;
-  }
-  return { id: id, values: payload };
+  return { id: id, values: values };
 }
+
+const lastList = new Map<string, string>();
 
 @ObservedV2
 export class CollectionsStore {
@@ -111,14 +110,22 @@ export class CollectionsStore {
   @Trace loading: boolean = false;
   @Trace recordsLoading: boolean = false;
   @Trace error: string = '';
+  @Trace recordError: string = '';
+  readonly session: WorkspaceSession = new WorkspaceSession();
+  private listRead: LatestRead = new LatestRead();
+  private recordsRead: LatestRead = new LatestRead();
+  private requested: string = '';
+  private changed: () => void = (): void => {};
   readonly save: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send) => {
+      if (!this.session.active()) throw new RpcError('');
       const kind = String(input['kind'] ?? '');
       if (kind === 'createList') {
         const body: Record<string, Object> = {};
         body['name'] = input['name'];
         body['fields'] = input['fields'];
-        await send('collections/create', body);
+        const added = decodeCollection(await send('collections/create', body));
+        if (this.session.active() && added) this.requested = added.id;
       } else if (kind === 'archiveList') {
         const body: Record<string, Object> = {};
         body['collectionId'] = input['collectionId'];
@@ -149,112 +156,83 @@ export class CollectionsStore {
       }
     },
     stale: ['collections/list', 'collections/records/list', 'pins/list'],
-    onSaved: (): void => { void this.reload(); },
-    onFailed: (err: RpcError): void => { this.error = errorText(err); },
+    onSaved: (): void => { if (this.session.active()) void this.reload(); },
   });
-  private offChange: (() => void) | null = null;
-  private active: boolean = false;
 
   activeCollection(): CollectionView | null {
     return this.collections.find((entry: CollectionView): boolean => entry.id === this.activeCollectionId) ?? null;
   }
 
-  start(): void {
-    if (this.offChange !== null) {
-      return;
+  start(id: string, changed: () => void): void {
+    this.changed = changed;
+    this.requested = id || lastList.get(currentScope()) || '';
+    this.session.start(['collections', 'pins'], (): void => { void this.reload(); }, (): void => {
+      this.collections = [];
+      this.requested = lastList.get(currentScope()) ?? '';
+      this.select('');
+      this.changed();
+    });
+  }
+
+  select(id: string): void {
+    if (id !== this.activeCollectionId) {
+      this.session.dismiss();
+      this.changed();
+      this.records = [];
+      this.activeCollectionId = id;
     }
-    this.active = true;
-    this.offChange = subscribeSpaceChange((kind: string): void => {
-      if (kind === 'collections' || kind === 'pins') {
-        void this.reload();
-      }
-    });
+    if (id) lastList.set(currentScope(), id);
+    void this.loadRecords();
   }
 
-  stop(): void {
-    this.active = false;
-    this.offChange?.();
-    this.offChange = null;
-  }
-
-  sortCollections(): void {
-    const sorted = [...this.collections];
-    sorted.sort((left: CollectionView, right: CollectionView): number => {
-      if (left.pinned !== right.pinned) {
-        return left.pinned ? -1 : 1;
-      }
-      return left.name.localeCompare(right.name);
-    });
-    this.collections = sorted;
-  }
-
-  async loadLists(): Promise<void> {
+  async reload(): Promise<void> {
+    const revision = this.listRead.begin();
     this.loading = true;
     this.error = '';
     try {
-      const rows = await rpc('collections/list', {});
-      const source = Array.isArray(rows) ? rows as Object[] : [];
+      const rows = await this.session.read('collections/list', {});
+      if (!this.listRead.current(revision) || !Array.isArray(rows)) return;
       const collections: CollectionView[] = [];
-      for (const entry of source) {
+      for (const entry of rows as Object[]) {
         const collection = decodeCollection(entry);
-        if (collection !== null) {
-          collections.push(collection);
-        }
+        if (collection) collections.push(collection);
       }
-      if (this.active) {
-        this.collections = collections;
-        this.sortCollections();
-        if (!this.activeCollectionId && collections.length > 0) {
-          this.activeCollectionId = collections[0]!.id;
-        }
-      }
+      this.collections = collections.sort(pinOrder);
+      const id = selectedList(this.collections, this.requested || this.activeCollectionId);
+      this.requested = '';
+      this.select(id);
     } catch (err) {
-      if (this.active) {
+      if (this.session.active() && this.listRead.current(revision)) {
         this.error = errorText(err instanceof RpcError ? err as RpcError : null);
       }
     } finally {
-      if (this.active) {
-        this.loading = false;
-      }
+      if (this.listRead.current(revision)) this.loading = false;
     }
   }
 
   async loadRecords(): Promise<void> {
-    if (!this.activeCollectionId) {
-      this.records = [];
-      return;
-    }
-    this.recordsLoading = true;
+    const revision = this.recordsRead.begin();
+    const id = this.activeCollectionId;
+    this.recordError = '';
+    this.recordsLoading = !!id;
+    if (!id) return;
     try {
       const body: Record<string, Object> = {};
-      body['collectionId'] = this.activeCollectionId;
-      const output = await rpc('collections/records/list', body);
-      const rows = Array.isArray(output) ? output as Object[] : [];
+      body['collectionId'] = id;
+      const rows = await this.session.read('collections/records/list', body);
+      if (!this.recordsRead.current(revision) || !Array.isArray(rows)) return;
       const parsed: CollectionRecordRow[] = [];
-      for (const entry of rows) {
+      for (const entry of rows as Object[]) {
         const item = decodeRecord(entry);
-        if (item !== null) {
-          parsed.push(item);
-        }
+        if (item) parsed.push(item);
       }
-      if (this.active) {
-        this.records = parsed;
-      }
+      this.records = parsed;
     } catch (err) {
-      if (this.active) {
-        this.error = errorText(err instanceof RpcError ? err as RpcError : null);
+      if (this.session.active() && this.recordsRead.current(revision)) {
+        this.recordError = errorText(err instanceof RpcError ? err as RpcError : null);
       }
     } finally {
-      if (this.active) {
-        this.recordsLoading = false;
-      }
+      if (this.recordsRead.current(revision)) this.recordsLoading = false;
     }
   }
-
-  async reload(): Promise<void> {
-    await this.loadLists();
-    await this.loadRecords();
-  }
 }
-
-export const collectionsStore: CollectionsStore = new CollectionsStore();

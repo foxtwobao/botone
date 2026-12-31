@@ -1,16 +1,45 @@
 // Offline B15 fixture: tickets, collections, pins, and bots import routes.
+import { tsImport } from "tsx/esm/api";
 import { seededBot } from "../bots/fixture.mjs";
-import { outputJson, validInput } from "../bots/fixture-contract.mjs";
+import { outputJson, parseInput } from "../bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
+import { resetGroups, restoreFixtureGroup } from "../group-fixture.mjs";
 
 const SPACE = "space-fake";
 const BOARD_ID = "board-fake";
 
 let state = null;
-let importKeys = new Set();
+const {
+  parseAgentImport,
+  importedInstructions,
+  agentImportSelection,
+  agentImportUncheckedByDefault,
+} = await tsImport("@rakazo/core", import.meta.url);
+const { ticketInScope, GROUP_MEMBER_MIN, GROUP_MEMBER_MAX } = await tsImport(
+  "@rakazo/contracts",
+  import.meta.url,
+);
+const procedures = new Set([
+  "tickets/list",
+  "tickets/create",
+  "tickets/move",
+  "tickets/update",
+  "collections/list",
+  "collections/create",
+  "collections/archive",
+  "collections/records/list",
+  "collections/records/save",
+  "collections/records/archive",
+  "pins/pin",
+  "pins/unpin",
+  "bots/importPreview",
+  "bots/importCreate",
+  "bots/importMany",
+  "bots/importGroups",
+]);
 
 function now() {
-  return new Date().toISOString();
+  return "2026-11-21T10:00:00.000Z";
 }
 
 function ticket(id, number, title, status, archivedAt = null) {
@@ -87,9 +116,14 @@ function record(id, collectionId, values) {
   };
 }
 
-export function resetTasksFixture() {
-  importKeys = new Set();
+export function resetTasksFixture(bots) {
+  if (!bots) {
+    bots = [seededBot("bot-1", "Alpha"), seededBot("bot-2", "Beta")];
+    resetGroups(bots);
+  }
   state = {
+    bots,
+    imports: new Map(),
     tickets: [
       ticket("ticket-1", 1, "Ship B15 board", "todo"),
       ticket("ticket-2", 2, "Review lists", "doing"),
@@ -106,36 +140,94 @@ export function resetTasksFixture() {
       "collection-2": [],
     },
     writes: [],
+    nextBot: 1,
     nextTicket: 4,
     nextCollection: 3,
     nextRecord: 2,
   };
 }
 
-resetTasksFixture();
-
-function previewPlan(name) {
-  return {
-    source: "grok_bot",
-    suggestedName: name,
-    suggestedDescription: "Imported from Grok",
-    instructions: [{ id: "i1", title: "Persona", content: "Be helpful.", role: "persona" }],
-    memory: [],
-    skills: [],
-    model: null,
-    mcpServers: [],
-    routines: [],
-    apiKeys: [],
-    leftovers: [],
-    workspaceFiles: [],
-    skipped: [],
-  };
+function refusal(status, code, reason, message) {
+  return { status, code, message, ...(reason ? { data: { reason } } : {}) };
 }
 
-function importContent(input) {
-  const files = input.files ?? [];
-  const file = files[0];
-  return typeof file?.content === "string" ? file.content : "";
+function importBot(request, batch) {
+  const { importKey, ...payload } = request;
+  const previous = state.imports.get(importKey);
+  const digest = JSON.stringify(payload);
+  if (previous) {
+    if (previous.digest === digest) return { bot: previous.bot };
+    return refusal(
+      412,
+      "PRECONDITION_FAILED",
+      "import_reused",
+      "This import was already used with different files or choices.",
+    );
+  }
+  const plan = parseAgentImport(request.files, request.skillFiles);
+  if ("error" in plan) return refusal(400, "BAD_REQUEST", null, plan.error);
+  const name = request.name ?? plan.suggestedName;
+  if (!name.trim()) return refusal(400, "BAD_REQUEST", "name_required", "This bot has no name.");
+  const unchecked = new Set(agentImportUncheckedByDefault(plan));
+  for (const id of request.workspaceFiles ?? []) unchecked.delete(id);
+  const selection =
+    request.selection ??
+    agentImportSelection(plan, {
+      unchecked,
+      destinations: {},
+      modelUsable: plan.model?.status === "ready",
+    });
+  for (const [key, items] of Object.entries(selection)) {
+    if (!Array.isArray(items)) continue;
+    const ids = items.map((item) => (typeof item === "string" ? item : item.id));
+    if (
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !plan[key]?.some((entry) => entry.id === id))
+    ) {
+      return refusal(
+        400,
+        "BAD_REQUEST",
+        "selection_mismatch",
+        "The selection does not match the files.",
+      );
+    }
+  }
+  if (!batch && state.bots.some((bot) => bot.name === name && !bot.archivedAt)) {
+    return refusal(
+      409,
+      "CONFLICT",
+      "name_just_taken",
+      "Something with the same name was just added. Try again.",
+    );
+  }
+  const bot = seededBot(`import-bot-${state.nextBot++}`, name, {
+    description: request.description ?? plan.suggestedDescription,
+    instructions: importedInstructions(
+      plan.source,
+      plan.instructions.filter((item) => selection.instructions.includes(item.id)),
+    ),
+    instructionHistory: [],
+  });
+  if (importKey) state.imports.set(importKey, { digest, bot });
+  state.bots.push(bot);
+  return { bot };
+}
+
+function importGroup({ name, botIds }) {
+  const ids = [...new Set(botIds)];
+  if (ids.length < GROUP_MEMBER_MIN)
+    return {
+      error: "A group needs at least 2 imported bots.",
+      data: { reason: "group_too_few_members" },
+    };
+  if (ids.length > GROUP_MEMBER_MAX)
+    return {
+      error: `A group can have at most ${GROUP_MEMBER_MAX} bots.`,
+      data: { reason: "group_too_many_members" },
+    };
+  const bots = ids.map((id) => state.bots.find((bot) => bot.id === id && !bot.archivedAt));
+  if (bots.some((bot) => !bot)) return { error: "Bot not found" };
+  return { group: restoreFixtureGroup(name, bots) };
 }
 
 export function handleTasksRpc(req, res, body, signal) {
@@ -148,39 +240,67 @@ export function handleTasksRpc(req, res, body, signal) {
     });
     return true;
   }
-  const inScope =
-    path.startsWith("/rpc/tickets/") ||
-    path.startsWith("/rpc/collections/") ||
-    path.startsWith("/rpc/pins/") ||
-    [
-      "/rpc/bots/importPreview",
-      "/rpc/bots/importCreate",
-      "/rpc/bots/importMany",
-      "/rpc/bots/importGroups",
-    ].includes(path);
-  if (!inScope) return false;
+  const proc = path.slice(5);
+  if (!path.startsWith("/rpc/") || !procedures.has(proc)) return false;
   if (bearer(req) !== "fake-token") {
     rpcError(res, 401, "UNAUTHORIZED", "Session expired");
     return true;
   }
-  const input = JSON.parse(body || "{}").json ?? {};
-  state.writes.push({ path, input });
-
-  if (path === "/rpc/tickets/list") {
-    let rows = state.tickets;
-    if (input.scope === "archived") rows = rows.filter((row) => row.archivedAt);
-    else if (input.scope === "open")
-      rows = rows.filter((row) => !row.archivedAt && !["done", "closed"].includes(row.status));
-    if (input.status) rows = rows.filter((row) => row.status === input.status);
-    outputJson(res, "tickets.list", { tickets: rows });
-    signal?.("board");
+  const contract = proc.replaceAll("/", ".");
+  let input;
+  try {
+    input = parseInput(contract, JSON.parse(body || "{}").json);
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && error.name !== "ZodError") throw error;
+    rpcError(res, 400, "BAD_REQUEST", "Input validation failed");
     return true;
   }
-  if (path === "/rpc/tickets/create") {
-    if (!validInput("tickets.create", input)) {
-      rpcError(res, 400, "BAD_REQUEST", "Invalid ticket");
+  if (path === "/rpc/tickets/list") {
+    const rows = state.tickets.filter(
+      (row) =>
+        ticketInScope(row, input.scope ?? "board") &&
+        (!input.status || row.status === input.status),
+    );
+    outputJson(res, contract, { tickets: rows });
+    return true;
+  }
+  if (path === "/rpc/collections/list") {
+    outputJson(
+      res,
+      contract,
+      state.collections.filter((row) => !row.archivedAt),
+    );
+    return true;
+  }
+  if (input.collectionId || proc.startsWith("pins/")) {
+    const collection = state.collections.find(
+      (row) => row.id === input.collectionId && !row.archivedAt,
+    );
+    if (!collection) {
+      rpcError(res, 404, "NOT_FOUND", "List not found");
       return true;
     }
+    if (proc === "collections/archive" && collection.kind === "calendar") {
+      rpcError(res, 400, "BAD_REQUEST", "Cannot delete a calendar");
+      return true;
+    }
+    if (proc === "collections/records/list") {
+      outputJson(
+        res,
+        contract,
+        state.records[input.collectionId].filter((row) => !row.archivedAt || input.includeArchived),
+      );
+      return true;
+    }
+  }
+  if (proc === "bots/importPreview") {
+    const plan = parseAgentImport(input.files, input.skillFiles);
+    if ("error" in plan) rpcError(res, 400, "BAD_REQUEST", plan.error);
+    else outputJson(res, contract, plan);
+    return true;
+  }
+  state.writes.push(proc.startsWith("bots/") ? { path } : { path, input });
+  if (path === "/rpc/tickets/create") {
     const created = ticket(
       `ticket-${state.nextTicket++}`,
       state.nextTicket - 1,
@@ -218,17 +338,10 @@ export function handleTasksRpc(req, res, body, signal) {
     signal?.("board");
     return true;
   }
-  if (path === "/rpc/collections/list") {
-    outputJson(
-      res,
-      "collections.list",
-      state.collections.filter((row) => !row.archivedAt),
-    );
-    signal?.("collections");
-    return true;
-  }
   if (path === "/rpc/collections/create") {
-    const created = collection(`collection-${state.nextCollection++}`, input.name);
+    const created = collection(`collection-${state.nextCollection++}`, input.name, input.kind);
+    created.recordCount = 0;
+    if (input.memberOnly) created.memberUserId = "user-fake";
     if (input.fields) created.fields = input.fields;
     state.collections.push(created);
     state.records[created.id] = [];
@@ -244,12 +357,6 @@ export function handleTasksRpc(req, res, body, signal) {
     }
     row.archivedAt = input.archived === false ? null : now();
     outputJson(res, "collections.archive", row);
-    signal?.("collections");
-    return true;
-  }
-  if (path === "/rpc/collections/records/list") {
-    const rows = state.records[input.collectionId] ?? [];
-    outputJson(res, "collections.records.list", rows);
     signal?.("collections");
     return true;
   }
@@ -279,7 +386,7 @@ export function handleTasksRpc(req, res, body, signal) {
       rpcError(res, 404, "NOT_FOUND", "Missing");
       return true;
     }
-    bucket.splice(bucket.indexOf(row), 1);
+    row.archivedAt = input.archived ? now() : null;
     outputJson(res, "collections.records.archive", row);
     signal?.("collections");
     return true;
@@ -308,79 +415,25 @@ export function handleTasksRpc(req, res, body, signal) {
     signal?.("pins");
     return true;
   }
-  if (path === "/rpc/bots/importPreview") {
-    if (!validInput("bots.importPreview", input)) {
-      rpcError(res, 400, "BAD_REQUEST", "Invalid import preview");
+  if (proc === "bots/importCreate") {
+    const result = importBot(input, false);
+    if (!result.bot) {
+      json(res, result.status, { json: result });
       return true;
     }
-    const content = importContent(input);
-    const name = content.includes("Fixture Grok") ? "Fixture Grok" : "Imported bot";
-    outputJson(res, "bots.importPreview", previewPlan(name));
-    return true;
-  }
-  if (path === "/rpc/bots/importCreate") {
-    if (!validInput("bots.importCreate", input)) {
-      rpcError(res, 400, "BAD_REQUEST", "Invalid import create");
-      return true;
-    }
-    if (input.importKey && importKeys.has(input.importKey)) {
-      rpcError(res, 409, "CONFLICT", "Import already used");
-      return true;
-    }
-    if (input.importKey) importKeys.add(input.importKey);
-    const bot = seededBot(`import-bot-${importKeys.size}`, input.name, {
-      title: input.name,
-      description: input.description ?? "",
-      instructions: "Be helpful.",
-      color: "#3EC5A8",
-    });
-    outputJson(res, "bots.importCreate", bot);
-    signal?.("roster");
-    return true;
-  }
-  if (path === "/rpc/bots/importMany") {
+    outputJson(res, contract, result.bot);
+  } else if (proc === "bots/importMany") {
     outputJson(
       res,
-      "bots.importMany",
-      input.agents.map((_agent, index) => ({
-        bot: seededBot(`import-many-${index + 1}`, `Imported ${index + 1}`, {
-          title: `Imported ${index + 1}`,
-        }),
-      })),
+      contract,
+      input.agents.map((agent) => {
+        const result = importBot(agent, true);
+        return result.bot ? result : { error: result.message, data: result.data };
+      }),
     );
-    signal?.("roster");
-    return true;
-  }
-  if (path === "/rpc/bots/importGroups") {
-    outputJson(
-      res,
-      "bots.importGroups",
-      input.groups.map((group, index) => ({
-        group: {
-          id: `group-import-${index + 1}`,
-          threadId: `thread-group-import-${index + 1}`,
-          spaceId: SPACE,
-          name: group.name,
-          members: group.botIds.map((botId) => ({
-            botId,
-            name: botId,
-            color: "#3EC5A8",
-            avatarSet: "organic",
-            status: "idle",
-          })),
-          pinned: false,
-          sectionId: null,
-          preview: "",
-          unread: false,
-          snoozedUntil: null,
-          updatedAt: now(),
-          createdAt: now(),
-          archivedAt: null,
-        },
-      })),
-    );
-    signal?.("roster");
-    return true;
-  }
-  return false;
+  } else if (proc === "bots/importGroups") {
+    outputJson(res, contract, input.groups.map(importGroup));
+  } else return false;
+  signal?.("roster");
+  return true;
 }

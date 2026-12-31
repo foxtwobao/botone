@@ -1,101 +1,52 @@
+import type { common } from '@kit.AbilityKit';
 import { appearance } from '../../../uikit/theme';
 import { typeScale } from '../../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../../uikit/controls';
-import { ModelPageHeader, ModelSettingsRow, ModelToggleRow } from '../../models/ui/model-controls';
+import { ModelMenuRow, ModelPageHeader, ModelSectionLabel, ModelSettingsRow, ModelToggleRow } from '../../models/ui/model-controls';
 import { putClipboard } from '../../chat/bubble-clipboard';
 import { t } from '../../../i18n/i18n';
-import { GrokImportParserHost } from './GrokImportParserHost';
-import { grokImportEngine, type GrokBundleView } from './grok-import-engine';
-import { pickGrokImportBundle } from './grok-import-files';
-import { GROK_BOT_EXPORT_PATH } from '../../../contract/import-contract';
 import { RpcError, errorText } from '../../../net/errors';
-import { rpc } from '../../../net/rpc';
-import { asRecord, readString } from '../../../contract/decode';
+import { captureContext, rpc } from '../../../net/rpc';
+import type { RpcContext } from '../../../net/rpc';
+import { selectedSpaceId } from '../../../net/session';
+import { contextIsCurrent, currentScope, queryCache } from '../../../query/query-cache';
 import type { ThreadRoute } from '../../chat/thread-route';
 import { newClientNonce } from '../../../thread/thread-send';
 import { rosterStore } from '../../../stores/roster-store';
-import type { common } from '@kit.AbilityKit';
+import grok from './grok-core.generated';
+import type { BotIdentity, GroupFailure, GroupMember, ImportPlan, GrokImportItemResult, PlanItem, ResolvedGroup, SkippedItem } from './grok-core.generated';
+import { ImportBatch, previewBody, withinLimit } from './grok-import-engine';
+import type { ImportRow } from './grok-import-engine';
+import { readGrokExport } from './grok-import-files';
+import { agentImportSelection, agentImportUncheckedByDefault, disabledItem, instructionLength } from './agent-import-selection';
+import { groupNote, importFailure, itemDetail, itemTitle, skipReason } from './import-labels';
 
-interface ImportBotRow {
-  rowId: string;
-  exportId: string;
-  name: string;
-  content: string;
+interface BotChoice {
+  row: ImportRow;
+  title: string;
   picked: boolean;
-  createdBotId: string;
-  createdName: string;
-  reason: string;
+  imported: boolean;
+  error: string;
 }
 
-interface ImportGroupRow {
+interface GroupChoice {
   key: string;
-  name: string;
-  memberRefs: string[];
+  title: string;
+  detail: string;
+  ready: boolean;
   picked: boolean;
-  createdGroupId: string;
-  memberNames: string;
-  reason: string;
+  imported: boolean;
 }
 
-interface PlanItemView {
-  id: string;
-  group: string;
-  title: string;
-  detail: string;
-  content: string;
-  checked: boolean;
-  disabled: boolean;
+function failure(err: Error, fallback: string): string {
+  if (err.message === grok.AGENT_IMPORT_NOT_FOUND) return importFailure('not_export', fallback);
+  if (err instanceof RpcError) return importFailure(err.reason, errorText(err, fallback));
+  return importFailure(err.message, fallback);
 }
 
-interface SkippedView {
-  id: string;
-  title: string;
-  detail: string;
-}
-
-interface ImportFile {
-  path: string;
-  content: string;
-}
-
-interface ExportBotDocument {
-  format: string;
-  version: number;
-  bots: Object[];
-}
-
-interface ManyAgent {
-  importKey: string;
-  files: ImportFile[];
-}
-
-interface GroupRequest {
-  name: string;
-  botIds: string[];
-}
-
-interface SelectedIds {
-  instructions: string[];
-  memory: string[];
-  skills: string[];
-  mcpServers: string[];
-  routines: string[];
-  workspaceFiles: string[];
-}
-
-function importBody(content: string): Record<string, Object> {
-  const file: ImportFile = { path: GROK_BOT_EXPORT_PATH, content: content };
-  const files: ImportFile[] = [file];
-  const skillFiles: Record<string, Object> = {};
-  const body: Record<string, Object> = {};
-  body['files'] = files;
-  body['includeSecrets'] = false;
-  body['skillFiles'] = skillFiles;
-  return body;
-}
-
-function normalizeKey(value: string): string {
-  return value.trim().toLowerCase();
+function itemError(result?: GrokImportItemResult): string {
+  const reason = result?.error === grok.AGENT_IMPORT_NOT_FOUND ? 'not_export' : result?.data?.reason ?? '';
+  return importFailure(reason, result?.error || t('Could not create bots'));
 }
 
 @ComponentV2
@@ -105,738 +56,373 @@ export struct AgentImportPage {
   @Local copied: boolean = false;
   @Local pasteOpen: boolean = false;
   @Local reply: string = '';
-  @Local reading: boolean = false;
-  @Local saving: boolean = false;
-  @Local rows: ImportBotRow[] = [];
-  @Local groups: ImportGroupRow[] = [];
-  @Local plan: Record<string, Object> | null = null;
-  @Local planItems: PlanItemView[] = [];
-  @Local skipped: SkippedView[] = [];
-  @Local expandedItem: string = '';
-  @Local reviewContent: string = '';
-  @Local reviewRowId: string = '';
-  @Local botName: string = '';
-  private importKeys: Map<string, string> = new Map<string, string>();
+  @Local busy: boolean = false;
+  @Local bots: BotChoice[] = [];
+  @Local groups: GroupChoice[] = [];
+  @Local plan: ImportPlan | null = null;
+  @Local name: string = '';
+  @Local unchecked: Set<string> = new Set<string>();
+  @Local destinations: Record<string, string> = {};
+  @Local expanded: string = '';
+  private scope: string = '';
+  private timer: number = -1;
+  private batch: ImportBatch = new ImportBatch({ rows: [], groups: [] });
+  private reviewing: ImportRow | null = null;
 
-  private hostContext(): common.UIAbilityContext | null {
-    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  aboutToAppear(): void {
+    this.scope = currentScope();
   }
 
-  private keyFor(rowId: string): string {
-    const known = this.importKeys.get(rowId);
-    if (known !== undefined) {
-      return known;
-    }
-    const key = newClientNonce();
-    this.importKeys.set(rowId, key);
-    return key;
+  aboutToDisappear(): void {
+    this.scope = '';
+    clearTimeout(this.timer);
   }
 
-  private resetBatch(): void {
-    this.importKeys.clear();
-    this.rows = [];
-    this.groups = [];
-    this.plan = null;
-    this.planItems = [];
-    this.skipped = [];
-    this.reviewRowId = '';
-    this.reviewContent = '';
-    this.expandedItem = '';
+  private active(): boolean {
+    return this.scope === currentScope();
   }
 
   private async copyPrompt(): Promise<void> {
-    const prompt = await grokImportEngine.exportPrompt();
-    if (await putClipboard(prompt)) {
-      this.copied = true;
-    }
+    const ok = await putClipboard(grok.GROK_BOT_EXPORT_PROMPT);
+    if (!this.active()) return;
+    this.copied = ok;
+    this.error = ok ? '' : t('Something went wrong. Try again.');
+    clearTimeout(this.timer);
+    if (ok) this.timer = setTimeout((): void => { this.copied = false; }, 2000);
   }
 
-  private rowFromBot(raw: Object): ImportBotRow {
-    const bot = asRecord(raw);
-    const name = bot !== null ? (readString(bot, 'name') ?? '') : '';
-    const exportId = bot !== null ? (readString(bot, 'exportId') ?? '') : '';
-    const wrapped: Object[] = [raw];
-    const document: ExportBotDocument = { format: 'grok-bot-export', version: 1, bots: wrapped };
-    const content = JSON.stringify(document);
+  private groupChoice(group: ResolvedGroup): GroupChoice {
+    const created = this.batch.restored.get(group.key);
+    const members = created ? created.members.map((member: GroupMember): string => member.name) :
+      group.importedBotIds.map((id: string): string => this.batch.bots.get(id)?.name ??
+        this.batch.rows.find((row: ImportRow): boolean => row.id === id)?.name ?? '');
+    const note = this.batch.groupErrors.get(group.key) ?? groupNote(group);
+    const ready = group.status === 'ready';
     return {
-      rowId: name.length > 0 ? `${exportId || name}:${content.length}` : `bot:${content.length}`,
-      exportId: exportId,
-      name: name,
-      content: content,
-      picked: true,
-      createdBotId: '',
-      createdName: '',
-      reason: '',
+      key: group.key, title: group.name, ready: ready, imported: created !== undefined,
+      picked: ready && !this.batch.omitted.has(group.key),
+      detail: [members.join(', '), note].filter((part: string): boolean => part.length > 0).join('\n'),
     };
   }
 
-  private loadBundle(bundle: GrokBundleView): void {
-    this.resetBatch();
-    const rows: ImportBotRow[] = [];
-    for (const raw of bundle.bots) {
-      rows.push(this.rowFromBot(raw));
-    }
-    const groups: ImportGroupRow[] = [];
-    for (const raw of bundle.groups) {
-      const group = asRecord(raw);
-      if (group === null) {
-        continue;
-      }
-      const name = readString(group, 'name') ?? '';
-      if (!name) {
-        continue;
-      }
-      const exportId = readString(group, 'exportId') ?? '';
-      const members = group['members'] as string[] | undefined;
-      const memberRefs: string[] = members !== undefined ? members : [];
-      const key = exportId.length > 0 ? `id:${exportId}` : `group:${groups.length}:${name.toLowerCase()}`;
-      groups.push({
-        key: key,
-        name: name,
-        memberRefs: memberRefs,
-        picked: true,
-        createdGroupId: '',
-        memberNames: '',
-        reason: '',
-      });
-    }
-    this.rows = rows;
-    this.groups = groups;
-    if (rows.length === 1 && groups.length === 0) {
-      void this.openReview(rows[0]!);
-    }
+  private refreshChoices(): void {
+    this.bots = this.batch.rows.map((row: ImportRow): BotChoice => ({
+      row: row, title: this.batch.bots.get(row.id)?.name ?? (row.name || t('Grok Bot')),
+      imported: this.batch.bots.has(row.id), picked: !this.batch.unpicked.has(row.id),
+      error: this.batch.botErrors.get(row.id) ?? '',
+    }));
+    this.groups = this.batch.previewGroups().map((group: ResolvedGroup): GroupChoice => this.groupChoice(group));
   }
 
-  private async pickFiles(): Promise<void> {
-    const context = this.hostContext();
-    if (context === null) {
-      return;
-    }
-    this.error = '';
-    this.reading = true;
-    try {
-      const bundle = await pickGrokImportBundle(context);
-      if (bundle !== null && bundle.bots.length > 0) {
-        this.loadBundle(bundle);
-      } else {
-        this.error = t('That isn\'t a Grok Bot export. Choose the .zip or paste the Bot\'s whole reply.');
-      }
-    } catch (_err) {
-      this.error = t('Could not read these files');
-    } finally {
-      this.reading = false;
-    }
+  private pick(set: Set<string>, key: string, on: boolean): void {
+    if (this.busy) return;
+    if (on) set.delete(key);
+    else set.add(key);
+    this.refreshChoices();
   }
 
-  private async continuePaste(): Promise<void> {
+  private async preview(row: ImportRow): Promise<void> {
+    const context = await captureContext();
+    if (!this.active() || !contextIsCurrent(context)) return;
+    const plan = await rpc('bots/importPreview', previewBody(row), { context: context }) as ImportPlan;
+    if (!this.active() || !contextIsCurrent(context)) return;
+    this.reviewing = row;
+    this.name = plan.suggestedName;
+    this.expanded = '';
+    this.destinations = {};
+    this.unchecked = new Set<string>(agentImportUncheckedByDefault(plan));
+    this.plan = plan;
+  }
+
+  private async load(row?: ImportRow, reply?: string): Promise<void> {
+    if (this.busy || !this.active()) return;
+    this.busy = true;
     this.error = '';
-    this.reading = true;
     try {
-      const bundle = await grokImportEngine.parseBundleText(this.reply);
-      if (bundle.bots.length === 0) {
-        this.error = t('That isn\'t a Grok Bot export. Paste the Bot\'s whole reply.');
-      } else {
-        this.loadBundle(bundle);
+      if (row) {
+        await this.preview(row);
+        return;
       }
+      const bundle = await readGrokExport(this.getUIContext().getHostContext() as common.UIAbilityContext, reply);
+      if (!bundle || !this.active()) return;
+      this.batch = new ImportBatch(bundle);
+      this.refreshChoices();
+      if (bundle.rows.length === 1 && !bundle.groups.length) await this.preview(bundle.rows[0]);
+      this.reply = '';
+      this.pasteOpen = false;
     } catch (err) {
-      const message = err instanceof Error ? (err as Error).message : '';
-      this.error = message.includes('cut_off')
-        ? t('The reply looks cut off. Ask the Bot for the rest, then paste both.')
-        : message.includes('too_large')
-          ? t('This export is too large to import.')
-          : t('Could not read these files');
+      if (this.active()) this.error = failure(err as Error, t('Could not read these files'));
     } finally {
-      this.reading = false;
+      this.busy = false;
     }
   }
 
-  private pushItems(plan: Record<string, Object>, key: string, group: string, listKey: string,
-    titleKey: string, detailKey: string, disabled: boolean): void {
-    const list = plan[listKey] as Object[] | undefined;
-    if (list === undefined) {
-      return;
-    }
-    for (const raw of list) {
-      const item = raw as Record<string, Object>;
-      const id = String(item['id'] ?? '');
-      if (!id) {
-        continue;
-      }
-      let title = String(item[titleKey] ?? '');
-      const savedAs = String(item['name'] ?? '');
-      if (titleKey === 'title' && savedAs && savedAs !== title) {
-        title = t('{title}, saved as {savedAs}', { 'title': title, 'savedAs': savedAs });
-      }
-      const detail = detailKey.length > 0 ? String(item[detailKey] ?? '') : '';
-      const containsKey = item['containsKey'] === true;
-      const finalDetail = containsKey ? t('Looks like it contains a key') : detail;
-      const warnings = item['warnings'] as string[] | undefined;
-      const unsafe = disabled
-        || (warnings !== undefined && (warnings.includes('runs_code') || warnings.includes('bundled_files')));
-      const stock = item['stock'] === true;
-      const checked = !unsafe && !stock && !containsKey;
-      const view: PlanItemView = {
-        id: id,
-        group: group,
-        title: title,
-        detail: finalDetail,
-        content: String(item['content'] ?? ''),
-        checked: checked,
-        disabled: unsafe,
-      };
-      this.planItems.push(view);
-    }
-  }
-
-  private async openReview(row: ImportBotRow): Promise<void> {
+  private closeReview(): void {
+    this.reviewing = null;
+    this.plan = null;
     this.error = '';
-    this.saving = true;
-    try {
-      const output = await rpc('bots/importPreview', importBody(row.content));
-      const plan = asRecord(output);
-      if (plan === null) {
-        throw new Error('Invalid preview');
-      }
-      const items: PlanItemView[] = [];
-      this.planItems = items;
-      this.pushItems(plan, 'instructions', 'instructions', 'instructions', 'title', '', false);
-      this.pushItems(plan, 'memory', 'memory', 'memory', 'title', '', false);
-      this.pushItems(plan, 'skills', 'skills', 'skills', 'title', 'description', false);
-      this.pushItems(plan, 'mcpServers', 'mcpServers', 'mcpServers', 'title', '', false);
-      this.pushItems(plan, 'routines', 'routines', 'routines', 'title', '', false);
-      this.pushItems(plan, 'workspaceFiles', 'workspaceFiles', 'workspaceFiles', 'title', '', false);
-      const skippedRows = plan['skipped'] as Object[] | undefined;
-      const skipped: SkippedView[] = [];
-      if (skippedRows !== undefined) {
-        for (const raw of skippedRows) {
-          const entry = asRecord(raw);
-          if (entry !== null) {
-            skipped.push({
-              id: readString(entry, 'path') ?? '',
-              title: readString(entry, 'path') ?? '',
-              detail: readString(entry, 'reason') ?? '',
-            });
-          }
-        }
-      }
-      this.plan = plan;
-      this.skipped = skipped;
-      this.reviewContent = row.content;
-      this.reviewRowId = row.rowId;
-      this.botName = readString(plan, 'suggestedName') ?? '';
-      this.expandedItem = '';
-    } catch (err) {
-      this.error = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not read these files'));
-    } finally {
-      this.saving = false;
-    }
+    if (this.bots.length === 1 && !this.groups.length) this.chooseAnother();
   }
 
-  private toggleItem(id: string, checked: boolean): void {
-    const items: PlanItemView[] = [];
-    for (const item of this.planItems) {
-      const next: PlanItemView = {
-        id: item.id, group: item.group, title: item.title, detail: item.detail,
-        content: item.content, checked: item.id === id ? checked : item.checked, disabled: item.disabled,
-      };
-      items.push(next);
-    }
-    this.planItems = items;
+  private chooseAnother(): void {
+    this.error = '';
+    this.batch = new ImportBatch({ rows: [], groups: [] });
+    this.refreshChoices();
   }
 
-  private selectedIds(): SelectedIds {
-    const picked: SelectedIds = {
-      instructions: [], memory: [], skills: [], mcpServers: [], routines: [], workspaceFiles: [],
+  private openBot(bot: BotIdentity): void {
+    if (!this.active()) return;
+    const route: ThreadRoute = {
+      botId: bot.id, groupId: '', title: bot.name, name: bot.name, spaceId: selectedSpaceId(),
     };
-    for (const item of this.planItems) {
-      if (!item.checked || item.disabled) {
-        continue;
-      }
-      if (item.group === 'instructions') {
-        picked.instructions.push(item.id);
-      } else if (item.group === 'memory') {
-        picked.memory.push(item.id);
-      } else if (item.group === 'skills') {
-        picked.skills.push(item.id);
-      } else if (item.group === 'mcpServers') {
-        picked.mcpServers.push(item.id);
-      } else if (item.group === 'routines') {
-        picked.routines.push(item.id);
-      } else if (item.group === 'workspaceFiles') {
-        picked.workspaceFiles.push(item.id);
-      }
-    }
-    return picked;
-  }
-
-  private selectionBody(): Record<string, Object> {
-    const picked = this.selectedIds();
-    const memory: Record<string, Object>[] = [];
-    for (const id of picked.memory) {
-      const entry: Record<string, Object> = {};
-      entry['id'] = id;
-      entry['destination'] = 'bot';
-      memory.push(entry);
-    }
-    const selection: Record<string, Object> = {};
-    selection['instructions'] = picked.instructions;
-    selection['memory'] = memory;
-    selection['skills'] = picked.skills;
-    selection['model'] = false;
-    selection['mcpServers'] = picked.mcpServers;
-    selection['routines'] = picked.routines;
-    selection['apiKeys'] = [] as string[];
-    selection['leftovers'] = [] as string[];
-    selection['workspaceFiles'] = picked.workspaceFiles;
-    return selection;
-  }
-
-  private openBot(botId: string, name: string): void {
-    const route: ThreadRoute = { botId: botId, groupId: '', title: name };
     this.stack.clear();
     this.stack.pushPathByName('chat', route);
   }
 
-  private async createBot(): Promise<void> {
-    if (this.plan === null || !this.botName.trim() || this.saving) {
-      return;
+  private firstCreated(): BotIdentity | undefined {
+    for (const row of this.batch.rows) {
+      const bot = this.batch.bots.get(row.id);
+      if (bot) return bot;
     }
+    return undefined;
+  }
+
+  private tooLong(): boolean {
+    return this.plan !== null && instructionLength(this.plan, this.unchecked) > grok.BOT_INSTRUCTIONS_MAX_LENGTH;
+  }
+
+  private async saveOne(context: RpcContext, plan: ImportPlan, row: ImportRow): Promise<BotIdentity | undefined> {
+    const body = previewBody(row);
+    body['importKey'] = this.batch.keyFor(row.id, newClientNonce);
+    body['name'] = this.name.trim();
+    body['description'] = plan.suggestedDescription.trim().slice(0, grok.BOT_DESCRIPTION_MAX_LENGTH);
+    body['computerMode'] = 'team';
+    body['selection'] = agentImportSelection(plan, this.unchecked, plan.model?.status === 'ready', this.destinations);
+    const bot = await rpc('bots/importCreate', body, { context: context }) as BotIdentity;
+    if (!this.active() || !contextIsCurrent(context)) return undefined;
+    this.batch.bots.set(row.id, bot);
+    this.batch.botErrors.delete(row.id);
+    if (this.batch.rows.length === this.batch.bots.size && this.batch.groups.length === this.batch.restored.size) {
+      return bot;
+    }
+    this.closeReview();
+    return undefined;
+  }
+
+  private async saveBatch(context: RpcContext): Promise<BotIdentity | undefined> {
+    const picked = this.batch.picked();
+    const sent = picked.filter(withinLimit);
+    for (const row of picked) {
+      if (!withinLimit(row)) this.batch.botErrors.set(row.id, t('This export is too large to import.'));
+    }
+    const outcome = await this.batch.run(sent, newClientNonce,
+      async (proc: string, body: Record<string, Object>): Promise<GrokImportItemResult[]> => {
+        if (!this.active() || !contextIsCurrent(context)) throw new Error('cancelled');
+        return await rpc(proc, body, { context: context }) as GrokImportItemResult[];
+      });
+    if (!this.active() || !contextIsCurrent(context)) return undefined;
+    outcome.botResults.forEach((result: GrokImportItemResult, index: number): void => {
+      const id = sent[index].id;
+      if (result.bot) this.batch.botErrors.delete(id);
+      else this.batch.botErrors.set(id, itemError(result));
+    });
+    for (const key of outcome.createdGroups.keys()) this.batch.groupErrors.delete(key);
+    outcome.failedGroups.forEach((failed: GroupFailure, key: string): void => {
+      const message = failed.kind === 'too_few' ? t('Needs at least 2 imported bots.') :
+        failed.kind === 'too_many' ? t('Groups can have at most 10 bots.') : itemError(failed.result);
+      this.batch.groupErrors.set(key, message);
+    });
+    if (outcome.kind === 'interrupted') {
+      this.error = outcome.error ? failure(outcome.error, t('Could not create bots')) : t('Could not create bots');
+      return undefined;
+    }
+    if (outcome.hadPartialGroup || this.batch.botErrors.size || this.batch.groupErrors.size) return undefined;
+    return this.firstCreated();
+  }
+
+  private async save(): Promise<void> {
+    if (this.busy || !this.active() || (this.plan && (!this.name.trim() || this.tooLong()))) return;
+    this.busy = true;
     this.error = '';
-    this.saving = true;
     try {
-      const body = importBody(this.reviewContent);
-      body['importKey'] = this.keyFor(this.reviewRowId);
-      body['name'] = this.botName.trim();
-      body['description'] = readString(this.plan, 'suggestedDescription') ?? '';
-      body['computerMode'] = 'team';
-      body['selection'] = this.selectionBody();
-      const output = await rpc('bots/importCreate', body);
-      const bot = asRecord(output);
-      const botId = bot !== null ? (readString(bot, 'id') ?? '') : '';
-      if (botId) {
+      const context = await captureContext();
+      if (!this.active() || !contextIsCurrent(context)) return;
+      const open = this.plan && this.reviewing ? await this.saveOne(context, this.plan, this.reviewing) :
+        await this.saveBatch(context);
+      if (!this.active() || !contextIsCurrent(context)) return;
+      this.refreshChoices();
+      if (this.batch.bots.size) {
+        queryCache.invalidate('bots/list');
         await rosterStore.load();
-        const createdName = bot !== null ? (readString(bot, 'name') ?? this.botName.trim()) : this.botName.trim();
-        this.openBot(botId, createdName);
       }
+      if (open && contextIsCurrent(context)) this.openBot(open);
     } catch (err) {
-      this.error = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not create bot'));
+      if (this.active()) this.error = failure(err as Error, this.plan ? t('Could not create bot') : t('Could not create bots'));
     } finally {
-      this.saving = false;
+      this.busy = false;
     }
   }
 
-  private toggleRow(rowId: string, checked: boolean): void {
-    const rows: ImportBotRow[] = [];
-    for (const row of this.rows) {
-      rows.push({
-        rowId: row.rowId, exportId: row.exportId, name: row.name, content: row.content,
-        picked: row.rowId === rowId ? checked : row.picked,
-        createdBotId: row.createdBotId, createdName: row.createdName, reason: row.reason,
-      });
-    }
-    this.rows = rows;
+  private checkItem(id: string, on: boolean): void {
+    const unchecked = new Set<string>(this.unchecked);
+    if (on) unchecked.delete(id);
+    else unchecked.add(id);
+    this.unchecked = unchecked;
   }
 
-  private toggleGroup(key: string, checked: boolean): void {
-    const groups: ImportGroupRow[] = [];
-    for (const group of this.groups) {
-      groups.push({
-        key: group.key, name: group.name, memberRefs: group.memberRefs,
-        picked: group.key === key ? checked : group.picked,
-        createdGroupId: group.createdGroupId, memberNames: group.memberNames, reason: group.reason,
-      });
-    }
-    this.groups = groups;
-  }
-
-  private pickedCount(): number {
-    let count = 0;
-    for (const row of this.rows) {
-      if (row.picked && !row.createdBotId) {
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  private groupMemberRows(group: ImportGroupRow): ImportBotRow[] {
-    const matched: ImportBotRow[] = [];
-    for (const ref of group.memberRefs) {
-      for (const row of this.rows) {
-        const match = row.exportId.length > 0 && row.exportId === ref
-          ? true
-          : normalizeKey(row.name) === normalizeKey(ref);
-        if (match && !matched.includes(row)) {
-          matched.push(row);
-        }
-      }
-    }
-    return matched;
-  }
-
-  private groupNote(group: ImportGroupRow): string {
-    const members = this.groupMemberRows(group);
-    const imported: string[] = [];
-    for (const row of members) {
-      if (row.createdBotId) {
-        imported.push(row.createdName || row.name);
-      }
-    }
-    const names = group.memberNames.length > 0 ? group.memberNames : imported.join(', ');
-    if (group.reason.length > 0) {
-      return group.reason;
-    }
-    if (imported.length > 0 && imported.length < 2) {
-      return t('Needs at least 2 imported bots.');
-    }
-    if (imported.length > 10) {
-      return t('Groups can have at most 10 bots.');
-    }
-    return names;
-  }
-
-  private async importSelected(): Promise<void> {
-    if (this.saving) {
-      return;
-    }
-    this.error = '';
-    this.saving = true;
-    try {
-      const sent: ImportBotRow[] = [];
-      for (const row of this.rows) {
-        if (row.picked && !row.createdBotId) {
-          sent.push(row);
-        }
-      }
-      const agents: ManyAgent[] = [];
-      for (const row of sent) {
-        const file: ImportFile = { path: GROK_BOT_EXPORT_PATH, content: row.content };
-        const files: ImportFile[] = [file];
-        agents.push({ importKey: this.keyFor(row.rowId), files: files });
-      }
-      let results: Object = [] as string[];
-      if (sent.length > 0) {
-        const agentsBody: Record<string, Object> = {};
-        agentsBody['agents'] = agents;
-        results = await rpc('bots/importMany', agentsBody);
-      }
-      const resultList = Array.isArray(results) ? results as Object[] : [];
-      const updated: ImportBotRow[] = [];
-      for (const row of this.rows) {
-        const index = sent.indexOf(row);
-        if (index < 0) {
-          updated.push(row);
-          continue;
-        }
-        const raw = resultList[index];
-        const entry = raw !== undefined ? asRecord(raw) : null;
-        const bot = entry !== null ? asRecord(entry['bot'] as Object) : null;
-        if (bot !== null) {
-          const botId = readString(bot, 'id') ?? '';
-          updated.push({
-            rowId: row.rowId, exportId: row.exportId, name: row.name, content: row.content,
-            picked: row.picked, createdBotId: botId,
-            createdName: readString(bot, 'name') ?? row.name, reason: '',
-          });
-        } else {
-          const reason = entry !== null ? (readString(entry, 'error') ?? t('Could not create bots')) : t('Could not create bots');
-          updated.push({
-            rowId: row.rowId, exportId: row.exportId, name: row.name, content: row.content,
-            picked: row.picked, createdBotId: '', createdName: '', reason: reason,
-          });
-        }
-      }
-      this.rows = updated;
-      await this.restoreGroups();
-      await rosterStore.load();
-    } catch (err) {
-      this.error = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not create bots'));
-    } finally {
-      this.saving = false;
-    }
-  }
-
-  private async restoreGroups(): Promise<void> {
-    const requests: GroupRequest[] = [];
-    const targets: ImportGroupRow[] = [];
-    for (const group of this.groups) {
-      if (!group.picked || group.createdGroupId) {
-        continue;
-      }
-      const members = this.groupMemberRows(group);
-      const botIds: string[] = [];
-      for (const row of members) {
-        if (row.createdBotId && !botIds.includes(row.createdBotId)) {
-          botIds.push(row.createdBotId);
-        }
-      }
-      if (botIds.length < 2) {
-        const note: ImportGroupRow = {
-          key: group.key, name: group.name, memberRefs: group.memberRefs, picked: group.picked,
-          createdGroupId: '', memberNames: group.memberNames, reason: t('Needs at least 2 imported bots.'),
-        };
-        this.replaceGroup(note);
-        continue;
-      }
-      if (botIds.length > 10) {
-        const note: ImportGroupRow = {
-          key: group.key, name: group.name, memberRefs: group.memberRefs, picked: group.picked,
-          createdGroupId: '', memberNames: group.memberNames, reason: t('Groups can have at most 10 bots.'),
-        };
-        this.replaceGroup(note);
-        continue;
-      }
-      requests.push({ name: group.name, botIds: botIds });
-      targets.push(group);
-    }
-    if (requests.length === 0) {
-      return;
-    }
-    const body: Record<string, Object> = {};
-    body['groups'] = requests;
-    const results = await rpc('bots/importGroups', body);
-    const list = Array.isArray(results) ? results as Object[] : [];
-    for (let index = 0; index < targets.length; index += 1) {
-      const group = targets[index]!;
-      const entry = list[index] !== undefined ? asRecord(list[index]!) : null;
-      const created = entry !== null ? asRecord(entry['group'] as Object) : null;
-      if (created !== null) {
-        const members = created['members'] as Object[] | undefined;
-        const names: string[] = [];
-        if (members !== undefined) {
-          for (const raw of members) {
-            const member = asRecord(raw);
-            const name = member !== null ? readString(member, 'name') : null;
-            if (name !== null) {
-              names.push(name);
-            }
-          }
-        }
-        this.replaceGroup({
-          key: group.key, name: group.name, memberRefs: group.memberRefs, picked: group.picked,
-          createdGroupId: readString(created, 'id') ?? group.key, memberNames: names.join(', '), reason: '',
-        });
-      } else {
-        this.replaceGroup({
-          key: group.key, name: group.name, memberRefs: group.memberRefs, picked: group.picked,
-          createdGroupId: '', memberNames: group.memberNames,
-          reason: entry !== null ? (readString(entry, 'error') ?? t('Could not create bots')) : t('Could not create bots'),
-        });
-      }
-    }
-  }
-
-  private replaceGroup(next: ImportGroupRow): void {
-    const groups: ImportGroupRow[] = [];
-    for (const group of this.groups) {
-      groups.push(group.key === next.key ? next : group);
-    }
-    this.groups = groups;
-  }
-
-  private firstCreated(): ImportBotRow | null {
-    for (const row of this.rows) {
-      if (row.createdBotId) {
-        return row;
-      }
-    }
-    return null;
-  }
-
-  private planGroupItems(group: string): PlanItemView[] {
-    return this.planItems.filter((item: PlanItemView): boolean => item.group === group);
-  }
-
-  private importedFirst(): void {
-    const first = this.firstCreated();
-    if (first !== null) {
-      this.openBot(first.createdBotId, first.createdName || first.name);
-    }
-  }
-
-  private canCreatePlan(): boolean {
-    return this.plan !== null && this.botName.trim().length > 0 && !this.saving && !this.reading;
-  }
-
-  private importLabel(): string {
-    if (this.saving) {
-      return t('Importing…');
-    }
-    const picked = this.pickedCount();
-    if (picked > 0) {
-      return String(picked);
-    }
-    return '';
+  private destination(id: string, value: string): void {
+    const destinations: Record<string, string> = {};
+    for (const key of Object.keys(this.destinations)) destinations[key] = this.destinations[key];
+    destinations[id] = value;
+    this.destinations = destinations;
   }
 
   @Builder
-  planSection(group: string, label: string) {
-    if (this.planGroupItems(group).length > 0) {
-      Text(t(label))
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().mutedForeground)
-        .width('100%')
-      ForEach(this.planGroupItems(group), (item: PlanItemView) => {
-        ModelToggleRow({
-          label: item.title,
-          value: item.checked,
-          disabled: item.disabled || this.saving,
-          onChange: (value: boolean): void => { this.toggleItem(item.id, value); },
-        })
-        if (item.detail) {
-          Text(item.detail)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().mutedForeground)
-            .width('100%')
+  section(label: string, items: PlanItem[], memory: boolean = false, routine: boolean = false) {
+    if (items.length) {
+      ModelSectionLabel({ label: label })
+      ForEach(items, (item: PlanItem) => {
+        ModelToggleRow({ label: itemTitle(item), detail: itemDetail(item, routine),
+          value: !disabledItem(item) && !this.unchecked.has(item.id), disabled: this.busy || disabledItem(item),
+          onChange: (on: boolean): void => { this.checkItem(item.id, on); } })
+        if (memory && !this.unchecked.has(item.id)) {
+          ModelMenuRow({ label: t('Memory destination'), selected: this.destinations[item.id] ?? 'bot',
+            value: this.destinations[item.id] === 'space' ? t('Shared memory') : t('Bot memory'),
+            choices: [{ key: 'bot', label: t('Bot memory') }, { key: 'space', label: t('Shared memory') }],
+            disabled: this.busy, onSelect: (value: string): void => { this.destination(item.id, value); } })
         }
-        ModelSettingsRow({
-          title: this.expandedItem === item.id ? t('Hide preview') : t('Preview'),
-          chevron: this.expandedItem !== item.id,
-          onTap: (): void => { this.expandedItem = this.expandedItem === item.id ? '' : item.id; },
-        })
-        if (this.expandedItem === item.id) {
-          Text(item.content)
-            .fontSize(typeScale.secondary.fontSize)
-            .fontColor(appearance.tokens().foreground)
-            .width('100%')
-            .padding(12)
-            .backgroundColor(appearance.tokens().card)
-            .borderRadius(10)
+        if (item.content) {
+          ModelSettingsRow({ title: this.expanded === item.id ? t('Hide preview') : t('Preview'),
+            tinted: true, onTap: (): void => { this.expanded = this.expanded === item.id ? '' : item.id; } })
+          if (this.expanded === item.id) {
+            Text(item.content).fontSize(typeScale.secondary.fontSize).fontColor(appearance.tokens().foreground)
+              .width('100%').padding(16).backgroundColor(appearance.tokens().card)
+          }
         }
-      }, (item: PlanItemView): string => item.id)
+      }, (item: PlanItem): string => item.id)
+    }
+  }
+
+  @Builder
+  review(plan: ImportPlan) {
+    Field({ label: t('Name'), placeholder: t('Name this bot'), value: this.name, disabled: this.busy,
+      maxLength: grok.BOT_NAME_MAX_LENGTH, onChange: (text: string): void => { this.name = text; } })
+    this.section(t('Instructions'), plan.instructions)
+    if (this.tooLong()) {
+      ErrorText({ message: t('Instructions are too long. Untick some files.') })
+    }
+    this.section(t('Memory'), plan.memory, true)
+    this.section(t('Skills'), plan.skills)
+    this.section(t('MCP servers'), plan.mcpServers)
+    this.section(t('Routines'), plan.routines, false, true)
+    this.section(t('Workspace files'), plan.workspaceFiles ?? [])
+    if (plan.model) {
+      ModelSectionLabel({ label: t('Model') })
+      ModelToggleRow({ label: plan.model.title, disabled: this.busy || plan.model.status !== 'ready',
+        detail: plan.model.status === 'needs_key' ? t('Connect this model\'s provider first.') : '',
+        value: plan.model.status === 'ready' && !this.unchecked.has(plan.model.id),
+        onChange: (on: boolean): void => { if (plan.model) this.checkItem(plan.model.id, on); } })
+    }
+    this.section(t('API keys'), plan.apiKeys)
+    this.section(t('Other'), plan.leftovers)
+    if (plan.skipped.length) {
+      ModelSectionLabel({ label: t('Not imported') })
+      ForEach(plan.skipped, (entry: SkippedItem) => {
+        ModelSettingsRow({ title: entry.path, detail: skipReason(entry, plan.source), interactive: false })
+      })
+    }
+    ActionButton({ label: this.busy ? t('Creating…') : t('Create'), busy: this.busy,
+      disabled: !this.name.trim() || this.tooLong(), onTap: (): void => { void this.save(); } })
+    ActionButton({ label: this.groups.length || this.bots.length > 1 ? t('Back to list') : t('Choose another file'),
+      kind: 'secondary', disabled: this.busy, onTap: (): void => { this.closeReview(); } })
+  }
+
+  private batchLabel(): string {
+    if (this.busy) return t('Importing…');
+    const count = this.bots.filter((bot: BotChoice): boolean => !bot.imported && bot.picked).length;
+    if (count) return t('Import ({pickedBotsCount})', { 'pickedBotsCount': String(count) });
+    const groups = this.groups.filter((group: GroupChoice): boolean => !group.imported && group.picked).length;
+    return groups ? t('Restore groups ({pickedGroupsCount})', { 'pickedGroupsCount': String(groups) }) : '';
+  }
+
+  @Builder
+  batchList() {
+    ModelSectionLabel({ label: t('Bots') })
+    ForEach(this.bots, (bot: BotChoice) => {
+      if (bot.imported) {
+        ModelSettingsRow({ title: bot.title, value: t('Imported'), interactive: false })
+      } else {
+        ModelToggleRow({ label: bot.title, detail: bot.error, value: bot.picked, disabled: this.busy,
+          onChange: (on: boolean): void => { this.pick(this.batch.unpicked, bot.row.id, on); } })
+        ModelSettingsRow({ title: t('Review {0}', { '0': bot.title }), chevron: true, disabled: this.busy,
+          onTap: (): void => { void this.load(bot.row); } })
+      }
+    }, (bot: BotChoice): string => `${bot.row.id}:${bot.picked}:${bot.imported}:${bot.error}`)
+    if (this.groups.length) {
+      ModelSectionLabel({ label: t('Groups') })
+      ForEach(this.groups, (group: GroupChoice) => {
+        if (group.imported) {
+          ModelSettingsRow({ title: group.title, detail: group.detail, value: t('Imported'), interactive: false })
+        } else {
+          ModelToggleRow({ label: group.title, detail: group.detail, value: group.picked,
+            disabled: this.busy || !group.ready,
+            onChange: (on: boolean): void => { this.pick(this.batch.omitted, group.key, on); } })
+        }
+      }, (group: GroupChoice): string => `${group.key}:${group.imported}:${group.picked}:${group.detail}`)
+    }
+    if (this.batchLabel()) {
+      ActionButton({ label: this.batchLabel(), busy: this.busy, onTap: (): void => { void this.save(); } })
+    }
+    if (this.bots.some((bot: BotChoice): boolean => bot.imported)) {
+      ActionButton({ label: t('Done'), kind: 'secondary', disabled: this.busy, onTap: (): void => {
+        const bot = this.firstCreated();
+        if (bot) this.openBot(bot);
+      } })
+    }
+    ActionButton({ label: t('Choose another file'), kind: 'secondary', disabled: this.busy,
+      onTap: (): void => { this.chooseAnother(); } })
+  }
+
+  @Builder
+  sourcePicker() {
+    ModelSectionLabel({ label: t('Grok Bot') })
+    ModelSettingsRow({ title: this.copied ? t('Prompt copied') : t('Copy export prompt'), disabled: this.busy,
+      onTap: (): void => { void this.copyPrompt(); } })
+    ModelSettingsRow({ title: t('Choose .zip or export file'), chevron: true, disabled: this.busy,
+      onTap: (): void => { void this.load(); } })
+    ModelSettingsRow({ title: t('Paste reply'), disabled: this.busy,
+      onTap: (): void => { this.pasteOpen = !this.pasteOpen; } })
+    if (this.pasteOpen) {
+      TextArea({ text: this.reply, placeholder: t('Paste the reply') })
+        .height(164).width('100%').accessibilityText(t('Paste the reply')).enabled(!this.busy)
+        .maxLength(grok.GROK_BOT_REPLY_MAX_LENGTH + 1).onChange((text: string): void => { this.reply = text; })
+      ActionButton({ label: this.busy ? t('Loading…') : t('Continue'), busy: this.busy,
+        disabled: !this.reply.trim(), onTap: (): void => { void this.load(undefined, this.reply); } })
+    } else if (this.busy) {
+      LoadingProgress().width(44).height(44).accessibilityText(t('Loading…'))
     }
   }
 
   build() {
     NavDestination() {
-      Stack() {
-        Column({ space: 12 }) {
-          ModelPageHeader({ title: t('Import an agent'), onBack: (): void => { this.stack.pop(); } })
-          if (this.error) {
-            ErrorText({ message: this.error })
-          }
-          Scroll() {
-            Column({ space: 12 }) {
-              if (this.plan !== null) {
-                Field({ label: t('Name'), value: this.botName,
-                  onChange: (value: string): void => { this.botName = value; } })
-                this.planSection('instructions', 'Instructions')
-                this.planSection('memory', 'Memory')
-                this.planSection('skills', 'Skills')
-                this.planSection('mcpServers', 'MCP servers')
-                this.planSection('routines', 'Routines')
-                this.planSection('workspaceFiles', 'Workspace files')
-                if (this.skipped.length > 0) {
-                  Text(t('Not imported'))
-                    .fontSize(typeScale.secondary.fontSize)
-                    .fontColor(appearance.tokens().mutedForeground)
-                    .width('100%')
-                  ForEach(this.skipped, (entry: SkippedView) => {
-                    ModelSettingsRow({ title: entry.title, detail: entry.detail, interactive: false })
-                  }, (entry: SkippedView): string => entry.id)
-                }
-                ActionButton({
-                  label: this.saving ? t('Creating…') : t('Create'),
-                  disabled: !this.canCreatePlan(),
-                  onTap: (): void => { void this.createBot(); },
-                })
-                if (this.rows.length > 1) {
-                  ActionButton({ label: t('Back to list'), kind: 'secondary',
-                    onTap: (): void => { this.plan = null; } })
-                }
-              } else if (this.rows.length > 0) {
-                Text(t('Bots'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                  .width('100%')
-                ForEach(this.rows, (row: ImportBotRow) => {
-                  if (row.createdBotId) {
-                    ModelSettingsRow({ title: row.name, value: t('Imported'), interactive: false })
-                  } else {
-                    ModelToggleRow({
-                      label: row.name,
-                      detail: row.reason,
-                      value: row.picked,
-                      disabled: this.saving,
-                      onChange: (value: boolean): void => { this.toggleRow(row.rowId, value); },
-                    })
-                    ModelSettingsRow({ title: t('Review {0}', { '0': row.name }), chevron: true,
-                      disabled: this.saving,
-                      onTap: (): void => { void this.openReview(row); } })
-                  }
-                }, (row: ImportBotRow): string => row.rowId)
-                if (this.groups.length > 0) {
-                  Text(t('Groups'))
-                    .fontSize(typeScale.secondary.fontSize)
-                    .fontColor(appearance.tokens().mutedForeground)
-                    .width('100%')
-                  ForEach(this.groups, (group: ImportGroupRow) => {
-                    if (group.createdGroupId) {
-                      ModelSettingsRow({ title: group.name, detail: this.groupNote(group),
-                        value: t('Imported'), interactive: false })
-                    } else {
-                      ModelToggleRow({
-                        label: group.name,
-                        detail: this.groupNote(group),
-                        value: group.picked,
-                        disabled: this.saving,
-                        onChange: (value: boolean): void => { this.toggleGroup(group.key, value); },
-                      })
-                    }
-                  }, (group: ImportGroupRow): string => group.key)
-                }
-                if (this.pickedCount() > 0) {
-                  ActionButton({
-                    label: t('Import ({pickedBotsCount})', { 'pickedBotsCount': this.importLabel() }),
-                    busy: this.saving,
-                    onTap: (): void => { void this.importSelected(); },
-                  })
-                }
-                if (this.firstCreated() !== null) {
-                  ActionButton({ label: t('Done'), kind: this.pickedCount() > 0 ? 'secondary' : 'primary',
-                    onTap: (): void => { this.importedFirst(); } })
-                }
-                ActionButton({
-                  label: t('Choose another file'),
-                  kind: 'secondary',
-                  disabled: this.saving,
-                  onTap: (): void => {
-                    this.resetBatch();
-                    this.error = '';
-                  },
-                })
-              } else {
-                ModelSettingsRow({
-                  title: this.copied ? t('Prompt copied') : t('Copy export prompt'),
-                  onTap: (): void => { void this.copyPrompt(); },
-                })
-                ModelSettingsRow({ title: t('Choose .zip or export file'), chevron: true,
-                  disabled: this.reading,
-                  onTap: (): void => { void this.pickFiles(); } })
-                ModelSettingsRow({ title: t('Paste reply'), chevron: true,
-                  disabled: this.reading,
-                  onTap: (): void => { this.pasteOpen = !this.pasteOpen; } })
-                if (this.pasteOpen) {
-                  Field({ label: t('Paste the reply'), value: this.reply,
-                    onChange: (value: string): void => { this.reply = value; } })
-                  ActionButton({
-                    label: this.reading ? t('Loading…') : t('Continue'),
-                    disabled: !this.reply.trim() || this.reading,
-                    onTap: (): void => { void this.continuePaste(); },
-                  })
-                }
-              }
+      Column() {
+        ModelPageHeader({ title: t('Import an agent'), onBack: (): void => { if (!this.busy) this.stack.pop(); } })
+        Scroll() {
+          Column({ space: 12 }) {
+            if (this.plan) {
+              this.review(this.plan)
+            } else if (this.bots.length) {
+              this.batchList()
+            } else {
+              this.sourcePicker()
             }
-            .width('100%')
-          }
-          .layoutWeight(1)
-          .scrollBar(BarState.Off)
-        }
-        .padding(20)
-        GrokImportParserHost()
+            ErrorText({ message: this.error })
+          }.width('100%').padding(20)
+        }.layoutWeight(1)
       }
     }
     .hideTitleBar(true)
+    .onBackPressed((): boolean => this.busy)
     .backgroundColor(appearance.tokens().background)
   }
 }

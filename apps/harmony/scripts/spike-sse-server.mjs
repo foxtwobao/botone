@@ -43,11 +43,7 @@ import {
   takeDropSendResponse,
   takeSendFailureSpec,
 } from "./outbox-fixture.mjs";
-import {
-  handleRoutinesControl,
-  handleRoutinesRpc,
-  resetRoutinesFixture,
-} from "./routines/fixture.mjs";
+import * as routines from "./routines/fixture.mjs";
 import { handleSpaceRoute, resetSpaces } from "./space-fixture.mjs";
 import { handleTasksRpc, resetTasksFixture } from "./tasks/fixture.mjs";
 import {
@@ -125,10 +121,11 @@ computerFixture.resetComputerBots(bots);
 resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
-resetRoutinesFixture();
-resetTasksFixture();
+routines.resetRoutinesFixture();
+resetTasksFixture(bots);
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);
+
 /** Push one signal frame to every open notifications/subscribe stream. */
 function sendSignal(type) {
   const frame = `data: ${JSON.stringify({ json: { type } })}\n\n`;
@@ -136,6 +133,7 @@ function sendSignal(type) {
     res.write(frame);
   }
 }
+
 // ---- M3 thread state -------------------------------------------------------
 // A scripted thread per target: threads/get returns its snapshot, threads/subscribe replays
 // events after the requested cursor then stays open, threads/send appends the durable events
@@ -146,6 +144,7 @@ const threadClients = new Map(); // threadId -> Set<res>
 let threadRefusals = 0;
 let threadStall = null;
 let threadUnreadAfterSeq = null;
+
 function threadEvent(threadId, seq, type, extra = {}) {
   return {
     id: `evt-${threadId}-${seq}`,
@@ -755,7 +754,7 @@ function handleNotifications(req, res) {
   res.on("close", () => notificationClients.delete(res));
 }
 
-createServer((req, res) => {
+export const spikeServer = createServer((req, res) => {
   trackArtifactUpload(req, res);
   let body = "";
   collectBody(req, (chunk) => {
@@ -773,7 +772,7 @@ createServer((req, res) => {
       requests.push({
         seq,
         path: req.url,
-        body: loggedBody(req.url, body),
+        body: req.url.startsWith("/rpc/bots/import") ? "" : loggedBody(req.url, body),
         t: Date.now(),
         space: req.headers["x-rakazo-space-id"] ?? "",
       });
@@ -927,8 +926,8 @@ createServer((req, res) => {
       resetModelAccountFixture(ME);
       resetApprovalsFixture();
       resetIntegrationsFixture();
-      resetRoutinesFixture();
-      resetTasksFixture();
+      routines.resetRoutinesFixture();
+      resetTasksFixture(bots);
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -966,7 +965,7 @@ createServer((req, res) => {
     if (handleApprovalsPage(req, res)) return;
     if (handleApprovalsControl(req, res, body)) return;
     if (handleMarketControl(req, res, body)) return;
-    if (handleRoutinesControl(req, res, body)) return;
+    if (routines.handleRoutinesControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
     if (handleVoiceControl(req, res, body)) return;
     if (handleGroupsControl(req, res, body)) return;
@@ -981,10 +980,10 @@ createServer((req, res) => {
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
     if (handleIntegrationsRpc(req, res, body)) return;
     if (handleApprovalsRpc(req, res, body)) return;
-    if (handleBotsRpc(req, res, body, sendSignal) || handleTasksRpc(req, res, body, sendSignal))
-      return;
+    if (handleTasksRpc(req, res, body, sendSignal)) return;
+    if (handleBotsRpc(req, res, body, sendSignal)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
-    if (handleRoutinesRpc(req, res, body)) return;
+    if (routines.handleRoutinesRpc(req, res, body)) return;
     if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);
     if (req.url.startsWith("/api/auth/")) return auth.handleAuth(req, res, body);
@@ -997,4 +996,5 @@ createServer((req, res) => {
     }
     res.writeHead(404).end();
   });
-}).listen(port, () => console.log(`fixture server on :${port}`));
+});
+if (import.meta.main) spikeServer.listen(port, () => console.log(`fixture server on :${port}`));

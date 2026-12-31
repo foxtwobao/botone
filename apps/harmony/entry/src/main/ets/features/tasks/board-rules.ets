@@ -6,6 +6,7 @@ export interface TicketView {
   ref: string;
   title: string;
   status: string;
+  description?: string | null;
   archivedAt?: string | null;
 }
 

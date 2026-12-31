@@ -1,11 +1,11 @@
-// biome-ignore-all lint/suspicious/noExplicitAny: test-local structural casts across mobile/core/ArkTS ports
 // B15 contract: real RPC procedure paths in appContract, fixture zod validation, differential checks
 // against @rakazo/contracts and @rakazo/core, and malformed import input rejection.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import vm from "node:vm";
+import type { CollectionField } from "@rakazo/contracts";
 import {
+  AgentImportPlanSchema,
   appContract,
   ticketInScope as coreTicketInScope,
   TICKET_LIST_SCOPES,
@@ -29,23 +29,25 @@ import {
 } from "@rakazo/mobile/lib/collections/record-draft";
 import { describe, expect, it } from "vitest";
 import { readCatalog } from "../scripts/po.ts";
-import { buildGrokImportParser } from "../scripts/tasks/build-grok-import-parser.mjs";
 import { handleTasksRpc, resetTasksFixture } from "../scripts/tasks/fixture.mjs";
 import { createB15SmokeSteps } from "../scripts/tasks/smoke-b15.mjs";
-import { board as boardPort, recordDraft, recordFormat, selection } from "./tasks-port-loader";
+import {
+  board as boardPort,
+  parser,
+  recordDraft,
+  recordFormat,
+  selection,
+} from "./tasks-port-loader";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function procedureAt(pathName: string) {
-  return pathName.split("/").reduce((node, key) => node?.[key], appContract as any);
-}
-
-function inputSchema(proc: string) {
-  return procedureAt(proc)?.["~orpc"]?.inputSchema;
-}
-
-function outputSchema(proc: string) {
-  return procedureAt(proc)?.["~orpc"]?.outputSchema;
+  return pathName
+    .split("/")
+    .reduce<unknown>(
+      (node, key) => (node as Record<string, unknown>)?.[key],
+      appContract,
+    ) as Record<string, unknown>;
 }
 
 describe("B15 RPC procedures exist in appContract", () => {
@@ -78,13 +80,13 @@ describe("B15 RPC procedures exist in appContract", () => {
 });
 
 function fakeResponse() {
-  const response: { status: number; body: any } = { status: 0, body: null };
-  const res: any = {
+  const response: { status: number; body: Record<string, unknown> } = { status: 0, body: {} };
+  const res = {
     writeHead(status: number) {
       response.status = status;
     },
     end(payload?: string) {
-      response.body = payload ? JSON.parse(payload) : null;
+      response.body = payload ? JSON.parse(payload) : {};
     },
     req: { headers: { authorization: "Bearer fake-token" } },
   };
@@ -108,7 +110,9 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
   it("tickets/list returns tickets", () => {
     const { status, body } = call("tickets/list", {});
     expect(status).toBe(200);
-    expect(outputSchema("tickets/list").parse(body.json).tickets.length).toBeGreaterThan(0);
+    expect(
+      appContract.tickets.list["~orpc"].outputSchema.parse(body.json).tickets.length,
+    ).toBeGreaterThan(0);
   });
 
   it("tickets/create rejects invalid input and accepts valid input", () => {
@@ -121,72 +125,90 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
     });
     expect(valid.status).toBe(200);
     expect(
-      inputSchema("tickets/create").parse({
+      appContract.tickets.create["~orpc"].inputSchema.parse({
         title: "From fixture",
         assigneeBotId: "bot-1",
         priority: "normal",
       }).title,
     ).toBe("From fixture");
-    expect(outputSchema("tickets/create").parse(valid.body.json).title).toBe("From fixture");
+    expect(appContract.tickets.create["~orpc"].outputSchema.parse(valid.body.json).title).toBe(
+      "From fixture",
+    );
   });
 
   it("tickets/move and tickets/update archive/restore", () => {
     const moved = call("tickets/move", { id: "ticket-1", status: "doing" });
     expect(moved.status).toBe(200);
-    expect(outputSchema("tickets/move").parse(moved.body.json).status).toBe("doing");
+    expect(appContract.tickets.move["~orpc"].outputSchema.parse(moved.body.json).status).toBe(
+      "doing",
+    );
     const archived = call("tickets/update", { id: "ticket-1", archived: true });
-    expect(outputSchema("tickets/update").parse(archived.body.json).archivedAt).toBeTruthy();
+    expect(
+      appContract.tickets.update["~orpc"].outputSchema.parse(archived.body.json).archivedAt,
+    ).toBeTruthy();
     const restored = call("tickets/update", { id: "ticket-1", archived: false });
-    expect(outputSchema("tickets/update").parse(restored.body.json).archivedAt).toBeNull();
+    expect(
+      appContract.tickets.update["~orpc"].outputSchema.parse(restored.body.json).archivedAt,
+    ).toBeNull();
   });
 
   it("collections list/create/archive and records list/save/archive", () => {
     const listed = call("collections/list", {});
     expect(listed.status).toBe(200);
-    expect(outputSchema("collections/list").parse(listed.body.json).length).toBe(2);
+    expect(appContract.collections.list["~orpc"].outputSchema.parse(listed.body.json).length).toBe(
+      2,
+    );
     const created = call("collections/create", {
       name: "Projects",
       fields: [{ id: "title", name: "Title", type: "text", primary: true, required: true }],
     });
     expect(created.status).toBe(200);
-    expect(outputSchema("collections/create").parse(created.body.json).name).toBe("Projects");
+    expect(appContract.collections.create["~orpc"].outputSchema.parse(created.body.json).name).toBe(
+      "Projects",
+    );
     const records = call("collections/records/list", { collectionId: "collection-1" });
     expect(records.status).toBe(200);
-    expect(outputSchema("collections/records/list").parse(records.body.json).length).toBe(1);
+    expect(
+      appContract.collections.records.list["~orpc"].outputSchema.parse(records.body.json).length,
+    ).toBe(1);
     const saved = call("collections/records/save", {
       collectionId: "collection-1",
       values: { title: "New lead" },
     });
     expect(saved.status).toBe(200);
-    expect(outputSchema("collections/records/save").parse(saved.body.json).values.title).toBe(
-      "New lead",
-    );
+    expect(
+      appContract.collections.records.save["~orpc"].outputSchema.parse(saved.body.json).values
+        .title,
+    ).toBe("New lead");
     const archived = call("collections/records/archive", {
       collectionId: "collection-1",
       recordId: "record-1",
       archived: true,
     });
     expect(archived.status).toBe(200);
-    expect(outputSchema("collections/records/archive").parse(archived.body.json).id).toBe(
-      "record-1",
-    );
+    expect(
+      appContract.collections.records.archive["~orpc"].outputSchema.parse(archived.body.json).id,
+    ).toBe("record-1");
     const archivedList = call("collections/archive", {
       collectionId: "collection-1",
       archived: true,
     });
     expect(archivedList.status).toBe(200);
     expect(
-      outputSchema("collections/archive").parse(archivedList.body.json).archivedAt,
+      appContract.collections.archive["~orpc"].outputSchema.parse(archivedList.body.json)
+        .archivedAt,
     ).toBeTruthy();
   });
 
   it("pins pin and unpin validate", () => {
     const pin = call("pins/pin", { collectionId: "collection-2" });
     expect(pin.status).toBe(200);
-    expect(outputSchema("pins/pin").parse(pin.body.json).collectionId).toBe("collection-2");
+    expect(appContract.pins.pin["~orpc"].outputSchema.parse(pin.body.json).collectionId).toBe(
+      "collection-2",
+    );
     const unpin = call("pins/unpin", { collectionId: "collection-2" });
     expect(unpin.status).toBe(200);
-    expect(outputSchema("pins/unpin").parse(unpin.body.json).ok).toBe(true);
+    expect(appContract.pins.unpin["~orpc"].outputSchema.parse(unpin.body.json).ok).toBe(true);
   });
 
   it("bots/importPreview rejects invalid input and previews a grok export", () => {
@@ -203,15 +225,15 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
       skillFiles: {},
     });
     expect(preview.status).toBe(200);
-    const plan = outputSchema("bots/importPreview").parse(preview.body.json);
+    const plan = appContract.bots.importPreview["~orpc"].outputSchema.parse(preview.body.json);
     expect(plan.suggestedName).toBe("Fixture Grok");
   });
 
-  it("bots/importCreate rejects a reused importKey (idempotent guard)", () => {
+  it("bots/importCreate accepts a first import with a valid importKey", () => {
     const content = JSON.stringify({
       format: "grok-bot-export",
       version: 1,
-      bots: [{ name: "Fixture Grok" }],
+      bots: [{ name: "Fixture Grok", instructions: "Be helpful." }],
     });
     const first = call("bots/importCreate", {
       importKey: "b15-import-key-0001",
@@ -234,7 +256,9 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
       },
     });
     expect(first.status).toBe(200);
-    expect(outputSchema("bots/importCreate").parse(first.body.json).name).toBe("Fixture Grok");
+    expect(appContract.bots.importCreate["~orpc"].outputSchema.parse(first.body.json).name).toBe(
+      "Fixture Grok",
+    );
   });
 
   it("bots/importMany and bots/importGroups validate output arrays", () => {
@@ -247,12 +271,14 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
       ],
     });
     expect(many.status).toBe(200);
-    expect(outputSchema("bots/importMany").parse(many.body.json).length).toBe(1);
+    expect(appContract.bots.importMany["~orpc"].outputSchema.parse(many.body.json).length).toBe(1);
     const groups = call("bots/importGroups", {
       groups: [{ name: "Team", botIds: ["bot-1", "bot-2"] }],
     });
     expect(groups.status).toBe(200);
-    expect(outputSchema("bots/importGroups").parse(groups.body.json).length).toBe(1);
+    expect(appContract.bots.importGroups["~orpc"].outputSchema.parse(groups.body.json).length).toBe(
+      1,
+    );
   });
 });
 
@@ -315,14 +341,14 @@ describe("B15 pure function differential parity", () => {
   ];
 
   it("boardSections matches mobile for every status column", () => {
-    const expected = mobileBoardSections(tickets) as any;
-    const actual = boardPort.boardSections(tickets as any);
+    const expected = mobileBoardSections(tickets);
+    const actual = boardPort.boardSections(tickets);
     expect(
       actual.map((section) => ({ status: section.status, ids: section.tickets.map((t) => t.id) })),
     ).toEqual(
       expected.map((section) => ({
         status: section.status,
-        ids: section.tickets.map((t: any) => t.id),
+        ids: section.tickets.map((t) => t.id),
       })),
     );
     expect(boardPort.BOARD_COLUMN_STATUSES).toEqual([...TICKET_STATUSES]);
@@ -331,8 +357,8 @@ describe("B15 pure function differential parity", () => {
   it("ticketInScope matches contracts for every scope", () => {
     for (const ticket of tickets) {
       for (const scope of TICKET_LIST_SCOPES) {
-        expect(boardPort.ticketInScope(ticket as any, scope), `${ticket.id}/${scope}`).toBe(
-          coreTicketInScope(ticket as any, scope),
+        expect(boardPort.ticketInScope(ticket, scope), `${ticket.id}/${scope}`).toBe(
+          coreTicketInScope(ticket, scope),
         );
       }
     }
@@ -345,7 +371,7 @@ describe("B15 pure function differential parity", () => {
   });
 
   it("collectionRecordTitle and formatFieldValue match core", () => {
-    const fields: any = [
+    const fields: CollectionField[] = [
       { id: "title", name: "Title", type: "text", primary: true },
       {
         id: "status",
@@ -361,7 +387,7 @@ describe("B15 pure function differential parity", () => {
       { id: "when", name: "When", type: "date" },
       { id: "count", name: "Count", type: "number" },
     ];
-    const record: any = {
+    const record: { values: Record<string, string | string[] | boolean> } = {
       values: {
         title: "Acme",
         status: "open",
@@ -380,13 +406,11 @@ describe("B15 pure function differential parity", () => {
         field.id,
       ).toBe(coreFormatFieldValue(field, record.values[field.id], "Yes", "No"));
     }
-    expect(recordFormat.collectionRecordTitle(fields, { values: {} } as any, "Untitled")).toBe(
-      "Untitled",
-    );
+    expect(recordFormat.collectionRecordTitle(fields, { values: {} }, "Untitled")).toBe("Untitled");
   });
 
   it("record draft helpers match mobile drafts for valid and invalid values", () => {
-    const fields: any = [
+    const fields: CollectionField[] = [
       { id: "title", name: "Title", type: "text", primary: true, required: true },
       { id: "status", name: "Status", type: "select", options: [{ id: "open", label: "Open" }] },
       { id: "count", name: "Count", type: "number" },
@@ -401,11 +425,11 @@ describe("B15 pure function differential parity", () => {
       tags: ["a", "b"],
     };
     const actual = recordDraft.createRecordDraft(fields, initial);
-    const expected = mobileCreateRecordDraft(fields, initial) as any;
+    const expected = mobileCreateRecordDraft(fields, initial);
     expect(actual.values).toEqual(expected.values);
     expect(actual.dirty.size).toBe(0);
     expect(recordDraft.isRecordDraftValid(fields, actual)).toBe(
-      mobileIsRecordDraftValid(fields, expected as any),
+      mobileIsRecordDraftValid(fields, expected),
     );
     const edited = recordDraft.updateRecordDraft(actual, "count", "abc");
     expect(recordDraft.isRecordDraftValid(fields, edited)).toBe(false);
@@ -417,14 +441,14 @@ describe("B15 pure function differential parity", () => {
         ...expected,
         values: { ...expected.values, count: "5" },
         dirty: new Set([...expected.dirty, "count"]),
-      } as any,
+      },
       true,
     );
     expect(payload).toEqual(mobilePayload);
   });
 
   it("agentImportSelection and unchecked defaults match core", () => {
-    const plan: any = {
+    const plan = AgentImportPlanSchema.parse({
       source: "grok_bot",
       suggestedName: "Fixture",
       suggestedDescription: "",
@@ -467,7 +491,7 @@ describe("B15 pure function differential parity", () => {
       leftovers: [],
       workspaceFiles: [],
       skipped: [],
-    };
+    });
     const unchecked = new Set(selection.agentImportUncheckedByDefault(plan));
     expect(selection.agentImportUncheckedByDefault(plan)).toEqual(coreUnchecked(plan));
     expect([...unchecked].sort()).toEqual([...new Set(coreUnchecked(plan))].sort());
@@ -477,41 +501,7 @@ describe("B15 pure function differential parity", () => {
   });
 });
 
-async function loadParser() {
-  const { js: source } = await buildGrokImportParser();
-  const sandbox: any = {
-    TextEncoder,
-    TextDecoder,
-    Uint8Array,
-    ArrayBuffer,
-    JSON,
-    Math,
-    Date,
-    Number,
-    String,
-    Object,
-    Array,
-    Map,
-    Set,
-    RegExp,
-    Error,
-    TypeError,
-    Symbol,
-    Promise,
-    atob: (value: string) => Buffer.from(value, "base64").toString("binary"),
-    console,
-  };
-  sandbox.globalThis = sandbox;
-  sandbox.window = sandbox;
-  sandbox.self = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
-  return sandbox.grokImport;
-}
-
-describe("B15 Grok export parser port matches core", async () => {
-  const parser = await loadParser();
-
+describe("B15 Grok export parser port matches core", () => {
   it("parses pasted export text identically", () => {
     const source = JSON.stringify({
       format: "grok-bot-export",
@@ -579,8 +569,10 @@ describe("B15 Grok export parser port matches core", async () => {
 
 const B15_SOURCES = [
   "features/tasks/BoardPage.ets",
+  "features/tasks/workspace-session.ets",
   "features/tasks/CollectionsPage.ets",
   "features/bots/import/AgentImportPage.ets",
+  "features/bots/import/import-labels.ets",
 ];
 
 describe("Harmony B15 runtime translations", () => {
@@ -621,7 +613,7 @@ describe("Harmony B15 runtime translations", () => {
 
 describe("B15 smoke module contract", () => {
   it("exports board, collections and agentImport step builders", () => {
-    const steps = createB15SmokeSteps({} as any);
+    const steps = createB15SmokeSteps({});
     expect(Object.keys(steps).sort()).toEqual(["agentImport", "board", "collections"]);
     for (const run of Object.values(steps)) {
       expect(typeof run).toBe("function");

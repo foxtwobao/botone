@@ -1,68 +1,68 @@
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import type { common } from '@kit.AbilityKit';
-import { util } from '@kit.ArkTS';
-import { grokImportEngine, type GrokBundleView } from './grok-import-engine';
+import { taskpool, util } from '@kit.ArkTS';
+import grok from './grok-core.generated';
+import { ExportFiles, parseReply } from './grok-import-engine';
+import type { ImportBundle } from './grok-import-engine';
 
-async function selectUris(context: common.UIAbilityContext): Promise<string[]> {
-  try {
-    const options = new picker.DocumentSelectOptions();
-    options.maxSelectNumber = 4;
-    const uris = await new picker.DocumentViewPicker(context).select(options);
-    return uris !== null && uris !== undefined ? uris : [];
-  } catch (_err) {
-    return [];
-  }
+interface ReadResult {
+  bundle?: ImportBundle;
+  error?: string;
 }
 
-function uriName(uri: string): string {
+// Open only user-granted URIs. Never extract paths onto disk or pass data to a script engine.
+@Concurrent
+async function parseExport(uris: string[], reply: string): Promise<ReadResult> {
   try {
-    return (new fileUri.FileUri(uri).name ?? '').toLowerCase();
-  } catch (_err) {
-    return '';
-  }
-}
-
-async function readBundle(uri: string): Promise<GrokBundleView | null> {
-  const name = uriName(uri);
-  let file: fs.File | null = null;
-  try {
-    file = await fs.open(uri, fs.OpenMode.READ_ONLY);
-    const stat = fs.statSync(uri);
-    const length = stat.size ?? 0;
-    if (length <= 0) {
-      return null;
-    }
-    const buffer = new ArrayBuffer(length);
-    fs.readSync(file.fd, buffer, { offset: 0, length: length });
-    if (name.endsWith('.zip')) {
-      const base64 = new util.Base64Helper().encodeToStringSync(new Uint8Array(buffer));
-      return await grokImportEngine.readArchiveBase64(base64);
-    }
-    const text = util.TextDecoder.create('utf-8').decodeToString(new Uint8Array(buffer));
-    return await grokImportEngine.parseBundleText(text);
-  } catch (_err) {
-    return null;
-  } finally {
-    if (file !== null) {
+    if (!uris.length) return { bundle: parseReply(reply) };
+    const files = new ExportFiles();
+    for (const uri of uris) {
+      const zip = new fileUri.FileUri(uri).name.toLowerCase().endsWith('.zip');
+      const file = await fs.open(uri, fs.OpenMode.READ_ONLY);
       try {
+        const size = (await fs.stat(file.fd)).size;
+        files.reserve(size, zip);
+        const buffer = new ArrayBuffer(size);
+        const read = await fs.read(file.fd, buffer, { length: size });
+        if (read !== size) throw new Error('unreadable');
+        const bytes = new Uint8Array(buffer);
+        if (zip) {
+          files.append(grok.readGrokBotArchive(bytes, undefined, { requireBots: false }));
+        } else {
+          const text = util.TextDecoder.create('utf-8', { fatal: true }).decodeToString(bytes);
+          files.append(grok.parseGrokBotBundle(text, { requireBots: false }));
+        }
+      } finally {
         await fs.close(file);
-      } catch (_err) {
-        // The picker grant may already have expired; nothing is left to close.
       }
     }
+    return { bundle: files.finish() };
+  } catch (err) {
+    const failure = err as Error;
+    if (failure.name === 'AgentImportArchiveError') {
+      return { error: (err as Record<string, Object>)['reason'] === 'too_large' ? 'archive_large' : 'unreadable' };
+    }
+    return { error: failure.message };
   }
 }
 
-export async function pickGrokImportBundle(context: common.UIAbilityContext): Promise<GrokBundleView | null> {
-  const uris = await selectUris(context);
-  if (uris.length === 0) {
-    return null;
-  }
-  for (const uri of uris) {
-    const bundle = await readBundle(uri);
-    if (bundle !== null && bundle.bots.length > 0) {
-      return bundle;
+export async function readGrokExport(context: common.UIAbilityContext, reply?: string): Promise<ImportBundle | null> {
+  let uris: string[] = [];
+  if (reply === undefined) {
+    try {
+      const options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = grok.AGENT_IMPORT_MAX_BATCH;
+      uris = await new picker.DocumentViewPicker(context).select(options);
+      if (!uris.length) return null;
+    } catch (err) {
+      throw err as Error;
     }
+  } else if (reply.length > grok.GROK_BOT_REPLY_MAX_LENGTH) throw new Error('too_large');
+  try {
+    const result = await taskpool.execute(parseExport, uris, reply ?? '') as ReadResult;
+    if (!result.bundle) throw new Error(result.error ?? 'unreadable');
+    return result.bundle;
+  } catch (err) {
+    throw err as Error;
   }
-  return null;
 }
