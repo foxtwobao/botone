@@ -21,7 +21,15 @@ import {
 } from "@rakazo/core";
 import { flush } from "@rakazo/core/test-async";
 import { describe, expect, it } from "vitest";
-import { decoder, document, lists, mobilePages, review, rules, source } from "./pages-port-loader";
+import {
+  decoder,
+  document,
+  lists,
+  mobilePages,
+  review,
+  rules,
+  source,
+} from "./pages-port-test-support";
 
 type Json = Record<string, unknown>;
 

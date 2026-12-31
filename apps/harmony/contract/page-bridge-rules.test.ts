@@ -14,7 +14,7 @@ import {
   pageStateRequest as coreStateRequest,
 } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
-import { bridge, lists } from "./pages-port-loader";
+import { bridge, lists } from "./pages-port-test-support";
 
 const DOC = "botone-artifact://preview/7.html";
 

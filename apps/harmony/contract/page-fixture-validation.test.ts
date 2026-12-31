@@ -15,7 +15,7 @@ import {
   resetPagesFixture,
 } from "../scripts/pages/fixture.mjs";
 
-import { bridge, decoder, lists } from "./pages-port-loader";
+import { bridge, decoder, lists } from "./pages-port-test-support";
 
 type Schema = { safeParse: (value: unknown) => { success: boolean } };
 
