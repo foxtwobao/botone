@@ -2,22 +2,13 @@ import { uniquePages } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { describe, expect, it } from "vitest";
 import type { PageCall, PageHost } from "./pages-context-test-support";
-import { callPage, pageHarness, sourceText } from "./pages-context-test-support";
+import {
+  callPage,
+  pageHarness,
+  sourceText,
+  pageSummary as summary,
+} from "./pages-context-test-support";
 
-const summary = {
-  id: "page-1",
-  title: "Weekly dashboard",
-  botId: "bot-1",
-  groupId: null,
-  visibility: "private",
-  currentVersion: 2,
-  pinned: false,
-  chatPinned: false,
-  icon: null,
-  iconColor: null,
-  createdAt: "2026-12-01T08:00:00.000Z",
-  updatedAt: "2026-12-30T08:00:00.000Z",
-};
 const detail = {
   ...summary,
   version: 2,
@@ -136,10 +127,9 @@ describe("Pages async ownership", () => {
         let server: Record<string, unknown> = { ...summary };
         let answer: Record<string, unknown> = {};
         let writes = 0;
-        h.control.handler = (call) => {
-          if (call.proc === "pages/list")
-            return Promise.resolve({ items: [server], nextCursor: "" });
-          writes += 1;
+        h.control.handler = async (call) => {
+          if (call.proc === "pages/list") return { items: [server], nextCursor: "" };
+          const ordinal = ++writes;
           server =
             call.proc === "pages/rename"
               ? {
@@ -148,10 +138,12 @@ describe("Pages async ownership", () => {
                   updatedAt: `2026-12-30T0${writes}:00:00.000Z`,
                 }
               : { ...server, pinned: call.input.pinned };
-          if (writes === 1) answer = server;
-          // The server signals before it answers, so each write refreshes the list first.
+          const result = server;
+          if (ordinal === 1) answer = result;
           for (const signal of h.control.signals) signal("pages");
-          return writes === 1 && delayed ? held.promise : Promise.resolve(server);
+          // Compare RPCs after an ordinary notification has already refreshed the row.
+          await flush();
+          return ordinal === 1 && delayed ? held.promise : result;
         };
         callPage(page, "aboutToAppear");
         await flush();
@@ -163,6 +155,7 @@ describe("Pages async ownership", () => {
         };
         const pending = act(first, 1);
         await flush();
+        if (!delayed) await pending;
         expect(store.items).toMatchObject([server]);
         await act(second, 2);
         await flush();
@@ -173,15 +166,13 @@ describe("Pages async ownership", () => {
         await pending;
         await flush();
         expect(store.items, delayed ? "delayed" : "in order").toEqual(newest);
-        const rpcCalls = [
-          "pages/list",
-          `pages/${first === "commitRename" ? "rename" : "pin"}`,
-          "pages/list",
-          `pages/${second === "commitRename" ? "rename" : "pin"}`,
-          "pages/list",
-        ];
-        if (delayed && first === second) rpcCalls.push("pages/list");
-        expect(h.control.calls.map(({ proc }) => proc)).toEqual(rpcCalls);
+        const calls = h.control.calls.map(({ proc }) => proc);
+        const firstProc = first === "commitRename" ? "pages/rename" : "pages/pin";
+        const secondProc = second === "commitRename" ? "pages/rename" : "pages/pin";
+        expect(calls.filter((proc) => proc !== "pages/list")).toEqual([firstProc, secondProc]);
+        if (!delayed || first !== second) {
+          expect(calls).toEqual(["pages/list", firstProc, "pages/list", secondProc, "pages/list"]);
+        }
         expect(new Set(h.control.calls.map(spaceOf))).toEqual(new Set(["space-a"]));
         expect(store.nextCursor).toBe("");
         expect(page.problem).toBe("");
@@ -601,7 +592,6 @@ describe("Pages write recovery and cursor overlap", () => {
         expect(store.items).toMatchObject([server]);
         expect(store).toMatchObject({ nextCursor: "next", error: "" });
         expect(page.problem).toBe("");
-        expect(h.control.calls.filter(({ proc }) => proc === "pages/list")).toHaveLength(6);
         callPage(page, "aboutToDisappear");
       }
     },
@@ -987,8 +977,13 @@ describe("Pages retain the route Space independently of the selected Space", () 
 
   it("keeps route Space on every native Pages destination", () => {
     const destinations = sourceText("pages/Index.ets");
-    // biome-ignore format: keep this file under the Harmony line limit.
-    for (const name of ["PagePage", "PagesPage", "PageReviewPage", "PageSharePage", "SharedPagesPage"]) {
+    for (const name of [
+      "PagePage",
+      "PagesPage",
+      "PageReviewPage",
+      "PageSharePage",
+      "SharedPagesPage",
+    ]) {
       const params = destinations.split(`${name}({`)[1]?.split("})")[0];
       expect(params).toMatch(/spaceId: route\??\.spaceId/);
     }

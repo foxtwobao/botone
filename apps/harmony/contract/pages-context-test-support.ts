@@ -24,6 +24,21 @@ export interface PageCall {
 }
 export type PageHost = Record<string, unknown>;
 
+export const pageSummary = {
+  id: "page-1",
+  title: "Weekly dashboard",
+  botId: "bot-1",
+  groupId: null,
+  visibility: "private",
+  currentVersion: 2,
+  pinned: false,
+  chatPinned: false,
+  icon: null,
+  iconColor: null,
+  createdAt: "2026-12-01T08:00:00.000Z",
+  updatedAt: "2026-12-30T08:00:00.000Z",
+};
+
 function sourceFunction(file: string, name: string): string {
   const source = sourceText(file);
   const start =

@@ -9,7 +9,6 @@ import { capturePageScope } from '../features/pages/page-scope';
 interface PendingPageWrites {
   inFlight: number;
   latestSuccess: number;
-  solePredecessor?: PageSummaryView;
 }
 
 /** Keep the first occurrence before sorting: a pin change can move a page past the cursor. */
@@ -140,76 +139,68 @@ export class PagesStore {
     }
   }
 
-  private beginWrite(pageId: string, start?: PageSummaryView): number {
+  private beginWrite(pageId: string): PendingPageWrites {
     let pending = this.pendingWrites.get(pageId);
     if (pending === undefined) {
-      pending = { inFlight: 0, latestSuccess: 0, solePredecessor: start };
+      pending = { inFlight: 0, latestSuccess: 0 };
+      this.pendingWrites.set(pageId, pending);
     }
     pending.inFlight += 1;
-    this.pendingWrites.set(pageId, pending);
-    return ++this.writeGeneration;
+    return pending;
   }
 
-  private finishWrite(pageId: string, ticket: number, success: boolean, startRef?: PageSummaryView): boolean {
-    const pending = this.pendingWrites.get(pageId);
-    if (pending === undefined) return false;
+  private finishWrite(pageId: string, pending: PendingPageWrites): void {
+    // An old scope may have the same page ID and ticket as its replacement.
+    if (this.pendingWrites.get(pageId) !== pending) return;
     pending.inFlight -= 1;
-    if (success) pending.latestSuccess = Math.max(pending.latestSuccess, ticket);
-    const latest = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
-    if (success && startRef !== undefined && latest !== startRef) pending.solePredecessor = undefined;
-    const accepted = success && ticket >= pending.latestSuccess;
     if (pending.inFlight === 0) this.pendingWrites.delete(pageId);
-    return accepted;
   }
 
   private async mutate(proc: string, input: Record<string, Object>, pageId: string): Promise<void> {
     const current = this.captureScope();
     const start = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
-    const ticket = this.beginWrite(pageId, start);
+    const pending = this.beginWrite(pageId);
+    const ticket = ++this.writeGeneration;
     try {
       const context = await captureContext(this.spaceId || null);
-      if (!current()) {
-        this.finishWrite(pageId, ticket, false, start);
-        return;
-      }
+      if (!current()) return;
       const value = await rpc(proc, input, { context: context });
-      if (!current()) {
-        this.finishWrite(pageId, ticket, false, start);
-        return;
-      }
+      if (!current()) return;
       if (proc === 'pages/remove') {
-        const accepted = this.finishWrite(pageId, ticket, true, start);
-        if (!accepted) {
+        if (ticket < pending.latestSuccess) {
           await this.load();
           return;
         }
+        pending.latestSuccess = ticket;
         this.confirmedDeletes.add(pageId);
         this.items = this.items.filter((item: PageSummaryView): boolean => item.id !== pageId);
         return;
       }
       const summary = decodePageSummary(value);
       if (summary === null || summary.id !== pageId) throw new RpcError('PAGE_DECODE_FAILED');
+      if (this.confirmedDeletes.has(pageId)) return;
       const latest = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
-      const accepted = this.finishWrite(pageId, ticket, true, start);
-      if (!accepted) {
-        if (proc === 'pages/rename' && latest !== undefined && summary.title !== latest.title && !this.loading) {
-          await this.load();
-        } else if (proc === 'pages/pin' && latest !== undefined && summary.pinned !== latest.pinned && !this.loading) {
-          await this.load();
-        } else if (latest !== undefined && start !== undefined && latest !== start) {
-          return;
-        }
-        return;
+      const superseded = ticket < pending.latestSuccess;
+      pending.latestSuccess = Math.max(pending.latestSuccess, ticket);
+      if (!this.loading && latest !== undefined) {
+        // A settled list can already show this write. An in-flight list cannot prove that.
+        if (JSON.stringify(summary) === JSON.stringify(latest)) return;
+        // A later edit to another field can preserve this write without preserving its whole row.
+        if (superseded && proc === 'pages/pin' && summary.pinned === latest.pinned) return;
+        if (superseded && proc === 'pages/rename' && summary.title === latest.title
+          && summary.updatedAt === latest.updatedAt) return;
       }
-      if (this.loading || start === undefined || latest === undefined || latest !== start) {
+      if (this.loading || superseded || start === undefined || latest !== start) {
+        // Retire any in-flight snapshot: it may have been read before this commit.
         await this.load();
         return;
       }
       const updated = this.items.map((item: PageSummaryView): PageSummaryView => item.id === pageId ? summary : item);
       this.items = proc === 'pages/pin' ? sortPagesPinnedFirst(updated) : updated;
     } catch (err) {
-      this.finishWrite(pageId, ticket, false, start);
       if (current()) throw err instanceof Error ? err as Error : new RpcError(String(err));
+    } finally {
+      this.finishWrite(pageId, pending);
     }
   }
 
