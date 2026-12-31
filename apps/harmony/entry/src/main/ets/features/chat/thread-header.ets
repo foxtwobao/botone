@@ -3,11 +3,14 @@
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
+import { PinnedPagesStrip } from '../pages/PinnedPagesStrip';
 import { ChatAvatar } from '../../uikit/avatar';
 
 @ComponentV2
 export struct ThreadHeader {
   @Param title: string = '';
+  @Param stack: NavPathStack = new NavPathStack();
+  @Param botId: string = '';
   @Param groupId: string = '';
   /** The bot whose run is working, by name; empty when no run is working. */
   @Param workingName: string = '';
@@ -78,6 +81,9 @@ export struct ThreadHeader {
       .onClick((): void => {
         this.onOpenProfile();
       })
+      if (!this.readOnly && (this.botId || this.groupId)) {
+        PinnedPagesStrip({ stack: this.stack, botId: this.botId, groupId: this.groupId })
+      }
       if (this.readOnly) {
         Text(t('Restore')).fontSize(typeScale.secondary.fontSize).fontColor(appearance.tokens().link)
           .constraintSize({ minHeight: 44 }).padding({ left: 8, right: 8 })

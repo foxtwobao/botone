@@ -374,7 +374,15 @@ export struct BotProfilePage {
           this.stack.pushPathByName('routines', route);
         },
       })
-      // B14 inserts Pages here with { botId, spaceId }.
+      ModelSettingsRow({
+        title: t('Pages'), chevron: true,
+        onTap: (): void => {
+          const route: ThreadRoute = {
+            botId: this.botId, groupId: '', title: this.title(), spaceId: this.spaceId || undefined,
+          };
+          this.stack.pushPathByName('pages', route);
+        },
+      })
       ModelSettingsRow({ title: t('Artifacts'), chevron: true,
         onTap: (): void => {
           const route: ThreadRoute = {

@@ -81,7 +81,8 @@ export function decodeAiConsentStatus(json: Object | null): AiConsentStatus | nu
 
 /** Only user actions that can start AI processing need a foreground disclosure (Phase 1 face). */
 export function aiDataUsesForProcedure(proc: string): string[] {
-  if (proc === 'threads/send' || proc === 'threads/answer') {
+  if (proc === 'pageReviews/askRevision') return ['model'];
+  if (proc === 'threads/send' || proc === 'threads/answer' || proc === 'pages/ask' || proc === 'routines/runFromPage') {
     return ['model', 'memory'];
   }
   return [];
@@ -173,6 +174,9 @@ function ensureRecipient(context: RpcContext, status: AiConsentStatus, recipient
   // The map holds the cleanup-wrapped promise: concurrent callers share the same outcome and
   // the entry clears when it settles (core pendingAiConsent's finally).
   const task: Promise<void> = (async (): Promise<void> => {
+    if (typeof target['pageId'] === 'string') {
+      recipient.detail = t('The page and selected comment are sent to draft a revision.');
+    }
     const allowed = await askUser(recipient, consentPrivacyUrl(recipient, status));
     if (!allowed) {
       throw new AiConsentBlocked(AI_CONSENT_REQUIRED, true);
@@ -193,6 +197,8 @@ function ensureRecipient(context: RpcContext, status: AiConsentStatus, recipient
     if (typeof settingsScope === 'string') {
       body['settingsScope'] = settingsScope;
     }
+    if (typeof target['pageId'] === 'string') body['pageId'] = target['pageId'];
+    if (typeof target['routineId'] === 'string') body['routineId'] = target['routineId'];
     await rpc('aiConsent/allow', body, { context: context });
   })().then((): void => {
     if (pending.get(key) === task) {
@@ -219,7 +225,10 @@ export async function ensureAiDataConsent(proc: string, body: Record<string, Obj
   if (uses.length === 0) {
     return;
   }
-  await ensureUsesConsent(uses, aiConsentTarget(body), context);
+  const target = aiConsentTarget(body);
+  if (proc === 'pageReviews/askRevision') target['pageId'] = body['pageId'];
+  if (proc === 'routines/runFromPage') target['routineId'] = body['routineId'];
+  await ensureUsesConsent(uses, target, context);
 }
 
 /**

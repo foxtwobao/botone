@@ -1,3 +1,4 @@
+import type { PageSelectionView, PageRefView } from '../pages/page-review-rules';
 import type { ShareContent } from '../../thread/incoming-share';
 
 export interface ThreadRoute {
@@ -23,6 +24,12 @@ export interface ThreadRoute {
   mimeType?: string;
   messageId?: string;
   threadId?: string;
+  /** B14 pages: list filters, open page, review/share targets and composer quote handoff. */
+  pageId?: string;
+  pageRef?: PageRefView;
+  widgetOpen?: string;
+  pageComments?: boolean;
+  pageSelection?: PageSelectionView;
   /** B05 routines: bot display names, editor/copy links and the run-history routine. */
   name?: string;
   botName?: string;

@@ -41,6 +41,14 @@ export interface BlockView {
   appConnect?: AppConnectBlockView;
   /** Computer takeover card; absent on every other block kind. */
   computer?: ComputerBlockView;
+  /** B14 page card rendered in chat. */
+  page?: PageBlockView;
+}
+
+export interface PageBlockView {
+  pageId: string;
+  version: number;
+  title: string;
 }
 
 export interface ComputerBlockView {
@@ -433,7 +441,21 @@ export function blockView(block: Record<string, Object>): BlockView {
     view.lines.push(receipt);
     return view;
   }
-  // Everything else — chart, app, page, import_setup, skill_draft, tool_question,
+  if (kind === 'page') {
+    const pageId = str(block, 'pageId');
+    const title = str(block, 'title');
+    const versionValue = block['version'];
+    const version = typeof versionValue === 'number' ? versionValue as number : -1;
+    if (pageId && !pageId.includes('\u0000') && title && title.length <= 200 && version > 0 && Number.isInteger(version)) {
+      const view = emptyView(kind, TIER_FULL);
+      const page: PageBlockView = { pageId: pageId, version: version, title: title };
+      view.page = page;
+      view.title = title;
+      return view;
+    }
+    return emptyView(kind, TIER_PLACEHOLDER);
+  }
+  // Everything else — chart, app, import_setup, skill_draft, tool_question,
   // call_request, child_bot, connect, delivery, and any UNKNOWN kind.
   return emptyView(kind || 'unknown', TIER_PLACEHOLDER);
 }

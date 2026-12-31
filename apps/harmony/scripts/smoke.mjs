@@ -24,6 +24,7 @@ import {
 } from "./inbox/smoke-ui.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
+import { createB14SmokeSteps } from "./pages/smoke-b14.mjs";
 import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
 import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
 
@@ -883,6 +884,7 @@ try {
       }
     });
   }
+  createB14SmokeSteps(smokeTools).pagesFlows();
   step("sign out", () => {
     b08b.prepareSignOut();
     scrollToSignOut();

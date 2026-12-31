@@ -27,7 +27,7 @@ import { ArtifactImage } from './media-attachments';
  *  (mobile draws its cards outside the text card the same way). */
 function isCardView(view: BlockView): boolean {
   return view.tier === TIER_ATTACHMENT || view.kind === 'ask' || view.kind === 'choice'
-    || view.kind === 'computer';
+    || view.kind === 'computer' || view.kind === 'page';
 }
 
 /** The row's space above it: tight under the same sender's previous row, open otherwise. */
@@ -169,6 +169,7 @@ export struct MessageBubble {
     (_message: LiveMessage, _answer: string): Promise<boolean> => Promise.resolve(false);
   @Event onOpenApprovals: () => void = (): void => {};
   @Event onOpenComputer: (botId: string, name: string) => void = (_botId: string, _name: string): void => {};
+  @Event onOpenPage: (pageId: string, title: string) => void = (_pageId: string, _title: string): void => {};
   @Event onJumpTo: (messageId: string) => void = (_messageId: string): void => {};
   /** M6: the Reply menu entry hands the message to the composer's reply flow. */
   @Event onReply: (message: LiveMessage) => void = (_message: LiveMessage): void => {};
@@ -413,6 +414,7 @@ export struct MessageBubble {
           return message.role === 'bot' ? this.onAnswer(message, answer) : Promise.resolve(false);
         },
         onOpenApprovals: (): void => { this.onOpenApprovals(); },
+        onOpenPage: (pageId: string, title: string): void => { this.onOpenPage(pageId, title); },
       })
     }
   }

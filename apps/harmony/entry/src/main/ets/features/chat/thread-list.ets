@@ -20,6 +20,7 @@ export struct ThreadRowView {
   /** The row continues the same sender's previous row. */
   @Param continued: boolean = false;
   @Param highlighted: boolean = false;
+  @Event onOpenPage: (pageId: string, title: string) => void = (_pageId: string, _title: string): void => {};
   @Param busy: boolean = false;
   @Param members: ThreadMember[] = [];
   @Param computerActive: boolean = false;
@@ -83,6 +84,9 @@ export struct ThreadRowView {
       onAnswer: (message: LiveMessage, answer: string): Promise<boolean> => this.onAnswer(message, answer),
       onOpenApprovals: (): void => { this.onOpenApprovals(); },
       onOpenComputer: (botId: string, name: string): void => { this.onOpenComputer(botId, name); },
+      onOpenPage: (pageId: string, title: string): void => {
+        this.onOpenPage(pageId, title);
+      },
     })
   }
 

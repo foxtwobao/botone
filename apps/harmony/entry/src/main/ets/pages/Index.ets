@@ -70,6 +70,11 @@ import { OrganizationMembersPage } from '../features/organizations/OrganizationM
 import { OrganizationModelsPage } from '../features/organizations/OrganizationModelsPage';
 import { OrganizationIntegrationsPage } from '../features/organizations/OrganizationIntegrationsPage';
 import { OrganizationActivityPage } from '../features/organizations/OrganizationActivityPage';
+import { PagesPage } from '../features/pages/PagesPage';
+import { PagePage } from '../features/pages/PagePage';
+import { PageReviewPage } from '../features/pages/PageReviewPage';
+import { PageSharePage } from '../features/pages/PageSharePage';
+import { SharedPagesPage } from '../features/pages/SharedPagesPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
 import { incomingShare } from '../stores/incoming-share-store';
 import { clearSmokeNavigation, consumeSmokeNavigation } from '../app/navigation-smoke';
@@ -272,6 +277,23 @@ struct Index {
       BotTemplatePage({ stack: this.stack, templateId: route.templateId ?? '' })
     } else if (name === 'botTemplateShare') {
       BotTemplateSharePage({ stack: this.stack, botId: route.botId })
+    } else if (name === 'pages') {
+      PagesPage({
+        stack: this.stack, botId: route.botId, groupId: route.groupId, spaceId: route.spaceId ?? '',
+      })
+    } else if (name === 'page') {
+      PagePage({
+        stack: this.stack, pageId: route.pageId ?? '', spaceId: route.spaceId ?? '', widgetOpen: route.widgetOpen ?? '', dark: appearance.dark,
+      })
+    } else if (name === 'pageReview') {
+      PageReviewPage({
+        stack: this.stack, pageId: route.pageId ?? '', commentsFirst: route.pageComments ?? false, dark: appearance.dark,
+        initialSelection: route.pageSelection ?? null, selectionVersion: route.version ?? 0,
+      })
+    } else if (name === 'pageShare') {
+      PageSharePage({ stack: this.stack, pageId: route.pageId ?? '' })
+    } else if (name === 'sharedPages') {
+      SharedPagesPage({ stack: this.stack })
     } else if (name === 'routines') {
       RoutinesPage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title,

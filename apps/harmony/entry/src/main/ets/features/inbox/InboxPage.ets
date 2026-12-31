@@ -34,6 +34,7 @@ import { cachedInboxSpaces } from './inbox-offline';
 import { buildActivityRows } from './inbox-activity';
 import type { ActivityListRow } from './inbox-activity';
 import { queryCache } from '../../query/query-cache';
+import { PinnedPagesStrip } from '../pages/PinnedPagesStrip';
 
 @ComponentV2
 export struct InboxPage {
@@ -587,6 +588,7 @@ export struct InboxPage {
           }.layoutWeight(1).width('100%')
           if (!this.activityLoading && !this.activityRows.length && !this.activityError) Text(t('No runs yet')).padding(24).fontColor(appearance.tokens().mutedForeground)
         } else {
+          PinnedPagesStrip({ stack: this.stack })
           List() {
             ForEach(this.rows, (row: InboxListRow): void => {
               if (row.kind === 'bot' || row.kind === 'group') {

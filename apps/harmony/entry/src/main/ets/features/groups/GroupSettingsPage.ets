@@ -357,7 +357,16 @@ export struct GroupSettingsPage {
             this.commit();
           },
         })
-        // B14 inserts the Pages action here with { groupId, spaceId }.
+        ActionButton({
+          label: t('Pages'), kind: 'secondary',
+          disabled: this.saving.pending || this.removal.pending,
+          onTap: (): void => {
+            const route: ThreadRoute = {
+              botId: '', groupId: this.groupId, title: '', spaceId: this.spaceId || undefined,
+            };
+            this.stack.pushPathByName('pages', route);
+          },
+        })
         ErrorText({ message: this.exporter.actionError })
         ActionButton({
           label: this.exporter.pending === 'export' ? t('Exporting chat…') : t('Export chat'),
