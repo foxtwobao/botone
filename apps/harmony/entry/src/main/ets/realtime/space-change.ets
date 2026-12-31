@@ -3,7 +3,7 @@
 
 export const SPACE_CHANGE_KINDS: string[] = [
   'computerUpdates', 'deploymentModel', 'runs', 'routines', 'meetings', 'artifacts', 'meetingCalendar',
-  'pages', 'nativeCalendar', 'preferences', 'botTemplates', 'integrationInventory',
+  'pages', 'nativeCalendar', 'preferences', 'botTemplates', 'collections', 'pins', 'integrationInventory',
 ];
 
 export function isSpaceChangeKind(type: string): boolean {
