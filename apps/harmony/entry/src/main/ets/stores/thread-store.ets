@@ -640,6 +640,17 @@ export class ThreadStore {
     void this.stream.refreshNow(input);
   }
 
+  /** Returning from another page keeps mounted cards and loaded history while reading changes. */
+  refresh(): void {
+    if (!this.started) return;
+    if (this.snapshot === null || this.error !== '' || this.offline) {
+      this.retry();
+      return;
+    }
+    // A browser return may show before onForeground, whose listener resumes the stream.
+    if (foreground.foreground) void this.stream?.refreshNow(sendTarget(this.botId, this.groupId));
+  }
+
   /** Retry after a failed open (the offline banner's entry). */
   retry(): void {
     if (this.botId || this.groupId) {
