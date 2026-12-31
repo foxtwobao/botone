@@ -1,6 +1,6 @@
 import type { RemovedGroupView } from '../../contract/decode-bots';
 import { t } from '../../i18n/i18n';
-import { currentSessionGeneration } from '../../net/session';
+import { currentSessionGeneration, currentSpaceSelectionGeneration } from '../../net/session';
 import { botDeletionRevision, isBotDeletionPending, pendingBotDeletions } from '../../stores/bot-deletion-registry';
 import { appearance } from '../../uikit/theme';
 import { spacesMayShareGroups } from '../archived/archived-rules';
@@ -39,15 +39,17 @@ function chooseMemories(show: ShowConfirmation, name: string, groups: RemovedGro
 
 /** One preview/dialog per page. The account-wide registry owns the request once confirmed. */
 export class BotDeleteConfirmation {
-  private showing: boolean = false;
+  private showing: string = '';
 
   async confirmDeleteBot(store: BotManagementStore, botId: string, name: string, current: () => boolean,
     show: ShowConfirmation): Promise<string[] | null> {
     const session = currentSessionGeneration();
+    const selection = currentSpaceSelectionGeneration();
+    const claim = `${session}:${selection}`;
     const active = (): boolean => current() && currentSessionGeneration() === session
-      && !store.pending && !isBotDeletionPending(botId);
-    if (this.showing || !active()) return null;
-    this.showing = true;
+      && currentSpaceSelectionGeneration() === selection && !store.pending && !isBotDeletionPending(botId);
+    if (this.showing === claim || !active()) return null;
+    this.showing = claim;
     // Another removal can change which groups survive while the alert is on screen.
     const revision = botDeletionRevision(store.spaceId);
     const overlap = pendingBotDeletions().some((entry): boolean => spacesMayShareGroups(entry.spaceId, store.spaceId));
@@ -61,7 +63,8 @@ export class BotDeleteConfirmation {
         choice = await chooseMemories(show, name, null);
       }
     } finally {
-      this.showing = false;
+      // A stale preview may finish after the next Space has opened its own confirmation.
+      if (this.showing === claim) this.showing = '';
     }
     if (choice === null || !active()) return null;
     return await store.removeBot(botId, choice);

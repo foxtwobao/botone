@@ -16,24 +16,25 @@ const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-bot-store-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 
+// Exercise the actual session and Space selection counters; only native asset storage is absent.
+writeFileSync(
+  path.join(outDir, "session.ts"),
+  readFileSync(path.join(appRoot, "entry/src/main/ets/net/session.ets"), "utf8").replace(
+    "import { assetGetString, assetPutString, assetRemoveString } from './asset-store';",
+    `const assetGetString = async () => null;
+     const assetPutString = async () => {};
+     const assetRemoveString = async () => {};`,
+  ),
+);
 writeFileSync(
   path.join(outDir, "dependencies.ts"),
-  `export const control: { handler: (proc: string, body: Record<string, Object>) => Promise<Object> } = {
+  `export { clearSessionToken, currentSessionGeneration, currentSpaceSelectionGeneration,
+    setSelectedSpace, subscribeSession } from './session.ts';
+export const control: { handler: (proc: string, body: Record<string, Object>) => Promise<Object> } = {
   handler: async () => ({}),
 };
 export const focusCalls: { allowed: string[]; scheduled: [string, boolean][] } = { allowed: [], scheduled: [] };
-let sessionGeneration = 0;
-const sessionListeners = new Set<() => void>();
 export interface ArchivedDeletionView { botId: string; spaceId: string }
-export function currentSessionGeneration(): number { return sessionGeneration; }
-export function subscribeSession(listener: () => void): () => void {
-  sessionListeners.add(listener);
-  return () => { sessionListeners.delete(listener); };
-}
-export function advanceSession(): void {
-  sessionGeneration += 1;
-  for (const listener of sessionListeners) listener();
-}
 export function integrationSender(_spaceId: string) {
   return (proc: string, body: Record<string, Object>): Promise<Object> => control.handler(proc, body);
 }
@@ -138,12 +139,14 @@ const dependencies = (await import(pathToFileURL(path.join(outDir, "dependencies
   control: { handler: IntegrationSend };
   focusCalls: { allowed: string[]; scheduled: [string, boolean][] };
   RpcError: new (message: string, code?: string) => Error;
-  advanceSession: () => void;
+  clearSessionToken: () => Promise<boolean>;
+  setSelectedSpace: (id: string) => void;
   forgotten: [string, string, string[]][];
 };
 
-beforeEach(() => {
-  dependencies.advanceSession();
+beforeEach(async () => {
+  await dependencies.clearSessionToken();
+  dependencies.setSelectedSpace("space-a");
   dependencies.control.handler = async () => ({});
   dependencies.forgotten.length = 0;
   dependencies.focusCalls.allowed.length = 0;
@@ -304,27 +307,89 @@ describe("Harmony bot management read/write ordering", () => {
     expect(calls).toEqual(["bots/removePreview"]);
   });
 
-  it("discards a preview from an earlier session without showing a dialog or deleting", async () => {
-    const preview = deferred<object>();
+  it.each(["session", "Space"])(
+    "discards a preview from an earlier %s without showing a dialog or deleting",
+    async (change) => {
+      const preview = deferred<object>();
+      const calls: string[] = [];
+      dependencies.control.handler = async (proc) => {
+        calls.push(proc);
+        return preview.promise;
+      };
+      const confirmation = new BotDeleteConfirmation();
+      const result = confirmation.confirmDeleteBot(
+        new BotManagementStore("space-a"),
+        "active-bot",
+        "Alpha",
+        () => true,
+        () => {
+          throw new Error("stale confirmation");
+        },
+      );
+      if (change === "session") await dependencies.clearSessionToken();
+      else dependencies.setSelectedSpace("space-b");
+      preview.resolve([]);
+      expect(await result).toBeNull();
+      expect(calls).toEqual(["bots/removePreview"]);
+    },
+  );
+
+  it("ignores an open deletion confirmation after switching from A to B and back to A", async () => {
     const calls: string[] = [];
     dependencies.control.handler = async (proc) => {
       calls.push(proc);
-      return preview.promise;
+      return proc === "bots/removePreview" ? [] : { ok: true };
     };
-    const confirmation = new BotDeleteConfirmation();
-    const result = confirmation.confirmDeleteBot(
+    const result = await new BotDeleteConfirmation().confirmDeleteBot(
       new BotManagementStore("space-a"),
-      "active-bot",
+      "bot-a",
       "Alpha",
       () => true,
-      () => {
-        throw new Error("stale confirmation");
+      (dialog) => {
+        dependencies.setSelectedSpace("space-b");
+        dependencies.setSelectedSpace("space-a");
+        dialog.buttons[1].action();
       },
     );
-    dependencies.advanceSession();
-    preview.resolve([]);
-    expect(await result).toBeNull();
     expect(calls).toEqual(["bots/removePreview"]);
+    expect(result).toBeNull();
+  });
+
+  it("lets a new Space start a fresh preview while the old request is still pending", async () => {
+    const oldPreview = deferred<object>();
+    const newPreview = deferred<object>();
+    const calls: string[] = [];
+    dependencies.control.handler = async (proc, input) => {
+      calls.push(`${proc}:${input.botId}`);
+      if (proc === "bots/remove") return { ok: true };
+      return input.botId === "bot-a" ? oldPreview.promise : newPreview.promise;
+    };
+    const confirmation = new BotDeleteConfirmation();
+    const confirm = (spaceId: string, botId: string) =>
+      confirmation.confirmDeleteBot(
+        new BotManagementStore(spaceId),
+        botId,
+        "Bot",
+        () => true,
+        (dialog) => {
+          dialog.buttons[1].action();
+        },
+      );
+    const old = confirm("space-a", "bot-a");
+    dependencies.setSelectedSpace("space-b");
+    const fresh = confirm("space-b", "bot-b");
+    oldPreview.resolve([]);
+    expect(await old).toBeNull();
+    // The first preview's cleanup must not release the second one's guard.
+    const duplicate = confirm("space-b", "bot-b");
+    newPreview.resolve([]);
+    expect(await Promise.all([fresh, duplicate])).toEqual([[], null]);
+    expect(calls).toEqual([
+      "bots/removePreview:bot-a",
+      "bots/removePreview:bot-b",
+      "bots/remove:bot-b",
+    ]);
+    expect(dependencies.forgotten).toEqual([["space-b", "bot-b", []]]);
   });
 
   it("registers an active bot deletion until the request succeeds", async () => {
@@ -359,7 +424,7 @@ describe("Harmony bot management read/write ordering", () => {
     };
     const removing = store.removeBot("active-bot", false);
     expect(deletionRegistry.isBotDeletionPending("active-bot")).toBe(true);
-    dependencies.advanceSession();
+    await dependencies.clearSessionToken();
     expect(deletionRegistry.pendingBotDeletions()).toEqual([]);
     removal.resolve({ ok: true });
     expect(await removing).toBeNull();
