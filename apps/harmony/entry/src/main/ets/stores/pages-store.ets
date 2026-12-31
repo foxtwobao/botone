@@ -6,17 +6,18 @@ import { decodePageList, decodePageSummary, type PageSummaryView } from '../cont
 import { sortPagesPinnedFirst } from '../features/pages/page-rules';
 import { capturePageScope } from '../features/pages/page-scope';
 
-interface PendingPageWrite {
-  start?: PageSummaryView;
-  superseded?: PageSummaryView;
+interface PendingPageWrites {
+  inFlight: number;
+  latestSuccess: number;
+  solePredecessor?: PageSummaryView;
 }
 
 /** Keep the first occurrence before sorting: a pin change can move a page past the cursor. */
-function uniquePages(items: PageSummaryView[]): PageSummaryView[] {
+function uniquePages(items: PageSummaryView[], deleted: Set<string>): PageSummaryView[] {
   const seen: Set<string> = new Set();
   const unique: PageSummaryView[] = [];
   for (const item of items) {
-    if (seen.has(item.id)) continue;
+    if (deleted.has(item.id) || seen.has(item.id)) continue;
     seen.add(item.id);
     unique.push(item);
   }
@@ -35,14 +36,20 @@ export class PagesStore {
   @Trace nextCursor: string = '';
   private scopeGeneration: number = 0;
   private readGeneration: number = 0;
-  private pendingWrites: Set<PendingPageWrite> = new Set();
+  private writeGeneration: number = 0;
+  private currentContext: () => boolean = capturePageScope();
+  private pendingWrites: Map<string, PendingPageWrites> = new Map();
+  private confirmedDeletes: Set<string> = new Set();
   private spaceId: string = '';
   private offChanges: (() => void) | null = null;
 
   start(): void {
     if (this.offChanges !== null) return;
     this.offChanges = subscribeSpaceChange((kind: string): void => {
-      if (kind === 'pages') void this.load(true);
+      if (kind !== 'pages') return;
+      // The signal starts a fresh read and retires every older snapshot.
+      this.confirmedDeletes.clear();
+      void this.load(true);
     });
   }
 
@@ -55,7 +62,10 @@ export class PagesStore {
   private invalidateScope(): void {
     this.scopeGeneration += 1;
     this.readGeneration += 1;
+    this.writeGeneration = 0;
+    this.currentContext = capturePageScope();
     this.pendingWrites.clear();
+    this.confirmedDeletes.clear();
     this.loading = false;
     this.loadingMore = false;
   }
@@ -72,8 +82,9 @@ export class PagesStore {
 
   /** A refresh supersedes a read, not a write or the component waiting to report its failure. */
   captureScope(): () => boolean {
+    if (!this.currentContext()) this.invalidateScope();
     const generation = this.scopeGeneration;
-    const current = capturePageScope();
+    const current = this.currentContext;
     return (): boolean => generation === this.scopeGeneration && current();
   }
 
@@ -92,8 +103,8 @@ export class PagesStore {
   }
 
   private async read(more: boolean): Promise<void> {
+    const current = this.captureScope();
     const generation = ++this.readGeneration;
-    const current = capturePageScope();
     this.loading = !more;
     this.loadingMore = more;
     this.actionError = '';
@@ -108,7 +119,14 @@ export class PagesStore {
       if (generation !== this.readGeneration || !contextIsCurrent(context)) return;
       const page = decodePageList(value);
       if (page === null) throw new RpcError('PAGE_DECODE_FAILED');
-      this.items = sortPagesPinnedFirst(uniquePages(more ? this.items.concat(page.items) : page.items));
+      const rows = more ? this.items.concat(page.items) : page.items;
+      this.items = sortPagesPinnedFirst(uniquePages(rows, this.confirmedDeletes));
+      if (!more) {
+        // A cursor page alone cannot confirm that an earlier row is gone.
+        for (const id of this.confirmedDeletes) {
+          if (!page.items.some((item: PageSummaryView): boolean => item.id === id)) this.confirmedDeletes.delete(id);
+        }
+      }
       this.nextCursor = page.nextCursor ?? '';
     } catch (err) {
       if (generation !== this.readGeneration || !current()) return;
@@ -122,42 +140,76 @@ export class PagesStore {
     }
   }
 
+  private beginWrite(pageId: string, start?: PageSummaryView): number {
+    let pending = this.pendingWrites.get(pageId);
+    if (pending === undefined) {
+      pending = { inFlight: 0, latestSuccess: 0, solePredecessor: start };
+    }
+    pending.inFlight += 1;
+    this.pendingWrites.set(pageId, pending);
+    return ++this.writeGeneration;
+  }
+
+  private finishWrite(pageId: string, ticket: number, success: boolean, startRef?: PageSummaryView): boolean {
+    const pending = this.pendingWrites.get(pageId);
+    if (pending === undefined) return false;
+    pending.inFlight -= 1;
+    if (success) pending.latestSuccess = Math.max(pending.latestSuccess, ticket);
+    const latest = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
+    if (success && startRef !== undefined && latest !== startRef) pending.solePredecessor = undefined;
+    const accepted = success && ticket >= pending.latestSuccess;
+    if (pending.inFlight === 0) this.pendingWrites.delete(pageId);
+    return accepted;
+  }
+
   private async mutate(proc: string, input: Record<string, Object>, pageId: string): Promise<void> {
     const current = this.captureScope();
     const start = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
-    const pending: PendingPageWrite = { start: start };
-    if (proc !== 'pages/remove') this.pendingWrites.add(pending);
+    const ticket = this.beginWrite(pageId, start);
     try {
       const context = await captureContext(this.spaceId || null);
-      if (!current()) return;
+      if (!current()) {
+        this.finishWrite(pageId, ticket, false, start);
+        return;
+      }
       const value = await rpc(proc, input, { context: context });
-      if (!current()) return;
+      if (!current()) {
+        this.finishWrite(pageId, ticket, false, start);
+        return;
+      }
       if (proc === 'pages/remove') {
+        const accepted = this.finishWrite(pageId, ticket, true, start);
+        if (!accepted) {
+          await this.load();
+          return;
+        }
+        this.confirmedDeletes.add(pageId);
         this.items = this.items.filter((item: PageSummaryView): boolean => item.id !== pageId);
         return;
       }
       const summary = decodePageSummary(value);
       if (summary === null || summary.id !== pageId) throw new RpcError('PAGE_DECODE_FAILED');
-      // A later successful edit may already have started from this write's published row.
-      for (const write of this.pendingWrites) {
-        if (write === pending) break;
-        if (start !== undefined && write.start?.id === pageId && write.start !== start) write.superseded = start;
-      }
       const latest = this.items.find((item: PageSummaryView): boolean => item.id === pageId);
-      if (this.loading || latest === undefined || latest !== start) {
-        const answer = JSON.stringify(summary);
-        if (pending.superseded !== undefined && JSON.stringify(pending.superseded) === answer) return;
-        if (!this.loading && latest !== undefined && JSON.stringify(latest) === answer) return;
-        // A notification can be lost. Do not choose between conflicting snapshots by arrival order.
+      const accepted = this.finishWrite(pageId, ticket, true, start);
+      if (!accepted) {
+        if (proc === 'pages/rename' && latest !== undefined && summary.title !== latest.title && !this.loading) {
+          await this.load();
+        } else if (proc === 'pages/pin' && latest !== undefined && summary.pinned !== latest.pinned && !this.loading) {
+          await this.load();
+        } else if (latest !== undefined && start !== undefined && latest !== start) {
+          return;
+        }
+        return;
+      }
+      if (this.loading || start === undefined || latest === undefined || latest !== start) {
         await this.load();
         return;
       }
       const updated = this.items.map((item: PageSummaryView): PageSummaryView => item.id === pageId ? summary : item);
       this.items = proc === 'pages/pin' ? sortPagesPinnedFirst(updated) : updated;
     } catch (err) {
+      this.finishWrite(pageId, ticket, false, start);
       if (current()) throw err instanceof Error ? err as Error : new RpcError(String(err));
-    } finally {
-      this.pendingWrites.delete(pending);
     }
   }
 

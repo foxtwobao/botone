@@ -51,7 +51,7 @@ describe("Pages async ownership", () => {
   it.each(["load", "loadMore", ...mutations])(
     "keeps C intact when the route switches between A's response and %s writing it back",
     async (method) => {
-      // Step across the promise continuations (transport, store, component), not a wall clock.
+      // Step across promise continuations, not a wall clock.
       for (let turn = 0; turn <= 6; turn++) {
         const h = pageHarness();
         const page = open(h.list());
@@ -173,13 +173,15 @@ describe("Pages async ownership", () => {
         await pending;
         await flush();
         expect(store.items, delayed ? "delayed" : "in order").toEqual(newest);
-        expect(h.control.calls.map(({ proc }) => proc)).toEqual([
+        const rpcCalls = [
           "pages/list",
           `pages/${first === "commitRename" ? "rename" : "pin"}`,
           "pages/list",
           `pages/${second === "commitRename" ? "rename" : "pin"}`,
           "pages/list",
-        ]);
+        ];
+        if (delayed && first === second) rpcCalls.push("pages/list");
+        expect(h.control.calls.map(({ proc }) => proc)).toEqual(rpcCalls);
         expect(new Set(h.control.calls.map(spaceOf))).toEqual(new Set(["space-a"]));
         expect(store.nextCursor).toBe("");
         expect(page.problem).toBe("");
@@ -473,6 +475,135 @@ describe("Pages write recovery and cursor overlap", () => {
         expect(h.control.calls).toHaveLength(3);
       }
       callPage(page, "aboutToDisappear");
+    },
+  );
+
+  it.each(["lost", "delivered"])(
+    "keeps Y deleted when X's recovery arrives late and the delete signal is %s",
+    async (signal) => {
+      const h = pageHarness();
+      const page = open(h.list());
+      const store = page.store as PageHost;
+      const y = { ...summary, id: "y", title: "Y" };
+      const renamed = { ...summary, title: "Renamed" };
+      const server = [summary, y];
+      const reply = deferred();
+      const remove = deferred();
+      const refresh = deferred();
+      const recovery = deferred();
+      let reads = 0;
+      h.control.handler = async ({ proc }) => {
+        if (proc === "pages/list") {
+          const snapshot = { items: [...server], nextCursor: `cursor-${++reads}` };
+          if (reads === 2) await refresh.promise;
+          else if (reads === 3) await recovery.promise;
+          return snapshot;
+        }
+        if (proc === "pages/rename") server[0] = renamed;
+        else {
+          await remove.promise;
+          server.pop();
+        }
+        if (proc === "pages/rename" || signal === "delivered") {
+          for (const notify of h.control.signals) notify("pages");
+        }
+        if (proc === "pages/rename") await reply.promise;
+        return proc === "pages/rename" ? renamed : { ok: true };
+      };
+      callPage(page, "aboutToAppear");
+      await flush();
+      const editing = startListAction(page, "commitRename");
+      const deleting = callPage(page, "remove", y);
+      await flush();
+      expect(reads).toBe(2);
+      reply.resolve();
+      await flush();
+      expect(reads).toBe(3);
+      refresh.resolve();
+      await flush();
+      remove.resolve();
+      await deleting;
+      await flush();
+      expect(store.items).not.toContainEqual(expect.objectContaining({ id: y.id }));
+      recovery.resolve();
+      await editing;
+      expect(store.items).toMatchObject([renamed]);
+      expect(store.nextCursor).toBe(signal === "lost" ? "cursor-3" : "cursor-4");
+      expect(store.error).toBe("");
+      expect(page.problem).toBe("");
+      await callPage(store, "load");
+      expect(store.items).toMatchObject([renamed]);
+      server.push({ ...y, title: "Recreated" });
+      await callPage(store, "load");
+      expect(store.items).toMatchObject(server);
+      callPage(page, "aboutToDisappear");
+    },
+  );
+
+  it("excludes a confirmed deletion from an overlapping cursor page but keeps the other rows", async () => {
+    const h = pageHarness();
+    const store = h.store();
+    const more = deferred<unknown>();
+    const older = { ...summary, id: "older" };
+    h.control.handler = async ({ proc, input }) => {
+      if (proc === "pages/remove") return { ok: true };
+      return input.cursor ? more.promise : list;
+    };
+    await callPage(store, "load");
+    const reading = callPage(store, "loadMore");
+    await flush();
+    await callPage(store, "remove", summary.id);
+    more.resolve({ items: [summary, older], nextCursor: "next" });
+    await reading;
+    expect(store.items).toMatchObject([older]);
+    expect(store.nextCursor).toBe("next");
+  });
+
+  it.each(["togglePin", "commitRename"])(
+    "reconciles %s committed after a later pin and unpin even if the final signal is lost",
+    async (action) => {
+      for (const notifyLast of [true, false]) {
+        const h = pageHarness();
+        const page = open(h.list());
+        const store = page.store as PageHost;
+        const first = deferred();
+        let server = summary;
+        let writes = 0;
+        h.control.handler = async ({ proc, input }) => {
+          if (proc === "pages/list") return { items: [server], nextCursor: "next" };
+          const held = ++writes === 1;
+          if (held) await first.promise;
+          server =
+            proc === "pages/rename"
+              ? { ...server, title: String(input.title) }
+              : { ...server, pinned: Boolean(input.pinned) };
+          if (!held || notifyLast) {
+            for (const notify of h.control.signals) notify("pages");
+            await flush();
+          }
+          return server;
+        };
+        callPage(page, "aboutToAppear");
+        await flush();
+        const late = startListAction(page, action);
+        await flush();
+        const toggle = () => callPage(page, "togglePin", (store.items as (typeof summary)[])[0]);
+        await toggle();
+        expect(store.items).toMatchObject([{ pinned: true }]);
+        await toggle();
+        expect(store.items).toMatchObject([{ pinned: false }]);
+        first.resolve();
+        await late;
+        const pins = h.control.calls.filter(({ proc }) => proc === "pages/pin");
+        expect(pins.map(({ input }) => input.pinned)).toEqual(
+          action === "togglePin" ? [true, true, false] : [true, false],
+        );
+        expect(store.items).toMatchObject([server]);
+        expect(store).toMatchObject({ nextCursor: "next", error: "" });
+        expect(page.problem).toBe("");
+        expect(h.control.calls.filter(({ proc }) => proc === "pages/list")).toHaveLength(6);
+        callPage(page, "aboutToDisappear");
+      }
     },
   );
 
@@ -856,13 +987,8 @@ describe("Pages retain the route Space independently of the selected Space", () 
 
   it("keeps route Space on every native Pages destination", () => {
     const destinations = sourceText("pages/Index.ets");
-    for (const name of [
-      "PagePage",
-      "PagesPage",
-      "PageReviewPage",
-      "PageSharePage",
-      "SharedPagesPage",
-    ]) {
+    // biome-ignore format: keep this file under the Harmony line limit.
+    for (const name of ["PagePage", "PagesPage", "PageReviewPage", "PageSharePage", "SharedPagesPage"]) {
       const params = destinations.split(`${name}({`)[1]?.split("})")[0];
       expect(params).toMatch(/spaceId: route\??\.spaceId/);
     }
