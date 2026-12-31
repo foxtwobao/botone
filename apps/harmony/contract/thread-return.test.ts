@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deferred } from "@rakazo/core/test-async";
 import { afterAll, describe, expect, it } from "vitest";
+import type * as foregroundPort from "../entry/src/main/ets/realtime/foreground.ets";
 import type * as threadStorePort from "../entry/src/main/ets/stores/thread-store.ets";
 import type { ThreadSnapshot } from "../entry/src/main/ets/thread/thread-snapshot.ets";
 
@@ -14,8 +15,8 @@ afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 // Platform transport stays controllable while the real store and page callback run unchanged.
 writeFileSync(
   path.join(outDir, "dependencies.ts"),
-  `export const foreground = { foreground: true, subscribe: () => () => {} };
-export const control = { refresh: () => Promise.resolve(), fetches: [] };
+  `export { foreground } from './foreground.ts';
+export const control = { refresh: () => Promise.resolve(), fetches: [], reads: [] };
 export class ThreadStream {
   cursor = -1;
   loaded = false;
@@ -24,7 +25,8 @@ export class ThreadStream {
   stopped = false;
   connected = true;
   snapshot = null;
-  constructor(private deps) {}
+  deps;
+  constructor(deps) { this.deps = deps; }
   current() { return this.snapshot; }
   commit(snapshot) { this.snapshot = snapshot; this.deps.commit(snapshot); }
   async follow(input) { control.fetches.push(input); await control.refresh(); }
@@ -36,7 +38,7 @@ export class RpcError extends Error {}
 export const outbox = { replayQueued() {} };
 export const asRecord = (value) => value;
 export const readNumber = (value, key) => value[key] ?? null;
-export const rpc = async () => ({});
+export const rpc = async (proc, body) => { if (proc === 'threads/markRead') control.reads.push(body); return {}; };
 export const selectedSpaceId = () => 'space-1';
 export const sendTarget = (botId, groupId) => groupId ? { groupId } : { botId };
 export const isDeliveryMessage = () => false;
@@ -57,6 +59,14 @@ const store = readFileSync(path.join(root, "stores/thread-store.ets"), "utf8")
   .replace(/^import (?!type\b)[\s\S]*?from ['"][^'"]+['"];\n/gm, "")
   .replace(/@(ObservedV2|Trace|Computed)\s*/g, "");
 writeFileSync(path.join(outDir, "thread-store.ts"), imports + store);
+// The real foreground store drives the store's own listener and resume path.
+writeFileSync(
+  path.join(outDir, "foreground.ts"),
+  readFileSync(path.join(root, "realtime/foreground.ets"), "utf8").replace(
+    /@(ObservedV2|Trace)\s*/g,
+    "",
+  ),
+);
 
 // ArkUI's build DSL stays on the device. Execute the same onShown callback that dispatches here.
 const page = readFileSync(path.join(root, "features/chat/ThreadPage.ets"), "utf8");
@@ -72,9 +82,21 @@ const { Page } = (await import(pathToFileURL(path.join(outDir, "page.ts")).href)
   Page: new () => { onShown: (this: object) => void };
 };
 const deps = (await import(pathToFileURL(path.join(outDir, "dependencies.ts")).href)) as {
-  foreground: { foreground: boolean };
-  control: { refresh: () => Promise<void>; fetches: Record<string, string>[] };
+  foreground: foregroundPort.ForegroundStore;
+  control: {
+    refresh: () => Promise<void>;
+    fetches: Record<string, string>[];
+    reads: Record<string, string>[];
+  };
 };
+
+/** The harness stream keeps what the store handed it, the way the real stream keeps its deps. */
+interface HarnessStream {
+  commit: (value: ThreadSnapshot) => void;
+  deps: { onUnread?: (event: Record<string, object>) => void };
+}
+const streamOf = (store: threadStorePort.ThreadStore): HarnessStream =>
+  (store as unknown as { stream: HarnessStream }).stream;
 
 const snapshot: ThreadSnapshot = {
   threadId: "thread-bot-1",
@@ -94,8 +116,14 @@ const snapshot: ThreadSnapshot = {
   activeRuns: [],
 };
 
-function shown(store: threadStorePort.ThreadStore): void {
-  new Page().onShown.call({ store, botId: "bot-1", groupId: "", shownOnce: true, active: true });
+function shown(store: threadStorePort.ThreadStore, groupId = ""): void {
+  new Page().onShown.call({
+    store,
+    botId: groupId ? "" : "bot-1",
+    groupId,
+    shownOnce: true,
+    active: true,
+  });
 }
 
 function ready(groupId = ""): threadStorePort.ThreadStore {
@@ -103,9 +131,7 @@ function ready(groupId = ""): threadStorePort.ThreadStore {
   deps.control.fetches = [];
   const store = new ThreadStore();
   store.open(groupId ? "" : "bot-1", groupId, "user-1");
-  const stream = (store as unknown as { stream: { commit: (value: ThreadSnapshot) => void } })
-    .stream;
-  stream.commit(snapshot);
+  streamOf(store).commit(snapshot);
   store.loading = false;
   deps.control.fetches = [];
   return store;
@@ -159,14 +185,45 @@ describe("Harmony returning to an open thread", () => {
   it("refreshes the same group and leaves a closed chat closed", () => {
     const store = ready("group-1");
     try {
-      shown(store);
+      shown(store, "group-1");
       expect(deps.control.fetches).toEqual([{ groupId: "group-1" }]);
     } finally {
       store.close();
     }
     deps.control.fetches = [];
-    shown(store);
+    shown(store, "group-1");
     expect(deps.control.fetches).toEqual([]);
     expect(store.snapshot).toBeNull();
   });
+
+  it.each([
+    ["direct chat", "", { botId: "bot-1" }],
+    ["group", "group-1", { groupId: "group-1" }],
+  ] as const)(
+    "reports messages arriving after a browser return in a %s",
+    (_name, groupId, body) => {
+      const store = ready(groupId);
+      store.setVisible(true);
+      deps.foreground.set(false);
+      shown(store, groupId);
+      deps.foreground.set(true);
+      try {
+        const stream = streamOf(store);
+        for (const [role, id, reported] of [
+          ["bot", "bot-1", true],
+          ["user", "member-2", true],
+          ["user", "user-1", false],
+        ] as const) {
+          deps.control.reads = [];
+          stream.deps.onUnread?.({
+            type: "thread.message.created",
+            payload: { role, author: { id } },
+          });
+          expect(deps.control.reads).toEqual(reported ? [body] : []);
+        }
+      } finally {
+        store.close();
+      }
+    },
+  );
 });

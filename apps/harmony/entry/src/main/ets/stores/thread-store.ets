@@ -19,7 +19,7 @@ import { ThreadStream } from '../realtime/thread-stream';
 import { foreground } from '../realtime/foreground';
 import { applyThreadSendReceipt } from '../thread/thread-snapshot';
 import { isRunWorking } from './roster-projection';
-import type { LiveMessage, ThreadSnapshot } from '../thread/thread-snapshot';
+import type { LiveMessage, ThreadEvent, ThreadSnapshot } from '../thread/thread-snapshot';
 import { decodeSendOutput, newClientNonce, sendReceipt, sendTarget, threadSendBody } from '../thread/thread-send';
 import { decodeThreadMessagePage } from '../thread/thread-decode';
 import { isDeliveryMessage } from '../thread/block-view';
@@ -481,17 +481,7 @@ export class ThreadStore {
         this.error = errorText(error);
         this.offline = isServerUnreachable(error);
       },
-      onUnread: (event): void => {
-        // A bot message (or another member's) is new to this viewer; report read while shown.
-        const payload = event.payload;
-        const role = typeof payload['role'] === 'string' ? payload['role'] as string : 'bot';
-        const author = payload['author'];
-        const own = author !== null && typeof author === 'object'
-          && (author as Record<string, Object>)['id'] === this.userId;
-        if ((role === 'bot' || !own) && this.visible) {
-          void this.markRead();
-        }
-      },
+      onUnread: (event): void => { this.reportUnread(event); },
     });
     void this.stream.follow(input).then((): void => {
       this.connected = this.stream?.connected ?? false;
@@ -531,6 +521,7 @@ export class ThreadStore {
         this.error = errorText(error);
         this.offline = isServerUnreachable(error);
       },
+      onUnread: (event): void => { this.reportUnread(event); },
     });
     this.stream.cursor = cursor;
     this.stream.loaded = snapshot !== null;
@@ -544,6 +535,18 @@ export class ThreadStore {
     void this.stream.follow(input);
     this.connected = true;
     void this.markRead();
+  }
+
+  /** A bot message (or another member's) is new to this viewer; report read while shown. */
+  private reportUnread(event: ThreadEvent): void {
+    const payload = event.payload;
+    const role = typeof payload['role'] === 'string' ? payload['role'] as string : 'bot';
+    const author = payload['author'];
+    const own = author !== null && typeof author === 'object'
+      && (author as Record<string, Object>)['id'] === this.userId;
+    if ((role === 'bot' || !own) && this.visible) {
+      void this.markRead();
+    }
   }
 
   /** The screen is shown/hidden (markRead only reports while visible). */
