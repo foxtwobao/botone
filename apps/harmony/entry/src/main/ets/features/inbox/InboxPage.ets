@@ -216,6 +216,14 @@ export struct InboxPage {
     .padding({ left: 16, right: 16, top: 8 })
   }
 
+  private hasWorkspaceApp(id: string): boolean {
+    const labs = app.me?.labs;
+    if (labs === undefined) {
+      return false;
+    }
+    return labs.includes(id);
+  }
+
   @Builder
   newGroupMenu() {
     Menu() {
@@ -232,6 +240,16 @@ export struct InboxPage {
         .onClick((): void => {
           this.stack.pushPathByName('newGroup', null);
         })
+      if (this.hasWorkspaceApp('board')) {
+        MenuItem({ content: t('Tasks') })
+          .contentFontColor(appearance.tokens().foreground)
+          .onClick((): void => { this.stack.pushPathByName('board', null); })
+      }
+      if (this.hasWorkspaceApp('collections')) {
+        MenuItem({ content: t('Lists') })
+          .contentFontColor(appearance.tokens().foreground)
+          .onClick((): void => { this.stack.pushPathByName('collections', null); })
+      }
       MenuItem({ content: GET_A_BOT })
         .contentFontColor(appearance.tokens().foreground)
         .onClick((): void => {

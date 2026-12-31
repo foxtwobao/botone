@@ -357,6 +357,19 @@ export struct SettingsPage {
                 this.stack.pushPathByName('artifacts', route);
               })
               Row() {
+                Text(t('Import an agent'))
+                  .fontSize(typeScale.secondary.fontSize)
+                  .fontColor(appearance.tokens().mutedForeground)
+                Blank()
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize('16vp')
+                  .fontColor([appearance.tokens().mutedForeground])
+              }
+              .width('100%')
+              .padding({ top: 12, bottom: 12 })
+              .accessibilityText(t('Import an agent'))
+              .onClick((): void => { this.stack.pushPathByName('agentImport', null); })
+              Row() {
                 Text(t('Voice'))
                   .fontSize(typeScale.secondary.fontSize)
                   .fontColor(appearance.tokens().mutedForeground)

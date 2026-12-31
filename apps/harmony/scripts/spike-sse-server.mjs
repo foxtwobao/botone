@@ -49,6 +49,7 @@ import {
   resetRoutinesFixture,
 } from "./routines/fixture.mjs";
 import { handleSpaceRoute, resetSpaces } from "./space-fixture.mjs";
+import { handleTasksRpc, resetTasksFixture } from "./tasks/fixture.mjs";
 import {
   handleVoiceControl,
   handleVoiceHttp,
@@ -75,6 +76,7 @@ const ME = {
   defaultProvider: "fake-provider",
   defaultModel: "fake-model",
   templateSharingEnabled: true,
+  labs: ["board", "collections"],
 };
 resetModelAccountFixture(ME);
 // Model connects update ME's needsModel/defaultProvider/defaultModel.
@@ -124,9 +126,9 @@ resetGroups(bots);
 resetSpaces(bots);
 resetArtifacts();
 resetRoutinesFixture();
+resetTasksFixture();
 const activeBots = () => bots.filter((b) => b.archivedAt === null);
 const archivedBots = () => bots.filter((b) => b.archivedAt !== null);
-
 /** Push one signal frame to every open notifications/subscribe stream. */
 function sendSignal(type) {
   const frame = `data: ${JSON.stringify({ json: { type } })}\n\n`;
@@ -134,7 +136,6 @@ function sendSignal(type) {
     res.write(frame);
   }
 }
-
 // ---- M3 thread state -------------------------------------------------------
 // A scripted thread per target: threads/get returns its snapshot, threads/subscribe replays
 // events after the requested cursor then stays open, threads/send appends the durable events
@@ -145,7 +146,6 @@ const threadClients = new Map(); // threadId -> Set<res>
 let threadRefusals = 0;
 let threadStall = null;
 let threadUnreadAfterSeq = null;
-
 function threadEvent(threadId, seq, type, extra = {}) {
   return {
     id: `evt-${threadId}-${seq}`,
@@ -159,7 +159,6 @@ function threadEvent(threadId, seq, type, extra = {}) {
     ...extra,
   };
 }
-
 function scriptThread(threadId, botId) {
   const events = [
     threadEvent(threadId, 1, "thread.message.created", {
@@ -929,6 +928,7 @@ createServer((req, res) => {
       resetApprovalsFixture();
       resetIntegrationsFixture();
       resetRoutinesFixture();
+      resetTasksFixture();
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -981,7 +981,8 @@ createServer((req, res) => {
     if (handleGroupsRpc(req, res, body, sendSignal)) return;
     if (handleIntegrationsRpc(req, res, body)) return;
     if (handleApprovalsRpc(req, res, body)) return;
-    if (handleBotsRpc(req, res, body, sendSignal)) return;
+    if (handleBotsRpc(req, res, body, sendSignal) || handleTasksRpc(req, res, body, sendSignal))
+      return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
     if (handleRoutinesRpc(req, res, body)) return;
     if (handleMarketRpc(req, res, body, bots)) return;

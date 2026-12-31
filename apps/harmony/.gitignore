@@ -24,3 +24,7 @@ entry/src/main/resources/rawfile/i18n/
 entry/src/main/resources/rawfile/THIRD-PARTY-NOTICES.txt
 entry/src/ohosTest/ets/test/fixtures.generated.ets
 entry/src/main/ets/net/dev-hosts.generated.ets
+
+# Built by scripts/tasks/build-grok-import-parser.mjs during harmony:codegen
+grok-import-parser.js
+entry/src/main/resources/rawfile/grok-import-host.html

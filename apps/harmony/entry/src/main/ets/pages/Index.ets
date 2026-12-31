@@ -26,6 +26,9 @@ import { BotProfilePage } from '../features/bots/BotProfilePage';
 import { ComputerPage } from '../features/computers/ComputerPage';
 import { ComputersPage } from '../features/computers/ComputersPage';
 import { ComputerUpdateProgress } from '../features/computers/ComputerUpdateProgress';
+import { BoardPage } from '../features/tasks/BoardPage';
+import { CollectionsPage } from '../features/tasks/CollectionsPage';
+import { AgentImportPage } from '../features/bots/import/AgentImportPage';
 import { BotSettingsPage } from '../features/bots/BotSettingsPage';
 import { BotModelPage } from '../features/bots/BotModelPage';
 import { ModelsPage } from '../features/models/ModelsPage';
@@ -162,6 +165,12 @@ struct Index {
       SettingsPage({ stack: this.stack })
     } else if (name === 'voice') {
       VoicePage({ stack: this.stack })
+    } else if (name === 'board') {
+      BoardPage({ stack: this.stack })
+    } else if (name === 'collections') {
+      CollectionsPage({ stack: this.stack, collectionId: route?.collectionId ?? '' })
+    } else if (name === 'agentImport') {
+      AgentImportPage({ stack: this.stack })
     } else if (name === 'models') {
       ModelsPage({ stack: this.stack, spaceId: route.spaceId ?? '' })
     } else if (name === 'modelConnection') {

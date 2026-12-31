@@ -48,6 +48,8 @@ export interface ThreadRoute {
   skillId?: string;
   /** B06b bot templates and cross-Space archive deep links. */
   templateId?: string;
+  /** B15 collections. */
+  collectionId?: string;
   organizationId?: string;
   readOnly?: boolean;
 }
