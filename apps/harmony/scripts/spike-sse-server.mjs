@@ -37,6 +37,7 @@ import {
   handleModelAccountHttp,
   resetModelAccountFixture,
 } from "./models/model-account-fixture.mjs";
+import * as organizations from "./organizations/spike-routes.mjs";
 import {
   handleOutboxControl,
   resetOutbox,
@@ -75,8 +76,6 @@ const ME = {
   labs: [],
 };
 resetModelAccountFixture(ME);
-// Model connects update ME's needsModel/defaultProvider/defaultModel.
-// ---- M2 roster state: a mutable fake roster whose /rpc reads are all logged ----
 const SPACE = "space-fake";
 let seq = 0;
 const requests = [];
@@ -91,7 +90,6 @@ const OFFLINE_READS = new Set([
   "/rpc/bots/list",
   "/rpc/bots/listArchived",
   "/rpc/groups/listArchived",
-  // M3: the thread reads and stream are reads too — offline drops them the same way.
   "/rpc/threads/get",
   "/rpc/threads/head",
   "/rpc/threads/messages",
@@ -761,7 +759,7 @@ export const spikeServer = createServer((req, res) => {
     body += chunk;
   });
   req.on("end", () => {
-    console.log(`${req.method} ${req.url}`);
+    console.log(`${req.method} ${req.url.split("?")[0]}`);
     if (req.url.startsWith("/rpc/threads/")) {
       res.on("close", () => console.log(`CLOSE ${req.url} writable=${res.writableEnded}`));
     }
@@ -772,7 +770,7 @@ export const spikeServer = createServer((req, res) => {
       requests.push({
         seq,
         path: req.url,
-        body: req.url.startsWith("/rpc/bots/import") ? "" : loggedBody(req.url, body),
+        body: req.url.startsWith("/rpc/bots/import") || organizations.isKeyWrite(req.url) ? "" : loggedBody(req.url, body),
         t: Date.now(),
         space: req.headers["x-rakazo-space-id"] ?? "",
       });
@@ -933,6 +931,7 @@ export const spikeServer = createServer((req, res) => {
       resetOutbox();
       resetConsent();
       resetVoice();
+      organizations.resetOrganizationsFixture();
       auth.resetAuth();
       consentScript = [];
       consentScriptIndex = 0;
@@ -972,6 +971,7 @@ export const spikeServer = createServer((req, res) => {
     if (handleVoiceHttp(req, res, body)) return;
     if (handleArtifactRoute(req, res, body)) return;
     if (handleVoiceRpc(req, res, body)) return;
+    if (organizations.handleOrganizationsSpike(req, res, body, sendSignal)) return;
     if (handleSpaceRoute(req, res, body, sendSignal)) return;
     if (req.url === "/rpc/notifications/subscribe") return handleNotifications(req, res);
     if (req.url.startsWith("/rpc/aiConsent/")) return handleConsentRpc(req, res, body);

@@ -1,5 +1,6 @@
 // Offline model, bot-model and policy RPCs. Every provider, credential, key and OAuth code is fake.
 // Secret values are never retained in the inspectable fixture state.
+import { outputJson, requestInput } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const SPACE = "space-fake";
@@ -80,7 +81,7 @@ let connectionCount = 0;
 let roles = seedRoles();
 let media = { image: null, video: null };
 let organizationSelectedId = null;
-let organizationConnections = [];
+const sharedModels = new Map();
 let modelLocked = false;
 let overrides = [];
 let settingsWrites = [];
@@ -103,7 +104,7 @@ export function resetModelsFixture(me) {
   roles = seedRoles();
   media = { image: null, video: null };
   organizationSelectedId = null;
-  organizationConnections = [];
+  sharedModels.clear();
   modelLocked = false;
   overrides = [];
   settingsWrites = [];
@@ -243,10 +244,19 @@ function mediaWire() {
   };
 }
 
-function organizationWire() {
+// Organization settings writes shared keys in the default Space. The picker reads the same rows.
+export function sharedModelConnections(spaceId = SPACE) {
+  if (!sharedModels.has(spaceId)) sharedModels.set(spaceId, []);
+  return sharedModels.get(spaceId);
+}
+
+function organizationWire(spaceId = SPACE) {
+  const connections = sharedModelConnections(spaceId);
   return {
-    connections: organizationConnections,
-    selectedId: organizationSelectedId,
+    connections,
+    selectedId: connections.some((row) => row.id === organizationSelectedId)
+      ? organizationSelectedId
+      : null,
     canManage: true,
   };
 }
@@ -584,7 +594,14 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     rpcError(res, 401, "UNAUTHORIZED", "Session expired");
     return true;
   }
-  const input = JSON.parse(body || "{}").json ?? {};
+  const checked =
+    req.url === "/rpc/models/list" ||
+    req.url === "/rpc/models/organizationConnections/available" ||
+    req.url === "/rpc/models/organizationConnections/select";
+  const input = checked
+    ? requestInput(res, req.url.slice(5).replaceAll("/", "."), body)
+    : (JSON.parse(body || "{}").json ?? {});
+  if (!input) return true;
   if (botRoute) return handleBotModelRpc(req, res, input, bots);
   if (req.url === "/rpc/spacePolicy/get") {
     json(res, 200, {
@@ -605,7 +622,14 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     return handleOAuth(req, res, input, me);
   }
   if (req.url === "/rpc/models/list") {
-    json(res, 200, { json: catalog });
+    // Older scripted catalogs omit billing or use fixture-only names for sign-in and API keys.
+    const entries = catalog.map((entry) => ({
+      billing: "free",
+      ...entry,
+      ...(entry.signIn === "fake" ? { signIn: oauthMode } : {}),
+      ...(entry.auth === "key" ? { auth: "api-key" } : {}),
+    }));
+    outputJson(res, "models.list", entries);
     return true;
   }
   if (req.url === "/rpc/models/forRole") {
@@ -652,12 +676,16 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     return true;
   }
   if (req.url === "/rpc/models/organizationConnections/available") {
-    json(res, 200, { json: organizationWire() });
+    outputJson(
+      res,
+      "models.organizationConnections.available",
+      organizationWire(req.headers["x-rakazo-space-id"] || SPACE),
+    );
     return true;
   }
   if (req.url === "/rpc/models/organizationConnections/select") {
     organizationSelectedId = input.id;
-    json(res, 200, { json: organizationWire() });
+    outputJson(res, "models.organizationConnections.select", { ok: true });
     return true;
   }
   if (req.url === "/rpc/models/saveModelSettings") {
@@ -909,7 +937,7 @@ export function handleModelsControl(req, res, body, me) {
     if (typeof input.modelLocked === "boolean") modelLocked = input.modelLocked;
     if (Array.isArray(input.overrides)) overrides = input.overrides;
     if (Array.isArray(input.organizationConnections)) {
-      organizationConnections = input.organizationConnections;
+      sharedModels.set(SPACE, input.organizationConnections);
     }
     if (input.oauthMode === "device-code" || input.oauthMode === "auth-url") {
       oauthMode = input.oauthMode;

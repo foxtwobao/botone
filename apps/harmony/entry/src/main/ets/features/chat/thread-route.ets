@@ -51,5 +51,7 @@ export interface ThreadRoute {
   /** B15 collections. */
   collectionId?: string;
   organizationId?: string;
+  /** B13: open organization settings with delete confirmation expanded. */
+  deleteOrganization?: boolean;
   readOnly?: boolean;
 }

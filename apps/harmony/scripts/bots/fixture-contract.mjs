@@ -1,6 +1,6 @@
 // Strict fixture boundary: responses must satisfy the same schemas as the real backend.
 import { tsImport } from "tsx/esm/api";
-import { json } from "../fixture-http.mjs";
+import { json, rpcError } from "../fixture-http.mjs";
 
 const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
 const { userDeviceListSchema } = await tsImport("@rakazo/contracts", import.meta.url);
@@ -21,6 +21,27 @@ export function parseInput(path, value) {
 export function validInput(path, value) {
   const schema = contractSchema(path, "input");
   return schema ? schema.safeParse(value).success : Object.keys(value).length === 0;
+}
+
+/** Parse before dispatch so transformed inputs and defaults reach the fixture just as on the server. */
+export function requestInput(res, path, body) {
+  const schema = contractSchema(path, "input");
+  try {
+    const envelope = JSON.parse(body || "{}");
+    const input = Object.hasOwn(envelope, "json") ? envelope.json : {};
+    if (schema) return schema.parse(input);
+    if (input && typeof input === "object" && !Array.isArray(input) && !Object.keys(input).length)
+      return {};
+  } catch (error) {
+    if (
+      !(error instanceof SyntaxError) &&
+      error.name !== "ZodError" &&
+      !(error instanceof TypeError)
+    )
+      throw error;
+  }
+  rpcError(res, 400, "BAD_REQUEST", "Input validation failed");
+  return null;
 }
 
 export function pairedDevicesJson(res, value) {
