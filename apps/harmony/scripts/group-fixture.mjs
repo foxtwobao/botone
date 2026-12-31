@@ -192,7 +192,7 @@ export function handleGroupsRpc(req, res, body, signal) {
     }
     state.groups.splice(index, 1);
     signal("roster");
-    json(res, 200, { json: { ok: true } });
+    outputJson(res, "groups.remove", { ok: true });
     return true;
   }
   if (req.url === "/rpc/groups/archive" || req.url === "/rpc/groups/restore") {

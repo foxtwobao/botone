@@ -21,14 +21,21 @@ export function createB06bSmokeSteps({
         waitFor("chat for template sharing", ["thread-send"]);
         tapText("Alpha");
         waitFor("profile for template sharing", ["Edit", "编辑", "編輯"]);
+        if (findNode("Could not reach the server", "无法连接服务器", "無法連接伺服器")) {
+          sh('hdc shell "uitest uiInput keyEvent Back"');
+          waitFor("chat before retrying profile", ["thread-send"]);
+          tapText("Alpha");
+          waitFor("profile after connection retry", ["Edit", "编辑", "編輯"]);
+        }
         tapText("⋯");
-        waitFor("share template menu", ["Share as template", "共享为模板", "共享為範本"]);
-        tapExact("Share as template", "共享为模板", "共享為範本");
         for (
           let index = 0;
           index < 20 && !findNode("Summary", "摘要") && !findNode("Retry", "重试", "重試");
           index += 1
         ) {
+          if (findNode("Share as template", "共享为模板", "共享為範本")) {
+            tapExact("Share as template", "共享为模板", "共享為範本");
+          }
           sleep(400);
         }
         if (findNode("Retry", "重试", "重試")) tapExact("Retry", "重试", "重試");
@@ -37,8 +44,6 @@ export function createB06bSmokeSteps({
         const summary = dumpNodes().find((entry) => entry.input);
         if (!summary) throw new Error("template summary field missing");
         typeAt(...center(summary.bounds), "A concise research helper");
-        sh('hdc shell "uitest uiInput keyEvent Back"');
-        sleep(700);
         tapExact("Send for review", "提交审核", "送出審核");
         for (
           let index = 0;

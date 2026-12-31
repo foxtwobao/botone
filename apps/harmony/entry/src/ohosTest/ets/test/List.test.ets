@@ -57,6 +57,7 @@ import focusPromptTest from './FocusPrompt.test';
 import b06bTest from './B06b.test';
 import computerTest from './Computer.test';
 import computerSettingsTest from './ComputerSettings.test';
+import b09aTest from './B09a.test';
 
 export default function testsuite() {
   // Pure-logic fixture replays: no network, no device state.
@@ -68,6 +69,7 @@ export default function testsuite() {
   decodeTest();
   modelDisplayTest();
   inboxProjectionTest();
+  b09aTest();
   signInViewTest();
   threadReducerTest();
   threadRenderTest();

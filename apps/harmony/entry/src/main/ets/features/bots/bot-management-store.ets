@@ -1,3 +1,4 @@
+import { forgetSavedThread } from '../inbox/saved-chats';
 // Space-pinned bot management reads and writes. Pages render @Trace state; every mutation replaces
 // the affected value and invalidates the shared roster/chat reads, including when it settles off-screen.
 import { decodeBotList, decodeMe } from '../../contract/decode';
@@ -576,6 +577,7 @@ export class BotManagementStore {
     body['botId'] = botId;
     try {
       await this.send('threads/clear', body);
+      forgetSavedThread(botId, '');
       queryCache.invalidate('threads/get');
       queryCache.invalidate('threads/messages');
       return true;

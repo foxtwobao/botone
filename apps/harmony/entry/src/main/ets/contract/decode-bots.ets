@@ -192,6 +192,7 @@ export function decodeBotDetails(json: Object | null): BotDetailsView | null {
     id: base.id, name: base.name, color: base.color, pinned: base.pinned, unread: base.unread,
     preview: base.preview, status: base.status, updatedAt: base.updatedAt,
     snoozedUntil: base.snoozedUntil, autoSpeak: base.autoSpeak,
+    sectionId: base.sectionId ?? null, threadId: base.threadId ?? null,
     modelProvider: base.modelProvider, modelId: base.modelId,
     modelCredentialId: base.modelCredentialId, thinkingLevel: base.thinkingLevel,
     spaceId: spaceId, ownerId: ownerId ?? '', description: description, instructions: instructions,

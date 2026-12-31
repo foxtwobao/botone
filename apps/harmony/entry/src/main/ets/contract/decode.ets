@@ -44,6 +44,7 @@ export interface SpaceSummaryView {
   id: string;
   name: string;
   inboxOrganizationId?: string;
+  inboxOrganizationName?: string;
 }
 
 /** A bot inbox row (M2): identity color, unread, preview, run status, pinned order, snooze. */
@@ -57,6 +58,11 @@ export interface BotView {
   status: string;
   updatedAt: string;
   snoozedUntil: string | null;
+  spaceId?: string;
+  sectionId?: string | null;
+  notifyOnFinish?: boolean | null;
+  threadId?: string | null;
+  canEdit?: boolean;
   /** M7: the bot reads its finished replies aloud (the auto-speech gate). */
   autoSpeak: boolean;
   avatarSet?: string;
@@ -83,6 +89,8 @@ export interface GroupView {
   preview: string;
   updatedAt: string;
   snoozedUntil: string | null;
+  spaceId?: string;
+  sectionId?: string | null;
   members: GroupMemberView[];
 }
 
@@ -351,9 +359,11 @@ export function decodeSpaceSummaries(json: Object | null): SpaceSummaryView[] | 
     if (organizationId === undefined) continue;
     const organization = asRecord(row['inboxOrganization']);
     const nestedId = organization === null ? null : readOptionalText(organization, 'id');
-    if (nestedId === undefined) continue;
+    const nestedName = organization === null ? null : readOptionalText(organization, 'name');
+    if (nestedId === undefined || nestedName === undefined) continue;
     const resolvedOrganization = organizationId ?? nestedId;
     if (resolvedOrganization !== null) summary.inboxOrganizationId = resolvedOrganization;
+    if (nestedName !== null) summary.inboxOrganizationName = nestedName;
     spaces.push(summary);
   }
   return spaces;
@@ -401,7 +411,13 @@ export function decodeBot(json: Object | null): BotView | null {
   const result: BotView = {
     id: id, name: name, color: color, pinned: pinned, unread: unread, preview: preview,
     status: status, updatedAt: updatedAt, snoozedUntil: snoozedUntil, autoSpeak: autoSpeak,
+    spaceId: readOptionalText(record, 'spaceId') ?? '', sectionId: readOptionalText(record, 'sectionId') ?? null,
+    notifyOnFinish: readOptionalBooleanValue(record, 'notifyOnFinish') ?? null,
+    threadId: readOptionalText(record, 'threadId') ?? null,
   };
+  const canEdit = readOptionalBooleanValue(record, 'canEdit');
+  if (canEdit === undefined) return null;
+  if (canEdit !== null) result.canEdit = canEdit;
   const modelProvider = readOptionalText(record, 'modelProvider');
   const modelId = readOptionalText(record, 'modelId');
   const modelCredentialId = readOptionalText(record, 'modelCredentialId');
@@ -435,7 +451,9 @@ export function decodeGroup(json: Object | null): GroupView | null {
   }
   const result: GroupView = {
     id: id, name: name, pinned: pinned, unread: unread, preview: preview,
-    updatedAt: updatedAt, snoozedUntil: snoozedUntil, members: [],
+    updatedAt: updatedAt, snoozedUntil: snoozedUntil,
+    spaceId: readOptionalText(record, 'spaceId') ?? '', sectionId: readOptionalText(record, 'sectionId') ?? null,
+    members: [],
   };
   return result;
 }

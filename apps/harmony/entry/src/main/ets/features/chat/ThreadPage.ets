@@ -14,11 +14,12 @@ import { selectedSpaceId, subscribeSession, subscribeSpaceSelection } from '../.
 import { currentApiBase } from '../../net/server-store';
 import { saveLastBotId } from '../../net/last-bot';
 import { attachmentMaxBytes, attachmentMaxCount } from '../../thread/attachments';
-import { importAttachmentSources, pickAttachmentSources, removeTemporaryFile } from '../../thread/attachment-files';
-import type { AttachmentSource, DraftAttachment } from '../../thread/attachment-files';
+import { importAttachmentSources, pickAttachmentSources, removeTemporaryFile,
+  type AttachmentSource, type DraftAttachment } from '../../thread/attachment-files';
 import { capturePhoto } from '../../thread/camera-capture';
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from '../../thread/thread-send';
 import { app } from '../../app/app-state';
+import { readSavedInbox } from '../inbox/saved-chats';
 import { ThreadStore, ThreadRow, unreadRow } from '../../stores/thread-store';
 import { outbox } from '../../outbox/outbox';
 import type { Outbox } from '../../outbox/outbox';
@@ -26,8 +27,7 @@ import { RosterHolder } from '../../realtime/roster-holder';
 import { installConsentDialog } from './consent-dialog';
 import { speechFromBlocks } from '../../voice/speech-text';
 import { nextAutoSpeakAction } from '../../voice/auto-speak';
-import { speakQueue, speakText } from '../../voice/speech';
-import type { SpeechQueueItem } from '../../voice/speech';
+import { speakQueue, speakText, type SpeechQueueItem } from '../../voice/speech';
 import { resolveBotColor } from '../../uikit/avatar';
 import { rosterStore } from '../../stores/roster-store';
 import { foreground } from '../../realtime/foreground';
@@ -39,19 +39,19 @@ import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
 import { answerThreadWrite, runThreadWrite, threadInteractions } from './thread-write-gate';
 import { ComposerBar } from './composer-bar';
-import { ThreadHeader } from './thread-header';
 import { holdRow, JumpToLatest, LoadOlderRow, ThreadRowView, topRow, WorkingFooter } from './thread-list';
 import { unreadDividerMessageId } from '../../thread/unread-divider';
-import { chatUserBubbleColors } from '../../thread/bot-bubble-colors';
-import type { BubbleColors } from '../../thread/bot-bubble-colors';
+import { chatUserBubbleColors, type BubbleColors } from '../../thread/bot-bubble-colors';
 import { isComposingProgress, liveActivityLine, modelRetryLabel, workingLabel } from '../../thread/working-label';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
-import type { InboxRow } from '../../stores/roster-projection';
-import { rosterChatTitle } from '../../stores/roster-projection';
+import { rosterChatTitle, type InboxRow } from '../../stores/roster-projection';
 import { chatModelStore } from '../../stores/chat-model-store';
 import { thinkingLevelLabel } from '../models/ui/model-controls';
 import { cancelFocusPrompt, focusPromptThreadActive } from '../../thread/focus-prompt';
 import { ThreadRunError } from './thread-run-error';
+import { ThreadHeaderActions } from './ThreadHeaderActions';
+import { jumpToThreadMessage, landThreadAtLatest, scrollThreadToLatest, threadMessageIndex,
+  threadParent } from './thread-navigation';
 
 /** The band at the foot of the list the floating button sits in (44) with its margin (12). The
  *  transcript counts as at its end while the last row's bottom edge is above it, so the button
@@ -122,6 +122,9 @@ export struct ThreadPage {
   }
 
   @Computed
+  get isReadOnly(): boolean { return this.store.readOnly; }
+
+  @Computed
   get canSend(): boolean {
     return !this.picking && !this.store.send.pending && (!!this.draft.trim() || this.attachments.length > 0);
   }
@@ -178,9 +181,12 @@ export struct ThreadPage {
   private shown: ThreadRow[] = [];
   /** Keys of the rows that continue the same sender's previous row. */
   private continued: Set<string> = new Set<string>();
+  private lastHighlight: string = '';
 
   aboutToAppear(): void {
     this.active = true;
+    this.landAtBottom = !this.route?.messageId;
+    this.atBottom = this.landAtBottom;
     // The keyboard shrinks this page instead of lifting it: the title stays, the list gives up
     // the height, and a reader part-way up keeps the row they were on.
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
@@ -196,7 +202,16 @@ export struct ThreadPage {
     this.offSpace = subscribeSpaceSelection((): void => this.sessionChanged());
     this.offConsent = installConsentDialog();
     this.offChanges = this.store.subscribeChanges((): void => {
+      const target = this.store.highlightMessageId !== this.lastHighlight ? this.store.highlightMessageId : '';
       this.reloadSource();
+      const index = target ? threadMessageIndex(this.shown, target) : -1;
+      if (index >= 0) {
+        this.atBottom = false;
+        this.landAtBottom = false;
+        this.scroller.scrollToIndex(index + this.renderedHead, false, ScrollAlign.CENTER);
+      }
+      if (this.landAtBottom && this.shownCount > 0 && this.visibleEnd > 0) this.landAtBottom = landThreadAtLatest(this.landAtBottom,
+        this.store.awayFromLatest, (): void => { this.scroller.scrollEdge(Edge.Bottom); });
       if (this.atBottom && !this.landAtBottom) {
         this.scroller.scrollEdge(Edge.Bottom);
       }
@@ -205,7 +220,8 @@ export struct ThreadPage {
     this.offForeground = foreground.subscribe((): void => {
       this.autoSpeak();
     });
-    this.store.open(this.botId, this.groupId, app.me?.userId ?? '');
+    this.store.open(this.botId, this.groupId, app.me?.userId ?? readSavedInbox()?.me.userId ?? '',
+      this.route?.messageId ?? '', this.route?.readOnly === true, this.route?.threadId);
     if (this.botId) void chatModelStore.load(this.botId, this.sourceSpace);
     this.store.setVisible(true);
     this.reloadSource();
@@ -263,6 +279,8 @@ export struct ThreadPage {
    *  here, never in projectRows — that stays the pure function the fixtures pin). The unread
    *  divider joins them the same way. */
   private reloadSource(): void {
+    const highlightChanged = this.lastHighlight !== this.store.highlightMessageId;
+    this.lastHighlight = this.store.highlightMessageId;
     const rows: ThreadRow[] = [];
     const continued: Set<string> = new Set<string>();
     // The divider sits above the first message new to the reader, among the rows that are shown.
@@ -303,8 +321,8 @@ export struct ThreadPage {
       previous = message;
       rows.push(row);
     }
-    for (const entry of this.outboxQueue.entriesFor(this.botId, this.groupId,
-      this.store.activeNonce())) {
+    if (!this.isReadOnly) for (const entry of this.outboxQueue.entriesFor(this.botId, this.groupId,
+      this.store.activeNonce(), this.sourceSpace)) {
       const row = new ThreadRow();
       row.type = 'failed';
       row.entry = entry;
@@ -323,14 +341,15 @@ export struct ThreadPage {
     const after = rows.map((row: ThreadRow): string => row.key);
     // The lengths too: a row gone from the end leaves a prefix that matches every key.
     if (after.length === before.length && after.every((key: string, index: number): boolean => key === before[index])) {
-      // Nothing a row draws has changed: reloading would only make the list measure again.
+      // Nothing a row draws has changed: reload only when the highlight itself changed.
+      if (highlightChanged) this.source.reload(rows);
       return;
     }
     // Where the rows the list already has begin to differ from the new ones: older history lands
     // there, under a day separator the two share. Anything else is a reload.
     const at = before.findIndex((key: string, index: number): boolean => key !== after[index]);
     const moved = at < 0 ? -1 : after.indexOf(before[at]);
-    if (moved <= at) {
+    if (highlightChanged || moved <= at) {
       this.source.reload(rows);
       return;
     }
@@ -350,7 +369,8 @@ export struct ThreadPage {
 
   /** The key a row is rendered under: its content, and whether it hides its sender label. */
   private rowKey(row: ThreadRow): string {
-    return this.continued.has(row.key) ? `${row.key}|c` : row.key;
+    const key = this.continued.has(row.key) ? `${row.key}|c` : row.key;
+    return row.message?.id === this.store.highlightMessageId && this.store.highlightMessageId !== '' ? `${key}|h` : key;
   }
 
   /** Re-reads whether the transcript is at its end: the last row's bottom edge against the
@@ -640,7 +660,7 @@ export struct ThreadPage {
   }
 
   private sendDraft(imagesAsFiles: boolean = false): void {
-    if (this.route?.readOnly === true || !this.canSend || this.scope !== currentScope()) {
+    if (this.isReadOnly || !this.canSend || this.scope !== currentScope()) {
       return;
     }
     const text = this.draft.trim();
@@ -681,15 +701,6 @@ export struct ThreadPage {
     this.sendDraft(false);
   }
 
-  /** The message a reply answers, when the transcript holds it. */
-  private parentOf(message: LiveMessage | null): LiveMessage | null {
-    const id = message?.replyToMessageId;
-    if (id === undefined) {
-      return null;
-    }
-    return this.store.snapshot?.messages.find((candidate: LiveMessage): boolean => candidate.id === id) ?? null;
-  }
-
   @Builder
   rowEntry(row: ThreadRow) {
     ThreadRowView({
@@ -700,42 +711,35 @@ export struct ThreadPage {
       fallbackAuthor: this.title,
       botId: this.botId,
       groupId: this.groupId,
-      canReply: threadInteractions(this.route?.readOnly === true, this.store.send.pending).canReply,
-      canRetry: threadInteractions(this.route?.readOnly === true, this.store.send.pending).canRetry,
-      readOnly: this.route?.readOnly === true,
+      canReply: threadInteractions(this.isReadOnly, this.store.send.pending).canReply,
+      canRetry: threadInteractions(this.isReadOnly, this.store.send.pending).canRetry,
+      readOnly: this.isReadOnly,
       showSender: this.showBotSender,
-      parent: this.parentOf(row.message),
+      parent: threadParent(this.store.snapshot?.messages ?? [], row.message),
+      highlighted: this.store.highlightMessageId !== '' && row.message?.id === this.store.highlightMessageId,
       userBubble: this.userBubble(),
       onSpeak: (message: LiveMessage): void => {
         this.speakFromMessage(message);
       },
       onReply: (message: LiveMessage): void => {
-        if (this.route?.readOnly !== true && !this.store.send.pending && this.scope === currentScope()) {
+        if (!this.isReadOnly && !this.store.send.pending && this.scope === currentScope()) {
           this.store.resetAttempt();
           this.replyTarget = message;
           this.replyQuote = '';
         }
       },
       onQuote: (message: LiveMessage, excerpt: string): void => {
-        if (this.route?.readOnly !== true && !this.store.send.pending && this.scope === currentScope()) {
+        if (!this.isReadOnly && !this.store.send.pending && this.scope === currentScope()) {
           this.store.resetAttempt();
           this.replyTarget = message;
           this.replyQuote = excerpt;
         }
       },
       onJumpTo: (messageId: string): void => {
-        // Scrolls to a parent the transcript holds; one outside the loaded window (mobile loads
-        // it) and the highlight mobile puts on it arrive with a later milestone.
-        const index = this.shown.findIndex((candidate: ThreadRow): boolean =>
-          candidate.message !== null && candidate.message.id === messageId);
-        if (index < 0) {
-          return;
-        }
-        this.atBottom = false;
-        this.scroller.scrollToIndex(index + this.renderedHead, true, ScrollAlign.CENTER);
+        jumpToThreadMessage(this.store, this.shown, messageId);
       },
       onAnswer: async (message: LiveMessage, answer: string): Promise<boolean> => {
-        return await answerThreadWrite(this.route?.readOnly === true, async (): Promise<boolean> => {
+        return await answerThreadWrite(this.isReadOnly, async (): Promise<boolean> => {
           if (message.runId === undefined) {
             this.store.answer.error = t('This approval is no longer active.');
             return false;
@@ -753,10 +757,10 @@ export struct ThreadPage {
       },
       onOpenComputer: (botId: string, name: string): void => { if (botId) this.stack.pushPathByName('computer', { botId: botId, groupId: '', title: name, name: name, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onRetry: (nonce: string): void => {
-        runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.retry(nonce); });
+        runThreadWrite(this.isReadOnly, (): void => { void this.outboxQueue.retry(nonce); });
       },
       onSendAsFile: (nonce: string): void => {
-        runThreadWrite(this.route?.readOnly === true, (): void => { void this.outboxQueue.sendAsFile(nonce); });
+        runThreadWrite(this.isReadOnly, (): void => { void this.outboxQueue.sendAsFile(nonce); });
       },
       onDelete: (nonce: string): void => {
         this.outboxQueue.discard(nonce);
@@ -770,20 +774,11 @@ export struct ThreadPage {
   build() {
     NavDestination() {
       Column() {
-      ThreadHeader({
-        title: this.currentTitle(), groupId: this.groupId, workingName: this.workingName(),
-        botColor: this.botRow()?.color ?? '',
-        onBack: (): void => {
-          this.stack.pop();
-        },
-        onOpenProfile: (): void => {
-          const route: ThreadRoute = {
-            botId: this.botId, groupId: this.groupId, title: this.currentTitle(), name: this.currentTitle(),
-            spaceId: this.sourceSpace || undefined,
-          };
-          if (this.groupId) this.stack.pushPathByName('groupSettings', route);
-          else if (this.botId) this.stack.pushPathByName('botProfile', route);
-        },
+      ThreadHeaderActions({
+        stack: this.stack, botId: this.botId, groupId: this.groupId,
+        title: this.currentTitle(), workingName: this.workingName(), botColor: this.botRow()?.color ?? '',
+        sourceSpace: this.sourceSpace, route: this.route, store: this.store,
+        onChanged: (): void => { this.reloadSource(); },
       })
 
       if (this.store.offline || this.store.error) {
@@ -829,7 +824,7 @@ export struct ThreadPage {
         .justifyContent(FlexAlign.Center)
       } else {
         Stack({ alignContent: Alignment.BottomEnd }) {
-          List({ scroller: this.scroller }) {
+          List({ scroller: this.scroller, initialIndex: Math.max(0, threadMessageIndex(this.shown, this.lastHighlight) + this.renderedHead) }) {
             if (this.store.olderCursor !== null) {
               ListItem() {
                 LoadOlderRow({ loading: this.store.loadingOlder, onLoad: (): void => { void this.store.loadOlder(); } })
@@ -867,6 +862,9 @@ export struct ThreadPage {
           .onScrollIndex((start: number, end: number): void => {
             this.visibleStart = start;
             this.visibleEnd = end;
+            if (this.store.newerCursor !== null && end >= this.shownCount + this.renderedHead - Math.max(2, end - start)) {
+              void this.store.loadNewer();
+            }
             if (this.landAtBottom && this.shownCount > 0) {
               this.landAtBottom = false;
               this.atBottom = true;
@@ -889,6 +887,7 @@ export struct ThreadPage {
           .onReachStart((): void => {
             void this.store.loadOlder();
           })
+          .onReachEnd((): void => { if (this.store.newerCursor !== null) void this.store.loadNewer(); })
           .onAreaChange((oldValue: Area, newValue: Area): void => {
             this.listHeight = newValue.height as number;
             if (this.settleTimer < 0 && newValue.height > oldValue.height) {
@@ -912,13 +911,8 @@ export struct ThreadPage {
           if (this.store.awayFromLatest || !this.atBottom) {
             JumpToLatest({
               onJump: (): void => {
-                if (this.store.awayFromLatest) {
-                  // The page that comes back lands at the bottom.
-                  this.atBottom = true;
-                  this.store.jumpToLatest();
-                } else {
-                  this.scroller.scrollEdge(Edge.Bottom, { velocity: JUMP_VELOCITY });
-                }
+                this.atBottom = true;
+                this.landAtBottom = scrollThreadToLatest(this.store, this.scroller, JUMP_VELOCITY);
               },
             })
           }
@@ -927,7 +921,7 @@ export struct ThreadPage {
         .layoutWeight(1)
       }
 
-      if (this.route?.readOnly !== true) {
+      if (!this.isReadOnly) {
       ComposerBar({
         draft: this.draft,
         attachments: this.attachments,

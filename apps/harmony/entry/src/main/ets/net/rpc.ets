@@ -126,7 +126,7 @@ async function rejectSession(): Promise<void> {
   await clearSessionToken();
 }
 
-async function requestRpc(proc: string, body: Record<string, Object>, options: RpcOptions | undefined,
+async function requestRpc(proc: string, body: Record<string, Object | null>, options: RpcOptions | undefined,
   allowNull: boolean): Promise<Object | null> {
   const context = options?.context ?? await captureContext();
   // The AI data consent gate runs before any gated mutation dispatches (design §5.2); it uses
@@ -231,12 +231,12 @@ async function requestRpc(proc: string, body: Record<string, Object>, options: R
 }
 
 /** Calls a procedure whose contract explicitly permits a null result. */
-export function rpcNullable(proc: string, body: Record<string, Object>, options?: RpcOptions): Promise<Object | null> {
+export function rpcNullable(proc: string, body: Record<string, Object | null>, options?: RpcOptions): Promise<Object | null> {
   return requestRpc(proc, body, options, true);
 }
 
 /** Calls a non-null procedure; nullable contracts use rpcNullable explicitly. */
-export async function rpc(proc: string, body: Record<string, Object>, options?: RpcOptions): Promise<Object> {
+export async function rpc(proc: string, body: Record<string, Object | null>, options?: RpcOptions): Promise<Object> {
   const value = await requestRpc(proc, body, options, false);
   return value as Object;
 }

@@ -378,6 +378,39 @@ export default function threadRealtimeTest() {
       store.close();
     });
 
+    it('an_initial_top_reach_cannot_prepend_the_latest_page_over_a_message_jump', 0, async () => {
+      const seed: Record<string, Object> = {};
+      seed['botId'] = 'bot-1';
+      seed['count'] = 240;
+      await postJson(`${BASE}/__threadSeed`, {}, JSON.stringify(seed), 8000, 64 * 1024);
+      const store = new ThreadStore();
+      let reached = false;
+      const off = store.subscribeChanges((): void => {
+        if (!reached && store.olderCursor === 141) {
+          reached = true;
+          void store.loadOlder();
+        }
+      });
+      try {
+        store.open('bot-1', '', ME_USER, 'thread-bot-1-h70');
+        await waitFor((): boolean => store.highlightMessageId !== '' && !store.loadingOlder, 'around page');
+        expect(reached).assertTrue();
+        expect(await requestCount('/rpc/threads/messages')).assertEqual(1);
+        expect(store.olderCursor).assertEqual(20);
+        expect(store.newerCursor).assertEqual(119);
+        await store.loadOlder();
+        expect(store.olderCursor).assertNull();
+        await store.loadNewer();
+        expect(store.newerCursor).assertNull();
+        const texts = messageTexts(store.snapshot);
+        expect(texts.length).assertEqual(240);
+        expect(texts.every((text: string, i: number): boolean => text === `history ${i + 1}`)).assertTrue();
+      } finally {
+        off();
+        store.close();
+      }
+    });
+
     it('history_window_caps_loaded_pages_and_jump_returns_to_latest', 0, async () => {
       // Design §9 R4: memory must not grow linearly with history. The window caps loaded history
       // at 1,000 durable messages, keeping the old end (the reading position) and evicting the

@@ -17,6 +17,8 @@ import { foreground } from '../realtime/foreground';
 import { projectInbox, ROSTER_STALE } from './roster-projection';
 import type { InboxRow } from './roster-projection';
 import { spaceStore } from './space-store';
+import { writeSavedInbox } from '../features/inbox/saved-chats';
+import { app } from '../app/app-state';
 
 const EMPTY_INPUT: Record<string, Object> = {};
 
@@ -153,6 +155,7 @@ export class RosterStore {
       this.rows = projectInbox(roster.bots, roster.groups, Date.now());
       this.offline = false;
       this.loaded = true;
+      if (app.me !== null) writeSavedInbox(value, app.me.userId, app.me.name);
       this.notifyChanges();
     } catch (err) {
       if (requestId !== this.requestId) {

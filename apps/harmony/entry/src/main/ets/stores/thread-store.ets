@@ -30,6 +30,9 @@ import { outbox } from '../outbox/outbox';
 import type { OutboxEntry } from '../outbox/outbox';
 import { OutboxRecord } from '../outbox/outbox-record';
 import { answerableComputerMessageIds } from '../features/computers/computer-rules';
+import { appendNewerThreadPage, aroundBody, openThreadWindow, threadWindowMessages, threadWindowSnapshot } from '../thread/thread-paging';
+import type { ThreadPageWindow } from '../thread/thread-paging';
+import { readSavedThread, writeSavedThread } from '../features/inbox/saved-chats';
 
 /** A transcript row: a day separator, a message, or an unsent-message bubble from the outbox
  *  (delivery messages never become rows). The failed row joins the source in the screen, never
@@ -151,10 +154,20 @@ export class ThreadStore {
   @Trace connected: boolean = false;
   @Trace olderCursor: number | null = null;
   @Trace loadingOlder: boolean = false;
+  @Trace loadingNewer: boolean = false;
+  @Trace newerCursor: number | null = null;
+  @Trace highlightMessageId: string = '';
+  private windowEpoch: number = 0;
+  private highlightTimer: number = -1;
+  private around: ThreadPageWindow | null = null;
+  private pendingJump: string = '';
+  private openingAround: boolean = false;
+  private requestedMessageId: string = '';
   /** What the user had read up to when this visit began: the first markRead answer's
    *  unreadAfterSeq. The "New" divider sits above the first message after it; the visit's later
    *  answers leave it where it is (core settleReadBoundary). */
   @Trace readSeq: number | null = null;
+  @Trace readOnly: boolean = false;
   private readAnswered: boolean = false;
   /** Bumped by every open(): a markRead answer that started in an earlier visit is dropped. */
   private visit: number = 0;
@@ -246,7 +259,7 @@ export class ThreadStore {
 
   sendDraft(text: string, attachments: DraftAttachment[], replyToMessageId: string,
     replyQuote: string, imagesAsFiles: boolean = false): void {
-    if (!this.started || this.send.pending || (!text.trim() && !attachments.length)) {
+    if (!this.started || this.readOnly || this.send.pending || (!text.trim() && !attachments.length)) {
       return;
     }
     // A retry of the same draft reuses both its upload ids and the final message nonce — but a
@@ -423,19 +436,54 @@ export class ThreadStore {
     }
   }
 
+  private withMessages(messages: LiveMessage[]): ThreadSnapshot {
+    const snapshot = this.snapshot!;
+    return {
+      threadId: snapshot.threadId, cursor: snapshot.cursor, olderCursor: snapshot.olderCursor,
+      messages, run: snapshot.run, activeRuns: snapshot.activeRuns,
+      botId: snapshot.botId, groupId: snapshot.groupId, members: snapshot.members,
+    };
+  }
+
+  highlight(messageId: string): void {
+    this.setHighlight(messageId);
+    this.notifyChanges();
+  }
+
+  private setHighlight(messageId: string): void {
+    if (this.highlightTimer >= 0) clearTimeout(this.highlightTimer);
+    this.highlightMessageId = messageId;
+    this.highlightTimer = setTimeout((): void => {
+      this.highlightTimer = -1;
+      this.highlightMessageId = '';
+      this.notifyChanges();
+    }, 4000);
+  }
+
   private paint(snapshot: ThreadSnapshot | null): void {
-    this.snapshot = snapshot;
-    this.rows = projectRows(snapshot);
-    this.olderCursor = snapshot?.olderCursor ?? null;
-    if (snapshot !== null) {
-      for (const message of snapshot.messages) {
+    const current = threadWindowSnapshot(this.around, snapshot);
+    this.snapshot = current;
+    this.newerCursor = current !== null && this.around !== null ? this.around.newerCursor : null;
+    this.rows = projectRows(current === null ? null : this.withMessages(threadWindowMessages(current.messages, this.newerCursor)));
+    if (current !== null && this.around !== null) this.around.snapshot = current;
+    this.olderCursor = current?.olderCursor ?? null;
+    if (current !== null && this.pendingJump && this.stream?.loaded) {
+      const target = this.pendingJump;
+      this.pendingJump = '';
+      void this.openAround(target);
+    }
+    if (current !== null && this.stream?.loaded && !this.stream.historyExpanded && this.userId) {
+      writeSavedThread(current, this.userId);
+    }
+    if (current !== null) {
+      for (const message of current.messages) {
         if (message.seq !== undefined && !message.id.startsWith('progress:')
           && !message.id.startsWith('subagent:')) {
           this.newestSeenSeq = Math.max(this.newestSeenSeq, message.seq);
         }
       }
     }
-    this.awayFromLatest = historyGapAtEnd(snapshot, this.newestSeenSeq);
+    this.awayFromLatest = this.newerCursor !== null || historyGapAtEnd(current, this.newestSeenSeq);
     this.notifyChanges();
   }
 
@@ -454,17 +502,25 @@ export class ThreadStore {
 
   /** Open a chat: fresh state, the stream loads the snapshot and subscribes. The outbox mounts
    *  this chat's unsent bubbles, and offline-queued ones retry once while the server answers. */
-  open(botId: string, groupId: string, userId: string): void {
+  open(botId: string, groupId: string, userId: string, messageId: string = '', readOnly: boolean = false, threadId?: string): void {
     this.close();
     this.visit += 1;
     this.botId = botId;
     this.groupId = groupId;
     this.userId = userId;
+    this.readOnly = readOnly;
+    this.pendingJump = messageId;
+    this.requestedMessageId = messageId;
+    const saved = messageId ? null : readSavedThread(botId, groupId, threadId);
+    if (saved !== null) {
+      this.paint(saved);
+      this.loading = false;
+    }
     this.started = true;
     this.error = '';
     this.offline = false;
-    this.loading = true;
-    outbox.replayQueued(botId, groupId);
+    this.loading = saved === null;
+    if (!readOnly) outbox.replayQueued(botId, groupId);
     const input: Record<string, Object> = {};
     if (groupId) {
       input['groupId'] = groupId;
@@ -548,6 +604,61 @@ export class ThreadStore {
       void this.markRead();
     }
   }
+  /** Read against the current stream: a second jump, close or return to live cancels the first. */
+  async openAround(messageId: string): Promise<void> {
+    if (!messageId || !this.started) return;
+    const epoch = ++this.windowEpoch;
+    this.loadingOlder = false;
+    this.loadingNewer = false;
+    this.requestedMessageId = messageId;
+    this.openingAround = true;
+    try {
+      const page = decodeThreadMessagePage(await rpc('threads/messages', aroundBody(this.botId, this.groupId, messageId)));
+      if (epoch !== this.windowEpoch || this.stream === null) return;
+      const latest = this.stream.current();
+      if (latest === null || page === null || page.threadId !== latest.threadId
+        || !page.messages.some((message: LiveMessage): boolean => message.id === messageId)) {
+        throw new RpcError(t('Could not open message'));
+      }
+      const target: ThreadSnapshot = { threadId: page.threadId, cursor: latest.cursor,
+        olderCursor: page.olderCursor, messages: page.messages, run: latest.run, activeRuns: latest.activeRuns };
+      this.openingAround = false;
+      this.around = openThreadWindow(latest, target);
+      this.stream.historyExpanded = true;
+      this.setHighlight(messageId);
+      this.stream.commit(this.around.snapshot);
+    } catch (err) {
+      if (epoch === this.windowEpoch) this.error = errorText(err instanceof RpcError ? err as RpcError : null);
+    } finally {
+      if (epoch === this.windowEpoch) this.openingAround = false;
+    }
+  }
+
+  async loadNewer(): Promise<void> {
+    if (this.openingAround || this.loadingNewer || this.around === null || this.around.newerCursor === null || this.around.stalled) return;
+    this.loadingNewer = true;
+    const epoch = this.windowEpoch;
+    try {
+      // A server can cover a range containing no visible rows. Follow only explicit progress.
+      while (this.around !== null && this.around.newerCursor !== null && !this.around.stalled) {
+        const previous: number = this.around.newerCursor;
+        const probe: number = this.around.probeSeq ?? previous + 1;
+        const page = decodeThreadMessagePage(await rpc('threads/messages', aroundBody(this.botId, this.groupId, '', probe)));
+        if (epoch !== this.windowEpoch || this.stream === null || this.around === null) return;
+        const current = this.around.snapshot;
+        if (page === null || page.threadId !== current.threadId) throw new RpcError(t('Could not open message'));
+        const next: ThreadSnapshot = { threadId: page.threadId, cursor: current.cursor, olderCursor: page.olderCursor,
+          messages: page.messages, run: current.run, activeRuns: current.activeRuns };
+        this.around = appendNewerThreadPage(this.around, next, page.coveredThroughSeq ?? null);
+        this.stream.commit(this.around.snapshot);
+        if (this.around.newerCursor !== previous) break;
+      }
+    } catch (err) {
+      if (epoch === this.windowEpoch) this.error = errorText(err instanceof RpcError ? err as RpcError : null);
+    } finally {
+      if (epoch === this.windowEpoch) this.loadingNewer = false;
+    }
+  }
 
   /** The screen is shown/hidden (markRead only reports while visible). */
   setVisible(visible: boolean): void {
@@ -558,7 +669,7 @@ export class ThreadStore {
   }
 
   async markRead(): Promise<void> {
-    if (!this.started || (!this.botId && !this.groupId) || !selectedSpaceId()) {
+    if (!this.started || this.readOnly || this.pendingJump || this.openingAround || this.newerCursor !== null || (!this.botId && !this.groupId) || !selectedSpaceId()) {
       return;
     }
     const body: Record<string, Object> = {};
@@ -583,9 +694,11 @@ export class ThreadStore {
 
   /** Load the next older history page (the screen's top-reach trigger). */
   async loadOlder(): Promise<void> {
-    if (this.loadingOlder || this.olderCursor === null || this.snapshot === null || this.stream === null) {
+    // The list can reach its old start while a search jump is replacing that cursor.
+    if (this.openingAround || this.loadingOlder || this.olderCursor === null || this.snapshot === null || this.stream === null) {
       return;
     }
+    const epoch = this.windowEpoch;
     this.loadingOlder = true;
     const body: Record<string, Object> = {};
     if (this.groupId) {
@@ -598,7 +711,7 @@ export class ThreadStore {
     try {
       const page = decodeThreadMessagePage(await rpc('threads/messages', body));
       const live = this.stream?.current() ?? null;
-      if (generation !== currentSessionGeneration() || page === null || live === null) {
+      if (epoch !== this.windowEpoch || generation !== currentSessionGeneration() || page === null || live === null) {
         return;
       }
       if (page.threadId !== live.threadId) {
@@ -620,9 +733,9 @@ export class ThreadStore {
       this.stream?.commit(merged);
     } catch (err) {
       const error = err instanceof RpcError ? err as RpcError : null;
-      this.error = errorText(error);
+      if (epoch === this.windowEpoch) this.error = errorText(error);
     } finally {
-      this.loadingOlder = false;
+      if (epoch === this.windowEpoch) this.loadingOlder = false;
     }
   }
 
@@ -633,6 +746,15 @@ export class ThreadStore {
     if (this.stream === null || this.snapshot === null) {
       return;
     }
+    this.requestedMessageId = '';
+    this.openingAround = false;
+    this.pendingJump = '';
+    this.windowEpoch += 1;
+    this.loadingNewer = false;
+    this.loadingOlder = false;
+    this.around = null;
+    this.newerCursor = null;
+    this.highlightMessageId = '';
     this.stream.historyExpanded = false;
     const input: Record<string, Object> = {};
     if (this.groupId) {
@@ -655,17 +777,30 @@ export class ThreadStore {
   }
 
   /** Retry after a failed open (the offline banner's entry). */
-  retry(): void {
+  retry(cleared: boolean = false): void {
     if (this.botId || this.groupId) {
-      this.open(this.botId, this.groupId, this.userId);
+      this.open(this.botId, this.groupId, this.userId, cleared ? '' : this.requestedMessageId, this.readOnly);
     }
   }
 
   close(): void {
     this.started = false;
+    this.visit += 1;
     this.cancelUpload();
     this.stream?.stop();
     this.stream = null;
+    this.around = null;
+    this.newerCursor = null;
+    this.highlightMessageId = '';
+    if (this.highlightTimer >= 0) clearTimeout(this.highlightTimer);
+    this.highlightTimer = -1;
+    this.openingAround = false;
+    this.pendingJump = '';
+    this.windowEpoch += 1;
+    this.loadingNewer = false;
+    this.loadingOlder = false;
+    this.requestedMessageId = '';
+    this.readOnly = false;
     this.offForeground?.();
     this.offForeground = null;
     this.snapshot = null;

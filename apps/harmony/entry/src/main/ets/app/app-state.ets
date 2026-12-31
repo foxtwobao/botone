@@ -32,6 +32,7 @@ import { spaceStore } from '../stores/space-store';
 import { composerModelPickerPreference } from '../stores/composer-model-picker-preference';
 import { outbox } from '../outbox/outbox';
 import { sweepOutbox } from '../outbox/outbox-disk';
+import { initSavedChats, refreshSavedChatsSession, readSavedInbox, savedDefaultSpace, writeSavedInbox } from '../features/inbox/saved-chats';
 
 export type AppPhaseListener = (phase: string) => void;
 export type AppServerListener = (serverBase: string) => void;
@@ -111,7 +112,8 @@ export class AppState {
       await initServerStore(context);
       // The Space this person last chose outlives the process; a stale one is healed by the
       // first read's 401 recovery, and loadMe only falls back to the default when none is stored.
-      const storedSpace = await loadSelectedSpace();
+      await initSavedChats(context);
+      const storedSpace = (await loadSelectedSpace()) || savedDefaultSpace();
       if (storedSpace) {
         setSelectedSpace(storedSpace);
       }
@@ -131,6 +133,15 @@ export class AppState {
     if (token) {
       // A session on disk marks the person as returning, like any save does below.
       void rememberSignedIn();
+      const cached = readSavedInbox();
+      if (cached !== null) {
+        const navigation: Record<string, Object> = {};
+        navigation['spaces'] = cached.spaces;
+        spaceStore.updateFromNavigation(null, decodeSpaceSummaries(navigation));
+        spaceStore.noteSelection(cached.me.spaceId);
+        void outbox.restore(currentApiBase(), cached.me.userId);
+        this.setPhase('me');
+      }
       await this.loadMe();
     } else {
       this.setPhase('signIn');
@@ -177,6 +188,7 @@ export class AppState {
   /** Reads the account and the selected Space's navigation once; a late response from a changed
    *  session is dropped, and a stored Space the server refuses falls back to the default. */
   async loadMe(): Promise<void> {
+    await refreshSavedChatsSession();
     if (this.meLoading) {
       return;
     }
@@ -216,6 +228,7 @@ export class AppState {
       // The same answer fills the Space screens: its name and every Space the person can open.
       spaceStore.updateFromNavigation(navigation, decodeSpaceSummaries(spacesValue));
       this.me = me;
+      writeSavedInbox(spacesValue, me.userId, me.name);
       this.spaceName = navigation !== null ? navigation.currentName : '';
       this.setPhase('me');
       // The account is known: mount this account's unsent messages from the disk queue (B3).

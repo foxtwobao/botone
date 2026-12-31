@@ -4,6 +4,7 @@
 // replays only on an explicit retry tap, or once per chat open for offline-queued entries while
 // the server is reachable (a threads/send starts a model run; opening a chat should not start
 // several). The queue mirrors the disk: park/failed/sent write through, restore re-reads.
+import { selectedSpaceId } from '../net/session';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { rpc, captureContext, subscribeReachable } from '../net/rpc';
 import { RpcError, errorText } from '../net/errors';
@@ -87,11 +88,14 @@ export class Outbox {
   }
 
   /** This chat's bubbles; skipNonce hides the record a live composer attempt already owns. */
-  entriesFor(botId: string, groupId: string, skipNonce: string): OutboxEntry[] {
+  entriesFor(botId: string, groupId: string, skipNonce: string, space: string = ''): OutboxEntry[] {
     const found: OutboxEntry[] = [];
+    const seen = new Set<string>([skipNonce]);
     for (const entry of this.entries) {
       const record = entry.record;
-      if (record.botId === botId && record.groupId === groupId && record.nonce !== skipNonce) {
+      if (record.botId === botId && record.groupId === groupId && !seen.has(record.nonce)
+        && (!space || !record.spaceId || record.spaceId === space)) {
+        seen.add(record.nonce);
         found.push(entry);
       }
     }
@@ -271,7 +275,7 @@ export class Outbox {
     if (!this.reachable) {
       return;
     }
-    for (const entry of this.entriesFor(botId, groupId, '')) {
+    for (const entry of this.entriesFor(botId, groupId, '', selectedSpaceId())) {
       if (entry.record.state === 'queued') {
         void this.retry(entry.record.nonce);
       }

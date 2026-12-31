@@ -21,6 +21,7 @@ import { BlockContent, StreamCaret } from './bubble-blocks';
 import { isLiveRow } from '../../thread/thread-window';
 import type { BubbleColors } from '../../thread/bot-bubble-colors';
 import { putClipboard } from './bubble-clipboard';
+import { ArtifactImage } from './media-attachments';
 
 /** A block that is a surface of its own, drawn beside the message's bubble rather than in it
  *  (mobile draws its cards outside the text card the same way). */
@@ -46,12 +47,20 @@ struct ReplyLine {
   @Param author: string = '';
   @Param text: string = '';
   @Param unavailable: boolean = false;
+  @Param attachment: ReplyAttachment | null = null;
+  @Param botId: string = '';
+  @Param groupId: string = '';
   /** A reply under the person's own message hugs the right edge, as the message does. */
   @Param alignEnd: boolean = false;
   @Event onJump: () => void = (): void => {};
 
   build() {
     Row({ space: 4 }) {
+      if (this.attachment?.kind === 'image' && this.attachment.artifactId && this.attachment.mimeType) {
+        ArtifactImage({ reference: { botId: this.botId, groupId: this.groupId,
+          artifactId: this.attachment.artifactId, mimeType: this.attachment.mimeType },
+          thumbnail: true, thumbnailId: 'reply-attachment' })
+      }
       if (!this.unavailable) {
         SymbolGlyph($r('sys.symbol.arrowshape_turn_up_left'))
           .fontSize('12vp')
@@ -482,6 +491,8 @@ export struct MessageBubble {
             author: this.reply!.author,
             text: this.reply!.text,
             unavailable: this.reply!.unavailable,
+            attachment: this.previewOf(this.message!)?.attachment ?? null,
+            botId: this.botId, groupId: this.groupId,
             alignEnd: this.own,
             onJump: (): void => {
               const parentId = this.message?.replyToMessageId;

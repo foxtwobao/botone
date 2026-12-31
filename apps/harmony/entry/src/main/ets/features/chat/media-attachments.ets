@@ -34,6 +34,7 @@ export struct ArtifactImage {
   @Param reference: ArtifactRef = { botId: '', groupId: '', artifactId: '', mimeType: '' };
   @Param name: string = '';
   @Param thumbnail: boolean = false;
+  @Param thumbnailId: string = '';
   @Local uri: string = '';
   @Local failed: boolean = false;
   @Local imageWidth: number = IMAGE_FRAME_WIDTH;
@@ -80,6 +81,7 @@ export struct ArtifactImage {
     if (this.thumbnail) {
       if (this.uri && !this.failed) {
         Image(this.uri)
+          .id(this.thumbnailId)
           .objectFit(ImageFit.Cover)
           .width(32)
           .height(32)
@@ -88,8 +90,8 @@ export struct ArtifactImage {
           .clip(true)
           .accessibilityLevel('no')
           .accessibilityText(this.name)
+          .hitTestBehavior(HitTestMode.None)
           .onError((): void => { this.failed = true; })
-          .onClick((): void => { this.onTap(); })
       }
     } else if (this.failed) {
       Row({ space: 8 }) {

@@ -8,6 +8,8 @@ import { seededBot } from "./bots/fixture.mjs";
 import { outputJson } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { activeGroups, archivedGroups } from "./group-fixture.mjs";
+import { inboxCreatedSpaces, inboxSectionsFor, resetInboxFixture } from "./inbox/fixture.mjs";
+import { schemaFor } from "./inbox/fixture-contract.mjs";
 
 const SPACE_FAKE = "space-fake";
 const SPACE_SECOND = "space-second";
@@ -47,67 +49,54 @@ function seedSecondBots() {
   ];
 }
 
-/** Every Space the person can open: id and name are what the client reads. */
+/** Every Space carries its own inbox rows, as the real SpaceNavigation schema does. */
 function spaces() {
   return [
     {
       id: SPACE_FAKE,
       name: "Ada’s Space",
       inboxOrganizationId: "org-home",
+      inboxOrganization: { id: "org-home", name: "Home organization" },
       isDefault: true,
       hasContent: true,
-      bots: [],
-      groups: [],
+      hasGuests: false,
+      canDelete: false,
+      botCount: bots.length,
+      bots: bots.filter((bot) => bot.archivedAt === null),
+      groups: activeGroups(),
       externalConversations: [],
-      botSections: [],
+      botSections: inboxSectionsFor(SPACE_FAKE),
     },
     {
       id: SPACE_SECOND,
       name: "Second Space",
       inboxOrganizationId: "org-second",
+      inboxOrganization: { id: "org-second", name: "Second organization" },
       isDefault: false,
       hasContent: true,
-      bots: [],
+      hasGuests: false,
+      canDelete: true,
+      botCount: secondBots.length,
+      bots: secondBots.filter((bot) => bot.archivedAt === null),
       groups: [],
       externalConversations: [],
-      botSections: [],
+      botSections: inboxSectionsFor(SPACE_SECOND),
     },
+    ...inboxCreatedSpaces(),
   ];
 }
 
 export function navigation(spaceId) {
-  if (spaceId === SPACE_SECOND) {
-    return {
-      current: {
-        id: SPACE_SECOND,
-        name: "Second Space",
-        bots: secondBots.filter((bot) => bot.archivedAt === null),
-        groups: [],
-        externalConversations: [],
-        botSections: [],
-      },
-      spaces: spaces(),
-      firstBotDue: false,
-    };
-  }
-  return {
-    current: {
-      id: SPACE_FAKE,
-      name: "Ada’s Space",
-      bots: bots.filter((bot) => bot.archivedAt === null),
-      groups: activeGroups(),
-      externalConversations: [],
-      botSections: [],
-    },
-    spaces: spaces(),
-    firstBotDue: false,
-  };
+  const all = spaces();
+  const current = all.find((space) => space.id === spaceId) ?? all[0];
+  return { current, spaces: all, firstBotDue: false };
 }
 
 /** Re-points this fixture at the server's rebuilt roster array; drops a leftover held answer. */
 export function resetSpaces(rosterBots) {
   bots = rosterBots;
   secondBots = seedSecondBots();
+  resetInboxFixture(bots, activeGroups);
   failArchiveSpace = "";
   holdArchiveSpace = "";
   archiveWrites = [];
@@ -117,7 +106,13 @@ export function resetSpaces(rosterBots) {
   for (const entry of held.splice(0)) entry.res.destroy();
 }
 
-function answerSpacesList(req, res) {
+function answerSpacesList(req, res, body) {
+  const input = JSON.parse(body || "{}").json ?? {};
+  const parsed = schemaFor("spaces.list", "input").safeParse(input);
+  if (!parsed.success) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+    return;
+  }
   if (bearer(req) !== "fake-token") {
     return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
   }
@@ -190,8 +185,13 @@ function handleArchivedRoute(req, res, body, signal) {
   }
   if (req.url === "/rpc/bots/restore") {
     const input = JSON.parse(body || "{}").json ?? {};
-    archiveWrites.push({ path: req.url, space, input });
-    const entry = { req, res, input, space };
+    const parsed = schemaFor("bots.restore", "input").safeParse(input);
+    if (!parsed.success) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+      return true;
+    }
+    archiveWrites.push({ path: req.url, space, input: parsed.data });
+    const entry = { req, res, input: parsed.data, space };
     if (holdArchiveSpace === space) heldArchiveWrites.push(entry);
     else applyArchivedWrite(entry, signal);
     return true;
@@ -207,6 +207,10 @@ function handleArchivedRoute(req, res, body, signal) {
   }
   if (space === SPACE_SECOND && req.url === "/rpc/bots/remove") {
     const input = JSON.parse(body || "{}").json ?? {};
+    if (!schemaFor("bots.remove", "input").safeParse(input).success) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+      return true;
+    }
     archiveWrites.push({ path: req.url, space, input });
     const entry = { req, res, input, space };
     if (holdArchiveSpace === space) heldArchiveWrites.push(entry);
@@ -235,7 +239,7 @@ function handleArchivedRoute(req, res, body, signal) {
 export function handleSpaceRoute(req, res, body, signal) {
   if (handleArchivedRoute(req, res, body, signal)) return true;
   if (req.url === "/rpc/spaces/list") {
-    answerSpacesList(req, res);
+    answerSpacesList(req, res, body);
     return true;
   }
   if (req.url === "/__spacesState") {

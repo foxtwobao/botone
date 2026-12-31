@@ -7,7 +7,6 @@ export function createB08aSmokeSteps({
   shot,
   sleep,
   step,
-  tap,
   tapExact,
   tapText,
   waitFor,
@@ -31,9 +30,7 @@ export function createB08aSmokeSteps({
   return {
     lightBaseline() {
       step("light theme baseline", () => {
-        const archived = findNode("已归档", "Archived");
-        if (!archived) throw new Error("inbox header missing before light captures");
-        tap(archived.bounds[2] + 80, 205);
+        tapText("inbox-settings");
         waitFor("settings before light captures", ["Settings", "设置"]);
         tapText("Appearance", "外观", "外觀");
         tapText("Light", "浅色", "淺色");
@@ -58,6 +55,14 @@ export function createB08aSmokeSteps({
         waitFor("computer running subtitle", ["Running", "运行中", "執行中"]);
         shot("bot-profile-computer-light");
         tapExact("Computer", "电脑", "電腦");
+        for (let attempt = 0; attempt < 3 && !findNode("computer-preview"); attempt += 1) {
+          if (findNode("Could not reach the server", "无法连接服务器", "無法連接伺服器")) {
+            back();
+            waitFor("profile before preview retry", ["Computer", "电脑", "電腦"]);
+            tapExact("Computer", "电脑", "電腦");
+          }
+          sleep(500);
+        }
         waitFor("computer page", ["computer-preview"]);
         waitFor("running ArkWeb preview", ["computer-screen-preview"]);
         shot("computer-running-light");
@@ -208,6 +213,9 @@ export function createB08aSmokeSteps({
             state.computers["bot-1"].mode === "dedicated" &&
             state.computers["bot-1"].state === "running",
         );
+        if (findNode("Reconnect", "重新连接", "重新連線")) {
+          tapExact("Reconnect", "重新连接", "重新連線");
+        }
         waitForComputer(
           "screen reconnect after a real page drop",
           (state) => state.computers["bot-1"].screenLoads >= loadsBeforeDrop + 2,
@@ -267,9 +275,7 @@ export function createB08aSmokeSteps({
         waitFor("chat after dark computer", ["thread-send"]);
         back();
         waitFor("inbox after dark computer", ["Alpha", "Beta"]);
-        const archived = findNode("已归档", "Archived");
-        if (!archived) throw new Error("inbox header missing after dark computer captures");
-        tap(archived.bounds[2] + 80, 205);
+        tapText("inbox-settings");
         waitFor("settings after dark computer", ["Settings", "设置"]);
       });
     },

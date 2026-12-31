@@ -20,9 +20,17 @@ import {
 } from "./artifact-fixture.mjs";
 import * as auth from "./auth-fixture.mjs";
 import { handleBotsControl, handleBotsHttp, handleBotsRpc, seededBot } from "./bots/fixture.mjs";
+import { outputJson } from "./bots/fixture-contract.mjs";
 import * as computerFixture from "./computers/fixture.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 import { handleGroupsControl, handleGroupsRpc, resetGroups } from "./group-fixture.mjs";
+import { handleInboxRpc } from "./inbox/fixture.mjs";
+import { schemaFor } from "./inbox/fixture-contract.mjs";
+import {
+  aroundMessagePage,
+  durableMessages,
+  messagePage,
+} from "./inbox/thread-history-fixture.mjs";
 import {
   handleIntegrationsControl,
   handleIntegrationsPage,
@@ -201,7 +209,6 @@ function threadState(target) {
 // transcript order is provable, plus an optional trailing event script (an open ask, a running
 // run, an unknown block). Seeded history lives outside `events` — pages read it directly, the
 // snapshot returns only the server-shaped recent page (100 messages, olderCursor at its floor).
-const THREAD_PAGE_SIZE = 100;
 function seedThread(threadId, botId, count, tail = []) {
   const history = [];
   for (let i = 1; i <= count; i += 1) {
@@ -225,42 +232,6 @@ function seedThread(threadId, botId, count, tail = []) {
   const state = { threadId, botId, events, sends: 0, history, receiptsByNonce: new Map() };
   THREAD_SCRIPTS.set(threadId, state);
   return state;
-}
-
-/** Durable messages: seeded history plus the message events, in seq order. */
-function durableMessages(state) {
-  const rows = [...(state.history ?? [])];
-  for (const event of state.events) {
-    if (event.type === "thread.message.created" || event.type === "thread.message.updated") {
-      const payload = event.payload;
-      const row = {
-        id: payload.messageId ?? event.id,
-        threadId: state.threadId,
-        seq: payload.seq ?? event.seq,
-        role: payload.role ?? "bot",
-        blocks: payload.blocks ?? [],
-        botId: event.botId,
-        createdAt: event.createdAt,
-      };
-      if (event.runId) row.runId = event.runId;
-      // Reply metadata rides on the row: a re-read keeps the reply line the event carried.
-      for (const field of ["replyToMessageId", "replyQuote", "replyPreview"]) {
-        if (payload[field] !== undefined) row[field] = payload[field];
-      }
-      const index = rows.findIndex((m) => m.id === row.id);
-      if (index >= 0) rows[index] = row;
-      else rows.push(row);
-    }
-  }
-  return rows.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
-}
-
-/** One history page older than `before`, server-shaped (THREAD_MESSAGE_PAGE_SIZE + olderCursor). */
-function messagePage(state, before) {
-  const rows = durableMessages(state).filter((m) => (m.seq ?? 0) < before);
-  const page = rows.slice(-THREAD_PAGE_SIZE);
-  const older = rows.length > page.length ? (page[0]?.seq ?? null) : null;
-  return { threadId: state.threadId, messages: page, olderCursor: older };
 }
 
 /** The snapshot threads/get returns: the recent durable page plus the latest run record. */
@@ -445,7 +416,20 @@ function handleThreadRpc(req, res, body) {
   if (bearer(req) !== "fake-token") {
     return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
   }
-  const input = JSON.parse(body || "{}").json ?? {};
+  let input = JSON.parse(body || "{}").json ?? {};
+  const procedure = {
+    "/rpc/threads/exportMarkdown": "threads.exportMarkdown",
+    "/rpc/threads/clear": "threads.clear",
+    "/rpc/threads/get": "threads.get",
+    "/rpc/threads/messages": "threads.messages",
+    "/rpc/threads/markRead": "threads.markRead",
+    "/rpc/threads/send": "threads.send",
+  }[path];
+  if (procedure) {
+    const parsed = schemaFor(procedure, "input").safeParse(input);
+    if (!parsed.success) return rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+    input = parsed.data;
+  }
   const state = threadState(input);
   if (path === "/rpc/threads/exportMarkdown") {
     const bot = input.botId ? bots.find((entry) => entry.id === input.botId) : null;
@@ -458,26 +442,40 @@ function handleThreadRpc(req, res, body) {
         .join("\n\n");
       if (text) lines.push(`## ${message.role === "user" ? "You" : title}`, "", text, "");
     }
-    return json(res, 200, { json: { fileName: `${title}.md`, markdown: lines.join("\n") } });
+    return outputJson(res, "threads.exportMarkdown", {
+      fileName: `${title}.md`,
+      markdown: lines.join("\n"),
+    });
   }
   if (path === "/rpc/threads/clear") {
     state.events = [];
     state.history = [];
+    sendSignal("roster");
     state.sends = 0;
     state.receiptsByNonce = new Map();
-    return json(res, 200, { json: { ok: true } });
+    return outputJson(res, "threads.clear", { ok: true });
   }
   if (path === "/rpc/threads/get") {
-    return json(res, 200, { json: threadSnapshotOf(state) });
+    const snapshot = threadSnapshotOf(state);
+    if (input.groupId) {
+      delete snapshot.botId;
+      snapshot.groupId = input.groupId;
+    }
+    return outputJson(res, "threads.get", snapshot);
   }
   if (path === "/rpc/threads/head") {
     const cursor = state.events.reduce((max, e) => Math.max(max, e.seq), -1);
     return json(res, 200, { json: { threadId: state.threadId, cursor } });
   }
   if (path === "/rpc/threads/messages") {
+    if (input.around) {
+      const page = aroundMessagePage(state, input.around);
+      if (!page) return rpcError(res, 404, "NOT_FOUND", "Message not found");
+      return outputJson(res, "threads.messages", page);
+    }
     // One page of durable history older than `before` (server-shaped: 100 rows + olderCursor).
     const before = typeof input.before === "number" ? input.before : Number.MAX_SAFE_INTEGER;
-    return json(res, 200, { json: messagePage(state, before) });
+    return outputJson(res, "threads.messages", messagePage(state, before));
   }
   if (path === "/rpc/threads/send") {
     if (refuseImages(res, input)) return;
@@ -498,7 +496,7 @@ function handleThreadRpc(req, res, body) {
         ? state.receiptsByNonce.get(input.clientNonce)
         : undefined;
     if (receipt) {
-      return json(res, 200, { json: receipt });
+      return outputJson(res, "threads.send", receipt);
     }
     const payload = attachmentSendPayload(input, durableMessages(state));
     if (!payload) return rpcError(res, 400, "BAD_REQUEST", "Attachment unavailable");
@@ -567,7 +565,7 @@ function handleThreadRpc(req, res, body) {
       timer.unref();
       return;
     }
-    return json(res, 200, { json: answer });
+    return outputJson(res, "threads.send", answer);
   }
   if (path === "/rpc/threads/answer") {
     const seq = nextEventSeq(state);
@@ -618,7 +616,7 @@ function handleThreadRpc(req, res, body) {
     // One-shot (/__threadUnread): the next answer says where the reader had got to, then null.
     const unreadAfterSeq = threadUnreadAfterSeq;
     threadUnreadAfterSeq = null;
-    return json(res, 200, { json: { ok: true, unreadAfterSeq } });
+    return outputJson(res, "threads.markRead", { ok: true, unreadAfterSeq });
   }
   return rpcError(res, 404, "NOT_FOUND", "Not found");
 }
@@ -966,6 +964,7 @@ export const spikeServer = createServer((req, res) => {
     if (handleMarketControl(req, res, body)) return;
     if (routines.handleRoutinesControl(req, res, body)) return;
     if (handleOutboxControl(req, res, body)) return;
+    if (handleInboxRpc(req, res, body, sendSignal) || res.writableEnded || res.destroyed) return;
     if (handleVoiceControl(req, res, body)) return;
     if (handleGroupsControl(req, res, body)) return;
     if (handleVoiceHttp(req, res, body)) return;
