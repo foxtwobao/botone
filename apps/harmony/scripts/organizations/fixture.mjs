@@ -238,8 +238,6 @@ function organization(id, name, spaceId) {
 
 /** Rebuilds every organization, member, invitation, event and key; called on start and on reset. */
 export function resetOrganizationsFixture() {
-  for (const org of state?.organizations ?? [])
-    sharedModelConnections(org.defaultSpaceId).length = 0;
   state = {
     organizations: [
       organization(ORG_HOME, "Fake Organization", SPACE_HOME),

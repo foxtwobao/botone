@@ -80,7 +80,7 @@ let connects = [];
 let connectionCount = 0;
 let roles = seedRoles();
 let media = { image: null, video: null };
-let organizationSelectedId = null;
+const organizationSelectedIds = new Map();
 const sharedModels = new Map();
 let modelLocked = false;
 let overrides = [];
@@ -97,13 +97,14 @@ let oauthCount = 0;
 let oauthMode = "device-code";
 
 export function resetModelsFixture(me) {
+  organizationSelectedIds.clear();
   catalog = seedCatalog();
   credentials = [];
   connects = [];
   connectionCount = 0;
   roles = seedRoles();
   media = { image: null, video: null };
-  organizationSelectedId = null;
+
   sharedModels.clear();
   modelLocked = false;
   overrides = [];
@@ -250,13 +251,15 @@ export function sharedModelConnections(spaceId = SPACE) {
   return sharedModels.get(spaceId);
 }
 
+function selectedOrganizationModelId(spaceId = SPACE) {
+  return organizationSelectedIds.get(spaceId) ?? null;
+}
 function organizationWire(spaceId = SPACE) {
   const connections = sharedModelConnections(spaceId);
+  const selectedId = selectedOrganizationModelId(spaceId);
   return {
     connections,
-    selectedId: connections.some((row) => row.id === organizationSelectedId)
-      ? organizationSelectedId
-      : null,
+    selectedId: connections.some((row) => row.id === selectedId) ? selectedId : null,
     canManage: true,
   };
 }
@@ -684,7 +687,18 @@ export function handleModelsRpc(req, res, body, me, bots = []) {
     return true;
   }
   if (req.url === "/rpc/models/organizationConnections/select") {
-    organizationSelectedId = input.id;
+    const spaceId = req.headers["x-rakazo-space-id"] || SPACE;
+    const connections = sharedModelConnections(spaceId);
+    const row = connections.find((entry) => entry.id === input.id);
+    if (!row) {
+      rpcError(res, 404, "NOT_FOUND", "Organization model connection not found");
+      return true;
+    }
+    if (input.expectedId && input.expectedId !== selectedOrganizationModelId(spaceId)) {
+      rpcError(res, 409, "CONFLICT", "The selected organization model changed.");
+      return true;
+    }
+    organizationSelectedIds.set(spaceId, input.id);
     outputJson(res, "models.organizationConnections.select", { ok: true });
     return true;
   }

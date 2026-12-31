@@ -1,7 +1,8 @@
 // The Space switch (A2): claim the new Space in memory (every store resets and the streams
 // reopen off that claim — A1), persist it, then prove it with one spaces/list read. A failed
 // disk write rolls both back; an unreachable server keeps the new Space and offers a retry; a
-// Space the server no longer grants leaves the fallback to the existing 401 recovery.
+// Space the server no longer grants leaves the fallback to the existing 401 recovery, and says so
+// only once its stored copy is gone.
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { app } from '../../app/app-state';
 import { decodeSpaceNavigation, decodeSpaceSummaries } from '../../contract/decode';
@@ -32,7 +33,7 @@ export class SpaceSwitchController {
 
   /** Re-runs a switch the network refused; the selection and its stored copy are already it. */
   async retry(): Promise<boolean> {
-    if (this.state.phase !== 'failed') {
+    if (this.state.phase !== 'failed' && !(this.state.phase === 'idle' && this.state.reason === 'gone')) {
       return false;
     }
     return await this.run(spaceSwitchEvent('retry', this.state.from, this.state.target));
@@ -78,8 +79,7 @@ export class SpaceSwitchController {
       if (navigation === null || navigation.currentId !== target) {
         // The server answered, but not for the Space that was asked: nothing refuses the claim
         // here, so the switch takes the rollback itself before reading the account again.
-        this.gone(true);
-        return false;
+        return await this.gone(true);
       }
       spaceStore.updateFromNavigation(navigation, decodeSpaceSummaries(value));
       this.state = spaceSwitchStep(this.state, spaceSwitchEvent('ok', '', target));
@@ -87,8 +87,7 @@ export class SpaceSwitchController {
     } catch (err) {
       const error = err instanceof RpcError ? err as RpcError : null;
       if (error !== null && error.status === 401) {
-        this.gone(false);
-        return false;
+        return await this.gone(false);
       }
       this.state = spaceSwitchStep(this.state, spaceSwitchEvent('net_fail', '', target));
       this.error = t('Could not switch spaces');
@@ -98,18 +97,20 @@ export class SpaceSwitchController {
 
   /** The target is gone. A 401 has already had the rpc layer's recovery clear the selection and
    *  its stored copy, so only the account read is left; an answer for another Space needs that
-   *  clearing first. */
-  private async gone(clearHere: boolean): Promise<void> {
+   *  clearing first. Resolves false when the stored copy of the dead Space could not be removed:
+   *  a restart would open it again. */
+  private async gone(clearHere: boolean): Promise<boolean> {
     if (clearHere) {
       try {
         await clearSelectedSpace();
       } catch (err) {
-        hilog.warn(0, 'SpaceSwitch', 'Could not clear the refused Space on disk');
+        return false;
       }
       setSelectedSpace('');
     }
     this.state = spaceSwitchStep(this.state, spaceSwitchEvent('target_gone', '', ''));
     void app.loadMe();
+    return true;
   }
 }
 

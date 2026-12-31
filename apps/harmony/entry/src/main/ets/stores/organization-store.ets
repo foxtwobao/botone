@@ -7,7 +7,7 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { rpc } from '../net/rpc';
 import { app } from '../app/app-state';
-import { saveSelectedSpace } from '../net/space-selection';
+import { adoptDeletedSpaceFallback } from '../net/deleted-space-fallback';
 import { spaceStore } from './space-store';
 import { RpcError, errorText } from '../net/errors';
 import { currentSessionGeneration, selectedSpaceId, setSelectedSpace, subscribeSession, subscribeSpaceSelection } from '../net/session';
@@ -186,21 +186,11 @@ class OrganizationStore {
     this.switching = true;
     this.requestId += 1;
     try {
-      if (selectedSpaceId() === activeSpaceId || await spaceSwitcher.switchTo(activeSpaceId)) {
-        return session === currentSessionGeneration();
+      let landed = selectedSpaceId() === activeSpaceId || await spaceSwitcher.switchTo(activeSpaceId);
+      if (!landed && session === currentSessionGeneration()) {
+        landed = await adoptDeletedSpaceFallback(activeSpaceId);
       }
-      if (session !== currentSessionGeneration()) return false;
-      if (spaceSwitcher.state.reason === 'gone') return true;
-      if (selectedSpaceId() !== activeSpaceId) {
-        setSelectedSpace(activeSpaceId);
-        spaceStore.noteSelection(activeSpaceId);
-        try {
-          await saveSelectedSpace(activeSpaceId);
-        } catch (err) {
-          hilog.warn(0, 'OrganizationSwitch', 'Could not persist the replacement Space');
-        }
-      }
-      if (session !== currentSessionGeneration()) return false;
+      if (!landed || session !== currentSessionGeneration()) return false;
       void app.loadMe();
       return true;
     } finally {

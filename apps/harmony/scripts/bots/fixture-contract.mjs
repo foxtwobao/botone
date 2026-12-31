@@ -28,9 +28,23 @@ export function requestInput(res, path, body) {
   const schema = contractSchema(path, "input");
   try {
     const envelope = JSON.parse(body || "{}");
-    const input = Object.hasOwn(envelope, "json") ? envelope.json : {};
+    if (typeof envelope !== "object" || envelope === null || Array.isArray(envelope))
+      throw new TypeError("bad envelope");
+    let input = null;
+    if (Object.hasOwn(envelope, "json")) {
+      input = envelope.json;
+    } else if (Object.keys(envelope).length === 0) {
+      input = {};
+    } else {
+      throw new TypeError("missing json");
+    }
     if (schema) return schema.parse(input);
-    if (input && typeof input === "object" && !Array.isArray(input) && !Object.keys(input).length)
+    if (
+      input !== null &&
+      typeof input === "object" &&
+      !Array.isArray(input) &&
+      !Object.keys(input).length
+    )
       return {};
   } catch (error) {
     if (

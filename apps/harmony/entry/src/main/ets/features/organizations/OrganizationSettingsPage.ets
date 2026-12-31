@@ -16,7 +16,8 @@ import { currentSessionGeneration } from '../../net/session';
 import { asRecord } from '../../contract/decode';
 import { decodeRemovedOrganization } from '../../contract/decode-organizations';
 import type { OrganizationView } from '../../contract/decode-organizations';
-import { organizationStore } from '../../stores/organization-store';
+import { followOrganizationChanges, organizationStore } from '../../stores/organization-store';
+import { foreground } from '../../realtime/foreground';
 import type { ThreadRoute } from '../chat/thread-route';
 import {
   canDeleteOrganization,
@@ -48,6 +49,8 @@ export struct OrganizationSettingsPage {
   @Local billingPending: boolean = false;
   private billingRequest: number = 0;
   private offStore: (() => void) | null = null;
+  private offSignal: (() => void) | null = null;
+  private offForeground: (() => void) | null = null;
   @Local rename: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
       // The name shows in the list behind every Space, not only this one.
@@ -82,6 +85,12 @@ export struct OrganizationSettingsPage {
     this.offStore = organizationStore.subscribe((): void => {
       this.sync();
     });
+    this.offSignal = followOrganizationChanges((): void => {
+      if (this.confirmingDelete) void organizationStore.refresh();
+    });
+    this.offForeground = foreground.subscribe((active: boolean): void => {
+      if (active && this.confirmingDelete) void organizationStore.refresh();
+    });
     this.sync();
     void organizationStore.refresh();
   }
@@ -89,7 +98,11 @@ export struct OrganizationSettingsPage {
   aboutToDisappear(): void {
     this.billingRequest += 1;
     this.offStore?.();
+    this.offSignal?.();
+    this.offForeground?.();
     this.offStore = null;
+    this.offSignal = null;
+    this.offForeground = null;
   }
 
   /** What this page renders, mirrored from the store so the rows follow its signals. */

@@ -110,10 +110,10 @@ export function createB13SmokeSteps({
         wait("Share unsent links from Invited");
         press("OK");
         verify("two new invitations", (s) => home(s).invitations.length === 3);
-        actions("Grace");
+        actions("grace@example.com");
         press("Make member");
         verify("changed role", (s) =>
-          home(s).members.some((m) => m.name === "Grace" && m.role === "member"),
+          home(s).members.some((m) => m.email === "grace@example.com" && m.role === "member"),
         );
         actions("ishaan@example.com");
         press("Cancel invitation");
@@ -126,10 +126,10 @@ export function createB13SmokeSteps({
         wait("Filter members");
         press("Filter members");
         press("Guest");
-        typeAt(...field(1), "Henry");
+        typeAt(...field(1), "henry@other.example");
         enter();
         wait("henry@other.example");
-        if (dumpNodes().some((row) => row.text === "Grace"))
+        if (dumpNodes().some((row) => row.text === "grace@example.com"))
           throw new Error("B13: guest filter did not narrow the roster");
         shot("organization-guests");
         returnToOrganization();
@@ -137,7 +137,7 @@ export function createB13SmokeSteps({
       step("organization monthly budget and allowed domains", () => {
         press("Members");
         wait("Filter members");
-        typeAt(...field(1), "Grace");
+        typeAt(...field(1), "grace@example.com");
         enter();
         reveal("Edit budget");
         scrollTo("Remove budget");
@@ -152,7 +152,9 @@ export function createB13SmokeSteps({
         enter();
         reveal("Save budget");
         verify("budget in cents", (s) =>
-          home(s).members.some((m) => m.name === "Grace" && m.monthlyUsage?.budgetCents === 1250),
+          home(s).members.some(
+            (m) => m.email === "grace@example.com" && m.monthlyUsage?.budgetCents === 1250,
+          ),
         );
         scrollTo("Add domain");
         typeAt(...field(-1), "new.example");
@@ -212,6 +214,8 @@ export function createB13SmokeSteps({
         );
         wait("tool.call");
         wait("Export");
+        press("Export");
+        sleep(800);
         shot("organization-audit-filtered");
         press("Edit filters");
         reveal("Clear");

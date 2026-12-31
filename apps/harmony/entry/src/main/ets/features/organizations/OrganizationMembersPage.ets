@@ -12,6 +12,7 @@ import { ModelMenuChoice, ModelMenuRow, ModelPageHeader, ModelSearchField, Model
 import { SaveController } from '../../query/save-controller';
 import type { SaveSend } from '../../query/save-controller';
 import { currentScope } from '../../query/query-cache';
+import { currentSessionGeneration, subscribeSession } from '../../net/session';
 import { rpc } from '../../net/rpc';
 import { RpcError, errorText } from '../../net/errors';
 import { decodeInviteResult, decodeOrganizationMembers } from '../../contract/decode-organizations';
@@ -25,6 +26,8 @@ import { actionBody, allowedDomainBody, invitationAddresses, invitationsBody,
   invitationCancelBody, memberBudgetBody, memberRoleBody, memberTargetBody, organizationTargetBody,
   parseCreditBudget } from './organization-rules';
 import { shareLink } from './organization-share';
+import { endMemberSession, memberSessionAccepts, memberSessionChanged, memberSessionTicket, openMemberSession } from './member-session';
+import type { MemberSessionState } from './member-session';
 
 @ComponentV2
 export struct OrganizationMembersPage {
@@ -44,6 +47,8 @@ export struct OrganizationMembersPage {
   private requestId: number = 0;
   private offStore: (() => void) | null = null;
   private offSignal: (() => void) | null = null;
+  private offSession: (() => void) | null = null;
+  private session: MemberSessionState = openMemberSession(-1);
   @Local change: SaveController = new SaveController({
     save: async (input: Record<string, Object>, send: SaveSend): Promise<void> => {
       const organizationId = this.targetId();
@@ -104,6 +109,10 @@ export struct OrganizationMembersPage {
   });
 
   aboutToAppear(): void {
+    this.session = openMemberSession(currentSessionGeneration());
+    this.offSession = subscribeSession((): void => {
+      this.sessionChanged();
+    });
     // Someone else's change to the members reaches this screen as a signal on the live stream.
     this.offSignal = followOrganizationChanges((): void => { void this.load(); });
     if (this.targetId()) {
@@ -119,10 +128,31 @@ export struct OrganizationMembersPage {
 
   aboutToDisappear(): void {
     this.requestId += 1;
+    this.session = endMemberSession(this.session);
     this.offStore?.();
     this.offStore = null;
     this.offSignal?.();
     this.offSignal = null;
+    this.offSession?.();
+    this.offSession = null;
+  }
+
+  private sessionChanged(): void {
+    const next = memberSessionChanged(this.session, currentSessionGeneration());
+    if (next === this.session) return;
+    this.session = next;
+    this.requestId += 1;
+    this.members = null;
+    this.loadError = '';
+    this.email = '';
+    this.domain = '';
+    this.invited = null;
+    this.editingBudgetFor = '';
+    this.budgetAmount = '';
+    this.change.reset();
+    this.budget.reset();
+    this.domains.reset();
+    this.stack.clear();
   }
 
   private targetId(): string {
@@ -131,23 +161,24 @@ export struct OrganizationMembersPage {
 
   private async load(): Promise<void> {
     const organizationId = this.targetId();
-    if (this.offSignal === null) return;
+    if (this.offSignal === null || this.session.ended) return;
     if (!organizationId) {
       void organizationStore.refresh();
       return;
     }
-    const scope = currentScope();
+    const ticket = memberSessionTicket(this.session, currentSessionGeneration());
+    if (ticket === null) return;
     const requestId = ++this.requestId;
     this.loadError = '';
     try {
       const value = await rpc('organizations/members/list', organizationTargetBody(organizationId));
-      if (requestId !== this.requestId || scope !== currentScope()) return;
+      if (!memberSessionAccepts(this.session, currentSessionGeneration(), ticket) || requestId !== this.requestId) return;
       const decoded = decodeOrganizationMembers(value);
       if (decoded === null) throw new RpcError('Unexpected response from the server');
       if (!decoded.canManage && (this.filter === 'guest' || this.filter === 'invited')) this.filter = 'all';
       this.members = decoded;
     } catch (err) {
-      if (requestId !== this.requestId || scope !== currentScope()) return;
+      if (!memberSessionAccepts(this.session, currentSessionGeneration(), ticket) || requestId !== this.requestId) return;
       this.members = null;
       this.loadError = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not load members'));
     }
@@ -224,11 +255,13 @@ export struct OrganizationMembersPage {
   }
 
   private async shareInvite(email: string, url: string): Promise<void> {
-    if (this.offSignal === null || !this.view.canManage) return;
+    const ticket = memberSessionTicket(this.session, currentSessionGeneration());
+    if (ticket === null || this.offSignal === null || !this.view.canManage) return;
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       await shareLink(context, url, email);
     } catch (err) {
+      if (!memberSessionAccepts(this.session, currentSessionGeneration(), ticket)) return;
       const rpcError = err instanceof RpcError ? err as RpcError : null;
       this.notice(t('Could not share invite link'), errorText(rpcError, t('Try again.')));
     }

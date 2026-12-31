@@ -12,6 +12,7 @@ import { RpcError, errorText } from '../../net/errors';
 import { decodeOrganizationIntegrations } from '../../contract/decode-organizations';
 import type { OrganizationIntegrationView, OrganizationView } from '../../contract/decode-organizations';
 import { followOrganizationChanges, organizationStore } from '../../stores/organization-store';
+import { subscribeSpaceChange } from '../../realtime/roster';
 import { canManageOrganizationMembers, organizationInventoryAvailable } from './organization-rules';
 import { integrationSummary, inventoryNote, inventoryUnavailable } from './organization-presenter';
 
@@ -33,10 +34,14 @@ export struct OrganizationIntegrationsPage {
   private requestId: number = 0;
   private offStore: (() => void) | null = null;
   private offSignal: (() => void) | null = null;
+  private offInventory: (() => void) | null = null;
 
   aboutToAppear(): void {
     this.offStore = organizationStore.subscribe((): void => { this.follow(); });
     this.offSignal = followOrganizationChanges((): void => { void this.load(); });
+    this.offInventory = subscribeSpaceChange((kind: string): void => {
+      if (kind === 'integrationInventory') void this.load();
+    });
     this.follow();
     void organizationStore.refresh();
   }
@@ -45,8 +50,10 @@ export struct OrganizationIntegrationsPage {
     this.requestId += 1;
     this.offStore?.();
     this.offSignal?.();
+    this.offInventory?.();
     this.offStore = null;
     this.offSignal = null;
+    this.offInventory = null;
   }
 
   /** The organization this page speaks for, mirrored from the store. */
@@ -112,6 +119,12 @@ export struct OrganizationIntegrationsPage {
               ActionButton({
                 label: t('Retry'), kind: 'secondary',
                 onTap: (): void => { void organizationStore.refresh(); },
+              })
+            } else if (this.loadError && this.listLoaded) {
+              ErrorText({ message: this.loadError })
+              ActionButton({
+                label: t('Retry'), kind: 'secondary',
+                onTap: (): void => { void this.load(); },
               })
             } else if (!this.listLoaded) {
               Row({ space: 10 }) {

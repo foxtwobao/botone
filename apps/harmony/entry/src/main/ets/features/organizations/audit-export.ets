@@ -16,13 +16,23 @@ import { auditExportPath } from './organization-rules';
 import type { AuditFilterView } from './organization-rules';
 import { showOrganizationShare } from './organization-share';
 
-const EXPORT_TIMEOUT_MS = 60_000;
+const EXPORT_IDLE_MS = 60_000;
+
+function parseContentLength(header: Record<string, string> | undefined): number {
+  if (header === undefined) return -1;
+  const raw = header['content-length'] ?? header['Content-Length'];
+  if (raw === undefined) return -1;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : -1;
+}
 
 async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel: RequestCancellation): Promise<void> {
   const request = http.createHttp();
   const failure = new RpcError(t('Could not export the log.'));
   let timer = -1;
   let finished = false;
+  let totalBytes = 0;
+  let contentLength = -1;
   try {
     await new Promise<void>((resolve: () => void, reject: (error: RpcError) => void): void => {
       let ended = false;
@@ -32,33 +42,45 @@ async function downloadLog(pinned: RpcContext, path: string, fd: number, cancel:
         reject(failure);
       };
       cancel.listen(fail);
-      timer = setTimeout(fail, EXPORT_TIMEOUT_MS);
+      const armIdle = (): void => {
+        if (timer !== -1) clearTimeout(timer);
+        timer = setTimeout(fail, EXPORT_IDLE_MS);
+      };
+      armIdle();
       request.on('dataReceive', (chunk: ArrayBuffer): void => {
         if (finished) return;
+        armIdle();
         try {
           if (!contextIsCurrent(pinned) || fileIo.writeSync(fd, chunk) !== chunk.byteLength) fail();
+          totalBytes += chunk.byteLength;
         } catch (err) {
           fail();
         }
       });
-      // NetworkKit can deliver the final byte before settling the HTTP status promise.
       request.on('dataEnd', (): void => {
         ended = true;
+        if (accepted && contentLength >= 0 && totalBytes !== contentLength) fail();
         if (accepted) resolve();
       });
       try {
+        const header: Record<string, string> = {};
+        header['origin'] = 'rakazo://';
+        for (const key of Object.keys(pinned.headers)) {
+          header[key] = pinned.headers[key];
+        }
         request.requestInStream(`${pinned.apiBase}${path}`, {
           method: http.RequestMethod.GET,
-          header: pinned.headers,
+          header: header,
           usingCache: false,
           maxRedirects: 0,
           connectTimeout: RPC_TIMEOUT_MS,
-          readTimeout: EXPORT_TIMEOUT_MS,
-        }).then((status: number): void => {
+          readTimeout: EXPORT_IDLE_MS,
+        }).then((status: number, header?: Record<string, string>): void => {
           if (status !== 200) {
             fail();
             return;
           }
+          contentLength = parseContentLength(header);
           accepted = true;
           if (ended) resolve();
         }, fail);
@@ -84,7 +106,6 @@ export async function shareAuditExport(context: common.UIAbilityContext,
     try {
       fileIo.unlinkSync(path);
     } catch (err) {
-      // The cache file may already have been reclaimed.
     }
   };
   try {

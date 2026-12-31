@@ -84,11 +84,11 @@ export function canManageOrganizationMembers(organization: OrganizationView): bo
 
 /** The addresses typed into the invite field: lower-cased, split on spaces, commas and semicolons. */
 export function invitationAddresses(text: string): string[] {
-  const unique: string[] = [];
+  const unique = new Set<string>();
   for (const address of text.toLowerCase().split(/[\s,;]+/)) {
-    if (address && !unique.includes(address)) unique.push(address);
+    if (address) unique.add(address);
   }
-  return unique;
+  return Array.from(unique);
 }
 
 export interface VisibleMembers {

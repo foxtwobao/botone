@@ -14,7 +14,9 @@ import { isRetryableError, reconnectDelayMs, retryDelayMs } from '../net/retry';
 import { subscribeRpcEvents } from '../net/sse';
 import type { SseEvent, SseHandle } from '../net/sse';
 import { subscribeSession, subscribeSpaceSelection } from '../net/session';
+import { isSpaceChangeKind } from './space-change';
 
+<<<<<<< HEAD
 /** The Space change kinds the stream forwards (the SpaceChangeKind enum, pinned by snapshot). */
 export const SPACE_CHANGE_KINDS: string[] = [
   'computerUpdates', 'deploymentModel', 'runs', 'routines', 'meetings', 'artifacts', 'meetingCalendar',
@@ -24,6 +26,9 @@ export const SPACE_CHANGE_KINDS: string[] = [
 export function isSpaceChangeKind(type: string): boolean {
   return SPACE_CHANGE_KINDS.includes(type);
 }
+=======
+export { isSpaceChangeKind, SPACE_CHANGE_KINDS } from './space-change';
+>>>>>>> 5ad98f6430 (Address Harmony organization review findings)
 
 /** Opens one notifications/subscribe stream; injectable so the state machine replays offline. */
 export type RosterOpen = (context: RpcContext, onEvent: (event: SseEvent) => void) => SseHandle;

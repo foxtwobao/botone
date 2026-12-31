@@ -495,7 +495,7 @@ describe("Harmony organization fixture", () => {
 
   it("rejects malformed envelopes and invalid input to picker routes before they mutate state", () => {
     const response: Answer = { status: 0, body: "", handled: false };
-    for (const body of ["{", '{"json":null}', '{"json":{"name":123}}']) {
+    for (const body of ["{", "[]", "42", '{"wrong":1}', '{"json":null}', '{"json":{"name":123}}']) {
       handleOrganizationsRpc(
         { url: "/rpc/organizations/create", headers: AUTH },
         respond(response),

@@ -70,8 +70,7 @@ export struct OrganizationRow {
   @Builder
   menu() {
     Menu() {
-      if (this.multiple) {
-        ForEach(this.organizations, (organization: OrganizationView): void => {
+      ForEach(this.organizations, (organization: OrganizationView): void => {
           MenuItem({ content: organization.name })
             .selected(organization.id === this.active?.id)
             .selectIcon(true)
@@ -81,7 +80,6 @@ export struct OrganizationRow {
               if (organization.id !== this.active?.id) this.switchTo(organization);
             })
         }, (organization: OrganizationView): string => JSON.stringify(organization))
-      }
       MenuItem({ content: t('New organization') })
         .contentFontColor(appearance.tokens().foreground)
         .onClick((): void => { this.open('newOrganization'); })

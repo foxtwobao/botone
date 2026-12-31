@@ -40,6 +40,7 @@ export struct OrganizationModelsPage {
   /** The organization's default Space; empty until the list names the organization. */
   @Local spaceId: string = '';
   @Local loadError: string = '';
+  @Local catalogError: string = '';
   @Local loaded: boolean = false;
   @Local adding: boolean = false;
   @Local provider: string = '';
@@ -93,6 +94,7 @@ export struct OrganizationModelsPage {
   private async load(): Promise<void> {
     const requestId = ++this.requestId;
     this.loadError = '';
+    this.catalogError = '';
     if (!this.spaceId) {
       this.connections = [];
       this.canManage = false;
@@ -101,16 +103,36 @@ export struct OrganizationModelsPage {
       return;
     }
     try {
-      // Its reads and saves all go to the organization's default Space.
       const context = await captureContext(this.spaceId);
-      const available = decodeOrganizationModels(await rpc('models/organizationConnections/available',
-        EMPTY_INPUT, { context: context }));
-      const catalog = decodeModelCatalog(await rpc('models/list', EMPTY_INPUT, { context: context }));
-      if (available === null || catalog === null) throw new RpcError('Unexpected response from the server');
+      let connections = this.connections;
+      let canManage = this.canManage;
+      try {
+        const available = decodeOrganizationModels(await rpc('models/organizationConnections/available',
+          EMPTY_INPUT, { context: context }));
+        if (available === null) throw new RpcError('Unexpected response from the server');
+        if (requestId !== this.requestId || !contextIsCurrent(context)) return;
+        connections = available.connections;
+        canManage = available.canManage;
+        this.loadError = '';
+      } catch (err) {
+        if (requestId !== this.requestId) return;
+        this.loadError = errorText(err instanceof RpcError ? err as RpcError : null);
+      }
+      let providers = this.providers;
+      try {
+        const catalog = decodeModelCatalog(await rpc('models/list', EMPTY_INPUT, { context: context }));
+        if (catalog === null) throw new RpcError('Unexpected response from the server');
+        if (requestId !== this.requestId || !contextIsCurrent(context)) return;
+        providers = organizationProviderChoices(catalog);
+        this.catalogError = '';
+      } catch (err) {
+        if (requestId !== this.requestId) return;
+        this.catalogError = errorText(err instanceof RpcError ? err as RpcError : null);
+      }
       if (requestId !== this.requestId || !contextIsCurrent(context)) return;
-      this.connections = available.connections;
-      this.canManage = available.canManage;
-      this.providers = organizationProviderChoices(catalog);
+      this.connections = connections;
+      this.canManage = canManage;
+      this.providers = providers;
       if (!this.canManage) {
         this.adding = false;
         this.apiKey = '';
@@ -123,7 +145,7 @@ export struct OrganizationModelsPage {
   }
 
   private async write(work: OrganizationWrite): Promise<void> {
-    if (!this.spaceId || !this.canManage || this.offStore === null || this.loadError) return;
+    if (!this.spaceId || !this.canManage || this.offStore === null) return;
     const creating = this.adding;
     await this.saving.run(async (): Promise<void> => {
       this.saveError = '';
@@ -218,7 +240,7 @@ export struct OrganizationModelsPage {
         ModelPageHeader({
           title: t('Models'),
           actionLabel: this.adding ? t('Add') : '',
-          actionEnabled: this.canManage && !this.loadError && this.input() !== null,
+          actionEnabled: this.canManage && this.catalogError === '' && this.input() !== null,
           actionBusy: this.saving.pending,
           onBack: (): void => { this.stack.pop(); },
           onAction: (): void => { this.addKey(); },
@@ -237,7 +259,7 @@ export struct OrganizationModelsPage {
                 label: t('Retry'), kind: 'secondary',
                 onTap: (): void => { void organizationStore.refresh(); },
               })
-            } else if (!this.loaded && !this.loadError) {
+            } else if (!this.loaded && !this.loadError && !this.listError) {
               Row({ space: 10 }) {
                 LoadingProgress().width(24).height(24).color(appearance.tokens().foreground)
                 Text(t('Loading…'))
@@ -247,10 +269,13 @@ export struct OrganizationModelsPage {
               .width('100%')
               .justifyContent(FlexAlign.Center)
               .padding(24)
-            } else if (this.loadError) {
+            } else if (this.loadError && this.connections.length === 0) {
               ErrorText({ message: this.loadError })
               ActionButton({ label: t('Retry'), kind: 'secondary', onTap: (): void => { void this.load(); } })
             } else if (this.spaceId) {
+              if (this.catalogError !== '') {
+                ErrorText({ message: this.catalogError })
+              }
               Column() {
                 ForEach(this.connections, (connection: OrganizationModelConnection): void => {
                   if (this.canManage) {
