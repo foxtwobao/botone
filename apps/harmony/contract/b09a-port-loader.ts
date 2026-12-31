@@ -1,4 +1,4 @@
-// Load the real B09a ArkTS sources as erasable TS; only the catalog is shimmed.
+// Load the real B09a ArkTS sources as erasable TS, adapting native APIs to the test runtime.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,6 +31,11 @@ function copy(relative: string): string {
   ) {
     source = `${i18n}\n${source}`;
   }
+  if (relative === "features/inbox/saved-chats-rules.ets") {
+    source = source
+      .replace("import { util } from '@kit.ArkTS';", "")
+      .replace("new util.TextEncoder().encodeInto(text)", "new TextEncoder().encode(text)");
+  }
   if (relative === "features/chat/thread-navigation.ets") {
     source = source.replace(/^import type[^\n]*$/gm, "");
     source = `type ThreadStore = { newerCursor: number | null; awayFromLatest: boolean; jumpToLatest(): void };\nclass Scroller { scrollEdge(_edge: number, _options?: object): void {} }\nconst Edge = { Bottom: 1 };\n${source}`;
@@ -61,6 +66,7 @@ for (const relative of [
   "thread/markdown-plain.ets",
   "features/inbox/saved-chats-rules.ets",
   "features/inbox/sha256.ets",
+  "thread/thread-window.ets",
   "thread/thread-paging.ets",
   "features/chat/thread-navigation.ets",
 ]) {

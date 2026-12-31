@@ -60,6 +60,18 @@ it("rejects invalid writes and exposes a section's group assignment and release 
   expect(roster()[0].groups).toHaveLength(0);
 });
 
+it("requires two distinct active bots when seeding the group for the deletion warning", () => {
+  request("groups/create", { name: "Pair", botIds: ["bot-1", "bot-1"] }, 400);
+  const group = appContract.groups.create["~orpc"].outputSchema.parse(
+    request("groups/create", { name: "Pair", botIds: ["bot-1", "bot-2"] }),
+  );
+  expect(
+    activeGroups()
+      .filter((row) => row.name === "Pair")
+      .map((row) => row.id),
+  ).toEqual([group.id]);
+});
+
 it("decodes real Activity and new Space responses and refuses malformed search requests", () => {
   request("search/query", { q: "x".repeat(201) }, 400);
   const runs = appContract.runs.list["~orpc"].outputSchema.parse(

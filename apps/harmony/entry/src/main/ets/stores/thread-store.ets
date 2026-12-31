@@ -30,7 +30,7 @@ import { outbox } from '../outbox/outbox';
 import type { OutboxEntry } from '../outbox/outbox';
 import { OutboxRecord } from '../outbox/outbox-record';
 import { answerableComputerMessageIds } from '../features/computers/computer-rules';
-import { appendNewerThreadPage, aroundBody, openThreadWindow, threadWindowMessages, threadWindowSnapshot } from '../thread/thread-paging';
+import { appendNewerThreadPage, aroundBody, openThreadWindow, syncThreadWindow, threadWindowMessages, threadWindowSnapshot } from '../thread/thread-paging';
 import type { ThreadPageWindow } from '../thread/thread-paging';
 import { readSavedThread, writeSavedThread } from '../features/inbox/saved-chats';
 
@@ -463,9 +463,9 @@ export class ThreadStore {
   private paint(snapshot: ThreadSnapshot | null): void {
     const current = threadWindowSnapshot(this.around, snapshot);
     this.snapshot = current;
+    if (current !== null && this.around !== null) syncThreadWindow(this.around, current, this.newestSeenSeq);
     this.newerCursor = current !== null && this.around !== null ? this.around.newerCursor : null;
     this.rows = projectRows(current === null ? null : this.withMessages(threadWindowMessages(current.messages, this.newerCursor)));
-    if (current !== null && this.around !== null) this.around.snapshot = current;
     this.olderCursor = current?.olderCursor ?? null;
     if (current !== null && this.pendingJump && this.stream?.loaded) {
       const target = this.pendingJump;
@@ -649,7 +649,7 @@ export class ThreadStore {
         if (page === null || page.threadId !== current.threadId) throw new RpcError(t('Could not open message'));
         const next: ThreadSnapshot = { threadId: page.threadId, cursor: current.cursor, olderCursor: page.olderCursor,
           messages: page.messages, run: current.run, activeRuns: current.activeRuns };
-        this.around = appendNewerThreadPage(this.around, next, page.coveredThroughSeq ?? null);
+        this.around = appendNewerThreadPage(this.around, next, page.coveredThroughSeq ?? null, this.newestSeenSeq);
         this.stream.commit(this.around.snapshot);
         if (this.around.newerCursor !== previous) break;
       }

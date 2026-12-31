@@ -73,11 +73,9 @@ export class InboxActions {
     return await this.run(`${kind}:${id}`, spaceId, `${kind}s/archive`, targetBody(kind, id));
   }
 
-  async remove(kind: ChatKind, id: string, spaceId: string): Promise<boolean> {
-    const body = targetBody(kind, id);
-    if (kind === 'bot') body['deleteMemories'] = false;
-    const removed = await this.run(`${kind}:${id}`, spaceId, `${kind}s/remove`, body);
-    if (removed && spaceId === selectedSpaceId()) forgetSavedThread(kind === 'bot' ? id : '', kind === 'group' ? id : '');
+  async removeGroup(id: string, spaceId: string): Promise<boolean> {
+    const removed = await this.run(`group:${id}`, spaceId, 'groups/remove', targetBody('group', id));
+    if (removed) forgetSavedThread('', id, spaceId);
     return removed;
   }
 

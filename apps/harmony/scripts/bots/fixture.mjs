@@ -448,6 +448,7 @@ export function handleBotsRpc(req, res, body, signal) {
   const input = JSON.parse(body || "{}").json ?? {};
   if (
     (req.url === "/rpc/bots/create" && !validInput("bots.create", input)) ||
+    (req.url === "/rpc/bots/removePreview" && !validInput("bots.removePreview", input)) ||
     (req.url === "/rpc/bots/remove" && !validInput("bots.remove", input))
   ) {
     rpcError(res, 400, "BAD_REQUEST", "Invalid request");

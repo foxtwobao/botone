@@ -411,6 +411,40 @@ export default function threadRealtimeTest() {
       }
     });
 
+    it('forward_paging_survives_the_history_cap_and_reopens_evicted_pages', 0, async () => {
+      const seed: Record<string, Object> = {};
+      seed['botId'] = 'bot-1';
+      seed['count'] = 1200;
+      await postJson(`${BASE}/__threadSeed`, {}, JSON.stringify(seed), 8000, 64 * 1024);
+      const store = new ThreadStore();
+      try {
+        store.open('bot-1', '', ME_USER, 'thread-bot-1-h1');
+        await waitFor((): boolean => store.newerCursor === 100, 'first around page');
+        for (let page = 0; page < 24 && store.newerCursor !== null; page += 1) {
+          const before = store.newerCursor;
+          await store.loadNewer();
+          expect(store.newerCursor === null || store.newerCursor > before).assertTrue();
+          expect(store.snapshot!.messages.length <= 1000).assertTrue();
+        }
+        expect(store.newerCursor).assertNull();
+        expect(store.awayFromLatest).assertFalse();
+        expect(store.olderCursor).assertEqual(201);
+        const texts = messageTexts(store.snapshot);
+        expect(texts.length).assertEqual(1000);
+        expect(texts.every((text: string, i: number): boolean => text === `history ${i + 201}`)).assertTrue();
+        await store.loadOlder();
+        expect(store.newerCursor).assertEqual(1100);
+        expect(store.olderCursor).assertEqual(101);
+        await store.loadNewer();
+        expect(store.newerCursor).assertEqual(1150);
+        await store.loadNewer();
+        expect(store.newerCursor).assertNull();
+        expect(messageTexts(store.snapshot)[999]).assertEqual('history 1200');
+      } finally {
+        store.close();
+      }
+    });
+
     it('history_window_caps_loaded_pages_and_jump_returns_to_latest', 0, async () => {
       // Design §9 R4: memory must not grow linearly with history. The window caps loaded history
       // at 1,000 durable messages, keeping the old end (the reading position) and evicting the

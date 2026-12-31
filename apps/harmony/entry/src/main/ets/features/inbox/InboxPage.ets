@@ -3,6 +3,8 @@ import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ChatAvatar, UnreadDot, previewSnippet } from '../../uikit/avatar';
 import { formatRowTime } from '../../i18n/dates';
+import { BotDeleteConfirmation } from '../bots/confirm-delete-bot';
+import { BotManagementStore } from '../bots/bot-management-store';
 import { buildInboxRows, inboxRowRenderKey, inboxRowTitle, organizationChoices, organizationFilter,
   organizeSpace, snoozeTime, toggleCollapsed } from './inbox-organization';
 import type { InboxListRow, InboxSpaceView, BotSectionView, OrganizationChoice } from './inbox-organization';
@@ -57,6 +59,7 @@ export struct InboxPage {
   private holder: RosterHolder = new RosterHolder();
   private offChanges: (() => void) | null = null;
   private actions: InboxActions = new InboxActions();
+  private deletion: BotDeleteConfirmation = new BotDeleteConfirmation();
   private loadingSpaces: boolean = false;
 
   @Computed get spaceTitle(): string { return spaceStore.currentName || t('Chats'); }
@@ -160,13 +163,33 @@ export struct InboxPage {
     this.reload();
   }
 
-  private deleteMessage(row: InboxListRow): string {
-    return t('Delete {name}?', { 'name': row.title });
-  }
-
-  private confirmDelete(row: InboxListRow): void {
-    this.confirm(this.deleteMessage(row), t('This cannot be undone.'), true,
-      (): Promise<void> => this.perform(this.actions.remove(row.bot ? 'bot' : 'group', row.bot?.id ?? row.group!.id, row.spaceId)));
+  private async confirmDelete(row: InboxListRow): Promise<void> {
+    if (row.bot === null) {
+      const groupId = row.group!.id;
+      this.confirm(t('Delete {name}?', { 'name': row.title }), t('Bots and their own chats stay.'), true,
+        (): Promise<void> => this.perform(this.actions.removeGroup(groupId, row.spaceId)));
+      return;
+    }
+    const botId = row.bot.id;
+    const store = new BotManagementStore(row.spaceId);
+    const removed = await this.deletion.confirmDeleteBot(store, botId, row.title,
+      (): boolean => this.offChanges !== null && this.stack.size() === 0,
+      (dialog: AlertDialogParamWithOptions): void => { this.getUIContext().showAlertDialog(dialog); });
+    if (removed === null) {
+      if (store.actionError && this.offChanges !== null) {
+        this.actions.error = store.actionError;
+        this.actionError = store.actionError;
+      }
+      return;
+    }
+    this.actions.error = '';
+    const space = this.spaces.find((entry: InboxSpaceView): boolean => entry.id === row.spaceId);
+    if (space && this.offChanges !== null) {
+      space.bots = space.bots.filter((bot): boolean => bot.id !== botId);
+      space.groups = space.groups.filter((group): boolean => !removed.includes(group.id));
+      this.reload();
+    }
+    await this.store.load();
   }
 
   @Builder chatMenu(row: InboxListRow) {
@@ -209,7 +232,7 @@ export struct InboxPage {
         }
         MenuItem({ content: t('Archive') }).onClick((): void => { this.archiveRow(row); })
         MenuItem({ content: t('Delete') }).contentFontColor(appearance.tokens().destructive)
-          .onClick((): void => { this.confirmDelete(row); })
+          .onClick((): void => { void this.confirmDelete(row); })
       }
     }.backgroundColor(appearance.tokens().popover)
   }

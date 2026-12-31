@@ -469,12 +469,24 @@ export function createB09aSmokeSteps({
             ),
         );
         back();
+        const cascade = rpc("/rpc/groups/create", {
+          name: "B09a Cascade",
+          botIds: [botId, "bot-1"],
+        });
+        if (!cascade.id) throw new Error("could not seed the two-bot group");
         scrollTo("restored temporary chat", ["B09a Temp"]);
         longPressText("B09a Temp");
         tapExact("Delete", "删除", "刪除");
+        const cascadeWarning = () =>
+          until("group removal warning", dumpNodes, (nodes) =>
+            nodes.some((node) => node.text.includes(cascade.name) && node.text !== cascade.name),
+          );
+        cascadeWarning();
+        waitFor("memory deletion choice", ["Delete memories too", "同时删除记忆", "同時刪除記憶"]);
         tapExact("Cancel", "取消");
         if (
           !findNode("B09a Temp") ||
+          !JSON.parse(fixture("/__bots")).groups.some((group) => group.id === cascade.id) ||
           JSON.parse(fixture("/__bots")).writes.some(
             (row) => row.path === "/rpc/bots/remove" && row.input.botId === botId,
           )
@@ -483,13 +495,18 @@ export function createB09aSmokeSteps({
         }
         longPressText("B09a Temp");
         tapExact("Delete", "删除", "刪除");
-        tapExact("Delete", "删除", "刪除");
+        cascadeWarning();
+        tapExact("Keep memories", "保留记忆", "保留記憶");
         until(
           "temporary delete",
           () => JSON.parse(fixture("/__bots")),
           (value) =>
+            !value.groups.some((group) => group.id === cascade.id) &&
             value.writes.some(
-              (row) => row.path === "/rpc/bots/remove" && row.input.botId === botId,
+              (row) =>
+                row.path === "/rpc/bots/remove" &&
+                row.input.botId === botId &&
+                row.input.deleteMemories === false,
             ),
         );
       });

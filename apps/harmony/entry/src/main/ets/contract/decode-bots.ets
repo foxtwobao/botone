@@ -384,7 +384,15 @@ function removedGroup(value: Object | null): RemovedGroupView | null {
 }
 
 export function decodeRemovedGroups(json: Object | null): RemovedGroupView[] | null {
-  return decodeRows(json, removedGroup);
+  const groups = decodeRows(json, removedGroup);
+  // A partly decoded preview would silently omit a group from a permanent deletion warning.
+  return groups !== null && groups.length === (json as Object[]).length ? groups : null;
+}
+
+export function decodeRemovedGroupIds(json: Object | null): string[] | null {
+  const result = asRecord(json);
+  if (result === null || result['ok'] !== true) return null;
+  return result['removedGroupIds'] === undefined ? [] : strings(result['removedGroupIds']);
 }
 
 export function decodeClaimedAddress(json: Object | null): string | null {

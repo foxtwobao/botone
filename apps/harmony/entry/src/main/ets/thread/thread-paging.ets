@@ -1,5 +1,6 @@
 // Around-page windows and forward paging, ported from core messages/message-pages.ts.
 import type { LiveMessage, ThreadSnapshot } from './thread-snapshot';
+import { trimHistoryWindow } from './thread-window';
 
 export interface ThreadPageWindow {
   snapshot: ThreadSnapshot;
@@ -77,10 +78,22 @@ export function threadWindowSnapshot(window: ThreadPageWindow | null,
   if (pinned.length === 0 || incoming.messages.some((message: LiveMessage): boolean => message.id === pinned[0].id)) {
     return incoming;
   }
-  return copySnapshot(incoming, bySeq(pinned, incoming.messages), window.snapshot.olderCursor);
+  return trimHistoryWindow(copySnapshot(incoming, bySeq(pinned, incoming.messages), window.snapshot.olderCursor));
 }
 
-function forwardCursor(messages: LiveMessage[], newerCursor: number, coveredThroughSeq: number | null): number | null {
+/** A prepend may evict the entire recent page. Its last known seq still bounds forward paging. */
+export function syncThreadWindow(window: ThreadPageWindow, snapshot: ThreadSnapshot, newestSeenSeq: number): void {
+  window.snapshot = snapshot;
+  const end = newest(snapshot.messages);
+  if (end === null || end >= newestSeenSeq || (window.newerCursor !== null && window.newerCursor <= end)) return;
+  window.newerCursor = end;
+  window.probeSeq = end + 1;
+  window.coveredThroughSeq = null;
+  window.stalled = false;
+}
+
+function forwardCursor(messages: LiveMessage[], newerCursor: number, coveredThroughSeq: number | null,
+  newestSeenSeq: number): number | null {
   const present = new Set<number>();
   let maxSeq = newerCursor;
   for (const message of messages) {
@@ -96,7 +109,8 @@ function forwardCursor(messages: LiveMessage[], newerCursor: number, coveredThro
     if (coveredThroughSeq !== null && next <= coveredThroughSeq) { scan = next; continue; }
     break;
   }
-  return scan >= maxSeq ? null : cursor;
+  // Coverage can advance through empty pages, but it cannot restore an evicted tail.
+  return scan >= maxSeq && maxSeq >= newestSeenSeq ? null : cursor;
 }
 
 function overlappingCoverage(page: ThreadSnapshot, newerCursor: number): number | null {
@@ -109,7 +123,7 @@ function overlappingCoverage(page: ThreadSnapshot, newerCursor: number): number 
 }
 
 export function appendNewerThreadPage(window: ThreadPageWindow, page: ThreadSnapshot,
-  reportedCoverage: number | null = null): ThreadPageWindow {
+  reportedCoverage: number | null = null, newestSeenSeq: number = -1): ThreadPageWindow {
   if (window.newerCursor === null || page.threadId !== window.snapshot.threadId) return window;
   const previous = window.newerCursor;
   const high = newest(page.messages);
@@ -117,15 +131,17 @@ export function appendNewerThreadPage(window: ThreadPageWindow, page: ThreadSnap
   const overlapping = overlappingCoverage(page, previous);
   const carried = reportedCoverage === null ? null : Math.max(window.coveredThroughSeq ?? reportedCoverage, reportedCoverage);
   const coverage = reportedCoverage ?? overlapping;
-  const nextCursor = forwardCursor(messages, previous, coverage);
+  const nextCursor = forwardCursor(messages, previous, coverage, newestSeenSeq);
   const nextProbe = nextCursor === null ? null
     : carried !== null ? carried + 1
       : nextCursor !== previous ? nextCursor + 1 : window.probeSeq ?? previous + 1;
   const advanced = nextCursor !== previous;
   const stalled = nextCursor !== null && !advanced && nextProbe !== null
     && nextProbe <= (window.probeSeq ?? previous + 1);
-  return { snapshot: messages === window.snapshot.messages ? window.snapshot : copySnapshot(window.snapshot, messages, window.snapshot.olderCursor), newerCursor: nextCursor,
-    probeSeq: stalled ? null : nextProbe, coveredThroughSeq: carried, stalled };
+  // Slide before committing so the stream and the visible window share the same older boundary.
+  const snapshot = messages === window.snapshot.messages ? window.snapshot
+    : trimHistoryWindow(copySnapshot(window.snapshot, messages, window.snapshot.olderCursor), true);
+  return { snapshot, newerCursor: nextCursor, probeSeq: stalled ? null : nextProbe, coveredThroughSeq: carried, stalled };
 }
 
 /** Open a reply parent outside the visible window; its page replaces the around target. */

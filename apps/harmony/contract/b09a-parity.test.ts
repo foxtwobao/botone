@@ -191,6 +191,7 @@ it("keeps only the safe, bounded transcript fields kept by the Expo projection",
 it("ships actual B09a call-site translation keys in all three catalogs", () => {
   const app = new URL("../", import.meta.url);
   const sources = [
+    "bots/confirm-delete-bot.ets",
     "inbox/InboxPage.ets",
     "inbox/NewSectionPage.ets",
     "inbox/inbox-actions.ets",

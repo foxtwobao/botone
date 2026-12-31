@@ -8,7 +8,7 @@ import { currentApiBase } from '../../net/server-store';
 import { currentSessionGeneration, loadSessionToken, selectedSpaceId } from '../../net/session';
 import { asRecord } from '../../contract/decode';
 import type { ThreadSnapshot } from '../../thread/thread-snapshot';
-import { SAVED_CHAT_MAX_BYTES, SAVED_CHATS_VERSION } from './saved-chats-rules';
+import { SAVED_CHAT_MAX_BYTES, SAVED_CHATS_VERSION, savedPayloadFits } from './saved-chats-rules';
 import { parseSavedInbox, parseSavedThread, retainSnapshotEntries, savedChatFile } from './saved-chats-rules';
 import { savedChatsScopeKey, savedChatsScopePointer, savedThreadSnapshot } from './saved-chats-rules';
 import { parseSnapshotIndex, SAVED_INBOX_ROWS } from './saved-chats-rules';
@@ -43,14 +43,13 @@ export async function initSavedChats(context: common.Context): Promise<void> {
   }
 }
 
-function scope(userId?: string): SavedChatsScope | null {
-  const spaceId = selectedSpaceId();
+function scope(userId?: string, spaceId: string = selectedSpaceId()): SavedChatsScope | null {
   if (sessionGeneration !== currentSessionGeneration() || !tokenNamespace || !spaceId || store === null) return null;
   const apiBase = currentApiBase();
   if (userId) return { namespace: tokenNamespace, apiBase, userId, spaceId };
   try {
     const text = get(savedChatsScopePointer(tokenNamespace, apiBase, spaceId));
-    if (text === null) return null;
+    if (text === null || !savedPayloadFits(text)) return null;
     const saved = JSON.parse(text) as Record<string, Object>;
     const savedUser = saved['userId'];
     return typeof savedUser === 'string' && savedUser
@@ -200,12 +199,21 @@ export function writeSavedThread(snapshot: ThreadSnapshot, meUserId: string): vo
   putSnapshot(key, text, false);
 }
 
-export function forgetSavedThread(botId: string, groupId: string): void {
-  const current = scope();
+function forgetTargets(spaceId: string, targets: string[]): void {
+  const current = scope(undefined, spaceId || selectedSpaceId());
   if (current === null || store === null) return;
-  const key = savedChatFile(current, groupId ? `group:${groupId}` : `bot:${botId}`);
-  remove(key);
+  const keys = new Set<string>(targets.map((target: string): string => savedChatFile(current, target)));
+  for (const key of keys) remove(key);
   const entries = parseSnapshotIndex(get(INDEX_KEY) ?? '[]')
-    .filter((entry: SnapshotIndexEntry): boolean => entry.key !== key);
+    .filter((entry: SnapshotIndexEntry): boolean => !keys.has(entry.key));
   rawPut(INDEX_KEY, JSON.stringify(entries));
+}
+
+export function forgetSavedThread(botId: string, groupId: string, spaceId: string = selectedSpaceId()): void {
+  forgetTargets(spaceId, [groupId ? `group:${groupId}` : `bot:${botId}`]);
+}
+
+/** Never repaint a deleted conversation from disk if the roster refresh fails. */
+export function forgetRemovedBot(spaceId: string, botId: string, groupIds: string[]): void {
+  forgetTargets(spaceId, ['inbox', `bot:${botId}`, ...groupIds.map((id: string): string => `group:${id}`)]);
 }

@@ -3,7 +3,7 @@
 // remove, archive and restore. Every
 // group, bot and id here is a fake probe, never a real one.
 
-import { outputJson } from "./bots/fixture-contract.mjs";
+import { outputJson, validInput } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const SPACE = "space-fake";
@@ -136,6 +136,10 @@ export function handleGroupsRpc(req, res, body, signal) {
     return true;
   }
   const input = JSON.parse(body || "{}").json ?? {};
+  if (req.url === "/rpc/groups/create" && !validInput("groups.create", input)) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid group");
+    return true;
+  }
   state.writes.push({ path: req.url, input });
   if (req.url === "/rpc/groups/create") {
     const members = membersFor(input.botIds);
@@ -154,7 +158,7 @@ export function handleGroupsRpc(req, res, body, signal) {
     );
     state.groups.push(group);
     signal("roster");
-    json(res, 200, { json: group });
+    outputJson(res, "groups.create", group);
     return true;
   }
   if (req.url === "/rpc/groups/update") {

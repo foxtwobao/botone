@@ -288,6 +288,24 @@ describe("B09a real contract boundary", () => {
     ).toEqual({ stalled: false });
   });
 
+  it("keeps an evicted tail reachable across empty pages without dropping live rows", () => {
+    const live = { ...message(1201, "progress:run"), seq: undefined };
+    const capped = snapshot([...Array.from({ length: 1000 }, (_, i) => message(i + 1)), live]);
+    const window = pagingPort.openThreadWindow(capped, capped);
+    pagingPort.syncThreadWindow(window, capped, 1200);
+    expect(window.newerCursor).toBe(1000);
+    const empty = pagingPort.appendNewerThreadPage(window, snapshot([]), 1020, 1200);
+    expect(empty.newerCursor).toBe(1000);
+    expect(empty.probeSeq).toBe(1021);
+    const stalled = pagingPort.appendNewerThreadPage(empty, snapshot([]), 1020, 1200);
+    expect(stalled.stalled).toBe(true);
+    const next = pagingPort.appendNewerThreadPage(empty, snapshot([message(1021)]), 1021, 1200);
+    expect(next.newerCursor).toBe(1021);
+    expect(next.snapshot.olderCursor).toBe(2);
+    expect(next.snapshot.messages).toHaveLength(1001);
+    expect(next.snapshot.messages.at(-1)?.id).toBe(live.id);
+  });
+
   it("lands at latest only after the refreshed window is live", () => {
     let scrolls = 0;
     const scroll = () => {
@@ -430,6 +448,74 @@ describe("B09a real contract boundary", () => {
       snapshot: { ...envelope.snapshot, messages: [{ ...message(1), blocks: [null] }] },
     };
     expect(savedPort.parseSavedThread(JSON.stringify(brokenThread), scope, "bot:bot-1")).toBeNull();
+  });
+
+  it("rejects corrupt snapshot containers and checks UTF-8 bytes before parsing", () => {
+    const scope = {
+      namespace: "session",
+      apiBase: "https://example.test",
+      userId: "me",
+      spaceId: "home",
+    };
+    const member = { botId: "bot-1", name: "Alpha", color: "#000000" };
+    const valid = { ...snapshot([message(1)]), groupId: "g", members: [member] };
+    const read = (row: Record<string, unknown>) =>
+      savedPort.parseSavedThread(
+        JSON.stringify({
+          key: savedPort.savedChatsScopeKey(scope, "group:g"),
+          version: 2,
+          snapshot: row,
+        }),
+        scope,
+        "group:g",
+      );
+    expect(read(valid)?.members).toEqual([member]);
+    for (const broken of [
+      { members: "corrupt" },
+      { members: [null] },
+      { members: [{ ...member, name: [] }] },
+      { activeRuns: {} },
+      { run: [] },
+      { messages: [{}] },
+      ...[
+        { author: [] },
+        { replyPreview: "corrupt" },
+        { replyPreview: { role: "bot", text: "ok", attachment: [] } },
+        { blocks: {} },
+        { blocks: [null] },
+        { blocks: [{ kind: "choice", options: "corrupt" }] },
+        { blocks: [{ kind: "steps", steps: [null] }] },
+        { blocks: [{ kind: "card", lines: {} }] },
+        { blocks: [{ kind: "ask", actions: [42] }] },
+      ].map((fields) => ({ messages: [{ ...message(1), ...fields }] })),
+    ])
+      expect(read({ ...valid, ...broken })).toBeNull();
+    const limit = savedPort.SAVED_CHAT_MAX_BYTES;
+    const padding = "你".repeat(Math.ceil(limit / 3));
+    expect(savedPort.savedPayloadFits("a".repeat(limit))).toBe(true);
+    expect(savedPort.savedPayloadFits("a".repeat(limit + 1))).toBe(false);
+    expect(read({ ...valid, messages: [{ ...message(1), replyQuote: padding }] })).toBeNull();
+    const inbox = {
+      me: { ...scope, name: "Ada" },
+      bots: [],
+      groups: [],
+      botSections: [],
+      spaces: [],
+    };
+    const fromDisk = (over: Record<string, unknown>) =>
+      savedPort.parseSavedInbox(
+        JSON.stringify({
+          version: 2,
+          key: savedPort.savedChatsScopeKey(scope, "inbox"),
+          inbox: { ...inbox, ...over },
+        }),
+        scope,
+      );
+    expect(fromDisk({ me: { ...inbox.me, name: padding } })).toBeNull();
+    expect(fromDisk({ groups: [group("g", { members: "corrupt" })] })).toBeNull();
+    expect(
+      fromDisk({ spaces: [{ ...space(), groups: [group("g", { members: [[]] })] }] }),
+    ).toBeNull();
   });
 
   it("matches core Activity attention, ordering, unread and snooze classification", () => {

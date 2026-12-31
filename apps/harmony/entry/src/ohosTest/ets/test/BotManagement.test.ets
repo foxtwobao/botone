@@ -257,7 +257,7 @@ export default function botManagementTest() {
       expect(copy!.name).assertEqual('Alpha copy');
       expect(await store.archiveBot(copy!.id)).assertTrue();
       expect(await store.removalPreview('bot-1') !== null).assertTrue();
-      expect(await store.removeBot('bot-1', true)).assertTrue();
+      expect(await store.removeBot('bot-1', true) !== null).assertTrue();
       const state = await botState();
       const bots = state['bots'] as Object[];
       expect(bots.some((entry): boolean => (entry as Record<string, Object>)['id'] === 'bot-1')).assertFalse();

@@ -198,6 +198,10 @@ function handleArchivedRoute(req, res, body, signal) {
   }
   if (space === SPACE_SECOND && req.url === "/rpc/bots/removePreview") {
     const input = JSON.parse(body || "{}").json ?? {};
+    if (!schemaFor("bots.removePreview", "input").safeParse(input).success) {
+      rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+      return true;
+    }
     if (!secondBots.some((bot) => bot.id === input.botId)) {
       rpcError(res, 404, "NOT_FOUND", "Bot not found");
       return true;

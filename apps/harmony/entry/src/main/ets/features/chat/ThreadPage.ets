@@ -349,18 +349,18 @@ export struct ThreadPage {
     // there, under a day separator the two share. Anything else is a reload.
     const at = before.findIndex((key: string, index: number): boolean => key !== after[index]);
     const moved = at < 0 ? -1 : after.indexOf(before[at]);
-    if (highlightChanged || moved <= at) {
+    // A capped page can evict either end. Replace the source and keep the visible row anchored.
+    const prepend = moved > at && before.length + moved - at === after.length;
+    const paging = this.store.loadingOlder || this.store.loadingNewer;
+    const anchor = !highlightChanged && (prepend || paging)
+      ? topRow(this.scroller, was, hadHead, this.visibleStart) : null;
+    if (highlightChanged || !prepend) {
       this.source.reload(rows);
-      return;
-    }
-    // Older history landed above the rows on screen: it is added in place, and the list put back
-    // on the row the reader was on (a reload would move them with the indexes).
-    const anchor = topRow(this.scroller, was, hadHead, this.visibleStart);
-    this.source.insert(at, rows.slice(at, moved));
-    // The history window may have evicted rows from the end; the list keeps them until its next reload.
-    for (let index = at + 1; index < before.length && moved + index - at < after.length; index += 1) {
-      if (after[moved + index - at] !== before[index]) {
-        this.source.change(moved + index - at, rows[moved + index - at]);
+    } else {
+      this.source.insert(at, rows.slice(at, moved));
+      for (let index = at + 1; index < before.length; index += 1) {
+        const next = moved + index - at;
+        if (after[next] !== before[index]) this.source.change(next, rows[next]);
       }
     }
     const held = anchor === null ? -1 : after.indexOf(anchor.key);

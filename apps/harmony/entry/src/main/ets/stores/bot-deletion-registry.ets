@@ -7,6 +7,7 @@ const registrations: Map<number, ArchivedDeletionView> = new Map<number, Archive
 const listeners: Set<() => void> = new Set<() => void>();
 let account = currentSessionGeneration();
 let nextRegistration = 0;
+const latestBySpace: Map<string, number> = new Map();
 
 function notify(): void {
   for (const listener of listeners) listener();
@@ -14,19 +15,27 @@ function notify(): void {
 
 subscribeSession((): void => {
   account = currentSessionGeneration();
+  latestBySpace.clear();
   if (registrations.size === 0) return;
   registrations.clear();
   notify();
 });
+
+/** A confirmation must account for deletes that started and finished while it was open. */
+export function botDeletionRevision(spaceId: string): number {
+  return spaceId ? Math.max(latestBySpace.get(spaceId) ?? 0, latestBySpace.get('') ?? 0) : nextRegistration;
+}
 
 /** Registers one in-flight delete. The returned finisher is idempotent and must run in finally. */
 export function beginBotDeletion(botId: string, spaceId: string): () => void {
   const generation = currentSessionGeneration();
   if (account !== generation) {
     account = generation;
+    latestBySpace.clear();
     registrations.clear();
   }
   const registration = ++nextRegistration;
+  latestBySpace.set(spaceId, registration);
   registrations.set(registration, { botId: botId, spaceId: spaceId });
   notify();
   let active = true;
