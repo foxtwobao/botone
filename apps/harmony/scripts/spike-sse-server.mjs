@@ -1,8 +1,7 @@
 // Offline fixture server for the instrumented suites. Run on the host:
 // node scripts/spike-sse-server.mjs [port]; the emulator reaches it at http://10.0.2.2:<port>.
 // It fakes the RPC, auth and stream surface each milestone consumes, plus the /sse splits of M0.
-// Every credential, id and key here is a fake probe, never a real one. The voice routes live in
-// voice-fixture.mjs and the artifact routes in artifact-fixture.mjs.
+// Every credential, id and key here is a fake probe, never a real one. The voice routes live in voice-fixture.mjs and the artifact routes in artifact-fixture.mjs.
 import { createServer } from "node:http";
 import {
   handleApprovalsControl,
@@ -56,8 +55,7 @@ import {
 
 const port = Number(process.argv[2] ?? 8787);
 
-// 鸿 is U+9E3F (UTF-8 E9 B8 BF); cutting after its first byte forces one character to
-// span two writes, so the client must reassemble UTF-8 across chunk boundaries.
+// 鸿 is U+9E3F (UTF-8 E9 B8 BF); cutting after its first byte forces one character to span two writes, so the client must reassemble UTF-8 across chunk boundaries.
 const splitFrame = Buffer.from('data: {"json":{"type":"split","seq":2,"text":"鸿蒙"}}\n\n');
 const cut = splitFrame.indexOf("鸿") + 1;
 
@@ -887,8 +885,7 @@ export const spikeServer = createServer((req, res) => {
       return json(res, 200, { ok: true });
     }
     if (req.url === "/__threadUnread") {
-      // The next threads/markRead answers {unreadAfterSeq} once (the "New" divider's boundary),
-      // later calls answer null as before.
+      // The next threads/markRead answers {unreadAfterSeq} once (the "New" divider's boundary), // later calls answer null as before.
       const input = body ? JSON.parse(body) : {};
       threadUnreadAfterSeq = typeof input.unreadAfterSeq === "number" ? input.unreadAfterSeq : null;
       return json(res, 200, { ok: true, unreadAfterSeq: threadUnreadAfterSeq });
