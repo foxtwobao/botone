@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { appContract } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import { afterAll, describe, expect, it } from "vitest";
+import { deferred, flush } from "@rakazo/core/test-async";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type * as appConnectPort from "../entry/src/main/ets/features/integrations/oauth/app-connect-rules.ets";
 import type * as connectionPort from "../entry/src/main/ets/features/integrations/oauth/connection-oauth.ets";
 
@@ -210,6 +210,64 @@ describe("Harmony managed connection OAuth", () => {
     expect(subscriptions).toBe(1);
   });
 
+  it.each(["connect", "cancel"])(
+    "settles overlapping poll and foreground waits on %s",
+    async (action) => {
+      vi.useFakeTimers();
+      try {
+        let ready = false;
+        const controller = new connection.ConnectionOAuthController(async (procedure) => {
+          if (procedure === "connections/begin")
+            return { connectionId: connectedRow.id, authorizationUrl };
+          return ready ? connectedRow : { ...connectedRow, status: "pending" };
+        }, open);
+        await controller.begin("connections/begin", beginInput, true);
+        await vi.advanceTimersByTimeAsync(0);
+        const polled = controller.settled();
+        // Normally sequential (packages/core/src/integrations/connection-catalog.ts:204-210).
+        // Force an overlap to check per-wait cleanup like packages/core/src/primitives/async.ts:1-15.
+        const foreground = controller as unknown as {
+          generation: number;
+          waitForReturn(generation: number, connectionId: string): Promise<boolean>;
+        };
+        const returned = foreground.waitForReturn(foreground.generation, connectedRow.id);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(vi.getTimerCount()).toBe(2);
+
+        if (action === "cancel") controller.cancel();
+        else {
+          ready = true;
+          await vi.advanceTimersByTimeAsync(2_000);
+        }
+        expect(vi.getTimerCount()).toBe(0);
+        expect(await Promise.all([polled, returned])).toEqual([ready, ready]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("settles a replaced poll without waiting for its injected delay", async () => {
+    const wait = deferred<boolean>();
+    const controller = new connection.ConnectionOAuthController(
+      async (procedure) => {
+        if (procedure === "connections/begin")
+          return { connectionId: connectedRow.id, authorizationUrl };
+        return { ...connectedRow, status: "pending" };
+      },
+      open,
+      null,
+      () => wait.promise,
+    );
+    await controller.begin("connections/begin", beginInput, true);
+    await flush();
+    const replaced = controller.settled();
+    await controller.begin("connections/begin", beginInput, true);
+    expect(await Promise.race([replaced, flush()])).toBe(false);
+    controller.cancel();
+    wait.resolve(true);
+  });
+
   it("cancels a slow prompt, its foreground listener and all later reads", async () => {
     const registered = deferred<void>();
     const slow = deferred<void>();
@@ -248,6 +306,56 @@ describe("Harmony managed connection OAuth", () => {
     expect(subscriptions).toBe(1);
     expect(controller.snapshot().status).toBe("idle");
   });
+
+  it.each([
+    ["timer", "cancel"],
+    ["timer", "begin"],
+    ["deferred", "cancel"],
+    ["deferred", "begin"],
+  ])(
+    "does not retry the old connection after a foreground %s resolves before %s",
+    async (source, action) => {
+      vi.useFakeTimers();
+      try {
+        const wait = deferred<boolean>();
+        let connectionId = "old";
+        let oldReads = 0;
+        const controller = new connection.ConnectionOAuthController(
+          async (procedure, input) => {
+            if (procedure === "connections/begin") return { connectionId, authorizationUrl };
+            if (procedure === "connections/complete" && input.connectionId === "old") {
+              oldReads += 1;
+              return { ...connectedRow, id: "old", status: "pending" };
+            }
+            return connectedRow;
+          },
+          open,
+          null,
+          source === "timer" ? null : () => (oldReads <= 60 ? Promise.resolve(true) : wait.promise),
+        );
+        await controller.begin("connections/begin", beginInput, true);
+        const previous = controller.settled();
+        await vi.advanceTimersByTimeAsync(59 * 2_000);
+        expect(controller.snapshot().slow).toBe(true);
+        expect(oldReads).toBe(61);
+
+        // Resolve the wait, then invalidate the attempt before the foreground loop resumes.
+        if (source === "timer") vi.advanceTimersByTime(2_000);
+        else wait.resolve(true);
+        await Promise.resolve();
+        if (action === "cancel") controller.cancel();
+        else {
+          connectionId = connectedRow.id;
+          await controller.begin("connections/begin", beginInput, true);
+        }
+        await vi.advanceTimersByTimeAsync(0);
+        expect(oldReads).toBe(61);
+        expect(await previous).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("isolates late begin and completion responses from a cancelled generation", async () => {
     const started = deferred<Record<string, object>>();

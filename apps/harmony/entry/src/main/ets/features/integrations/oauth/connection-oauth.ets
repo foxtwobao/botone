@@ -62,8 +62,7 @@ export class ConnectionOAuthController {
   private injectedWait: ConnectionOAuthWait | null;
   private generation: number = 0;
   private listeners: Set<() => void> = new Set<() => void>();
-  private timer: number = -1;
-  private wake: ((completed: boolean) => void) | null = null;
+  private pendingWaits: Set<() => void> = new Set<() => void>();
   private run: Promise<boolean> | null = null;
   private offBack: (() => void) | null = null;
   private returnResolve: ((connected: boolean) => void) | null = null;
@@ -192,6 +191,7 @@ export class ConnectionOAuthController {
     if (this.returnReading || generation !== this.generation) return;
     this.returnReading = true;
     for (let attempt = 0; attempt < RETURN_READ_ATTEMPTS; attempt += 1) {
+      if (generation !== this.generation) return;
       const result = await this.read(connectionId);
       if (generation !== this.generation) return;
       if (result.row?.status === 'connected') {
@@ -222,23 +222,22 @@ export class ConnectionOAuthController {
   }
 
   private delay(): Promise<boolean> {
-    if (this.injectedWait !== null) return this.injectedWait(POLL_MS);
-    return new Promise<boolean>((resolve: (value: boolean) => void): void => {
-      this.wake = resolve;
-      this.timer = setTimeout((): void => {
-        this.timer = -1;
-        this.wake = null;
-        resolve(true);
-      }, POLL_MS) as number;
-    });
+    let cancel: () => void;
+    return new Promise<boolean>((resolve: (value: boolean) => void, reject: (error: Error) => void): void => {
+      const wait = this.injectedWait;
+      const timer = wait === null ? setTimeout((): void => resolve(true), POLL_MS) : null;
+      cancel = (): void => {
+        if (timer !== null) clearTimeout(timer);
+        resolve(false);
+      };
+      this.pendingWaits.add(cancel);
+      if (wait !== null) void wait(POLL_MS).then(resolve, reject);
+    }).finally((): void => { this.pendingWaits.delete(cancel); });
   }
 
   private cancelTimer(): void {
-    if (this.timer >= 0) clearTimeout(this.timer);
-    this.timer = -1;
-    const wake = this.wake;
-    this.wake = null;
-    if (wake !== null) wake(false);
+    for (const cancel of this.pendingWaits) cancel();
+    this.pendingWaits.clear();
   }
 
   private stopReturn(): void {
