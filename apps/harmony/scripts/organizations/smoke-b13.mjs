@@ -12,6 +12,23 @@ const catalogs = ["en", "zh-CN", "zh-TW"].map((locale) =>
 );
 const labels = (id) => catalogs.map((catalog) => catalog[id] ?? id);
 
+/** Where a label is pressed: an open menu's item, before any page text that repeats the word. A
+ *  guest's row carries the role label the filter menu also lists, and comes first in the dump. */
+export function pressTarget(nodes, labels) {
+  return (
+    nodes.find((node) => node.type === "MenuItem" && labels.includes(node.text)) ??
+    nodes.find((node) => labels.includes(node.text))
+  );
+}
+
+/** Whether a layout node is on screen enough to read and tap: its centre lies inside the page's
+ *  scroll viewport (the emulator's spans y 339..2148). Judging the whole box would never find a
+ *  page's last lines, which sit below the band the other smokes keep to and cannot scroll up. */
+export function onScreen(bounds) {
+  const y = (bounds[1] + bounds[3]) / 2;
+  return y > 235 && y < 2148;
+}
+
 export function createB13SmokeSteps({
   center,
   dumpNodes,
@@ -21,7 +38,6 @@ export function createB13SmokeSteps({
   sleep,
   step,
   tap,
-  tapExact,
   typeAt,
   waitFor,
 }) {
@@ -29,7 +45,13 @@ export function createB13SmokeSteps({
   const control = (input) => fixture("/__organizationControl", input);
   const home = (snapshot) => snapshot.rosters["org-home"];
   const wait = (id) => waitFor(`B13 ${id}`, labels(id));
-  const press = (id) => tapExact(...labels(id));
+  const press = (id) => {
+    const values = labels(id);
+    wait(id);
+    const target = pressTarget(dumpNodes(), values);
+    if (!target) throw new Error(`B13: ${id} is not on screen`);
+    return tap(...center(target.bounds));
+  };
   const back = () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(600);
@@ -47,7 +69,7 @@ export function createB13SmokeSteps({
     } while (Date.now() < deadline);
     throw new Error(`B13: fixture did not confirm ${label}`);
   };
-  const visible = (node) => node.bounds[1] > 235 && node.bounds[3] < 2010;
+  const visible = (node) => onScreen(node.bounds);
   const scrollTo = (id, attempts = 12) => {
     const values = labels(id);
     for (let i = 0; i < attempts; i++) {
