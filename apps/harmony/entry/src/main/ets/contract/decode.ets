@@ -29,6 +29,7 @@ export interface MeView extends UploadLimits {
   hostCredentialProvider?: string | null;
   hostCredentialSource?: string | null;
   botAvatarSet?: string;
+  labs?: string[];
   templateSharingEnabled?: boolean;
   chatPreferences?: ChatPreferencesView;
 }
@@ -269,6 +270,16 @@ export function decodeMe(json: Object | null): MeView | null {
   if (hostCredentialProvider !== null) result.hostCredentialProvider = hostCredentialProvider;
   if (hostCredentialSource !== null) result.hostCredentialSource = hostCredentialSource;
   if (botAvatarSet !== null) result.botAvatarSet = botAvatarSet;
+  const rawLabs = record['labs'];
+  if (Array.isArray(rawLabs)) {
+    const labs: string[] = [];
+    for (const entry of rawLabs as Object[]) {
+      if (typeof entry === 'string') {
+        labs.push(entry);
+      }
+    }
+    result.labs = labs;
+  }
   if (record['templateSharingEnabled'] !== undefined) {
     if (typeof record['templateSharingEnabled'] !== 'boolean') return null;
     result.templateSharingEnabled = record['templateSharingEnabled'] as boolean;

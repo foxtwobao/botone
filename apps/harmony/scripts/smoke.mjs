@@ -9,6 +9,7 @@ import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
+import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
 const EMAIL = "ada@example.com";
@@ -262,7 +263,6 @@ try {
       waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
     }
   });
-
   step("server page", () => {
     tapText("更换服务器", "Change server");
     waitFor("server page", ["使用默认服务器", "Use default server"]);
@@ -279,7 +279,6 @@ try {
       "Sign up for BotONE",
     ]);
   });
-
   step("sign in", () => {
     // The app opens on the sign-up tab (three fields, one named Name). The fixture's
     // ada@example.com has an account, so switch to the sign-in tab when it is showing.
@@ -310,13 +309,15 @@ try {
     sh('hdc shell "uitest uiInput keyEvent 2054"');
     waitFor("inbox", ["Alpha", "Beta"]);
   });
+  if (process.env.B15_SMOKE === "1") {
+    for (const runStep of Object.values(createB15SmokeSteps(smokeTools))) runStep();
+  }
   b08b.globalUpdates();
   if (SHOT_DIR) b08a.lightBaseline();
   step("open chat", () => {
     tapText("Alpha");
     waitFor("composer", ["thread-send"]);
   });
-
   step("bot profile, routines, settings and model links", () => {
     tapText("Alpha");
     waitFor("bot profile", ["Edit", "编辑", "編輯"]);
@@ -412,7 +413,6 @@ try {
     tapText("Alpha");
     waitFor("composer after bot management", ["thread-send"]);
   });
-
   step("group composite creation, member profile and live rename", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("inbox before new group", ["Alpha", "Beta"]);

@@ -59,6 +59,18 @@ export function resetGroups(bots) {
   };
 }
 
+export function restoreFixtureGroup(name, bots) {
+  const ids = bots.map((bot) => bot.id);
+  const existing = activeGroups().find(
+    (group) =>
+      group.name.toLowerCase() === name.toLowerCase() && sameMembers(activeMemberIds(group), ids),
+  );
+  if (existing) return existing;
+  const group = makeGroup(`group-import-${state.groups.length + 1}`, name, bots.map(memberOf));
+  state.groups.push(group);
+  return group;
+}
+
 export function activeGroups() {
   return state.groups.filter((group) => group.archivedAt === null);
 }

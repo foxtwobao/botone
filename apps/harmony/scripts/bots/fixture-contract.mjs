@@ -13,6 +13,10 @@ export function outputJson(res, path, value) {
   json(res, 200, { json: contractSchema(path, "output").parse(value) });
 }
 
+export function parseInput(path, value) {
+  return contractSchema(path, "input").parse(value);
+}
+
 export function validInput(path, value) {
   const schema = contractSchema(path, "input");
   return schema ? schema.safeParse(value).success : Object.keys(value).length === 0;

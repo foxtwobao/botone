@@ -273,7 +273,8 @@
     "Disconnection pending confirmation.": "Disconnection pending confirmation.",
     "Sign in with SSO to use the model account.": "Sign in with SSO to use the model account.",
     "Authorize the model account to continue.": "Authorize the model account to continue.",
-    "Home": "Home"
+    "Home": "Home",
+    "Memory destination": "Memory destination"
   },
   "zh-CN": {
     "Not installed": "未安装",
@@ -549,7 +550,8 @@
     "Disconnection pending confirmation.": "正在等待确认断开结果。",
     "Sign in with SSO to use the model account.": "请使用 SSO 登录后使用模型账户。",
     "Authorize the model account to continue.": "请授权模型账户以继续。",
-    "Home": "平台首页"
+    "Home": "平台首页",
+    "Memory destination": "记忆保存位置"
   },
   "zh-TW": {
     "Not installed": "未安裝",
@@ -825,6 +827,7 @@
     "Disconnection pending confirmation.": "正在等待確認中斷連線的結果。",
     "Sign in with SSO to use the model account.": "請使用 SSO 登入後使用模型帳戶。",
     "Authorize the model account to continue.": "請授權模型帳戶以繼續。",
-    "Home": "平台首頁"
+    "Home": "平台首頁",
+    "Memory destination": "記憶儲存位置"
   }
 }

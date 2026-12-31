@@ -383,6 +383,20 @@ export struct SettingsPage {
                 .bindMenu(this.appearanceMenu)
               ValueRow({ label: t('Language'), value: this.languageLabel() })
                 .bindMenu(this.languageMenu)
+              Row() {
+                Text(t('Import an agent'))
+                  .fontSize(typeScale.secondary.fontSize)
+                  .fontColor(appearance.tokens().mutedForeground)
+                Blank()
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize('16vp')
+                  .fontColor([appearance.tokens().mutedForeground])
+              }
+              .width('100%')
+              .constraintSize({ minHeight: 44 })
+              .padding({ top: 12, bottom: 12 })
+              .accessibilityText(t('Import an agent'))
+              .onClick((): void => { this.stack.pushPathByName('agentImport', null); })
             }
             .width('100%')
             .padding({ left: 16, right: 16 })

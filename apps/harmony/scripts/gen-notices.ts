@@ -63,7 +63,17 @@ export function renderNotices(): string {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const outFile = path.join(appRoot, "entry/src/main/resources/rawfile/THIRD-PARTY-NOTICES.txt");
   mkdirSync(path.dirname(outFile), { recursive: true });
-  writeFileSync(outFile, renderNotices());
+  const core = path.resolve(here, "../../../packages/core/package.json");
+  const parser = ["json5", "fflate", "yaml"].map((name) => {
+    const { version, license } = dependency(core, name);
+    return section(`${name} ${version}`, license);
+  });
+  writeFileSync(
+    outFile,
+    [renderNotices(), readFileSync(path.resolve(here, "../../../NOTICE"), "utf8"), ...parser].join(
+      "\n",
+    ),
+  );
   console.log(
     `gen-notices: third-party notices → entry/src/main/resources/rawfile/THIRD-PARTY-NOTICES.txt`,
   );

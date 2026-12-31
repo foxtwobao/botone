@@ -183,16 +183,27 @@ export struct ModelMenuRow {
 @ComponentV2
 export struct ModelToggleRow {
   @Param label: string = '';
+  @Param detail: string = '';
   @Param value: boolean = false;
   @Param disabled: boolean = false;
   @Event onChange: (value: boolean) => void = (_value: boolean): void => {};
 
   build() {
     Row({ space: 12 }) {
-      Text(this.label)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().foreground)
-        .layoutWeight(1)
+      Column({ space: 2 }) {
+        Text(this.label)
+          .fontSize(typeScale.body.fontSize)
+          .fontColor(appearance.tokens().foreground)
+          .width('100%')
+        if (this.detail) {
+          Text(this.detail)
+            .fontSize(typeScale.secondary.fontSize)
+            .fontColor(appearance.tokens().mutedForeground)
+            .width('100%')
+        }
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
       Toggle({ type: ToggleType.Switch, isOn: this.value })
         .selectedColor(appearance.tokens().primary)
         .enabled(!this.disabled)

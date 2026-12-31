@@ -27,4 +27,21 @@ describe("Harmony debug smoke navigation", () => {
     pending.clear();
     expect(pending.take(true)).toBe(false);
   });
+  it("passes only explicit debug destinations to the next signed-in stack", () => {
+    const action = "ohos.want.action.viewData";
+    const pending = new navigation.SmokeNavigationPending();
+    for (const target of ["computers", "board", "collections", "agentImport"]) {
+      expect(navigation.smokeDestination(action, target)).toBe(target);
+      expect(navigation.smokeDestination("", target)).toBe("");
+      pending.set(target);
+      expect(pending.destination()).toBe(target);
+      expect(pending.take(true)).toBe(true);
+      expect(pending.destination()).toBe("");
+      pending.set(target);
+      expect(pending.take(false)).toBe(false);
+      expect(pending.destination()).toBe("");
+    }
+    expect(navigation.smokeDestination(action, "chat")).toBe("");
+    expect(navigation.smokeDestination(action, "board/other")).toBe("");
+  });
 });
