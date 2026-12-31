@@ -665,8 +665,7 @@ export struct ThreadPage {
       return;
     }
     const reply = pageReply(this.draft.trim(), this.store.snapshot?.messages ?? [], this.route?.pageRef, this.replyTarget?.id);
-    const text = reply.text;
-    if (text.length > THREAD_MESSAGE_TEXT_MAX_LENGTH) {
+    if (reply.text.length > THREAD_MESSAGE_TEXT_MAX_LENGTH) {
       const values: Record<string, string | number> = {};
       values['limit'] = new Intl.NumberFormat(currentLocale()).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
       this.attachmentNotice = t('Messages can be up to {limit} characters.', values);
@@ -674,7 +673,7 @@ export struct ThreadPage {
     }
     this.attachmentNotice = '';
     this.atBottom = true;
-    this.store.sendDraft(text, this.attachments, this.replyTarget?.id ?? reply.replyToMessageId ?? '',
+    this.store.sendDraft(reply.text, this.attachments, this.replyTarget?.id ?? reply.replyToMessageId ?? '',
       this.replyQuote, imagesAsFiles);
   }
 
@@ -753,7 +752,10 @@ export struct ThreadPage {
           return await this.store.answer.run(input);
         });
       },
-      onOpenApprovals: (): void => { this.stack.pushPathByName('approvals', { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined } as ThreadRoute); },
+      onOpenApprovals: (): void => {
+        const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.sourceSpace || undefined };
+        this.stack.pushPathByName('approvals', route);
+      },
       onOpenComputer: (botId: string, name: string): void => { if (botId) this.stack.pushPathByName('computer', { botId: botId, groupId: '', title: name, name: name, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onOpenPage: (pageId: string, title: string): void => { if (!this.route?.readOnly) this.stack.pushPathByName('page', { botId: this.botId, groupId: this.groupId, title: title, pageId: pageId, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onRetry: (nonce: string): void => {

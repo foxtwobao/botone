@@ -9,10 +9,12 @@ import { ModelPageHeader, ModelSettingsRow } from '../models/ui/model-controls';
 import type { ThreadRoute } from '../chat/thread-route';
 import { decodeSharedPage, type SharedPageRow } from '../../contract/decode-pages';
 import { subscribeSpaceChange } from '../../realtime/roster';
+import { contextIsCurrent } from '../../query/query-cache';
 
 @ComponentV2
 export struct SharedPagesPage {
   @Param stack: NavPathStack = new NavPathStack();
+  @Param spaceId: string = '';
   @Local items: SharedPageRow[] = [];
   @Local error: string = '';
   @Local loading: boolean = false;
@@ -34,6 +36,13 @@ export struct SharedPagesPage {
     this.offChanges = null;
   }
 
+  @Monitor('spaceId')
+  onScopeChange(): void {
+    this.items = [];
+    this.nextCursor = '';
+    void this.load();
+  }
+
   private async load(more: boolean = false): Promise<void> {
     const generation = ++this.generation;
     const cursor = more ? this.nextCursor : '';
@@ -42,9 +51,9 @@ export struct SharedPagesPage {
     try {
       const input: Record<string, Object> = {};
       if (cursor) input['cursor'] = cursor;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
       const value = await rpc('pageReviews/list', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const record = value as Record<string, Object>;
       const rows = decodeRows(record['items'], decodeSharedPage) ?? [];
       this.items = more ? this.items.concat(rows) : rows;
@@ -58,7 +67,9 @@ export struct SharedPagesPage {
   }
 
   private open(row: SharedPageRow): void {
-    const route: ThreadRoute = { botId: '', groupId: '', title: row.title, pageId: row.id };
+    const route: ThreadRoute = {
+      botId: '', groupId: '', title: row.title, pageId: row.id, spaceId: this.spaceId,
+    };
     this.stack.pushPathByName('pageReview', route);
   }
 

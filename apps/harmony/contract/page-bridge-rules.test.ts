@@ -1,5 +1,8 @@
 // Differential check for the B14 page bridge: the ArkTS port against @rakazo/core's parsers,
 // plus the trust boundary the preview adds (only the host-owned document may talk to the bridge).
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { runInNewContext } from "node:vm";
 import {
   pageAskAnswer as coreAskAnswer,
   pageAskRequest as coreAskRequest,
@@ -136,14 +139,25 @@ describe("page bridge rules port", () => {
     }
   });
 
-  it("drops a top-level __proto__ key that core's client filter keeps", () => {
-    // zod's record check skips an own "__proto__" key, so core sends it and the server strips it.
-    // The port applies the contract's key pattern itself: keeping it could set an object's prototype.
-    const state = JSON.parse(
-      '{"type":"rakazo-page:state","values":{"__proto__":{"polluted":true},"tab":"home"}}',
-    );
-    expect(Object.keys(coreStateRequest(state) ?? {})).toEqual(["__proto__", "tab"]);
-    expect(bridge.pageStateRequest(state)).toEqual({ tab: "home" });
+  it("refuses reserved state keys at every object and array depth", () => {
+    // These JSON fields stay own properties, unlike __proto__ in an object literal.
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      const field = `"${key}":{"polluted":true}`;
+      for (const values of [
+        `{${field},"tab":"home"}`,
+        `{"nested":{${field}},"tab":"home"}`,
+        `{"nested":[{"child":{${field}}}],"tab":"home"}`,
+      ]) {
+        const raw = `{"type":"rakazo-page:state","values":${values}}`;
+        expect(bridge.pageStateRequest(JSON.parse(raw))).toBeNull();
+        expect(bridge.trustedPageBridgePayload(raw, DOC, DOC)).toBeNull();
+      }
+    }
+    const values = {
+      constructorCount: 1,
+      nested: [{ prototypeName: "chart", __proto__suffix: true, none: null }],
+    };
+    expect(bridge.pageStateRequest({ type: "rakazo-page:state", values })).toEqual(values);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
@@ -208,6 +222,129 @@ describe("page bridge rules port", () => {
       bridge.trustedPageBridgePayload(inner, "https://evil.test", "https://evil.test"),
     ).toBeNull();
     expect(bridge.trustedPageBridgePayload("not json", DOC, DOC)).toBeNull();
+  });
+
+  it("admits Page Kit messages but refuses extra fields before dispatch", () => {
+    const read = { type: "rakazo-page:list", id: "l1", source: "tasks", read: { cursor: "next" } };
+    const change = { kind: "delete", recordId: "record-1" };
+    for (const payload of [
+      { type: "rakazo-page:ask", id: "a1", text: "Totals?" },
+      { type: "rakazo-page:comment", section: "Revenue", text: "100", sectionOccurrence: 0 },
+      { type: "rakazo-page:copy", id: "c1", text: "100" },
+      read,
+      { type: "rakazo-page:list", id: "l2", source: "tasks", change },
+      { type: "rakazo-page:open-link", url: "https://example.com/" },
+      { type: "rakazo-page:reply", text: "Discuss" },
+      { type: "rakazo-page:run-routine", id: "daily" },
+      { type: "rakazo-page:sections", sections: ["Sales"] },
+      {
+        type: "rakazo-page:sections",
+        sections: ["Sales"],
+        anchors: [{ section: "Sales", sectionOccurrence: 0 }],
+      },
+      { type: "rakazo-page:source-fetch", id: "metrics" },
+      { type: "rakazo-page:state", values: { tab: "home" } },
+    ]) {
+      expect(bridge.trustedPageBridgePayload(JSON.stringify(payload), DOC, DOC)).toEqual(payload);
+      const extra = { ...payload, extra: true };
+      expect(bridge.trustedPageBridgePayload(JSON.stringify(extra), DOC, DOC)).toBeNull();
+    }
+    expect(lists.pageListRequest({ ...read, change })).toBeNull();
+    expect(lists.pageListRequest({ ...read, extra: true })).toBeNull();
+    expect(
+      bridge.pageAskRequest({ type: "rakazo-page:ask", id: "a1", text: "x", extra: true }),
+    ).toBeNull();
+  });
+
+  it("executes the actual window bridge and rejects wrong frame or origin", () => {
+    const source = readFileSync(
+      new URL(
+        "../entry/src/main/ets/features/web/sandboxed-html/PageSandboxedHtmlPreview.ets",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const script = source.match(
+      /const FORWARD_WINDOW_MESSAGES = `<script>([\s\S]*?)<\/script>`;/,
+    )?.[1];
+    if (!script) throw new Error("The window bridge moved");
+    type Event = { source: unknown; origin: string; data: unknown };
+    const sent: string[] = [];
+    const replies: unknown[] = [];
+    const listeners: Array<(event: Event) => void> = [];
+    const window = {
+      origin: "null",
+      top: {} as unknown,
+      addEventListener: (_type: string, callback: (event: Event) => void) => {
+        listeners.push(callback);
+      },
+      __rakazoPage: { postMessage: (raw: string) => sent.push(raw) },
+      postMessage: (message: unknown) => replies.push(message),
+    };
+    runInNewContext(script, { window });
+    expect(listeners).toHaveLength(0);
+    window.top = window;
+    runInNewContext(script, { window });
+    expect(listeners).toHaveLength(1);
+    const emit = listeners[0]!;
+    const data = { type: "rakazo-page:state", values: { tab: "home" } };
+    emit({ source: {}, origin: window.origin, data });
+    emit({ source: window, origin: "https://evil.test", data });
+    emit({ source: null, origin: window.origin, data });
+    expect(sent).toEqual([]);
+    emit({ source: window, origin: window.origin, data });
+    expect(sent).toEqual([JSON.stringify(data)]);
+    const reply = bridge.pageAskAnswer("a1", "ok");
+    emit({ source: null, origin: "", data: JSON.stringify(reply) });
+    emit({ source: null, origin: "", data: JSON.stringify(data) });
+    expect(replies).toEqual([reply]);
+  });
+
+  it("does not deliver a deferred native reply to a replacement or closed document", () => {
+    const source = readFileSync(
+      new URL(
+        "../entry/src/main/ets/features/web/sandboxed-html/PageSandboxedHtmlPreview.ets",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const body = source.match(/class PagePreviewBridge \{[\s\S]*?\n\}/)?.[0];
+    if (!body) throw new Error("The native preview bridge moved");
+    type Answer = (message: unknown) => void;
+    const proxy = runInNewContext(stripTypeScriptTypes(`${body}\nnew PagePreviewBridge();`), {
+      trustedPageBridgePayload: bridge.trustedPageBridgePayload,
+    }) as {
+      documentUrl: string;
+      controller: {
+        getLastJavascriptProxyCallingFrameUrl: () => string;
+        postMessage: (data: string) => void;
+      } | null;
+      listener: ((data: unknown, reply: Answer) => void) | null;
+      postMessage: (raw: string) => void;
+    };
+    const delivered: string[] = [];
+    const pending: Answer[] = [];
+    proxy.documentUrl = DOC;
+    proxy.controller = {
+      getLastJavascriptProxyCallingFrameUrl: () => proxy.documentUrl,
+      postMessage: (raw) => delivered.push(raw),
+    };
+    proxy.listener = (_data, reply) => pending.push(reply);
+    const payload = JSON.stringify({ type: "rakazo-page:ask", id: "a1", text: "question" });
+    proxy.postMessage(payload);
+    proxy.documentUrl = bridge.previewDocumentUrl(8);
+    pending[0]?.(bridge.pageAskAnswer("a1", "old"));
+    expect(delivered).toEqual([]);
+    proxy.postMessage(payload);
+    const current = bridge.pageAskAnswer("a1", "current");
+    pending[1]?.(current);
+    expect(delivered).toEqual([JSON.stringify(current)]);
+    proxy.postMessage(payload);
+    expect(pending).toHaveLength(3);
+    proxy.listener = null;
+    proxy.controller = null;
+    pending[2]?.(bridge.pageAskAnswer("a1", "closed"));
+    expect(delivered).toHaveLength(1);
   });
 
   it("gives no parser a hold on markup or unknown message types", () => {

@@ -287,13 +287,14 @@ struct Index {
       })
     } else if (name === 'pageReview') {
       PageReviewPage({
-        stack: this.stack, pageId: route.pageId ?? '', commentsFirst: route.pageComments ?? false, dark: appearance.dark,
+        stack: this.stack, pageId: route.pageId ?? '', spaceId: route.spaceId ?? '',
+        commentsFirst: route.pageComments ?? false, dark: appearance.dark,
         initialSelection: route.pageSelection ?? null, selectionVersion: route.version ?? 0,
       })
     } else if (name === 'pageShare') {
-      PageSharePage({ stack: this.stack, pageId: route.pageId ?? '' })
+      PageSharePage({ stack: this.stack, pageId: route.pageId ?? '', spaceId: route.spaceId ?? '' })
     } else if (name === 'sharedPages') {
-      SharedPagesPage({ stack: this.stack })
+      SharedPagesPage({ stack: this.stack, spaceId: route?.spaceId ?? selectedSpaceId() })
     } else if (name === 'routines') {
       RoutinesPage({
         stack: this.stack, botId: route.botId, name: route.name ?? route.title,

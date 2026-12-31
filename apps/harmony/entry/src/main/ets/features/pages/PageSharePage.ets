@@ -22,6 +22,7 @@ import { putClipboard } from '../chat/bubble-clipboard';
 export struct PageSharePage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param pageId: string = '';
+  @Param spaceId: string = '';
   @Local page: PageDetailView | null = null;
   @Local grants: PageGrantView[] = [];
   @Local error: string = '';
@@ -45,19 +46,27 @@ export struct PageSharePage {
     this.share = null;
   }
 
+  @Monitor('pageId', 'spaceId')
+  onPageChange(): void {
+    this.page = null;
+    this.grants = [];
+    this.email = '';
+    void this.load();
+  }
+
   private async load(): Promise<void> {
     const generation = ++this.generation;
     this.error = '';
     this.busy = true;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const detailInput: Record<string, Object> = {};
       detailInput['pageId'] = this.pageId;
       detailInput['link'] = true;
       const detail = await rpc('pages/get', detailInput, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const page = decodePageDetail(detail as Object);
-      if (!contextIsCurrent(context)) return;
       if (page === null || page.id !== this.pageId) throw new Error(t("This page couldn't be shown."));
       this.page = page;
       this.grants = [];
@@ -65,8 +74,7 @@ export struct PageSharePage {
       const grantsInput: Record<string, Object> = {};
       grantsInput['pageId'] = this.pageId;
       const people = await rpc('pageReviews/grants', grantsInput, { context: context });
-      if (generation !== this.generation) return;
-      if (!contextIsCurrent(context)) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       this.grants = decodeRows(people as Object, decodePageGrant) ?? [];
     } catch (err) {
       if (generation === this.generation) this.error = errorText(err);
@@ -86,9 +94,10 @@ export struct PageSharePage {
       input['pageId'] = this.pageId;
       input['visibility'] = visibility;
       if (spaceAccess !== null) input['spaceAccess'] = spaceAccess;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await rpc('pages/setVisibility', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.load();
     } catch (err) {
       if (generation === this.generation) this.error = errorText(err);
@@ -107,9 +116,10 @@ export struct PageSharePage {
       input['pageId'] = this.pageId;
       input['email'] = email;
       if (access !== null) input['access'] = access;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await rpc('pageReviews/grant', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       if (access === null) this.email = '';
       await this.load();
     } catch (err) {
@@ -192,9 +202,10 @@ export struct PageSharePage {
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       input['grantId'] = person.id;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await rpc('pageReviews/revoke', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.load();
     } catch (err) {
       if (generation === this.generation) this.error = errorText(err);

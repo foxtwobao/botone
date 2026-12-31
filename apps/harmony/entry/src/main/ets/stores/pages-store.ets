@@ -1,6 +1,6 @@
 import { rpc, captureContext } from '../net/rpc';
 import { errorText, RpcError } from '../net/errors';
-import { currentScope, requestScope } from '../query/query-cache';
+import { contextIsCurrent } from '../query/query-cache';
 import { subscribeSpaceChange } from '../realtime/roster';
 import { decodePageList, decodePageSummary, type PageSummaryView } from '../contract/decode-pages';
 import { sortPagesPinnedFirst } from '../features/pages/page-rules';
@@ -16,6 +16,7 @@ export class PagesStore {
   @Trace actionError: string = '';
   @Trace nextCursor: string = '';
   private generation: number = 0;
+  private spaceId: string = '';
   private offChanges: (() => void) | null = null;
 
   start(): void {
@@ -31,14 +32,22 @@ export class PagesStore {
     this.generation += 1;
   }
 
-  setScope(botId: string, groupId: string): void {
+  setScope(botId: string, groupId: string, spaceId: string): void {
+    if (this.botId === botId && this.groupId === groupId && this.spaceId === spaceId) {
+      return;
+    }
+    this.generation += 1;
     this.botId = botId;
     this.groupId = groupId;
+    this.spaceId = spaceId;
+    this.loading = false;
+    this.loadingMore = false;
+    this.items = [];
+    this.nextCursor = '';
   }
 
   async load(refresh: boolean = false): Promise<void> {
     const generation = ++this.generation;
-    const scope = currentScope();
     this.loading = true;
     this.loadingMore = false;
     this.actionError = '';
@@ -51,9 +60,10 @@ export class PagesStore {
       const input: Record<string, Object> = {};
       if (this.botId) input['botId'] = this.botId;
       if (this.groupId) input['groupId'] = this.groupId;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const value = await rpc('pages/list', input, { context: context });
-      if (generation !== this.generation || currentScope() !== scope || requestScope(context) !== scope) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const page = decodePageList(value as Object);
       if (page === null) throw new RpcError('PAGE_DECODE_FAILED');
       this.items = sortPagesPinnedFirst(page.items);
@@ -68,7 +78,6 @@ export class PagesStore {
   async loadMore(): Promise<void> {
     if (!this.nextCursor || this.loading || this.loadingMore) return;
     const generation = ++this.generation;
-    const scope = currentScope();
     this.loadingMore = true;
     this.actionError = '';
     try {
@@ -76,9 +85,10 @@ export class PagesStore {
       input['cursor'] = this.nextCursor;
       if (this.botId) input['botId'] = this.botId;
       if (this.groupId) input['groupId'] = this.groupId;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const value = await rpc('pages/list', input, { context: context });
-      if (generation !== this.generation || currentScope() !== scope) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const page = decodePageList(value as Object);
       if (page === null) throw new RpcError('PAGE_DECODE_FAILED');
       this.items = sortPagesPinnedFirst(this.items.concat(page.items));
@@ -91,30 +101,39 @@ export class PagesStore {
   }
 
   async rename(pageId: string, title: string): Promise<void> {
-    const context = await captureContext();
+    const generation = this.generation;
+    const context = await captureContext(this.spaceId || null);
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['title'] = title;
     const value = await rpc('pages/rename', input, { context: context });
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     const summary = decodePageSummary(value as Object);
     if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
     this.items = this.items.map((row: PageSummaryView): PageSummaryView => row.id === pageId ? summary : row);
   }
 
   async remove(pageId: string): Promise<void> {
-    const context = await captureContext();
+    const generation = this.generation;
+    const context = await captureContext(this.spaceId || null);
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     await rpc('pages/remove', input, { context: context });
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     this.items = this.items.filter((row: PageSummaryView): boolean => row.id !== pageId);
   }
 
   async pin(pageId: string, pinned: boolean): Promise<void> {
-    const context = await captureContext();
+    const generation = this.generation;
+    const context = await captureContext(this.spaceId || null);
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     const input: Record<string, Object> = {};
     input['pageId'] = pageId;
     input['pinned'] = pinned;
     const value = await rpc('pages/pin', input, { context: context });
+    if (generation !== this.generation || !contextIsCurrent(context)) return;
     const summary = decodePageSummary(value as Object);
     if (summary === null) throw new RpcError('PAGE_DECODE_FAILED');
     this.items = sortPagesPinnedFirst(this.items.map((row: PageSummaryView): PageSummaryView =>

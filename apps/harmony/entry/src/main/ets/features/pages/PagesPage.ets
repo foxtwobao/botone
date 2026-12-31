@@ -26,7 +26,7 @@ export struct PagesPage {
   @Local renameDraft: string = '';
 
   aboutToAppear(): void {
-    this.store.setScope(this.botId, this.groupId);
+    this.store.setScope(this.botId, this.groupId, this.spaceId);
     this.store.start();
     void this.store.load(true);
   }
@@ -34,6 +34,16 @@ export struct PagesPage {
   aboutToDisappear(): void {
     this.copyAttempt += 1;
     this.store.stop();
+  }
+
+  @Monitor('botId', 'groupId', 'spaceId')
+  onScopeChange(): void {
+    this.copyAttempt += 1;
+    this.problem = '';
+    this.renamingId = '';
+    this.renameDraft = '';
+    this.store.setScope(this.botId, this.groupId, this.spaceId);
+    void this.store.load(true);
   }
 
   private route(page: PageSummaryView): ThreadRoute {
@@ -74,7 +84,7 @@ export struct PagesPage {
     const attempt = ++this.copyAttempt;
     this.problem = '';
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
       const input: Record<string, Object> = {};
       input['pageId'] = page.id;
       input['link'] = true;

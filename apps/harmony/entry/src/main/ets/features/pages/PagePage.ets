@@ -20,7 +20,7 @@ import type { PageListAnswer } from './page-lists';
 import { trackPageTouch } from './page-touch';
 import {
   pageAskAnswer, pageAskRequest, pageCopyRequest, pageCopyResult, pageLinkRequest,
-  pageReplyText, pageRoutineActionRequest,
+  pageReplyRequest, pageRoutineActionRequest,
   pageSelectionRequest, pageSourceRequest, pageStateRequest,
   type PageAskRequestView,
 } from './page-bridge-rules';
@@ -61,6 +61,7 @@ export struct PagePage {
   private offConsent: (() => void) | null = null;
   private tap: PageTapTracker = new PageTapTracker();
   private data: PageData | null = null;
+  private context: RpcContext | null = null;
   @Local stateFailed: boolean = false;
   @Param dark: boolean = false;
 
@@ -88,14 +89,28 @@ export struct PagePage {
     this.activeAsk = null;
     this.data?.stop();
     this.data = null;
+    this.context = null;
     this.tap.reset();
     this.html = '';
     this.detail = null;
   }
 
+  @Monitor('pageId', 'spaceId')
+  onScopeChange(): void {
+    this.citations = [];
+    this.commentDraft = '';
+    this.editingIndex = -1;
+    this.title = '';
+    this.onDocumentChange();
+  }
+
   @Monitor('widgetOpen', 'dark')
   onDocumentChange(): void {
     if (this.visible) void this.load();
+  }
+
+  private pinnedContext(): RpcContext | null {
+    return this.context !== null && contextIsCurrent(this.context) ? this.context : null;
   }
 
   private async load(): Promise<void> {
@@ -107,20 +122,22 @@ export struct PagePage {
     try {
       // Without a native widget binding a URL cannot choose a Space. A new launch still reloads.
       const context = await captureContext(this.widgetOpen ? null : (this.spaceId || null));
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       const value = await rpc('pages/get', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const page = decodePageDetail(value as Object);
       if (page === null || page.id !== this.pageId) throw new Error(t("This page couldn't be shown."));
       const viewer = page.viewerSpaceId ? await captureContext(page.viewerSpaceId) : context;
-      if (generation !== this.generation || !contextIsCurrent(context)) return;
+      if (generation !== this.generation || !contextIsCurrent(context) || !contextIsCurrent(viewer)) return;
+      this.context = viewer;
       this.detail = page;
       this.title = page.title;
       this.pinned = page.pinned;
       this.chatPinned = page.chatPinned;
       // Pictures never fail the page, so both reads start together and are awaited one by one.
-      const pictures = readPageImages(context, page.id, page.version, page.images);
+      const pictures = readPageImages(viewer, page.id, page.version, page.images);
       const runtime = await loadPageRuntime(context.apiBase);
       const images = await pictures;
       if (generation !== this.generation || !contextIsCurrent(viewer)) return;
@@ -154,9 +171,10 @@ export struct PagePage {
       input['pageId'] = this.pageId;
       input['pinned'] = pinned;
       input['destination'] = destination;
-      const context = await captureContext();
+      const context = this.pinnedContext();
+      if (context === null) return;
       const value = await rpc('pages/pin', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const summary = decodePageSummary(value as Object);
       if (summary !== null) {
         this.pinned = summary.pinned;
@@ -169,7 +187,7 @@ export struct PagePage {
 
   private openReview(comments: boolean = false, selection: PageSelectionView | null = null): void {
     const route: ThreadRoute = {
-      botId: '', groupId: '', title: this.title, pageId: this.pageId, spaceId: this.spaceId,
+      botId: '', groupId: '', title: this.title, pageId: this.pageId, spaceId: this.context?.headers['x-rakazo-space-id'] ?? this.spaceId,
     };
     route.pageComments = comments;
     if (selection !== null) {
@@ -181,7 +199,7 @@ export struct PagePage {
 
   private openShare(): void {
     const route: ThreadRoute = {
-      botId: '', groupId: '', title: this.title, pageId: this.pageId, spaceId: this.spaceId,
+      botId: '', groupId: '', title: this.title, pageId: this.pageId, spaceId: this.context?.headers['x-rakazo-space-id'] ?? this.spaceId,
     };
     this.stack.pushPathByName('pageShare', route);
   }
@@ -192,7 +210,7 @@ export struct PagePage {
     if (detail === null || pageChatTarget(detail) === null || text.trim().length === 0) return;
     const route: ThreadRoute = {
       botId: detail.groupId ? '' : detail.botId ?? '', groupId: detail.groupId ?? '', title: '', pageId: this.pageId,
-      spaceId: this.spaceId || undefined, share: { text: text, files: [] },
+      spaceId: this.context?.headers['x-rakazo-space-id'] ?? (this.spaceId || undefined), share: { text: text, files: [] },
       pageRef: { id: detail.id, title: detail.title },
     };
     const names = this.stack.getAllPathName();
@@ -236,32 +254,31 @@ export struct PagePage {
       this.cancelAsk = null;
       if (this.data?.current()) answer(pageAskAnswer(ask.id, null));
     };
+    const context = this.pinnedContext();
+    if (context === null || !this.data?.current()) return;
     this.cancelAsk = fail;
-    void captureContext().then((context: RpcContext): Promise<void> => {
-      if (sequence !== this.askSequence || !this.data?.current()) return Promise.resolve();
-      return ensureAiDataConsent('pages/ask', target, context).then((): void => {
-        if (sequence !== this.askSequence || !this.data?.current()) return;
-        let reply: string | null = null;
-        const handle = subscribeRpcEvents(context.apiBase, 'pages/ask', input, context.headers,
-          (event: SseEvent): void => {
-            if (sequence !== this.askSequence) return;
-            if (event['kind'] === 'answer') {
-              const textValue = event['text'];
-              if (typeof textValue === 'string' && textValue.length <= 20000) reply = textValue;
-            }
-          });
-        this.activeAsk = handle;
-        void handle.done.then((): void => {
+    void ensureAiDataConsent('pages/ask', target, context).then((): void => {
+      if (sequence !== this.askSequence || !this.data?.current()) return;
+      let reply: string | null = null;
+      const handle = subscribeRpcEvents(context.apiBase, 'pages/ask', input, context.headers,
+        (event: SseEvent): void => {
           if (sequence !== this.askSequence) return;
-          this.activeAsk = null;
-          this.cancelAsk = null;
-          if (this.data?.current()) answer(pageAskAnswer(ask.id, reply));
-        }, (): void => {
-          if (sequence !== this.askSequence) return;
-          this.activeAsk = null;
-          fail();
+          if (event['kind'] === 'answer') {
+            const textValue = event['text'];
+            if (typeof textValue === 'string' && textValue.length <= 20000) reply = textValue;
+          }
         });
-      }, (): void => fail());
+      this.activeAsk = handle;
+      void handle.done.then((): void => {
+        if (sequence !== this.askSequence) return;
+        this.activeAsk = null;
+        this.cancelAsk = null;
+        if (this.data?.current()) answer(pageAskAnswer(ask.id, reply));
+      }, (): void => {
+        if (sequence !== this.askSequence) return;
+        this.activeAsk = null;
+        fail();
+      });
     }).catch((): void => fail());
   }
 
@@ -285,9 +302,10 @@ export struct PagePage {
     input['revision'] = revision;
     input['clientNonce'] = newClientNonce();
     try {
-      const context = await captureContext();
+      const context = this.pinnedContext();
+      if (context === null) return;
       await rpc('routines/runFromPage', input, { context: context });
-      if (generation === this.generation) this.showNotice(t('Routine started'));
+      if (generation === this.generation && contextIsCurrent(context)) this.showNotice(t('Routine started'));
     } catch (err) {
       if (generation === this.generation) this.showNotice(t('Could not run routine'));
     }
@@ -317,21 +335,21 @@ export struct PagePage {
     input['pageId'] = this.pageId;
     input['version'] = detail.version;
     input['routineId'] = routineId;
-    void captureContext().then(async (context: RpcContext): Promise<void> => {
-      if (generation !== this.generation) return;
-      try {
-        const value = await rpc('pages/routineAction', input, { context: context });
-        if (generation !== this.generation) return;
-        const record = value as Record<string, Object>;
-        const name = typeof record['name'] === 'string' ? record['name'] as string : '';
-        const revision = typeof record['revision'] === 'string' ? record['revision'] as string : '';
-        if (name.length > 0 && revision.length > 0) {
-          this.confirmRoutine(detail, routineId, name, revision);
-        }
-      } catch (err) {
-        if (generation === this.generation) this.showNotice(t('Could not open this routine'));
+    const context = this.pinnedContext();
+    if (context === null) return;
+    void rpc('pages/routineAction', input, { context: context }).then((value: Object): void => {
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
+      const record = value as Record<string, Object>;
+      const name = typeof record['name'] === 'string' ? record['name'] as string : '';
+      const revision = typeof record['revision'] === 'string' ? record['revision'] as string : '';
+      if (name.length > 0 && revision.length > 0) {
+        this.confirmRoutine(detail, routineId, name, revision);
       }
-    }).catch((): void => {});
+    }, (): void => {
+      if (generation === this.generation && contextIsCurrent(context)) {
+        this.showNotice(t('Could not open this routine'));
+      }
+    });
   }
 
   /** A passage the person cited in the page's own chat; the same passage is not quoted twice. */
@@ -415,7 +433,6 @@ export struct PagePage {
       return;
     }
     if (!allowed) return;
-    const record = message as Record<string, Object>;
     const selection = pageSelectionRequest(message);
     if (selection !== null) {
       this.tap.consume(now);
@@ -426,8 +443,8 @@ export struct PagePage {
       }
       return;
     }
-    const reply = pageReplyText(record['text']);
-    if (reply !== null && record['type'] === 'rakazo-page:reply' && pageChatTarget(detail) !== null) {
+    const reply = pageReplyRequest(message);
+    if (reply !== null && pageChatTarget(detail) !== null) {
       this.tap.consume(now);
       this.openConversation(reply);
       return;

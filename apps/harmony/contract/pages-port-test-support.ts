@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
+import type * as rowsPort from "../entry/src/main/ets/contract/decode.ets";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode-pages.ets";
 import type * as bridgePort from "../entry/src/main/ets/features/pages/page-bridge-rules.ets";
 import type * as documentPort from "../entry/src/main/ets/features/pages/page-document.ets";
@@ -52,10 +53,15 @@ async function load<T>(relative: string, ...imports: string[]): Promise<T> {
 }
 
 export const source = await load<typeof sourcePort>("features/pages/page-source-feed.ets");
-export const bridge = await load<typeof bridgePort>("features/pages/page-bridge-rules.ets");
+export const bridge = await load<typeof bridgePort>(
+  "features/pages/page-bridge-rules.ets",
+  "features/pages/page-lists.ets",
+  "features/pages/page-review-rules.ets",
+);
 export const review = await load<typeof reviewPort>("features/pages/page-review-rules.ets");
 export const lists = await load<typeof listsPort>("features/pages/page-lists.ets");
 export const rules = await load<typeof rulesPort>("features/pages/page-rules.ets");
+export const rows = await load<typeof rowsPort>("contract/decode.ets");
 export const decoder = await load<typeof decoderPort>(
   "contract/decode-pages.ets",
   "contract/decode.ets",

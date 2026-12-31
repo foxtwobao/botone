@@ -77,7 +77,7 @@ export struct ThreadHeaderActions {
 
   build() {
     ThreadHeader({
-      stack: this.stack, botId: this.botId,
+      stack: this.stack, botId: this.botId, spaceId: this.sourceSpace,
       title: this.title, groupId: this.groupId, workingName: this.workingName,
       botColor: this.botColor, readOnly: this.store.readOnly, restoring: this.restoring,
       onBack: (): void => { this.stack.pop(); },

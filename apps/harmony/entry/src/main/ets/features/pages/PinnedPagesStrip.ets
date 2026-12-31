@@ -15,6 +15,7 @@ export struct PinnedPagesStrip {
   @Param stack: NavPathStack = new NavPathStack();
   @Param botId: string = '';
   @Param groupId: string = '';
+  @Param spaceId: string = '';
   @Local chatPins: SharedPageRow[] = [];
   @Local pins: SidebarPinView[] = [];
   private off: (() => void) | null = null;
@@ -48,10 +49,16 @@ export struct PinnedPagesStrip {
     this.off = null;
   }
 
+  @Monitor('botId', 'groupId', 'spaceId')
+  onScopeChange(): void {
+    this.clear();
+    void this.load();
+  }
+
   private async load(): Promise<void> {
     const generation = ++this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
       if (this.botId || this.groupId) {
         const input: Record<string, Object> = {};
         if (this.groupId) input['groupId'] = this.groupId;
@@ -73,7 +80,7 @@ export struct PinnedPagesStrip {
 
   private open(pin: SidebarPinView): void {
     const route: ThreadRoute = {
-      botId: '', groupId: '', title: pin.pageTitle, pageId: pin.pageId,
+      botId: '', groupId: '', title: pin.pageTitle, pageId: pin.pageId, spaceId: this.spaceId,
     };
     this.stack.pushPathByName('page', route);
   }
@@ -97,7 +104,7 @@ export struct PinnedPagesStrip {
     try {
       const input: Record<string, Object> = {};
       input['pageId'] = pin.pageId;
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
       await rpc('pins/unpin', input, { context: context });
       if (generation !== this.generation || !contextIsCurrent(context)) return;
       this.pins = this.pins.filter((item: SidebarPinView): boolean => item.pinId !== pin.pinId);
@@ -114,6 +121,7 @@ export struct PinnedPagesStrip {
           .onClick((): void => {
             const route: ThreadRoute = {
               botId: this.botId, groupId: this.groupId, title: page.title, pageId: page.id,
+              spaceId: this.spaceId,
             };
             this.stack.pushPathByName('page', route);
           })

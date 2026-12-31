@@ -11,6 +11,7 @@ export struct ThreadHeader {
   @Param title: string = '';
   @Param stack: NavPathStack = new NavPathStack();
   @Param botId: string = '';
+  @Param spaceId: string = '';
   @Param groupId: string = '';
   /** The bot whose run is working, by name; empty when no run is working. */
   @Param workingName: string = '';
@@ -82,7 +83,7 @@ export struct ThreadHeader {
         this.onOpenProfile();
       })
       if (!this.readOnly && (this.botId || this.groupId)) {
-        PinnedPagesStrip({ stack: this.stack, botId: this.botId, groupId: this.groupId })
+        PinnedPagesStrip({ stack: this.stack, botId: this.botId, groupId: this.groupId, spaceId: this.spaceId })
       }
       if (this.readOnly) {
         Text(t('Restore')).fontSize(typeScale.secondary.fontSize).fontColor(appearance.tokens().link)

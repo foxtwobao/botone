@@ -1,9 +1,11 @@
 // B14 page postMessage parsing and trust boundaries. Contract tests diff these against @rakazo/core.
 
 import type { PageSectionAnchorView, PageSelectionView } from './page-review-rules';
+import { exactKeys, pageListRequest } from './page-lists';
 
 export const PAGE_PREVIEW_SCHEME = 'botone-artifact://preview/';
 
+const PAGE_STATE_RESERVED_KEY = /^(?:__proto__|constructor|prototype)$/;
 const PAGE_ROUTINE_KEY = /^[a-zA-Z0-9_-]{1,128}$/;
 const PAGE_ASK_MAX_LENGTH = 2000;
 const PAGE_SOURCE_ID_MAX_LENGTH = 64;
@@ -30,17 +32,34 @@ export function previewDocumentUrl(seq: number): string {
 }
 
 // A page cannot vouch for its own frame. Only the native caller URL identifies the document.
-const REQUEST_TYPES: string[] = [
-  'rakazo-page:ask', 'rakazo-page:comment', 'rakazo-page:copy', 'rakazo-page:list',
-  'rakazo-page:open-link', 'rakazo-page:reply', 'rakazo-page:run-routine',
-  'rakazo-page:sections', 'rakazo-page:source-fetch', 'rakazo-page:state',
-];
-
 export function trustedPageBridgePayload(raw: string, bridgeFrame: string, documentUrl: string): Object | null {
   if (typeof raw !== 'string' || raw.length > 1024 * 1024 || bridgeFrame !== documentUrl
     || !/^botone-artifact:\/\/preview\/[1-9][0-9]*\.html$/.test(documentUrl)) return null;
   const message = pageMessage(raw);
-  return REQUEST_TYPES.includes(messageType(message)) ? message : null;
+  switch (messageType(message)) {
+    case 'rakazo-page:ask':
+      return pageAskRequest(message) !== null ? message : null;
+    case 'rakazo-page:comment':
+      return pageSelectionRequest(message) !== null ? message : null;
+    case 'rakazo-page:copy':
+      return pageCopyRequest(message) !== null ? message : null;
+    case 'rakazo-page:list':
+      return pageListRequest(message) !== null ? message : null;
+    case 'rakazo-page:open-link':
+      return pageLinkRequest(message) !== null ? message : null;
+    case 'rakazo-page:reply':
+      return pageReplyRequest(message) !== null ? message : null;
+    case 'rakazo-page:run-routine':
+      return pageRoutineActionRequest(message) !== null ? message : null;
+    case 'rakazo-page:sections':
+      return pageReviewSections(message) !== null ? message : null;
+    case 'rakazo-page:source-fetch':
+      return pageSourceRequest(message) !== null ? message : null;
+    case 'rakazo-page:state':
+      return pageStateRequest(message) !== null ? message : null;
+    default:
+      return null;
+  }
 }
 
 function messageType(message: Object | null): string {
@@ -52,8 +71,9 @@ function messageType(message: Object | null): string {
 export function pageRoutineActionRequest(data: Object | null): string | null {
   if (data === null || Array.isArray(data)) return null;
   const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:run-routine' || !exactKeys(message, ['type', 'id'])) return null;
   const id = message['id'];
-  if (messageType(data) !== 'rakazo-page:run-routine' || typeof id !== 'string') return null;
+  if (typeof id !== 'string') return null;
   return PAGE_ROUTINE_KEY.test(id) ? id : null;
 }
 
@@ -65,9 +85,10 @@ export interface PageAskRequestView {
 export function pageAskRequest(data: Object | null): PageAskRequestView | null {
   if (data === null || Array.isArray(data)) return null;
   const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:ask' || !exactKeys(message, ['type', 'id', 'text'])) return null;
   const id = message['id'];
   const text = message['text'];
-  if (messageType(data) !== 'rakazo-page:ask' || typeof id !== 'string' || typeof text !== 'string') {
+  if (typeof id !== 'string' || typeof text !== 'string') {
     return null;
   }
   const question = text.trim();
@@ -97,8 +118,9 @@ export interface PageSourceRequestView {
 export function pageSourceRequest(data: Object | null): PageSourceRequestView | null {
   if (data === null || Array.isArray(data)) return null;
   const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:source-fetch' || !exactKeys(message, ['type', 'id'])) return null;
   const id = message['id'];
-  if (messageType(data) !== 'rakazo-page:source-fetch' || typeof id !== 'string') return null;
+  if (typeof id !== 'string') return null;
   return id.length > 0 && id.length <= PAGE_SOURCE_ID_MAX_LENGTH ? { id: id } : null;
 }
 
@@ -156,9 +178,10 @@ export interface PageCopyRequestView {
 export function pageCopyRequest(data: Object | null): PageCopyRequestView | null {
   if (data === null || Array.isArray(data)) return null;
   const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:copy' || !exactKeys(message, ['type', 'id', 'text'])) return null;
   const id = message['id'];
   const text = message['text'];
-  if (messageType(data) !== 'rakazo-page:copy' || typeof id !== 'string' || typeof text !== 'string') {
+  if (typeof id !== 'string' || typeof text !== 'string') {
     return null;
   }
   if (id.length === 0 || id.length > 64 || text.length === 0) return null;
@@ -182,8 +205,9 @@ const LINK_UNSAFE = /[\u0000-\u0020\u007f]/;
 export function pageLinkRequest(data: Object | null): string | null {
   if (data === null || Array.isArray(data)) return null;
   const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:open-link' || !exactKeys(message, ['type', 'url'])) return null;
   const url = message['url'];
-  if (messageType(data) !== 'rakazo-page:open-link' || typeof url !== 'string') return null;
+  if (typeof url !== 'string') return null;
   return safePageUrl(url) ? url : null;
 }
 
@@ -225,9 +249,9 @@ function pageStateValue(value: Object | null, depth: number): boolean {
   if (Array.isArray(value)) {
     return (value as Object[]).every((item: Object): boolean => pageStateValue(item, depth + 1));
   }
-  // Bridge data is JSON.parse output, which only yields plain objects, so core's prototype check has nothing to reject.
   const record = value as Record<string, Object>;
   for (const key of Object.keys(record)) {
+    if (PAGE_STATE_RESERVED_KEY.test(key)) return false;
     if (!pageStateValue(record[key], depth + 1)) return false;
   }
   return true;
@@ -237,16 +261,16 @@ export function pageStateRequest(data: Object | null): Record<string, Object> | 
   if (data === null || Array.isArray(data)) return null;
   if (messageType(data) !== 'rakazo-page:state') return null;
   const message = data as Record<string, Object>;
+  if (!exactKeys(message, ['type', 'values'])) return null;
   const values = message['values'];
   if (values === null || typeof values !== 'object' || Array.isArray(values)) return null;
   const record = values as Record<string, Object>;
   const keys = Object.keys(record);
-  if (keys.length > PAGE_STATE_MAX_KEYS) return null;
+  if (keys.length > PAGE_STATE_MAX_KEYS || !pageStateValue(values, 0)) return null;
   const kept: Record<string, Object> = {};
   for (const key of keys) {
     if (!PAGE_STATE_KEY.test(key)) continue;
-    const value = record[key];
-    if (pageStateValue(value, 1)) kept[key] = value;
+    kept[key] = record[key];
   }
   if (Object.keys(kept).length === 0 || pageStateBytes(kept) > PAGE_STATE_MAX_BYTES) return null;
   return kept;
@@ -256,6 +280,7 @@ export function pageSelectionRequest(message: Object | null): PageSelectionView 
   if (message === null || Array.isArray(message)) return null;
   if (messageType(message) !== 'rakazo-page:comment') return null;
   const record = message as Record<string, Object>;
+  if (!exactKeys(record, ['type', 'text', 'section', 'sectionOccurrence'])) return null;
   const textValue = record['text'];
   if (typeof textValue !== 'string' || textValue.length > 1000) return null;
   const text = textValue.trim();
@@ -267,6 +292,13 @@ export function pageSelectionRequest(message: Object | null): PageSelectionView 
   const anchor: PageSectionAnchorView = { section: section };
   if (occurrence !== undefined) anchor.sectionOccurrence = occurrence;
   return { anchor: anchor, text: text };
+}
+
+export function pageReplyRequest(data: Object | null): string | null {
+  if (data === null || Array.isArray(data)) return null;
+  const message = data as Record<string, Object>;
+  if (messageType(data) !== 'rakazo-page:reply' || !exactKeys(message, ['type', 'text'])) return null;
+  return pageReplyText(message['text']);
 }
 
 export function pageReplyText(text: Object | undefined): string | null {
@@ -296,12 +328,14 @@ export function pageReviewSections(message: Object | null): PageSectionAnchorVie
   if (!Array.isArray(sections)) return null;
   const anchorsRaw = record['anchors'];
   if (Array.isArray(anchorsRaw)) {
+    if (!exactKeys(record, ['type', 'sections', 'anchors'])) return null;
     const seen: string[] = [];
     const anchors: PageSectionAnchorView[] = [];
     const limited = (anchorsRaw as Object[]).slice(0, 80);
     for (const item of limited) {
       if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
       const anchor = item as Record<string, Object>;
+      if (!exactKeys(anchor, ['section', 'sectionOccurrence'])) return null;
       const section = cleanSectionLabel(anchor['section']);
       const occurrence = sectionOccurrence(anchor['sectionOccurrence']);
       if (!section || occurrence === null || occurrence === undefined) continue;
@@ -312,6 +346,7 @@ export function pageReviewSections(message: Object | null): PageSectionAnchorVie
     }
     return anchors;
   }
+  if (!exactKeys(record, ['type', 'sections'])) return null;
   const labels: string[] = [];
   for (const item of (sections as Object[]).slice(0, 80)) {
     const text = cleanSectionLabel(item);

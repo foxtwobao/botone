@@ -36,6 +36,7 @@ import { newClientNonce } from '../../thread/thread-send';
 export struct PageReviewPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param pageId: string = '';
+  @Param spaceId: string = '';
   @Param commentsFirst: boolean = false;
   @Param initialSelection: PageSelectionView | null = null;
   @Param selectionVersion: number = 0;
@@ -95,6 +96,23 @@ export struct PageReviewPage {
     this.stateFailed = false;
   }
 
+  @Monitor('pageId', 'spaceId')
+  onScopeChange(): void {
+    this.review = null;
+    this.comments = [];
+    this.body = '';
+    this.commentError = '';
+    this.selection = null;
+    this.nextCursor = '';
+    this.cursor = '';
+    this.draftId = '';
+    this.viewVersion = 0;
+    this.viewAnchor = null;
+    this.publishing = false;
+    this.submitting = false;
+    void this.load();
+  }
+
   @Monitor('dark')
   onThemeChange(): void {
     if (this.publishing || this.submitting) return;
@@ -105,7 +123,8 @@ export struct PageReviewPage {
   private async refresh(): Promise<void> {
     const generation = this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       const updated = decodePageReview(await rpc('pageReviews/get', input, { context: context }));
@@ -126,17 +145,17 @@ export struct PageReviewPage {
     this.loading = true;
     this.error = '';
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       if (this.viewVersion > 0) input['version'] = this.viewVersion;
       const value = await rpc('pageReviews/get', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const review = decodePageReview(value as Object);
       if (review === null || review.id !== this.pageId || (this.viewVersion && review.version !== this.viewVersion)) {
         throw new Error(t("This page couldn't be shown."));
       }
-      if (!contextIsCurrent(context)) return;
       if (this.review?.version !== review.version) {
         this.selection = this.initial && review.version === this.selectionVersion ? this.initialSelection : null;
         this.sectionName = '';
@@ -146,7 +165,7 @@ export struct PageReviewPage {
       this.initial = false;
       this.review = review;
       await this.loadComments(context, generation);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.loadDocument(context, generation, review, null);
     } catch (err) {
       if (generation === this.generation) this.error = errorText(err);
@@ -257,7 +276,8 @@ export struct PageReviewPage {
     this.lastSubmission = submission;
     const generation = this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       input['submissionId'] = submission.submissionId;
@@ -268,7 +288,7 @@ export struct PageReviewPage {
       }
       input['body'] = submission.body;
       await rpc('pageReviews/comment', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       this.body = '';
       this.selection = null;
       this.lastSubmission = null;
@@ -288,13 +308,14 @@ export struct PageReviewPage {
     this.commentError = '';
     const generation = this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       input['commentId'] = comment.id;
       for (const key of Object.keys(extra)) input[key] = extra[key];
       await rpc(proc, input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       await this.loadComments(context, generation);
     } catch (err) {
       if (generation === this.generation) this.commentError = errorText(err);
@@ -351,12 +372,13 @@ export struct PageReviewPage {
     this.releaseDocument();
     const generation = this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       input['requestId'] = requestId;
       const value = await rpc('pageReviews/draft', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const record = value as Record<string, Object>;
       const code = record['code'];
       const images = decodeImages(record['images']);
@@ -379,12 +401,13 @@ export struct PageReviewPage {
     this.error = '';
     const generation = this.generation;
     try {
-      const context = await captureContext();
+      const context = await captureContext(this.spaceId || null);
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       const input: Record<string, Object> = {};
       input['pageId'] = this.pageId;
       input['requestId'] = this.draftId;
       await rpc('pageReviews/publish', input, { context: context });
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !contextIsCurrent(context)) return;
       this.draftId = '';
       this.viewVersion = 0;
       this.viewAnchor = null;

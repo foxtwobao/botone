@@ -27,7 +27,7 @@ function isId(value: Object | undefined): boolean {
   return typeof value === 'string' && (value as string).length > 0 && !(value as string).includes('\u0000');
 }
 
-function exactKeys(record: Record<string, Object>, allowed: string[]): boolean {
+export function exactKeys(record: Record<string, Object>, allowed: string[]): boolean {
   for (const key of Object.keys(record)) {
     if (allowed.indexOf(key) < 0) return false;
   }
@@ -84,6 +84,7 @@ export function pageListRequest(data: Object | null): PageListRequestView | null
   }
   const sourceId = typeof source === 'string' ? source as string : '';
   if (read !== null && read !== undefined && typeof read === 'object' && !Array.isArray(read)) {
+    if (!exactKeys(message, ['type', 'id', 'source', 'read'])) return null;
     const readRecord = read as Record<string, Object>;
     if (!exactKeys(readRecord, ['cursor']) || sourceId.length === 0 || sourceId.length > 64
       || sourceId.includes('\u0000')) return null;
@@ -95,6 +96,7 @@ export function pageListRequest(data: Object | null): PageListRequestView | null
     return { id: id, read: view, change: null };
   }
   const change = pageListChange(message);
+  if (!exactKeys(message, ['type', 'id', 'source', 'change'])) return null;
   if (change === null || sourceId.length === 0 || sourceId.length > 64 || sourceId.includes('\u0000')) {
     return null;
   }
