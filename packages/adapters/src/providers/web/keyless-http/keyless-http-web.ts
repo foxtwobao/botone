@@ -267,6 +267,8 @@ const RSS_HTML_FIELDS = new Set(["description", "encoded"]);
 async function readFeed(xml: string): Promise<{ title: string; text: string } | undefined> {
   // An entity defined by the document can expand far past the download limit.
   if (xml.includes("<!ENTITY")) return undefined;
+  const { isDeepFeed } = await import("./feed-depth.js");
+  if (isDeepFeed(xml, FEED_ROOTS)) return stripHtmlFallback(xml);
   const { JSDOM } = await import("jsdom");
   let feed: Element;
   try {
