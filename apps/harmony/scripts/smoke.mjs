@@ -563,9 +563,7 @@ try {
       routineUpdate({
         routineId: "market-routine-market-topic-watch-1",
         crons: [],
-        emailSenders: "owner",
-        webhookEnabled: true,
-        githubEnabled: true,
+        subscriptions: [{ kind: "email", senders: "owner" }, { kind: "webhook" }, { kind: "git" }],
         watch: { type: "github", owner: "example", repo: "project" },
       });
       sh('hdc shell "uitest uiInput keyEvent Back"');
@@ -585,7 +583,7 @@ try {
   });
 
   step("routine email claim and Run now", () => {
-    routineUpdate({ routineId: "market-routine-market-topic-watch-1", emailSenders: null });
+    routineUpdate({ routineId: "market-routine-market-topic-watch-1", subscriptions: [] });
     fixture("/__routineControl", { emailBotId: "market-topic-watch", emailAddress: null });
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(700);
@@ -616,10 +614,11 @@ try {
     tapText("Save", "保存", "儲存");
     waitFor("routine read view after email claim", ["Run history", "运行记录", "執行紀錄"]);
     waitForRoutine("claimed email trigger saved", (state) => {
-      const update = state.writes.filter((row) => row.procedure === "/rpc/routines/update").at(-1);
+      // The claimed trigger is saved as a subscription row, never as a top-level emailSenders.
+      const saved = state.routines.find((row) => row.id === "market-routine-market-topic-watch-1");
       return (
         state.emails["market-topic-watch"]?.address === "topic-watch@example.com" &&
-        update?.input.emailSenders === "owner"
+        saved?.subscriptions.some((row) => row.kind === "email" && row.senders === "owner")
       );
     });
     tapText("Run now", "立即运行", "立即執行");
