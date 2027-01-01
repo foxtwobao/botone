@@ -56,9 +56,14 @@ export function inboxRowRenderKey(row: InboxListRow): string {
   const group = row.group;
   if (group !== null) {
     parts.push(group.name, String(group.unread), String(group.pinned), group.snoozedUntil ?? '',
-      group.sectionId ?? '', group.preview, group.updatedAt);
+      group.sectionId ?? '', group.preview, group.updatedAt, String(group.canDelete));
   }
   return JSON.stringify(parts);
+}
+
+/** As on Expo and web: only an explicit false withholds Delete, since an older server omits the field. */
+export function groupCanBeDeleted(group: GroupView): boolean {
+  return group.canDelete !== false;
 }
 
 export function chatIsSnoozed(snoozedUntil: string | null, now: number): boolean {

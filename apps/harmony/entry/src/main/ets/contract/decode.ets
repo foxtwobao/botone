@@ -92,6 +92,8 @@ export interface GroupView {
   spaceId?: string;
   sectionId?: string | null;
   members: GroupMemberView[];
+  /** Absent on older servers; only an explicit false withholds Delete and Clear history. */
+  canDelete?: boolean;
 }
 
 /** The default Space's roster: its bots and groups, each decoded row by row. */
@@ -455,6 +457,9 @@ export function decodeGroup(json: Object | null): GroupView | null {
     spaceId: readOptionalText(record, 'spaceId') ?? '', sectionId: readOptionalText(record, 'sectionId') ?? null,
     members: [],
   };
+  const canDelete = readOptionalBooleanValue(record, 'canDelete');
+  if (canDelete === undefined) return null;
+  if (canDelete !== null) result.canDelete = canDelete;
   return result;
 }
 

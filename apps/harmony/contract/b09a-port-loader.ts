@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll } from "vitest";
+import type * as contract from "../entry/src/main/ets/contract/decode.ets";
 import type * as navigation from "../entry/src/main/ets/features/chat/thread-navigation.ets";
 import type * as activity from "../entry/src/main/ets/features/inbox/inbox-activity.ets";
 import type * as decoders from "../entry/src/main/ets/features/inbox/inbox-decode.ets";
@@ -73,6 +74,9 @@ for (const relative of [
   copy(relative);
 }
 
+export const contractPort = (await import(
+  pathToFileURL(path.join(out, "contract/decode.ts")).href
+)) as typeof contract;
 export const organizationPort = (await import(
   pathToFileURL(path.join(out, "features/inbox/inbox-organization.ts")).href
 )) as typeof organization;

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { GroupSchema } from "@rakazo/contracts";
 import { appContract } from "@rakazo/contracts/app-contract";
 import {
   activitySections,
@@ -14,9 +15,11 @@ import {
 import { applyBotReorder, buildReorderEntries } from "@rakazo/mobile/lib/inbox/bot-reorder";
 import { searchSheetRows } from "@rakazo/mobile/lib/search/search-sheet";
 import { describe, expect, it } from "vitest";
+import type { GroupView } from "../entry/src/main/ets/contract/decode.ets";
 import { b09aProcedures } from "../scripts/inbox/fixture-contract.mjs";
 import {
   activityPort,
+  contractPort,
   decodePort,
   navigationPort,
   organizationPort,
@@ -91,6 +94,66 @@ function message(seq: number, id = `m${seq}`) {
 }
 
 describe("B09a real contract boundary", () => {
+  it("withholds Delete for a group the viewer may not delete, as Expo and web do", () => {
+    // Each shape is a legal group on the real contract; an older server leaves the field out.
+    const wireGroup = (canDelete?: boolean) =>
+      GroupSchema.parse({
+        id: "group-1",
+        spaceId: "space-fake",
+        name: "Pair",
+        pinned: false,
+        sectionId: null,
+        archivedAt: null,
+        members: [],
+        threadId: "thread-group-1",
+        preview: "",
+        unread: false,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        ...(canDelete === undefined ? {} : { canDelete }),
+      });
+    const rowOf = (group: GroupView) =>
+      organizationPort
+        .buildInboxRows([{ ...space(), groups: [group] }], new Set(), "space-fake", 0, null)
+        .find((row) => row.group?.id === group.id)!;
+
+    const allowed = contractPort.decodeGroup(wireGroup(true));
+    const denied = contractPort.decodeGroup(wireGroup(false));
+    const unstated = contractPort.decodeGroup(wireGroup());
+    expect([allowed?.canDelete, denied?.canDelete, unstated?.canDelete]).toEqual([
+      true,
+      false,
+      undefined,
+    ]);
+    // Expo: `group?.canDelete !== false`; web: `group.canDelete ?? true`.
+    for (const group of [allowed, denied, unstated]) {
+      expect(organizationPort.groupCanBeDeleted(group!)).toBe(group!.canDelete !== false);
+      expect(organizationPort.groupCanBeDeleted(group!)).toBe(group!.canDelete ?? true);
+    }
+    expect(organizationPort.groupCanBeDeleted(denied!)).toBe(false);
+    // A value of another type is not a permission the row can act on.
+    expect(contractPort.decodeGroup({ ...wireGroup(), canDelete: "no" })).toBeNull();
+
+    // The inbox reads groups through spaces/list, from `current` for the selected Space, and the
+    // row's menu is captured when the row is built: a change to the permission must replace the
+    // row, or its menu keeps the old Delete item.
+    const nav = appContract.spaces.list["~orpc"].outputSchema.parse({
+      current: {
+        id: "space-fake",
+        name: "Personal",
+        bots: [],
+        groups: [wireGroup(false)],
+        botSections: [],
+        externalConversations: [],
+      },
+      spaces: [{ ...space([], []), externalConversations: [] }],
+    });
+    const deniedRow = decodePort.decodeInboxSpaces(nav)?.[0]?.groups[0];
+    expect(deniedRow?.canDelete).toBe(false);
+    const rowKey = (group: GroupView) => organizationPort.inboxRowRenderKey(rowOf(group!));
+    expect(new Set([rowKey(allowed!), deniedRow!, rowKey(unstated!)]).size).toBe(3);
+  });
+
   it("finds every procedure in the actual appContract tree and checks schemas", () => {
     for (const path of b09aProcedures) {
       const procedure = path

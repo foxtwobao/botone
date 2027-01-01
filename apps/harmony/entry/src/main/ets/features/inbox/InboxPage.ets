@@ -5,7 +5,7 @@ import { ChatAvatar, UnreadDot, previewSnippet } from '../../uikit/avatar';
 import { formatRowTime } from '../../i18n/dates';
 import { BotDeleteConfirmation } from '../bots/confirm-delete-bot';
 import { BotManagementStore } from '../bots/bot-management-store';
-import { buildInboxRows, inboxRowRenderKey, inboxRowTitle, organizationChoices, organizationFilter,
+import { buildInboxRows, groupCanBeDeleted, inboxRowRenderKey, inboxRowTitle, organizationChoices, organizationFilter,
   organizeSpace, snoozeTime, toggleCollapsed } from './inbox-organization';
 import type { InboxListRow, InboxSpaceView, BotSectionView, OrganizationChoice } from './inbox-organization';
 import { ActionButton, ErrorText } from '../../uikit/controls';
@@ -165,6 +165,7 @@ export struct InboxPage {
 
   private async confirmDelete(row: InboxListRow): Promise<void> {
     if (row.bot === null) {
+      if (!this.canDeleteGroup(row)) return;
       const groupId = row.group!.id;
       this.confirm(t('Delete {name}?', { 'name': row.title }), t('Bots and their own chats stay.'), true,
         (): Promise<void> => this.perform(this.actions.removeGroup(groupId, row.spaceId)));
@@ -231,8 +232,11 @@ export struct InboxPage {
           }
         }
         MenuItem({ content: t('Archive') }).onClick((): void => { this.archiveRow(row); })
-        MenuItem({ content: t('Delete') }).contentFontColor(appearance.tokens().destructive)
-          .onClick((): void => { void this.confirmDelete(row); })
+        // Only the creator or a Space owner may delete; an older server leaves the field out.
+        if (row.bot !== null || this.canDeleteGroup(row)) {
+          MenuItem({ content: t('Delete') }).contentFontColor(appearance.tokens().destructive)
+            .onClick((): void => { void this.confirmDelete(row); })
+        }
       }
     }.backgroundColor(appearance.tokens().popover)
   }
@@ -262,6 +266,10 @@ export struct InboxPage {
   private isSnoozed(row: InboxListRow): boolean {
     const until = row.bot?.snoozedUntil ?? row.group?.snoozedUntil ?? null;
     return until !== null && Date.parse(until) > Date.now();
+  }
+
+  private canDeleteGroup(row: InboxListRow): boolean {
+    return row.group !== null && groupCanBeDeleted(row.group);
   }
 
   private move(row: InboxListRow, direction: number): void {
