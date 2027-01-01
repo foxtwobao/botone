@@ -5,6 +5,10 @@
       "enum": ["created", "updated", "enabled", "disabled", "deleted", "ended"],
       "type": "string"
     },
+    "github": {
+      "const": true,
+      "type": "boolean"
+    },
     "kind": {
       "const": "routine_event",
       "type": "string"

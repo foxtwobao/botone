@@ -18,7 +18,7 @@ jobs:
     name: Daily web screenshots
     uses: ./.github/workflows/playwright.yml
     with:
-      publish_report: ${{ vars.SCREENSHOT_PUBLISH_ENABLED == 'true' }}
+      publish_report: ${{ github.ref == 'refs/heads/main' && vars.SCREENSHOT_PUBLISH_ENABLED == 'true' }}
       upload_artifacts: true
       nightly: true
     secrets:

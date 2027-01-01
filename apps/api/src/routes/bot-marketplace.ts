@@ -1,4 +1,4 @@
-import { ORPCError } from "@orpc/server";
+import { isDeepStrictEqual } from "node:util";
 import type { Actor, MarketplaceBot, MarketplaceBotAdminRow } from "@rakazo/contracts";
 import {
   BOT_MARKETPLACE_CHANGED,
@@ -7,12 +7,31 @@ import {
   marketplaceBotIntro,
   marketplaceBotTemplate,
 } from "@rakazo/contracts";
+import { ClientError } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import { managedAppCatalog } from "../account/onboarding.js";
 import { requireAdmin } from "../auth/admins.js";
 import { createBotFromTemplateDefinition } from "../bots/bot-templates.js";
 import { marketplaceDraftFromBot, marketplaceSources } from "../bots/marketplace-source.js";
 import type { RouterContext } from "./context.js";
+
+class MarketplaceBotNotFoundError extends ClientError {
+  constructor() {
+    super("NOT_FOUND", "No bot has that slug.");
+  }
+}
+
+class MarketplaceSlugTakenError extends ClientError {
+  constructor() {
+    super("CONFLICT", "A bot with that slug already exists.");
+  }
+}
+
+class MarketplaceSlugChangeError extends ClientError {
+  constructor() {
+    super("BAD_REQUEST", "The slug cannot change; create a new bot instead.");
+  }
+}
 
 type MarketplaceBotRow = {
   slug: string;
@@ -44,23 +63,10 @@ function adminRow(row: MarketplaceBotRow): MarketplaceBotAdminRow {
   };
 }
 
-/** Key-order independent, so reformatting the JSON in the editor is not a content change. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
 /** The listing without its version: the version records changes, it is not one. */
-function listingContent(listing: MarketplaceBot): string {
+function listingContent(listing: MarketplaceBot) {
   const { version: _version, ...content } = listing;
-  return canonical(content);
+  return content;
 }
 
 function matchesQuery(listing: MarketplaceBot, query: string): boolean {
@@ -79,7 +85,7 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
     const row = await deps.prisma.marketplaceBot.findFirst({
       where: { slug, status: "published" },
     });
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "No bot has that slug." });
+    if (!row) throw new MarketplaceBotNotFoundError();
     return row;
   }
 
@@ -109,7 +115,7 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
 
   async function adminRowBySlug(slug: string): Promise<MarketplaceBotRow> {
     const row = await deps.prisma.marketplaceBot.findUnique({ where: { slug } });
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "No bot has that slug." });
+    if (!row) throw new MarketplaceBotNotFoundError();
     return row;
   }
 
@@ -189,7 +195,7 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
             where: { slug: input.listing.id },
           });
           if (existing) {
-            throw new ORPCError("CONFLICT", { message: "A bot with that slug already exists." });
+            throw new MarketplaceSlugTakenError();
           }
           // The row owns the version; the editor's copy starts at one.
           const listing = { ...input.listing, version: 1 };
@@ -212,12 +218,11 @@ export function botMarketplaceRoutes(ctx: RouterContext) {
           let listing = listingOf(row);
           if (input.listing) {
             if (input.listing.id !== row.slug) {
-              throw new ORPCError("BAD_REQUEST", {
-                message: "The slug cannot change; create a new bot instead.",
-              });
+              throw new MarketplaceSlugChangeError();
             }
             // Any content change bumps the version so installs from an older view are refused.
-            if (listingContent(input.listing) !== listingContent(listing)) version += 1;
+            if (!isDeepStrictEqual(listingContent(input.listing), listingContent(listing)))
+              version += 1;
             listing = { ...input.listing, version };
           }
           const updated = await deps.prisma.marketplaceBot.update({

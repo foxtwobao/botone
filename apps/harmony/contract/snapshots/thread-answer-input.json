@@ -2,7 +2,30 @@
   "additionalProperties": false,
   "properties": {
     "answer": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "otherAnswer": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "selectedIds": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 4,
+              "type": "array"
+            }
+          },
+          "required": ["selectedIds"],
+          "type": "object"
+        }
+      ]
     },
     "botId": {
       "minLength": 1,

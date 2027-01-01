@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  appContract,
   MessageBlock,
   OutgoingDraftValues,
   outgoingDraftPresentation,
   ALLOW_ANY_SITE_ANSWER as SHARED_ALLOW_ANY_SITE_ANSWER,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   approvalMenuAnswers as coreApprovalMenuAnswers,
   emailApprovalContent as coreEmailContent,

@@ -1,5 +1,6 @@
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import type { Run } from "@rakazo/db";
+import { isSpaceMember } from "@rakazo/db";
 import { bridgeInputSchemas } from "@rakazo/native-runtime/bridge-tools";
 import { messageBot } from "./../messaging/bot-messages.js";
 import type { ExecutorDeps } from "./../runs/executor/executor-deps.js";
@@ -13,9 +14,7 @@ export async function executeNativeBridgeTool(
   platform: ReturnType<typeof nativePlatformTools>,
   sequence: number,
 ) {
-  const member = await deps.prisma.spaceMember.findUnique({
-    where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-  });
+  const member = await isSpaceMember(deps.prisma, run);
   const bot = await deps.prisma.bot.findFirst({ where: { id: run.botId, spaceId: run.spaceId } });
   const active = await deps.prisma.run.findFirst({
     where: {

@@ -3,7 +3,7 @@
 // exactly as the app reaches it, so a handler shadowed by another fixture's catch-all fails here
 // even when its own direct unit test passes.
 import type { AddressInfo } from "node:net";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   AGENT_IMPORT_NOT_FOUND,
@@ -13,7 +13,7 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { spikeServer } from "../scripts/spike-sse-server.mjs";
-import { engine } from "./tasks-port-loader";
+import { board, engine } from "./tasks-port-loader";
 
 let port = 0;
 beforeAll(async () => {
@@ -100,10 +100,6 @@ describe("B15 RPCs through the real fixture server", () => {
 
   it("answers every B15 procedure over HTTP with schema-valid output", async () => {
     const cases: Array<[string, unknown, string]> = [
-      ["/rpc/tickets/list", {}, "tickets.list"],
-      ["/rpc/tickets/create", { title: "Routed task", assigneeBotId: "bot-1" }, "tickets.create"],
-      ["/rpc/tickets/move", { id: "ticket-1", status: "doing" }, "tickets.move"],
-      ["/rpc/tickets/update", { id: "ticket-1", archived: true }, "tickets.update"],
       ["/rpc/collections/list", {}, "collections.list"],
       [
         "/rpc/collections/create",
@@ -159,10 +155,6 @@ describe("B15 RPCs through the real fixture server", () => {
 
   it("refuses malformed input with the real schema boundary and the client's error envelope", async () => {
     const cases: Array<[string, unknown]> = [
-      ["/rpc/tickets/list", { scope: "whenever" }],
-      ["/rpc/tickets/create", { title: "" }],
-      ["/rpc/tickets/move", { id: "ticket-1", status: "later" }],
-      ["/rpc/tickets/update", { id: "ticket-1", archived: "yes" }],
       ["/rpc/collections/create", { name: "" }],
       ["/rpc/collections/list", "not an object"],
       ["/rpc/collections/archive", { archived: true }],
@@ -208,7 +200,6 @@ describe("B15 RPCs through the real fixture server", () => {
 
   it("requires the session on every B15 route", async () => {
     for (const path of [
-      "/rpc/tickets/list",
       "/rpc/collections/list",
       "/rpc/pins/pin",
       "/rpc/bots/importPreview",
@@ -298,12 +289,26 @@ describe("B15 RPCs through the real fixture server", () => {
     expect(unknown.status).toBe(404);
   });
 
-  it("resets B15 state with the rest of the fixture", async () => {
-    await call("/rpc/tickets/create", { title: "Reset me", assigneeBotId: "bot-1" });
+  it("moves, archives, restores and resets a migrated task through the records API", async () => {
+    const collectionId = "board-list";
+    const recordId = "ticket-1";
+    const move = board.taskSave(collectionId, { kind: "move", id: recordId, status: "blocked" });
+    const moved = await call("/rpc/collections/records/save", move);
+    expect(moved.json.values).toMatchObject({
+      comments: "Keep me",
+      status: "blocked",
+      ticket_id: "T-1",
+    });
+    const read = async () =>
+      appContract.collections.records.list["~orpc"].outputSchema.parse(
+        (await call("/rpc/collections/records/list", { collectionId })).json,
+      );
+    await call("/rpc/collections/records/archive", { collectionId, recordId, archived: true });
+    expect(await read()).toHaveLength(1);
+    await call("/rpc/collections/records/archive", { collectionId, recordId, archived: false });
+    expect(await read()).toHaveLength(2);
     await call("/__reset", {});
-    const tickets = await call("/rpc/tickets/list", {});
-    const list = outputSchema("tickets.list").parse(tickets.json) as { tickets: unknown[] };
-    expect(list.tickets.length).toBe(2);
+    expect((await read())[0]?.values.status).toBe("todo");
   });
 
   it("reads a Grok export with the shared parser limits", () => {

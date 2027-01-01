@@ -229,15 +229,13 @@ export default function routinesTest() {
       const base = controller.routine('routine-computer')!;
       const draft = draftFromRoutine(base);
       draft.useComputer = true;
-      draft.rememberItems = true;
       draft.sendToMessagingApp = false;
       const saved = await controller.save(draft, base, null, 'UTC');
       expect(saved.ok).assertTrue();
       expect(saved.routine!.useComputer).assertTrue();
-      expect(saved.routine!.rememberItems).assertTrue();
       expect(saved.routine!.sendToMessagingApp).assertFalse();
       const withEvent = addRoutineTrigger(draft, 'webhook');
-      expect(withEvent.useComputer).assertFalse();
+      expect(withEvent.useComputer).assertTrue();
       expect(routineDraftEventTriggered(withEvent, base)).assertTrue();
       const state = await routineState();
       const writes = state['writes'] as Record<string, Object>[];
@@ -389,7 +387,9 @@ export default function routinesTest() {
       expect((emails['bot-1'] as Record<string, Object>)['address']).assertEqual('claimed-alpha@example.com');
       const writes = state['writes'] as Record<string, Object>[];
       const input = writes.filter((row): boolean => row['procedure'] === '/rpc/routines/update').pop()!['input'] as Record<string, Object>;
-      expect(input['emailSenders']).assertEqual('owner');
+      const subscriptions = input['subscriptions'] as Record<string, Object>[];
+      expect(subscriptions[0]['kind']).assertEqual('email');
+      expect(subscriptions[0]['senders']).assertEqual('owner');
     });
 
     it('does_not_let_an_older_list_read_roll_back_a_successful_active_write', 0, async () => {

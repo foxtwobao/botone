@@ -1,12 +1,30 @@
-import { ORPCError } from "@orpc/server";
 import { executionProfilesFor, readyExecutionProfile } from "@rakazo/adapter-kit";
 import { executionConnectionClient } from "@rakazo/adapters";
-import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
+import { ACTIVE_RUN_STATUSES, ClientError } from "@rakazo/core";
 import type { ExecutionConnection } from "@rakazo/db";
+import { lockRows } from "@rakazo/db";
 import { ensureAutomaticExecution } from "../../automatic-execution.js";
 import { stopBotExecutionRuns } from "../../execution-stop.js";
 import type { RouterContext } from "../context.js";
 import { hostExecutionRoutes } from "./host.js";
+
+class ExecutionNotFoundError extends ClientError {
+  constructor() {
+    super("NOT_FOUND", "Not Found");
+  }
+}
+
+class ExecutionForbiddenError extends ClientError {
+  constructor() {
+    super("FORBIDDEN", "Forbidden");
+  }
+}
+
+class ExecutionInProgressError extends ClientError {
+  constructor() {
+    super("CONFLICT", "Stop this bot before changing its execution");
+  }
+}
 
 const owner = (actor: { spaceId: string; userId: string }) => ({
   spaceId: actor.spaceId,
@@ -19,7 +37,7 @@ export function executionRoutes(ctx: RouterContext) {
     (await executionConnectionClient(deps, connection)).describe();
   const ownedBot = async (actor: { spaceId: string; userId: string }, botId: string) => {
     const bot = await deps.prisma.bot.findFirst({ where: { id: botId, ...owner(actor) } });
-    if (!bot) throw new ORPCError("NOT_FOUND");
+    if (!bot) throw new ExecutionNotFoundError();
     return bot;
   };
   return {
@@ -67,7 +85,7 @@ export function executionRoutes(ctx: RouterContext) {
           where: { id: input.id, ...owner(actor) },
           data: { revokedAt: new Date() },
         });
-        if (!changed.count) throw new ORPCError("NOT_FOUND");
+        if (!changed.count) throw new ExecutionNotFoundError();
         return { ok: true as const };
       }),
       get: authed.executions.get.handler(async ({ context: { actor }, input }) => {
@@ -100,27 +118,25 @@ export function executionRoutes(ctx: RouterContext) {
               revokedAt: null,
             },
           });
-          if (!connection) throw new ORPCError("NOT_FOUND");
+          if (!connection) throw new ExecutionNotFoundError();
           const description = await describe(connection);
           if (!readyExecutionProfile(description, connection, actor, configuration))
-            throw new ORPCError("FORBIDDEN");
+            throw new ExecutionForbiddenError();
           validatedIdentity = connection.identity;
         }
         if (input.stopActiveRuns) await stopBotExecutionRuns(deps, actor, input.botId);
         return deps.prisma.$transaction(
           async (tx) => {
-            await tx.$queryRaw`SELECT id FROM bots WHERE id = ${input.botId} FOR UPDATE`;
+            await lockRows(tx, { bots: input.botId }, { spaceId: actor.spaceId });
             const bot = await tx.bot.findFirst({ where: { id: input.botId, ...owner(actor) } });
-            if (!bot) throw new ORPCError("NOT_FOUND");
+            if (!bot) throw new ExecutionNotFoundError();
             // Existing work retains its immutable configuration until its process has stopped.
             if (
               await tx.run.findFirst({
                 where: { botId: bot.id, status: { in: [...ACTIVE_RUN_STATUSES] } },
               })
             )
-              throw new ORPCError("CONFLICT", {
-                message: "Stop this bot before changing its execution",
-              });
+              throw new ExecutionInProgressError();
             if (!input.configuration) {
               await tx.botExecution.deleteMany({ where: { botId: bot.id, ...owner(actor) } });
               return { ok: true as const };
@@ -135,7 +151,7 @@ export function executionRoutes(ctx: RouterContext) {
               },
             });
             if (!connection || connection.identity !== validatedIdentity)
-              throw new ORPCError("NOT_FOUND");
+              throw new ExecutionNotFoundError();
             const data = { ...owner(actor), ...configuration };
             await tx.botExecution.upsert({
               where: { botId: bot.id },

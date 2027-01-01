@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import type { IntegrationSend } from "../entry/src/main/ets/features/integration
 import type * as registryPort from "../entry/src/main/ets/stores/bot-deletion-registry.ets";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = mkdtempSync(path.join(tmpdir(), "harmony-bot-store-"));
+const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-bot-store-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 
 writeFileSync(

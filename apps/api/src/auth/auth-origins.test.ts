@@ -9,7 +9,6 @@ async function trusted(url: string) {
     secret: "offline-auth-secret-at-least-32-characters",
     baseURL: "https://api.example.test",
     webOrigin: "https://app.example.test",
-    apiUrl: "https://api.example.test",
     signupsEnabled: undefined,
     signupAllowlist: undefined,
     extraOrigins: mobileAuthOrigins(undefined),

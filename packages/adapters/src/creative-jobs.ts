@@ -3,7 +3,14 @@ import { isDeepStrictEqual } from "node:util";
 import type { AdapterContext, ArtifactStore } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
-import { attachmentExtensionForMimeType, messageBlockForArtifact } from "@rakazo/core";
+import {
+  attachmentExtensionForMimeType,
+  cancelResponseBody,
+  deadlineSignal,
+  messageBlockForArtifact,
+  ResponseTooLargeError,
+  readResponseWithin,
+} from "@rakazo/core";
 import type { ExternalEffect, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { Prisma, runAsSystem } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -324,7 +331,7 @@ export class CreativeJobs {
       userId: intent.userId,
       botId: intent.botId,
       runId: effect.runId,
-      signal: AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(60_000)]),
+      signal: deadlineSignal(60_000, this.shutdown.signal),
     };
     try {
       let identity = await this.access.authorize(context, intent.connectionId, intent.ref);
@@ -505,7 +512,7 @@ export class CreativeJobs {
           continue;
         }
         if (response.headers.get("content-type")?.split(";")[0]?.trim() !== output.mimeType) {
-          await response.body?.cancel();
+          cancelResponseBody(response);
           throw new CreativeServiceError("invalid_response");
         }
         const limit = this.deps.maxUploadSizeBytes ?? ATTACHMENT_MAX_BYTES;
@@ -656,28 +663,12 @@ export class CreativeJobs {
 }
 
 async function boundedOutput(response: Response, maximum: number): Promise<Uint8Array | null> {
-  if (Number(response.headers.get("content-length")) > maximum) {
-    await response.body?.cancel();
-    return null;
-  }
-  if (!response.body) throw new CreativeServiceError("invalid_response");
-  const reader = response.body.getReader();
-  let length = 0;
-  const chunks: Uint8Array[] = [];
   try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > maximum) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
+    const bytes = await readResponseWithin(response, { maxBytes: maximum });
+    if (!bytes.length) throw new CreativeServiceError("invalid_response");
+    return bytes;
+  } catch (error) {
+    if (error instanceof ResponseTooLargeError) return null;
+    throw error;
   }
-  if (!length) throw new CreativeServiceError("invalid_response");
-  return Buffer.concat(chunks, length);
 }

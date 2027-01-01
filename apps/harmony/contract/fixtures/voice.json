@@ -2784,7 +2784,7 @@
     },
     {
       "input": "[label](https://example.test) and <https://example.test/x> then https://example.test/y?z=1 http://a.test/c.",
-      "expected": "label and a link then a link a link"
+      "expected": "label and a link then a link a link."
     },
     {
       "input": "| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter",
@@ -2968,7 +2968,7 @@
     },
     {
       "input": "[a]:¿\\[\\`http:/x<h1>[y] 日本語~~¥#### # aa_bᾈ      deep…[ref]: https://x.com/r~~~a.b.c-------=/a/x:y（a | b\n- | -\t\t\t¡..a:b|a>(<http://a.b/c>###### \"%20",
-      "expected": "[a]:¿\\[\\`http:/x<h1>[y] 日本語~~¥#### # aa_bᾈ deep…[ref]: a link (a code block)"
+      "expected": "[a]:¿\\[\\`http:/x<h1>[y] 日本語~~¥#### # aa_bᾈ deep…[ref]: a link. (a code block)"
     },
     {
       "input": "2) > ~~~py1234567890. ¿\n+ » #######  [ ] &#65; a.b",
@@ -3112,7 +3112,7 @@
     },
     {
       "input": "(a 't')&a<x >http://a.b.www.a.b/c~~，",
-      "expected": "(a 't')&a<x > a link"
+      "expected": "(a 't')&a<x > a link ，"
     },
     {
       "input": "- [ ] a ¿\n(a\\)b) <a/>\n* (u ~~~ a | b\n- | - <!-- c -->\n<a_b>\n　 -  \n####  ~~~\n ﻿\n>\t```2*3*4<div>\n```` [a]: /u [a.b] a_b_c ¿\n\\]\n  \n\t» ** <?\n  ",
@@ -3144,7 +3144,7 @@
     },
     {
       "input": "\r\n==³<?</a>#### ||u\nv##``(a\\)b)[ref]: https://x.com/r§】a_b_c",
-      "expected": ". ==³<?</a>#### ||u. v##``(a\\)b)[ref]: a link"
+      "expected": ". ==³<?</a>#### ||u. v##``(a\\)b)[ref]: a link 】a_b_c"
     },
     {
       "input": "# a b # >\t -\n(a 't') (<a b>) ```` u v ftp://x.y\n \n[y] > >:-:Ⅻ\n\\<\n​\n> |a|b|\n> >Σ2*3*4\na.b. ~~~\na\n~~~\n\\` ```  //\na((a (b))# aa[]×\nu\tv\n\t\n# #    [a]:\n/u\n \n    : - # ¦  > \n    [a b]",
@@ -3160,7 +3160,7 @@
     },
     {
       "input": "--<![CDATA[x]]>】(a)# a #@b.c#### :[X] １<x>a.b/c_d<«``a`b``[!TIP]×0. <a>[a][b](a\\)b)```js\nx\n```\n<><style>https://a.b#f````<a_b>***\\<```a`b",
-      "expected": "--<![CDATA]>】(a)# a #@b.c####:１<x>a.b/c_d<«`ab``[!TIP]×0. <a>[a]bb). (a JavaScript code block). <><style> a link"
+      "expected": "--<![CDATA]>】(a)# a #@b.c####:１<x>a.b/c_d<«`ab``[!TIP]×0. <a>[a]bb). (a JavaScript code block). <><style> a link ```<a_b>***\\<`ab"
     },
     {
       "input": "[ ]\n  \t-[x]\n<h7>\n- - [a]: /u Σ —\n``` <video src=\"a.mp4\">\n \n  \t1. \n- [x] &This;\n  >   # a #b #\n<video src=\"\"> #######  u v () [!NOTE]",
@@ -3360,7 +3360,7 @@
     },
     {
       "input": "<a:b_c>>𝄞`*****[a]\\|```\n\n~~~ py?>(a\\)b)#### \"unterminated<![CDATA[||a||\\#(<a b>)a|b|<a:b_c>𝄞```a`b\t(a 't')[a][]![]-------=中文\n```\t\thttps://a.b/c?d=1&e=2#f​\\<~~~py~~* * *a.b.c¨``` ",
-      "expected": "<a:b_c>>𝄞*[a]\\|. (a code block) ab (a 't')[a][]![]-------=中文. `` a link * *a.b.c¨``"
+      "expected": "<a:b_c>>𝄞*[a]\\|. (a code block) ab (a 't')[a][]![]-------=中文. `` a link * * *a.b.c¨``"
     },
     {
       "input": "  \t<a/>",
@@ -3376,7 +3376,7 @@
     },
     {
       "input": "-<pre>\nx\n</pre>https://a.b/c?d=1&e=2#fc* * *😀\n\n™éé \n&#0;# a #b>>1. [x]a.b#f\\…mailto:a@b.c=====[x] ____“™",
-      "expected": "-<pre>. x. </pre> a link * *. ™éé. &#0;# a #b>>1. a.b#f\\…mailto:a@b.c=====____“™"
+      "expected": "-<pre>. x. </pre> a link * * *. ™éé. &#0;# a #b>>1. a.b#f\\…mailto:a@b.c=====____“™"
     },
     {
       "input": "10.  /a/ (a\\)b) ~~~\n<h7> ` </style>\n> - § ¼ @b.c [ ] \n\n> - <? ~~~\na\n~~~\n:\n\t- ² <http://a.b/c> (a) ```\n ![]\n  \n~~~ </style> [!TIP]\n# #",
@@ -3400,7 +3400,7 @@
     },
     {
       "input": "\t·®³|a|b|\n|-|-|\n|1|2|\n|3|<style><>___x|-|-|mailto:a@b.cc\\_ftp://x.yé中文¦     \n|||！\t..[ref]: https://x.com/r-|-```js\nx\n```\n<>a:bé> a.b#f||a||www.[!x]``` \n\n a.b,)İ1. ",
-      "expected": "·®³|a|b|. 1, 2. |3|<style><>___x|-|-|mailto:a@b.cc\\_ftp://x.yé中文¦. |||！. [ref]: a link (a JavaScript code block). <>a:bé> a.b#f||a||www.[!x]. (a code block)"
+      "expected": "·®³|a|b|. 1, 2. |3|<style><>___x|-|-|mailto:a@b.cc\\_ftp://x.yé中文¦. |||！. [ref]: a link. (a JavaScript code block). <>a:bé> a.b#f||a||www.[!x]. (a code block)"
     },
     {
       "input": "<h1>\n   \n- > *** /a/ a/)\na_b \t  \\<\n\n* <pre>\nx\n</pre>\n   ",

@@ -69,15 +69,15 @@ mediaTest(
     });
 
     await page.goto(media.url());
-    await expect(page.getByRole("heading", { name: "Atlas · BotONE" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "BotONE" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
+    await expect(page.getByText("BotONE", { exact: true })).toBeVisible();
 
     const restored = page.waitForEvent("load");
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
     );
     await restored;
-    await expect(page.getByRole("heading", { name: "Atlas · BotONE" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
     await page.waitForFunction(() => (window as MeetingAudioProbe).workletReady === true);
     const firstReply = page.waitForResponse(
       (response) => response.url().endsWith("/turn") && response.status() === 200,

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { lingui } from "@lingui/vite-plugin";
 import { defineConfig } from "vitest/config";
-import { isolatedTestFiles } from "./scripts/vitest-project-paths.ts";
+import { partitionTestFiles } from "./scripts/vitest-project-paths.ts";
 
 const include = [
   ".agents/skills/*/*.test.ts",
@@ -15,7 +15,6 @@ const include = [
   "apps/web/server/**/*.test.ts",
   "apps/mobile/{lib,components}/**/*.test.{ts,tsx}",
   "apps/mobile/plugins/**/*.test.js",
-  "apps/harmony/contract/**/*.test.ts",
   "apps/api/src/**/*.test.ts",
   "apps/worker/src/**/*.test.ts",
   "apps/cli/src/**/*.test.ts",
@@ -37,13 +36,17 @@ const processes: string[] = JSON.parse(
 // Files that replace prototype methods or reference `@hono/node-server` directly keep a fresh
 // graph too. By default, starting a Hono listener replaces the global Request and Response.
 // The model catalog is built once per process from the model env vars, so files that stub them
-// stay isolated too. Database runs give every file its own database, so they never share.
+// stay isolated too. Clean `@vitest-environment jsdom` files share one jsdom environment per
+// worker (`shared-jsdom`); other `@vitest-environment` directives stay isolated.
+// Under `COPY_TEST_DATABASE`, clean Postgres suites share a worker database truncated between
+// files (`shared`), while suites that alter tables, schemas, policies, or grants stay isolated
+// on their own fresh copy.
 const mutatesSharedState =
-  /vi\.(mock|doMock|resetModules)\(|globalThis\.\w+ *=[^=]|(globalThis|global|window)\[[^\]]+\] *=[^=]|process\.env(\.\w+|\[[^\]]+\]) *=[^=]|delete process\.env|defineProperty\((globalThis|global|window|document|navigator|process)|process\.chdir|@vitest-environment|\.prototype\.\w+ *=[^=]|stubEnv\(\s*["'`](RAKAZO_LOCAL_|RAKAZO_OPENAI_COMPATIBLE|PI_)|@hono\/node-server/;
-// The harmony contract fixtures encode localized dates for the shipped Chinese locales, so
-// their expected values are generated in a fixed zone. Pinning it here keeps the committed
-// fixtures valid on every host and on CI, which runs in UTC.
-const harmonyContract = globSync("apps/harmony/contract/**/*.test.ts", { cwd: root });
+  /vi\.(mock|doMock|resetModules)\(|globalThis\.\w+ *=[^=]|(globalThis|global|window)\[[^\]]+\] *=[^=]|process\.env(\.\w+|\[[^\]]+\]) *=[^=]|delete process\.env|defineProperty\((globalThis|global|window|document|navigator|process)|process\.chdir|\.prototype\.\w+ *=[^=]|stubEnv\(\s*["'`](RAKAZO_LOCAL_|RAKAZO_OPENAI_COMPATIBLE|PI_)|@hono\/node-server/;
+const ctrlDomEnvironment = /@vitest-environment\s+ctrl-dom\b/;
+const anyVitestEnvironment = /@vitest-environment\b/;
+const mutatesDatabaseSchema =
+  /\b(ALTER\s+TABLE|CREATE\s+TABLE|DROP\s+TABLE|CREATE\s+SCHEMA|DROP\s+SCHEMA|DROP\s+POLICY|CREATE\s+POLICY|CREATE\s+ROLE|ALTER\s+ROLE)\b|\b(GRANT|REVOKE)\s+(SELECT|INSERT|UPDATE|DELETE|USAGE|EXECUTE|ALL)\b/i;
 // Opt-in database, canary, live-E2E, and backup suites skip every test unless their env flag is
 // set. Excluding them up front avoids transforming and importing 250+ heavy suites during offline
 // unit runs.
@@ -59,22 +62,43 @@ const skippedSuites = [
   ...(process.env.VERIFY_COMPOSE_BACKUP === "1" ? [] : ["**/*.backup.test.*"]),
 ];
 
-const isolated = isolatedTestFiles(
-  include
-    .flatMap((pattern) =>
-      globSync(pattern, { cwd: root, exclude: [...skippedSuites, ...harmonyContract] }),
-    )
-    .filter((file) => !harmonyContract.includes(file)),
+const copyTestDatabase = Boolean(process.env.COPY_TEST_DATABASE);
+const { isolated, isolatedDom, sharedDom } = partitionTestFiles(
+  include.flatMap((pattern) => globSync(pattern, { cwd: root, exclude: skippedSuites })),
   processes,
-  (file) =>
-    Boolean(process.env.COPY_TEST_DATABASE) ||
-    mutatesSharedState.test(readFileSync(path.join(root, file), "utf8")),
+  (file) => {
+    const source = readFileSync(path.join(root, file), "utf8");
+    const isCtrlDom = ctrlDomEnvironment.test(source);
+    if (mutatesSharedState.test(source)) return isCtrlDom ? "isolated-dom" : "isolated";
+    if (copyTestDatabase && mutatesDatabaseSchema.test(source)) return "isolated";
+    if (isCtrlDom) return "shared-dom";
+    if (anyVitestEnvironment.test(source)) return "isolated";
+    return "shared";
+  },
 );
+
+// `@ctrl/dom` requires Node >= 26 and is listed in optionalDependencies so Node 24 Docker builds
+// and local Node 24 installs succeed under engineStrict. Fall back to jsdom when it is absent.
+const ctrlDomPlugin = await import("@ctrl/dom/vitest")
+  .then((mod) => mod.ctrlDom({ testingLibrary: false, timeSkip: false }))
+  .catch(() => null);
+const ctrlDomFallbackId = "\0vitest-environment-ctrl-dom-fallback";
+const domEnvironmentPlugin = ctrlDomPlugin ?? {
+  name: "ctrl-dom-jsdom-fallback",
+  resolveId(id: string) {
+    return id === "vitest-environment-ctrl-dom" ? ctrlDomFallbackId : null;
+  },
+  load(id: string) {
+    return id === ctrlDomFallbackId
+      ? 'import { builtinEnvironments } from "vitest/runtime"; export default builtinEnvironments.jsdom;'
+      : null;
+  },
+};
 
 export default defineConfig({
   // Mobile imports its translation catalogs as `.po` files.
   // Some runs start outside the repo, so the config is named rather than searched for.
-  plugins: [lingui({ configPath: path.join(root, "lingui.config.ts") })],
+  plugins: [domEnvironmentPlugin, lingui({ configPath: path.join(root, "lingui.config.ts") })],
   resolve: {
     alias: [
       {
@@ -131,7 +155,7 @@ export default defineConfig({
       // source; stub them out in tests (they never render anyway).
       ...["react-native-fit-image", "@react-native-vector-icons/material-design-icons"].map(
         (dep) => ({
-          find: new RegExp(`^${dep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+          find: new RegExp(`^${dep.replace(/[/]/g, "\\/")}$`),
           replacement: fileURLToPath(
             new URL("./packages/chat-ui/src/native-test-stubs.tsx", import.meta.url),
           ),
@@ -151,19 +175,43 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     projects: [
+      // Harmony date fixtures are generated in a fixed time zone.
       {
         extends: true,
-        test: { name: "harmony", include: harmonyContract, env: { TZ: "Asia/Shanghai" } },
+        test: {
+          name: "harmony",
+          include: ["apps/harmony/contract/**/*.test.ts"],
+          env: { TZ: "Asia/Shanghai" },
+        },
       },
       { extends: true, test: { name: "processes", include: processes } },
       { extends: true, test: { name: "isolated", include: isolated } },
       {
         extends: true,
         test: {
+          name: "isolated-dom",
+          environment: ctrlDomPlugin ? "ctrl-dom" : "jsdom",
+          ...(ctrlDomPlugin ? { pool: "vmForks" as const } : {}),
+          include: isolatedDom,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "shared-dom",
+          environment: ctrlDomPlugin ? "ctrl-dom" : "jsdom",
+          include: sharedDom,
+          isolate: false,
+        },
+      },
+      {
+        extends: true,
+        test: {
           name: "shared",
           include,
-          exclude: [...processes, ...isolated, ...harmonyContract, ...skippedSuites],
+          exclude: [...processes, ...isolated, ...isolatedDom, ...sharedDom, ...skippedSuites],
           isolate: false,
+          ...(copyTestDatabase ? { env: { RAKAZO_REUSE_WORKER_DB: "1" } } : {}),
         },
       },
     ],

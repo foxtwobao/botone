@@ -10,6 +10,10 @@
       "minimum": 0,
       "type": "integer"
     },
+    "expectedThreadId": {
+      "minLength": 1,
+      "type": "string"
+    },
     "groupId": {
       "minLength": 1,
       "type": "string"

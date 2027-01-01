@@ -210,15 +210,12 @@ integration("native execution with real authorization, history and leases", () =
     return discardBotIntroFromCreate(app, cookie, procedure, body.json);
   }
   async function run(inThread = threadId) {
-    const task = await db.task.create({
-      data: { ...actor, botId, threadId: inThread, prompt: "Native task", status: "queued" },
-    });
     return db.run.create({
       data: {
         ...actor,
         botId,
         threadId: inThread,
-        taskId: task.id,
+        prompt: "Native task",
         status: "queued",
         trigger: "user",
       },
@@ -540,21 +537,12 @@ integration("native execution with real authorization, history and leases", () =
     });
     const sharedThread = await db.thread.findUniqueOrThrow({ where: { groupId: group.id } });
     const current = await run(sharedThread.id);
-    const otherTask = await db.task.create({
-      data: {
-        ...actor,
-        botId: other.id,
-        threadId: sharedThread.id,
-        prompt: "Other work",
-        status: "queued",
-      },
-    });
     const otherRun = await db.run.create({
       data: {
         ...actor,
         botId: other.id,
         threadId: sharedThread.id,
-        taskId: otherTask.id,
+        prompt: "Other work",
         status: "waiting_input",
         trigger: "user",
       },

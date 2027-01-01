@@ -16,6 +16,7 @@ import {
   parseModelContextWindow,
   parseModelMaxTokens,
 } from "@rakazo/contracts";
+import { deadlineSignal } from "../primitives/async.js";
 import { readBoundedJsonResponse } from "../primitives/http-response.js";
 
 /**
@@ -66,7 +67,6 @@ export function createModelAccountClient(
   base = "/api/model-account",
 ) {
   const request = async (path: string, method = "GET", signal?: AbortSignal, body?: unknown) => {
-    const timeout = AbortSignal.timeout(method === "GET" ? 8_000 : 40_000);
     let response: Response;
     try {
       response = await fetchImpl(`${base}/${path}`, {
@@ -76,7 +76,7 @@ export function createModelAccountClient(
         redirect: "error",
         headers: body ? { "content-type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: deadlineSignal(method === "GET" ? 8_000 : 40_000, signal),
       });
     } catch {
       if (signal?.aborted) throw signal.reason;

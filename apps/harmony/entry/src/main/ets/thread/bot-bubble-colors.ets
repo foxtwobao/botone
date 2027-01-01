@@ -1,8 +1,8 @@
 // The colors your own bubbles wear in a bot's chat, ported from core's
 // avatars/bot-avatar-colors.ts (chatUserBubbleColors): the bot's color under white text, deepened
 // only as far as 3:1 contrast so the bubble still matches the avatar. The color darkens in OKLCH
-// so it keeps its hue and saturation instead of turning muddy. Photo and white avatars keep the
-// neutral bubble (null).
+// so it keeps its hue and saturation instead of turning muddy. Photo avatars get a chromatic hue;
+// white avatars keep the neutral bubble.
 import { AVATAR_HATS, AVATAR_PROPS, BIRD_OUTFITS, BOT_COLOR_LIST } from '../uikit/tokens.generated';
 import type { BotColorDef } from '../uikit/tokens.generated';
 
@@ -131,9 +131,16 @@ function resolvePersonaColorDef(identity: string, explicitColor: string): BotCol
       return custom;
     }
   }
+  return fallbackPaletteColor(identity, BOT_COLOR_LIST);
+}
+
+const PHOTO_FALLBACK_COLORS = BOT_COLOR_LIST.filter((color: BotColorDef): boolean =>
+  color.id !== 'white' && color.id !== 'gray');
+
+function fallbackPaletteColor(identity: string, palette: BotColorDef[]): BotColorDef {
   const seed = (shippedHash(identity) ^ Math.imul(1, 2654435769)) >>> 0;
-  const index = Math.floor(new ShippedRandom((seed ^ 2654435769) >>> 0).next() * BOT_COLOR_LIST.length);
-  return BOT_COLOR_LIST[index % BOT_COLOR_LIST.length] ?? BOT_COLOR_LIST[0];
+  const index = Math.floor(new ShippedRandom((seed ^ 2654435769) >>> 0).next() * palette.length);
+  return palette[index % palette.length] ?? palette[0];
 }
 
 function expandHex(hex: string): string {
@@ -220,15 +227,14 @@ function contrastingTint(hex: string, surface: string, ratio: number, fallback: 
 
 /**
  * Your messages in a bot's chat wear that bot's color under white text; null keeps the neutral
- * bubble (a photo or white avatar).
+ * bubble for white avatars.
  */
 export function chatUserBubbleColors(avatarValue: string, identity: string): BubbleColors | null {
   const parsed = parseBotAvatarValue(avatarValue);
-  if (parsed.kind === 'image') {
-    return null;
-  }
-  const def = resolvePersonaColorDef(identity, parsed.kind === 'other' ? '' : parsed.color);
-  if (def.id === 'white') {
+  const def = parsed.kind === 'image' || parsed.kind === 'other'
+    ? fallbackPaletteColor(identity, PHOTO_FALLBACK_COLORS)
+    : resolvePersonaColorDef(identity, parsed.color);
+  if (def.id === 'white' || expandHex(def.hex).toUpperCase() === 'FFFFFF') {
     return null;
   }
   const colors: BubbleColors = {

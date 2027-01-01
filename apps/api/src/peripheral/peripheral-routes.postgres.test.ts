@@ -337,11 +337,8 @@ describe.skipIf(!databaseUrl)("peripheral chat", () => {
       const { run, message } = await runAsTenant(actor, () =>
         db.prisma.$transaction(async (tx) => {
           const scope = { spaceId: actor.spaceId, threadId, botId: bot.id, userId };
-          const task = await tx.task.create({
-            data: { ...scope, prompt: "Review", status: "waiting_input" },
-          });
           const run = await tx.run.create({
-            data: { ...scope, taskId: task.id, trigger: "user", status: "waiting_input" },
+            data: { ...scope, prompt: "Review", trigger: "user", status: "waiting_input" },
           });
           const effect = await tx.externalEffect.create({
             data: {
@@ -571,11 +568,8 @@ describe.skipIf(!databaseUrl)("peripheral chat", () => {
             spaceId: actor.spaceId,
             userId,
           };
-          const task = await tx.task.create({
-            data: { ...ref, status: "queued", prompt: "Result" },
-          });
           const run = await tx.run.create({
-            data: { ...ref, taskId: task.id, status: "queued", trigger: "bot_message" },
+            data: { ...ref, prompt: "Result", status: "queued", trigger: "bot_message" },
           });
           const message = await createThreadMessageInTransaction(tx, {
             threadId: meta.threadId,
@@ -618,13 +612,8 @@ describe.skipIf(!databaseUrl)("peripheral chat", () => {
     const bot = await botFixture("Digest");
     const scope = { spaceId: actor.spaceId, userId, threadId: bot.threadId!, botId: bot.id };
     const run = await runAsTenant(actor, () =>
-      db.prisma.$transaction(async (tx) => {
-        const task = await tx.task.create({
-          data: { ...scope, prompt: "Daily", status: "completed" },
-        });
-        return tx.run.create({
-          data: { ...scope, taskId: task.id, trigger: "routine", status: "completed" },
-        });
+      db.prisma.run.create({
+        data: { ...scope, prompt: "Daily", trigger: "routine", status: "completed" },
       }),
     );
     const stream = await request("events", { deviceKey });

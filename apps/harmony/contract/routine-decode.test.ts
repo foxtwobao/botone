@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { afterAll, describe, expect, it } from "vitest";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode-routines.ets";
 
@@ -49,7 +49,6 @@ const routine = (id = "routine-daily", over: Record<string, unknown> = {}) => ({
   notify: true,
   inChat: false,
   sendToMessagingApp: false,
-  rememberItems: false,
   webhookEnabled: true,
   githubEnabled: true,
   messageProvider: "slack",

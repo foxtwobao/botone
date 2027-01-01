@@ -128,6 +128,7 @@ async function answerAndSave(read: FetchQueryOptions, answer: unknown) {
   state.rpc.mockResolvedValueOnce(answer);
   const writes = state.writes;
   await queryClient.fetchQuery(read);
+  await vi.dynamicImportSettled();
   await vi.waitFor(() => expect(state.writes).toBeGreaterThan(writes));
 }
 

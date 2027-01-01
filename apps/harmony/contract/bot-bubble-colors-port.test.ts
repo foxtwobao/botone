@@ -1,6 +1,6 @@
 // Differential check for the user bubble's colors. bot-bubble-colors.ets gives your own bubbles in
 // a bot's chat the bot's color under white text, deepened in OKLCH only as far as 3:1 contrast,
-// exactly as core's chatUserBubbleColors does; a photo or white avatar keeps the neutral bubble.
+// exactly as core's chatUserBubbleColors does; white avatars keep a neutral bubble.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

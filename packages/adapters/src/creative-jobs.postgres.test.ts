@@ -98,15 +98,12 @@ postgres("creative jobs with real persistence", () => {
         },
       });
       await prisma.thread.update({ where: { id: threadId }, data: { nextMessageSeq: 1 } });
-      const task = await prisma.task.create({
-        data: { ...owner, botId: bot.id, threadId, prompt: "Offline example", status: "running" },
-      });
       const run = await prisma.run.create({
         data: {
           ...owner,
           threadId,
           botId: bot.id,
-          taskId: task.id,
+          prompt: "Offline example",
           status: "running",
           trigger: "user",
           sourceMessageId: source.id,

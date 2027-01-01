@@ -13,16 +13,25 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
 const temporaryDirectories: string[] = [];
 const runningWriters = { api: "running", worker: "running", supervisor: "running" };
 const stoppedWriters = { api: "stopped", worker: "stopped", supervisor: "stopped" };
 
+let sharedBinDir: string | undefined;
+
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+afterAll(() => {
+  if (sharedBinDir) {
+    rmSync(sharedBinDir, { recursive: true, force: true });
+    sharedBinDir = undefined;
   }
 });
 
@@ -31,38 +40,9 @@ function write(file: string, content: string) {
   writeFileSync(file, content);
 }
 
-// The production scripts rely on bash ≥ 4.4 treating an empty array expansion as defined
-// under `set -u`; /bin/bash on macOS is 3.2, so fall back to a newer one where it is 3.2.
-const bashBin = (() => {
-  const probe = spawnSync("/bin/bash", ["-uc", 'a=(); for x in "${a[@]}"; do :; done']);
-  if (probe.status === 0) return "/bin/bash";
-  const homebrew = ["/opt/homebrew/bin/bash", "/usr/local/bin/bash"].find((p) => existsSync(p));
-  if (!homebrew) throw new Error("backup scripts need bash ≥ 4.4; install a newer bash");
-  return homebrew;
-})();
-
-function fixture() {
-  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-backup-"));
-  temporaryDirectories.push(root);
-  const checkout = path.join(root, "checkout with spaces");
-  const snapshots = path.join(root, "snapshots");
-  const bin = path.join(root, "bin");
-  for (const script of [
-    "scripts/backup.sh",
-    "scripts/restore.sh",
-    "infra/compose/backup-prod.sh",
-    "infra/compose/backup-drill.sh",
-  ]) {
-    let source = readFileSync(path.join(repoRoot, script), "utf8");
-    if (script.endsWith("backup-prod.sh")) {
-      // Relocate only the fixed output directory: never write to real host backups.
-      expect(source).toContain('BACKUP_ROOT="/var/backups/rakazo"');
-      source = source.replace('BACKUP_ROOT="/var/backups/rakazo"', `BACKUP_ROOT="${snapshots}"`);
-    }
-    write(path.join(checkout, script), source);
-  }
-  write(path.join(checkout, ".env"), "EXAMPLE_SETTING=fake-value\n");
-  write(path.join(root, "appdata/home.txt"), "example bot home");
+function ensureSharedBin() {
+  if (sharedBinDir) return sharedBinDir;
+  const bin = mkdtempSync(path.join(os.tmpdir(), "rakazo-backup-bin-"));
   const docker = path.join(bin, "docker");
   write(
     docker,
@@ -88,6 +68,18 @@ if (args[0] === "inspect") {
   process.exit(result.status ?? 1);
 } else if (args[0] !== "compose" && client === "docker") {
   process.exit(90);
+} else if (args.includes("--environment")) {
+  if (process.env.OBJECT_STORAGE_BUCKET) console.log("OBJECT_STORAGE_BUCKET=" + process.env.OBJECT_STORAGE_BUCKET);
+} else if (args.includes("dist/cli/backup-objects.js")) {
+  if (args.includes("restore")) {
+    const state = JSON.parse(fs.readFileSync(process.env.SERVICE_STATE, "utf8"));
+    if (Object.values(state).some(value => value !== "stopped")) process.exit(18);
+  }
+  if (process.env.FAIL_OBJECTS) process.exit(17);
+  if (args.at(-1) === "backup") {
+    const dir = args[args.indexOf("-v")+1].replace(":/snapshot", "");
+    fs.writeFileSync(path.join(dir, "header"), "-- rakazo-objects " + "a".repeat(64) + "\\n");
+  }
 } else if (args.includes("pg_dump")) {
   if (process.env.FAIL_DUMP === "1") process.exit(2);
   console.log("CREATE TABLE example (id integer);");
@@ -114,7 +106,11 @@ if (args[0] === "inspect") {
     process.exit(args.includes("--set=ON_ERROR_STOP=on") ? 3 : 0);
   }
 } else if (args.includes("ps")) {
-  console.log("example-api-container");
+  console.log(args.includes("--services") ? "api" : "example-api-container");
+} else if (args.includes("start")) {
+  const state = JSON.parse(fs.readFileSync(process.env.SERVICE_STATE, "utf8"));
+  for (const service of args.slice(args.indexOf("start")+1)) state[service]="running";
+  fs.writeFileSync(process.env.SERVICE_STATE, JSON.stringify(state));
 } else if (args.includes("stop")) {
   const state = JSON.parse(fs.readFileSync(process.env.SERVICE_STATE, "utf8"));
   const fail = process.env.FAIL_INITIAL_STOP === "1" && !fs.existsSync(process.env.STOP_FAILURE_USED);
@@ -273,41 +269,41 @@ esac
   // The restore drill's pg_restore: accepts only the fake dump's plaintext.
   write(path.join(bin, "pg_restore"), `#!/bin/bash\ngrep -q "custom-format dump"\n`);
   chmodSync(path.join(bin, "pg_restore"), 0o755);
-  // backup-prod.sh locks with util-linux flock, which only Linux ships. The one test that
-  // asserts the mutual exclusion itself runs on Linux only; everywhere else the script only
-  // needs the fd lock to be taken and released, so a no-op stand-in keeps it runnable.
-  if (process.platform !== "linux" && !existsSync("/usr/bin/flock")) {
-    write(path.join(bin, "flock"), `#!/bin/bash\nexit 0\n`);
-    chmodSync(path.join(bin, "flock"), 0o755);
-  }
-  // backup-prod.sh lists snapshots with find's -regextype, which BSD find on macOS lacks.
-  // Any other find call is passed to the system find unchanged.
-  if (spawnSync("/usr/bin/find", [os.tmpdir(), "-regextype", "posix-extended"]).status !== 0) {
-    write(
-      path.join(bin, "find"),
-      `#!/usr/bin/env -S node --
-const fs = require("node:fs");
-const { spawnSync } = require("node:child_process");
-const [root, ...rest] = process.argv.slice(2);
-// Only the one call shape backup-prod.sh makes: list stamp-named directories directly under root.
-const shape = ["-mindepth", "1", "-maxdepth", "1", "-type", "d", "-regextype", "posix-extended", "-regex", null, "-print"];
-const matches = rest.length === shape.length && rest.every((arg, i) => shape[i] === null || shape[i] === arg);
-if (!matches) {
-  const system = spawnSync("/usr/bin/find", [root, ...rest], { stdio: "inherit" });
-  process.exit(system.status ?? 1);
+  sharedBinDir = bin;
+  return bin;
 }
-const regex = new RegExp("^(?:" + rest[9] + ")$");
-// lstat, like find's default -P: a symlink to a directory is not a directory entry.
-for (const name of fs.readdirSync(root)) {
-  if (regex.test(root + "/" + name) && fs.lstatSync(root + "/" + name).isDirectory()) console.log(root + "/" + name);
-}
-`,
-    );
-    chmodSync(path.join(bin, "find"), 0o755);
+
+const scriptSources = Object.fromEntries(
+  [
+    "scripts/backup.sh",
+    "scripts/restore.sh",
+    "infra/compose/backup-prod.sh",
+    "infra/compose/backup-drill.sh",
+  ].map((script) => [script, readFileSync(path.join(repoRoot, script), "utf8")]),
+);
+
+function fixture() {
+  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-backup-"));
+  temporaryDirectories.push(root);
+  const checkout = path.join(root, "checkout with spaces");
+  const snapshots = path.join(root, "snapshots");
+  const bin = ensureSharedBin();
+  for (const [script, rawSource] of Object.entries(scriptSources)) {
+    let source = rawSource;
+    if (script.endsWith("backup-prod.sh")) {
+      // Relocate only the fixed output directory: never write to real host backups.
+      expect(source).toContain('BACKUP_ROOT="/var/backups/rakazo"');
+      source = source.replace('BACKUP_ROOT="/var/backups/rakazo"', `BACKUP_ROOT="${snapshots}"`);
+    }
+    write(path.join(checkout, script), source);
   }
+  write(path.join(checkout, ".env"), "EXAMPLE_SETTING=fake-value\n");
+  write(path.join(root, "appdata/home.txt"), "example bot home");
   // No inherited deployment settings, credentials, or executable search paths.
   const env = {
-    PATH: [bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter),
+    PATH: [path.join(root, "bin"), bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(
+      path.delimiter,
+    ),
     COMMAND_LOG: path.join(root, "commands.jsonl"),
     SQL_INPUT: path.join(root, "input.sql"),
     SQL_SERVICE_STATE: path.join(root, "sql-service-state"),
@@ -325,7 +321,7 @@ for (const name of fs.readdirSync(root)) {
     snapshots,
     env,
     run(script: string, args: string[] = [], overrides: Record<string, string> = {}) {
-      const result = spawnSync(bashBin, [path.join(checkout, script), ...args], {
+      const result = spawnSync("/bin/bash", [path.join(checkout, script), ...args], {
         cwd: root,
         env: { ...env, ...overrides },
         encoding: "utf8",
@@ -399,6 +395,24 @@ describe("development database configuration", () => {
 });
 
 describe("development backup failures", () => {
+  it("restarts writers after a failed object backup and rejects incomplete restores before SQL", () => {
+    const f = fixture();
+    mkdirSync(path.join(f.checkout, "data"));
+    const env = { OBJECT_STORAGE_BUCKET: "example" };
+    const snapshot = path.join(f.checkout, "backups", "example");
+    expect(f.run("scripts/backup.sh", ["example"], { ...env, FAIL_OBJECTS: "1" }).status).toBe(17);
+    expect(f.serviceStates()).toEqual(runningWriters);
+    expect(existsSync(snapshot)).toBe(false);
+    const backup = f.run("scripts/backup.sh", ["example"], env);
+    expect(backup.status, backup.stderr).toBe(0);
+    expect(f.run("scripts/restore.sh", [snapshot], { ...env, FAIL_OBJECTS: "1" }).status).toBe(17);
+    expect(f.serviceStates()).toEqual(stoppedWriters);
+    rmSync(path.join(snapshot, "objects"), { recursive: true });
+    expect(f.run("scripts/restore.sh", [snapshot], env).status).toBe(1);
+    expect(f.commands().some((args) => args.includes("psql"))).toBe(false);
+    expect(f.serviceStates()).toEqual(stoppedWriters);
+  });
+
   it.each([false, true])("archives data with a root env file present: %s", (hasEnv) => {
     const f = fixture();
     if (!hasEnv) rmSync(path.join(f.checkout, ".env"));
@@ -1411,6 +1425,7 @@ describe("encrypted production backups", { timeout: 20_000 }, () => {
       path.join(f.root, "bin/age"),
       `#!/bin/bash\n[[ "$*" != *" -o "* ]] || { cat >/dev/null; exit 1; }\n`,
     );
+    chmodSync(path.join(f.root, "bin/age"), 0o755);
     const result = f.run("infra/compose/backup-prod.sh", [], {
       RAKAZO_BACKUP_AGE_RECIPIENTS: recipients,
     });
@@ -1522,7 +1537,7 @@ describe.skipIf(!realAge)("encrypted production backups with real age", { timeou
       const located = execFileSync("/bin/sh", ["-c", `command -v ${tool}`], { encoding: "utf8" });
       symlinkSync(located.trim(), path.join(tools, tool));
     }
-    rmSync(path.join(f.root, "bin/age"));
+    rmSync(path.join(f.root, "bin/age"), { force: true });
     const key = path.join(f.root, "backup.key");
     execFileSync(path.join(tools, "age-keygen"), ["-o", key], { stdio: "ignore" });
     const recipient = execFileSync(path.join(tools, "age-keygen"), ["-y", key], {

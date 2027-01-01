@@ -9,7 +9,12 @@ import {
   BOT_NAME_MAX_LENGTH,
   BotTemplateSchema,
 } from "@rakazo/contracts";
-import { ClientError, extractRoutineSkillMentions, parseSkillMd } from "@rakazo/core";
+import {
+  ClientError,
+  extractRoutineSkillMentions,
+  filterSkillsForBot,
+  parseSkillMd,
+} from "@rakazo/core";
 import type { RouterDeps } from "../router.js";
 
 type Prisma = RouterDeps["prisma"];
@@ -19,7 +24,7 @@ const TEMPLATE_SKILL_LIMIT = 5;
 const skillShape = BotTemplateSchema.shape.skills.element;
 const routineShape = BotTemplateSchema.shape.routines.element;
 
-/** Skills the owner can use in the bot's Space. A bot has no skill list of its own: it can use all of them. */
+/** The owner’s skills available to bots in this Space, before applying per-bot restrictions. */
 function usableSkills(prisma: Prisma, userId: string, spaceId: string) {
   return prisma.agentSkill.findMany({
     where: {
@@ -28,7 +33,7 @@ function usableSkills(prisma: Prisma, userId: string, spaceId: string) {
       OR: [{ spaceId }, { allSpaces: true }, { availableIn: { some: { spaceId } } }],
     },
     orderBy: { name: "asc" },
-    select: { name: true, content: true },
+    select: { id: true, name: true, content: true },
   });
 }
 
@@ -80,6 +85,8 @@ export async function marketplaceSources(
       take: SOURCE_LIMIT,
       select: {
         id: true,
+        allSkills: true,
+        allowedSkillIds: true,
         name: true,
         space: { select: { name: true } },
         routines: { select: { prompt: true, crons: true }, orderBy: { createdAt: "asc" } },
@@ -94,7 +101,7 @@ export async function marketplaceSources(
       name: bot.name,
       spaceName: bot.space.name,
       skills: templateSkills(
-        skills,
+        filterSkillsForBot(skills, bot),
         routines.map((routine) => routine.prompt),
       ).length,
       routines: routines.length,
@@ -115,6 +122,8 @@ export async function marketplaceDraftFromBot(
     where: { id: botId, userId: actor.userId, spaceId: actor.spaceId, archivedAt: null },
     select: {
       name: true,
+      allSkills: true,
+      allowedSkillIds: true,
       description: true,
       instructions: true,
       routines: {
@@ -135,7 +144,7 @@ export async function marketplaceDraftFromBot(
   }
   const limited = routines.slice(0, 5);
   const skills = templateSkills(
-    await usableSkills(prisma, actor.userId, actor.spaceId),
+    filterSkillsForBot(await usableSkills(prisma, actor.userId, actor.spaceId), bot),
     limited.map((routine) => routine.prompt),
   );
   return {

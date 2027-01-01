@@ -140,7 +140,7 @@
     {
       "value": "-5",
       "now": 1750000000000,
-      "expected": 0
+      "expected": null
     },
     {
       "value": "999999",

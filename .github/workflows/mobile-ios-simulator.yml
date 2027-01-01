@@ -37,10 +37,7 @@ jobs:
     name: iOS Simulator build (unsigned)
     # EAS builds with Xcode 27 (eas.json), and the app needs the iOS 27 SDK. GitHub's macos-26 image
     # tops out at Xcode 26; the xcode-27 image is GitHub's hosted macOS image with Xcode 27.
-    # fork CI: bare `xcode-27` is a hosted image name, and hosted pools win the label race whenever
-    # both match — pin it to the fork's self-hosted Mac (botone-ios-1, Xcode 27.2 at
-    # /Applications/Xcode_27.2.app) so builds stop queueing on the hosted pool.
-    runs-on: [self-hosted, macOS, xcode-27]
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -49,6 +46,20 @@ jobs:
       - uses: ./.github/actions/setup-workspace
         with:
           filter: "@rakazo/mobile..."
+      - name: Cache CocoaPods
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: cocoapods-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json', 'apps/mobile/app.json') }}
+          restore-keys: |
+            cocoapods-${{ runner.os }}-
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/ios-derived-data
+          key: ios-derived-data-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json', 'apps/mobile/app.json', 'apps/mobile/plugins/**') }}
+          restore-keys: |
+            ios-derived-data-${{ runner.os }}-
       - name: Use the newest Xcode on the runner (27 or later)
         run: |
           set -euo pipefail
@@ -69,12 +80,12 @@ jobs:
           scheme="$(basename "$workspace" .xcworkspace)"
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -n 200
+            -derivedDataPath "$RUNNER_TEMP/ios-derived-data" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -n 200
       - name: Check the app bundle
         working-directory: apps/mobile
         run: |
           set -euo pipefail
-          app="$(find ios/build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)"
+          app="$(find "$RUNNER_TEMP/ios-derived-data/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
           test -n "$app" || { echo "::error::No .app was built"; exit 1; }
           plist="$app/Info.plist"
           read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null; }

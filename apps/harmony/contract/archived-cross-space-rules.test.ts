@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { afterAll, describe, expect, it } from "vitest";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode.ets";
 import type * as groupDecoderPort from "../entry/src/main/ets/contract/decode-groups.ets";

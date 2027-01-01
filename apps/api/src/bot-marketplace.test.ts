@@ -56,6 +56,8 @@ type SourceBot = {
   userId: string;
   spaceId: string;
   archivedAt: null;
+  allowedSkillIds?: string[];
+  allSkills?: boolean;
   name: string;
   description: string;
   instructions: string;
@@ -76,7 +78,7 @@ function fakeDb() {
     bot: { archivedAt: Date | null };
   }[] = [];
   const sourceBots: SourceBot[] = [];
-  const sourceSkills: { name: string; content: string }[] = [];
+  const sourceSkills: { id?: string; name: string; content: string }[] = [];
   const users = [
     { id: "admin-1", email: "admin@example.test", emailVerified: true, timezone: "UTC" },
     { id: "user-1", email: "user@example.test", emailVerified: true, timezone: "UTC" },
@@ -306,6 +308,15 @@ describe("botMarketplace admin sources", () => {
         { name: "Daily", prompt: "Use @Calendar notes to list meetings", crons: ["0 8 * * 1-5"] },
       ],
     });
+  });
+
+  it("keeps excluded skills out of the source count and draft even if a routine mentions them", async () => {
+    const db = fakeDb();
+    db.sourceBots.push({ ...bot, allSkills: false, allowedSkillIds: [] });
+    db.sourceSkills.push({ ...skill, id: "calendar" });
+    const routes = routesWith(db.prisma).admin;
+    expect(await call(routes.sources, admin, {})).toMatchObject([{ skills: 0 }]);
+    expect(await call(routes.fromBot, admin, { botId: bot.id })).toMatchObject({ skills: [] });
   });
 
   it("does not hand over another user's bot", async () => {

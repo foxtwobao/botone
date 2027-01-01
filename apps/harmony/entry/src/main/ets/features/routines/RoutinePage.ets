@@ -416,9 +416,7 @@ export struct RoutinePage {
   }
 
   private showComputer(): boolean {
-    const base = this.editBase();
-    return base?.useComputer !== undefined && !base.inChat && this.kept().watch === null
-      && !routineDraftEventTriggered(this.draft, this.source());
+    return this.editBase()?.useComputer !== undefined;
   }
 
   @Builder
@@ -605,15 +603,6 @@ export struct RoutinePage {
           value: this.draft.sendToMessagingApp ?? true,
           onChange: (sendToMessagingApp: boolean): void => {
             this.draft = routineDraftWith(this.draft, { sendToMessagingApp: sendToMessagingApp });;
-            this.revision += 1;
-          },
-        })
-      }
-      if (!(this.draft.useComputer ?? this.editBase()?.useComputer)) {
-        ModelToggleRow({
-          label: t('Remember reported and skipped items'), value: Boolean(this.draft.rememberItems),
-          onChange: (rememberItems: boolean): void => {
-            this.draft = routineDraftWith(this.draft, { rememberItems: rememberItems });;
             this.revision += 1;
           },
         })

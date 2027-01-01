@@ -1,5 +1,10 @@
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { appendEventInTransaction, changeMessageBlocks, storedMessageBlocks } from "@rakazo/db";
+import {
+  appendEventInTransaction,
+  changeMessageBlocks,
+  lockRows,
+  storedMessageBlocks,
+} from "@rakazo/db";
 
 export async function submittedNativeAnswers(
   tx: Prisma.TransactionClient,
@@ -82,7 +87,7 @@ export async function answerNativeInteraction(
   if (interaction.userId !== input.userId || !input.answer || input.answer.length > 16_384)
     return false;
   const result = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM runs WHERE id = ${input.runId} FOR UPDATE`;
+    await lockRows(tx, { runs: input.runId });
     const run = await tx.run.findFirst({
       where: { id: input.runId, threadId: input.threadId, userId: input.userId, status: "running" },
       select: {

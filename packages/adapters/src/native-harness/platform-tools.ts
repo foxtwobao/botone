@@ -3,6 +3,7 @@ import { bridgeInputSchemas } from "@rakazo/native-runtime/bridge-tools";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
 import { assembleRunTools } from "../runs/assembly/run-assembly.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
+import { recordOutsideText } from "../runs/assembly/run-context.js";
 import type { RunExecutorServices, RunHold } from "../runs/lifecycle/run-attempt.js";
 import { applyTool } from "../runs/tools/run-tools.js";
 import { collectionTools } from "../runs/tools/run-tools-collections.js";
@@ -34,15 +35,13 @@ export function nativePlatformTools(
       sequence?: number,
     ) {
       if (!ctx) {
-        const assembled = await assembleRunTools(services, hold, async () => ({
+        const assembled = await assembleRunTools(services, hold, {
           scripted: false,
           mainRunModel: model,
-        }));
+        });
         if (!assembled) return { error: "Tool unavailable" };
         ctx = assembled.ctx;
         ctx.hostApproval = host;
-        // The CLI's own filesystem reads and network calls are invisible to the server.
-        ctx.state.tainted = ctx.state.taintedBeyondOwnComputer = true;
       }
       const blocked = disabledBuiltinToolSet(disabled);
       const available = ctx.tools.builtins.filter(
@@ -66,6 +65,8 @@ export function nativePlatformTools(
       } catch {
         return { error: "Invalid tool arguments" };
       }
+      // The CLI reads files and sites outside the server. Only owner messages can vouch for targets.
+      recordOutsideText(ctx, args);
       ctx.state.effects.nativeSequence = sequence;
       const result = await applyTool(ctx, tool.name, args, id);
       return redactConnectorPayload(result, ctx.secrets);

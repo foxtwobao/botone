@@ -10,7 +10,6 @@ import {
   AiConsentQuerySchema,
   AiConsentStatusSchema,
   AiDataUseSchema,
-  appContract,
   authCapabilitiesSchema,
   GroupMemberSchema,
   MarketplaceBotCatalogEntrySchema,
@@ -29,6 +28,7 @@ import {
   ThreadMessageSchema,
   ThreadSnapshotSchema,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import type { z } from "zod";
 import { z as zod } from "zod";
 

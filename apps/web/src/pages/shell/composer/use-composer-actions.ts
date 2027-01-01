@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type {
   Bot,
+  CardAnswer,
   ComputerStatus,
   LoginFieldInput,
   Me,
@@ -55,12 +56,7 @@ import {
   withPendingSends,
 } from "../../../lib/composer/pending-send";
 import { canPrepareImage } from "../../../lib/composer/prepare-image";
-import {
-  answerHostHarness,
-  hostSelectionNeeded,
-  selectedHostSend,
-  stopHostHarness,
-} from "../../../lib/host-harness";
+import { answerHostHarness, selectedHostSend, stopHostHarness } from "../../../lib/host-harness";
 import { uploadArtifactFile } from "../../../lib/pages/artifact-open";
 import type { PageSession } from "../../../lib/pages/pages";
 import { requestBrowserNotificationPermission } from "../../../lib/platform/browser-notifications";
@@ -68,13 +64,14 @@ import { foregroundMacAppsDeviceKey } from "../../../lib/platform/desktop-mac-ap
 import { trackSend } from "../../../lib/platform/reply-timing";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { useSave } from "../../../lib/query/query";
-import type { createSpaceRpc } from "../../../lib/query/rpc";
+import type { RpcClient } from "../../../lib/query/rpc";
 import { clearActiveThreadRuns, threadRunError } from "../../../lib/query/thread-events";
 import { errorText } from "../../../lib/query/user-error";
 import { takeFocusPrompt } from "../bots/create-bot-in-space";
 import type { PendingAttachment } from "../chat/chat-shared";
 import type { usePointAsk } from "../point-ask/use-point-ask";
 import type { useShellNavigation } from "../use-shell-navigation";
+import type { ComposerTranscriptProps, RetryTarget } from "./composer-transcript-props";
 import { uploadSendArtifacts } from "./upload-send-artifacts";
 
 type ThreadRefresh = RefObject<(id: string) => Promise<ThreadSnapshot>>;
@@ -85,15 +82,12 @@ const NO_QUOTES: readonly ArmedQuote[] = [];
 const NO_SENDS: ReadonlyMap<string, readonly string[]> = new Map();
 const NO_IDS: ReadonlySet<string> = new Set();
 
-type RetryTarget = ({ botId: string; groupId?: never } | { groupId: string; botId?: never }) & {
-  runId: string;
-};
-
 /**
  * What the composer sends and the chat actions beside it: attachments, replies, send, stop,
  * answers, reactions, and the errors they leave.
  */
 export function useComposerActions({
+  chainReplyId,
   sideThreadId,
   rpc,
   queries,
@@ -119,8 +113,9 @@ export function useComposerActions({
   clearReadBoundary,
   flushPendingBrowserNotifications,
 }: {
+  chainReplyId?: string;
   sideThreadId?: string;
-  rpc: ReturnType<typeof createSpaceRpc>;
+  rpc: RpcClient;
   queries: SpaceQueries;
   spaceId: string | null;
   /** The chat's open page, whose card a message sent from it replies to. */
@@ -392,6 +387,7 @@ export function useComposerActions({
 
   useEffect(() => () => cancelFocusPrompt(), []);
 
+  const inChain = Boolean(chainReplyId);
   // Switching chats keeps other chats' pending attachments with their previews;
   // only the open chat's files are shown and sent (activePendingAttachments). A bot moving
   // this person between its shared and private chats switches chats too.
@@ -399,12 +395,12 @@ export function useComposerActions({
     clearReply();
     setAttachmentNotice(null);
     setSendError(null);
-  }, [activeId, attachmentKey, clearReply, groupId, inGroup]);
+  }, [activeId, attachmentKey, clearReply, groupId, inChain, inGroup]);
 
   const answerMessage = useCallback(
     async (
       message: ThreadMessage,
-      text: string,
+      text: CardAnswer["answer"],
       fields?: LoginFieldInput[],
       dismiss?: boolean,
       remember?: false,
@@ -623,6 +619,7 @@ export function useComposerActions({
         text: trimmed,
         reroutedToGroup,
         pageCardId: replyToMessageId,
+        chainReplyId,
         target: replyAtSend,
         quotes: quotesAtSend,
       });
@@ -662,7 +659,7 @@ export function useComposerActions({
                   other.threadId === (groupTarget ? undefined : expectedThreadId),
               ),
             ),
-            replyToMessageId: replyToMessageId ?? replyAtSend?.id,
+            replyToMessageId: reply.replyToMessageId,
             replyQuote: sentQuotes[0]?.text,
             ...(sentQuotes.length
               ? { replyQuotes: sentQuotes.map(({ text, ...quote }) => ({ ...quote, quote: text })) }
@@ -724,22 +721,20 @@ export function useComposerActions({
           const limit = new Intl.NumberFormat(i18n.locale).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
           throw new Error(t`Messages can be up to ${limit} characters.`);
         }
-        // Uploads start without waiting; only the desktop app, which may name a device agent, is asked.
-        const hostSend = hostSelectionNeeded({ botId: botTarget, groupId: groupTarget })
-          ? await selectedHostSend({
-              botId: botTarget,
-              groupId: groupTarget,
-              spaceId: bootstrapMe?.spaceId,
-              textOnly: !(
-                attachments.length ||
-                pointPicks ||
-                plan.shouldRunRoutines ||
-                replyAtSend ||
-                replyToMessageId ||
-                plan.mentionPayload.length
-              ),
-            })
-          : null;
+        const selection = selectedHostSend({
+          botId: botTarget,
+          groupId: groupTarget,
+          spaceId: bootstrapMe?.spaceId,
+          textOnly: !(
+            attachments.length ||
+            pointPicks ||
+            plan.shouldRunRoutines ||
+            replyAtSend ||
+            replyToMessageId ||
+            plan.mentionPayload.length
+          ),
+        });
+        const hostSend = selection && (await selection);
         const target = groupTarget ? { groupId: groupTarget } : { botId: botTarget! };
         const uploaded =
           uploadedSendArtifacts.current.get(clientNonce) ?? new WeakMap<File, string>();
@@ -854,6 +849,7 @@ export function useComposerActions({
       }
     },
     [
+      chainReplyId,
       activeSnapshot?.messages,
       activeSnapshot?.botId,
       activeSnapshot?.threadId,
@@ -979,7 +975,7 @@ export function useComposerActions({
       rpc,
       followRequest: sentCount,
       ...(pendingTranscript ? { transcript: pendingTranscript } : {}),
-    },
+    } as ComposerTranscriptProps,
     sendMessage,
     stopRun,
     answerMessage,

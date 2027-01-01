@@ -4,24 +4,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CollectionField } from "@rakazo/contracts";
-import {
-  AgentImportPlanSchema,
-  appContract,
-  ticketInScope as coreTicketInScope,
-  TICKET_LIST_SCOPES,
-  TICKET_STATUSES,
-} from "@rakazo/contracts";
+import { AgentImportPlanSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   formatFieldValue as coreFormatFieldValue,
   parseGrokBotBundle as coreParseGrokBotBundle,
   collectionRecordTitle as coreRecordTitle,
   agentImportSelection as coreSelection,
   agentImportUncheckedByDefault as coreUnchecked,
+  parseRecordValues,
 } from "@rakazo/core";
-import {
-  boardSections as mobileBoardSections,
-  ticketStatusLabel as mobileStatusLabel,
-} from "@rakazo/mobile/lib/board/board";
 import {
   buildRecordSubmitValues as mobileBuildRecordSubmitValues,
   createRecordDraft as mobileCreateRecordDraft,
@@ -52,11 +44,6 @@ function procedureAt(pathName: string) {
 
 describe("B15 RPC procedures exist in appContract", () => {
   const procedures = [
-    "tickets/list",
-    "tickets/get",
-    "tickets/create",
-    "tickets/update",
-    "tickets/move",
     "collections/list",
     "collections/create",
     "collections/archive",
@@ -107,56 +94,11 @@ function call(pathName: string, input: unknown, signal = () => {}) {
 }
 
 describe("B15 fixture validates inputs and outputs against contract zod schemas", () => {
-  it("tickets/list returns tickets", () => {
-    const { status, body } = call("tickets/list", {});
-    expect(status).toBe(200);
-    expect(
-      appContract.tickets.list["~orpc"].outputSchema.parse(body.json).tickets.length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("tickets/create rejects invalid input and accepts valid input", () => {
-    const bad = call("tickets/create", { title: "" });
-    expect(bad.status).toBe(400);
-    const valid = call("tickets/create", {
-      title: "From fixture",
-      assigneeBotId: "bot-1",
-      priority: "normal",
-    });
-    expect(valid.status).toBe(200);
-    expect(
-      appContract.tickets.create["~orpc"].inputSchema.parse({
-        title: "From fixture",
-        assigneeBotId: "bot-1",
-        priority: "normal",
-      }).title,
-    ).toBe("From fixture");
-    expect(appContract.tickets.create["~orpc"].outputSchema.parse(valid.body.json).title).toBe(
-      "From fixture",
-    );
-  });
-
-  it("tickets/move and tickets/update archive/restore", () => {
-    const moved = call("tickets/move", { id: "ticket-1", status: "doing" });
-    expect(moved.status).toBe(200);
-    expect(appContract.tickets.move["~orpc"].outputSchema.parse(moved.body.json).status).toBe(
-      "doing",
-    );
-    const archived = call("tickets/update", { id: "ticket-1", archived: true });
-    expect(
-      appContract.tickets.update["~orpc"].outputSchema.parse(archived.body.json).archivedAt,
-    ).toBeTruthy();
-    const restored = call("tickets/update", { id: "ticket-1", archived: false });
-    expect(
-      appContract.tickets.update["~orpc"].outputSchema.parse(restored.body.json).archivedAt,
-    ).toBeNull();
-  });
-
   it("collections list/create/archive and records list/save/archive", () => {
     const listed = call("collections/list", {});
     expect(listed.status).toBe(200);
     expect(appContract.collections.list["~orpc"].outputSchema.parse(listed.body.json).length).toBe(
-      2,
+      3,
     );
     const created = call("collections/create", {
       name: "Projects",
@@ -283,91 +225,50 @@ describe("B15 fixture validates inputs and outputs against contract zod schemas"
 });
 
 describe("B15 pure function differential parity", () => {
-  const tickets = [
-    {
-      id: "a",
-      boardId: "b",
-      spaceId: "s",
-      number: 1,
-      ref: "T-1",
-      title: "A",
-      description: null,
-      status: "todo" as const,
-      priority: "normal" as const,
-      assigneeBotId: "x",
-      createdByBotId: null,
-      createdByUserId: null,
-      createdAt: "",
-      updatedAt: "",
-      completedAt: null,
-      archivedAt: null,
-    },
-    {
-      id: "b",
-      boardId: "b",
-      spaceId: "s",
-      number: 2,
-      ref: "T-2",
-      title: "B",
-      description: null,
-      status: "done" as const,
-      priority: "normal" as const,
-      assigneeBotId: "x",
-      createdByBotId: null,
-      createdByUserId: null,
-      createdAt: "",
-      updatedAt: "",
-      completedAt: "",
-      archivedAt: null,
-    },
-    {
-      id: "c",
-      boardId: "b",
-      spaceId: "s",
-      number: 3,
-      ref: "T-3",
-      title: "C",
-      description: null,
-      status: "closed" as const,
-      priority: "normal" as const,
-      assigneeBotId: "x",
-      createdByBotId: null,
-      createdByUserId: null,
-      createdAt: "",
-      updatedAt: "",
-      completedAt: "",
-      archivedAt: "2026-11-01",
-    },
-  ];
-
-  it("boardSections matches mobile for every status column", () => {
-    const expected = mobileBoardSections(tickets);
-    const actual = boardPort.boardSections(tickets);
-    expect(
-      actual.map((section) => ({ status: section.status, ids: section.tickets.map((t) => t.id) })),
-    ).toEqual(
-      expected.map((section) => ({
-        status: section.status,
-        ids: section.tickets.map((t) => t.id),
-      })),
+  it("uses only a shared migrated board, preserving record identifiers and archive scopes", () => {
+    const lists = appContract.collections.list["~orpc"].outputSchema.parse(
+      call("collections/list", {}).body.json,
     );
-    expect(boardPort.BOARD_COLUMN_STATUSES).toEqual([...TICKET_STATUSES]);
+    const board = boardPort.taskList(lists);
+    expect(board?.id).toBe("board-list");
+    expect(
+      boardPort.taskList(lists.map((list) => ({ ...list, memberUserId: "user" }))),
+    ).toBeUndefined();
+    const records = appContract.collections.records.list["~orpc"].outputSchema.parse(
+      call("collections/records/list", { collectionId: board?.id, includeArchived: true }).body
+        .json,
+    );
+    const tickets = records.map(boardPort.taskFromRecord);
+    expect(tickets[0]).toMatchObject({ id: "ticket-1", ref: "T-1", title: "Ship B15 board" });
+    const visible = (scope: string) =>
+      tickets.filter((ticket) => boardPort.ticketInScope(ticket, scope));
+    expect(visible("archived").map((row) => row.id)).toEqual(["ticket-3"]);
+    expect(boardPort.boardSections(visible("board")).map((s) => s.status)).toEqual([
+      "todo",
+      "doing",
+    ]);
+    expect(boardPort.ticketInScope({ ...tickets[0]!, status: "done" }, "open")).toBe(false);
   });
 
-  it("ticketInScope matches contracts for every scope", () => {
-    for (const ticket of tickets) {
-      for (const scope of TICKET_LIST_SCOPES) {
-        expect(boardPort.ticketInScope(ticket, scope), `${ticket.id}/${scope}`).toBe(
-          coreTicketInScope(ticket, scope),
-        );
-      }
-    }
-  });
-
-  it("ticketStatusLabel matches mobile wording", () => {
-    for (const status of TICKET_STATUSES) {
-      expect(boardPort.ticketStatusLabel(status), status).toBe(mobileStatusLabel(status));
-    }
+  it("creates a shared board only with the migrated schema and saves unnumbered tasks", () => {
+    const title = "Write a report";
+    const input = boardPort.newTaskBoard("Tasks");
+    const board = appContract.collections.create["~orpc"].inputSchema.parse(input);
+    expect(board.kind).toBe("migrated_board");
+    expect(board.memberOnly).toBeFalsy();
+    expect(board.views?.[0]).toMatchObject({ type: "board", groupByFieldId: "status" });
+    const save = boardPort.taskSave("board-list", {
+      kind: "create",
+      title,
+      assignee: "Ada",
+      priority: "high",
+    });
+    const body = appContract.collections.records.save["~orpc"].inputSchema.parse(save);
+    const { values } = parseRecordValues(board.fields, body.values, { creating: true });
+    expect(values).toEqual({ title, assignee: "Ada", priority: "high", status: "todo" });
+    expect(
+      boardPort.taskFromRecord({ id: "private", archivedAt: null, values: body.values }),
+    ).toMatchObject({ title, ref: "" });
   });
 
   it("collectionRecordTitle and formatFieldValue match core", () => {

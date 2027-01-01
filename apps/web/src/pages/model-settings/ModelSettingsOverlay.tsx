@@ -9,10 +9,10 @@ import {
 } from "@rakazo/contracts";
 import {
   catalogEntryFor,
+  connectableModelProviders,
   connectionModels,
   connectionServesModel,
   isFirstModelConnection,
-  popularModelProvidersFirst,
 } from "@rakazo/core";
 import { localizeModelEntry, moreModelsSection } from "@rakazo/i18n/model-provider";
 import { Button, Disclosure, FormActions, SectionHeading, Spinner } from "@rakazo/ui-web";
@@ -83,7 +83,6 @@ function ConnectionModelSettings({
     disconnectName,
     disconnectPreviewLoading,
     disconnectWarning,
-    endpointPresets,
     error,
     groups,
     handleClose,
@@ -117,24 +116,7 @@ function ConnectionModelSettings({
   }, [page]);
 
   // Adding another account is open to every provider, connected or not.
-  const allProviders = popularModelProvidersFirst<ConnectableProvider>(
-    [
-      ...groups.map((group) => ({
-        id: group.id,
-        name: group.name,
-        ...(group.entries[0]?.auth ? { auth: group.entries[0].auth } : {}),
-      })),
-      ...(groups.some((group) => group.id === OPENAI_COMPATIBLE_PROVIDER_ID)
-        ? endpointPresets.map((preset) => ({
-            id: OPENAI_COMPATIBLE_PROVIDER_ID,
-            name: preset.name,
-            baseUrl: preset.baseUrl,
-          }))
-        : []),
-    ],
-    (entry) => entry.id,
-    (entry) => entry.name,
-  );
+  const allProviders = connectableModelProviders(catalog, localizeModelEntry);
   const providers = allProviders.filter((entry) =>
     entry.baseUrl
       ? !savedCompatibleEndpointMatches(
@@ -205,7 +187,7 @@ function ConnectionModelSettings({
     at: string,
   ) {
     setPage(null);
-    model.chooseProvider(next.id, next.baseUrl, credentialId);
+    model.chooseProvider(next.id, next.baseUrl, credentialId, next.connectAuth);
     intentRef.current = {
       makeDefault: intent?.makeDefault ?? false,
       onConnected: async (choice) => {
@@ -248,7 +230,7 @@ function ConnectionModelSettings({
     if (!target) return;
     appliedInitialProvider.current = initialProvider;
     openConnectionRef.current(
-      target,
+      { ...target, connectAuth: undefined },
       firstConnection ? { makeDefault: true, onConnected: async () => undefined } : null,
       null,
       firstConnection ? "main" : "providers:add",
@@ -515,6 +497,7 @@ function ConnectionModelSettings({
               onManage={(_id, credentialId) => openProvider(credentialId)}
               onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
               panel={connectionAt === "approval" ? panelFor(true) : null}
+              thinking
             />
           ) : null}
           {!firstConnection && promoteComputerModel ? computerModelSection : null}

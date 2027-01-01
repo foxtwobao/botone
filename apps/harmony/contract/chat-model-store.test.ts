@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,7 @@ import type { BotView } from "../entry/src/main/ets/contract/decode.ets";
 import type * as chatStorePort from "../entry/src/main/ets/stores/chat-model-store.ets";
 
 const appRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const outDir = mkdtempSync(path.join(tmpdir(), "harmony-chat-store-"));
+const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-chat-store-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 
 writeFileSync(

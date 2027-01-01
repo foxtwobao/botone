@@ -8,6 +8,7 @@ import {
   toComputerRef,
 } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
+import { isRecord } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { accountDeactivated, requireMembership } from "@rakazo/db";
 import type { Hono } from "hono";
@@ -145,7 +146,7 @@ export function mountComputerModelInitialization(
     const request = await c.req.json().catch(() => null);
     return c.json({
       baseUrl: secret.baseUrl,
-      ...(request?.checkOnly === true ? {} : { apiKey: secret.apiKey }),
+      ...(isRecord(request) && request.checkOnly === true ? {} : { apiKey: secret.apiKey }),
       defaults: deps.connection.defaults,
       modelIds: response.models,
     });

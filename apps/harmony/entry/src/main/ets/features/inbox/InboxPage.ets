@@ -219,16 +219,12 @@ export struct InboxPage {
   @Builder
   workspaceMenu() {
     Menu() {
-      if (app.me?.labs?.includes('board')) {
-        MenuItem({ content: t('Tasks') })
-          .contentFontColor(appearance.tokens().foreground)
-          .onClick((): void => { this.stack.pushPathByName('board', null); })
-      }
-      if (app.me?.labs?.includes('collections')) {
-        MenuItem({ content: t('Lists') })
-          .contentFontColor(appearance.tokens().foreground)
-          .onClick((): void => { this.stack.pushPathByName('collections', null); })
-      }
+      MenuItem({ content: t('Tasks') })
+        .contentFontColor(appearance.tokens().foreground)
+        .onClick((): void => { this.stack.pushPathByName('board', null); })
+      MenuItem({ content: t('Lists') })
+        .contentFontColor(appearance.tokens().foreground)
+        .onClick((): void => { this.stack.pushPathByName('collections', null); })
     }
   }
 
@@ -302,20 +298,18 @@ export struct InboxPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
         }
-        if (app.me?.labs?.includes('board') || app.me?.labs?.includes('collections')) {
-          Column({ space: 3 }) {
-            ForEach([0, 1], () => {
-              Row({ space: 3 }) {
-                Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
-                Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
-              }
-            })
-          }
-          .width(44).height(44).justifyContent(FlexAlign.Center)
-          .id('workspace-apps')
-          .accessibilityText(t('Apps'))
-          .bindMenu(this.workspaceMenu)
+        Column({ space: 3 }) {
+          ForEach([0, 1], () => {
+            Row({ space: 3 }) {
+              Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
+              Rect().width(8).height(8).radius(2).fill(appearance.tokens().foreground)
+            }
+          })
         }
+        .width(44).height(44).justifyContent(FlexAlign.Center)
+        .id('workspace-apps')
+        .accessibilityText(t('Apps'))
+        .bindMenu(this.workspaceMenu)
         Text('+')
           .fontSize(24)
           .fontColor(appearance.tokens().foreground)

@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract, BotTemplateSharingSchema } from "@rakazo/contracts";
+import { BotTemplateSharingSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { BOT_TEMPLATES } from "@rakazo/core";
 import { afterAll, describe, expect, it } from "vitest";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode-bot-templates.ets";

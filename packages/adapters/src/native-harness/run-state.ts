@@ -1,5 +1,5 @@
 import type { NativeExecutionScope } from "@rakazo/adapter-kit";
-import type { BotExecution, Run } from "@rakazo/db";
+import type { BotExecution, PrismaClient, Run } from "@rakazo/db";
 
 export const executionRelations = {
   nativeExecution: {
@@ -8,6 +8,21 @@ export const executionRelations = {
   hostExecution: { select: { runId: true } },
   bot: { select: { executionConfiguration: true } },
 } as const;
+
+/** Keep ordinary chats to one read. Prisma otherwise queries each included execution relation. */
+export async function loadRunForExecution(prisma: PrismaClient, id: string) {
+  const run = await prisma.run.findUnique({
+    where: {
+      id,
+      hostExecution: null,
+      nativeExecution: null,
+      bot: { executionConfiguration: null },
+    },
+  });
+  return run
+    ? { ...run, hostExecution: null, nativeExecution: null, bot: { executionConfiguration: null } }
+    : prisma.run.findUnique({ where: { id }, include: executionRelations });
+}
 
 /** Before a dispatch is saved, Start and Stop must address the same process. */
 export function configuredExecutionScope(

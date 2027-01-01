@@ -31,6 +31,7 @@ export function connectionModelSettings(
       secret.models?.[modelId]?.reasoning === undefined
     )
       merged.reasoning = true;
+    if (secret.apiProtocol) merged.apiProtocol ??= secret.apiProtocol;
     // The list names the model's ceiling; a request asks for the usual modest share of it.
     if (settings.maxTokens === undefined && merged.maxTokens !== undefined)
       merged.maxTokens = Math.min(
@@ -52,7 +53,11 @@ export function compatibleModelDefaults(
   secret: Extract<StoredModelSecret, { kind: "openai_compatible" }>,
   modelId: string,
 ): ModelSettings {
-  const { displayName: _displayName, ...listed } = secret.listedModels?.[modelId.trim()] ?? {};
+  const {
+    displayName: _displayName,
+    thinkingLevels: _levels,
+    ...listed
+  } = secret.listedModels?.[modelId.trim()] ?? {};
   const url = URL.parse(secret.baseUrl);
   if (url && isPrivateOpenAiCompatibleHostname(url.hostname)) return listed;
   return { images: true, reasoning: true, ...listed };

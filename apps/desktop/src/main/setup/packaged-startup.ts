@@ -1,11 +1,10 @@
 import { normalizeServerUrl } from "@rakazo/contracts/network-host";
 import { readPackagedServer } from "./packaged-server.js";
-import type { StartupTarget } from "./setup-config.js";
 import { resolveStartupTarget } from "./setup-config.js";
 import { savedStartupTarget } from "./setup-store.js";
 
 export type PackagedTarget =
-  | StartupTarget
+  | ReturnType<typeof resolveStartupTarget>
   | { kind: "app"; url: string; source: "default" | "fixed" };
 
 export function packagedTarget(appPath: string, target = resolveStartupTarget({})): PackagedTarget {

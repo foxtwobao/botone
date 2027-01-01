@@ -4,7 +4,7 @@ import { bearer, json, rpcError } from "../fixture-http.mjs";
 import { listIntegrationMcpServers } from "../integrations/mcp-store.mjs";
 
 const EFFECTS = ["always_allow", "require_approval", "deny"];
-const MATCH_KINDS = ["tool", "connector", "site", "connection_tool"];
+const MATCH_KINDS = ["tool", "command", "connector", "site", "connection_tool"];
 const MODES = ["never", "auto", "ask"];
 const ROUTES = [
   "/rpc/approvalRules/list",
@@ -221,7 +221,7 @@ export function handleApprovalsRpc(req, res, body) {
       rpcError(res, 500, "INTERNAL_SERVER_ERROR", "Approval mode failed");
       return true;
     }
-    settings[scope] = { ...settings[scope], mode: input.mode };
+    settings[scope] = { ...settings[scope], mode: input.mode, awayMode: input.awayMode };
     writes.push({
       kind: "mode",
       scope,

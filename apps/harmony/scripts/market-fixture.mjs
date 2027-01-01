@@ -1,7 +1,6 @@
 // The market surface of the offline fixture server (M14): the catalog and listing reads, the
 // install write (idempotent per slug, records the bot in the roster) and the control routes
-// (/__marketControl: failReads, bump). Mounted from spike-sse-server.mjs, the server's one
-// daemon. Every listing, slug, bot and id here is a fake probe, never a real one.
+// (/__marketControl: failReads, bump). Every listing, slug, bot and id here is a fake probe, never a real one.
 
 import { seededBot } from "./bots/fixture.mjs";
 import { outputJson } from "./bots/fixture-contract.mjs";
@@ -92,7 +91,7 @@ function listingOf(entry) {
   };
 }
 
-/** The market RPCs; true when this route answered. rosterBots is the server's live roster array
+/** The market RPCs. rosterBots is the server's live roster array
  *  (the one resetRoster rebuilds), so an install can add the bot row the roster reads. */
 export function handleMarketRpc(req, res, body, rosterBots) {
   if (!req.url.startsWith("/rpc/botMarketplace/")) return false;
@@ -191,7 +190,7 @@ export function handleMarketRpc(req, res, body, rosterBots) {
   return false;
 }
 
-/** The market control routes; true when this route answered. */
+/** The market control routes. */
 export function handleMarketControl(req, res, body) {
   if (req.url === "/__marketControl") {
     const input = body ? JSON.parse(body) : {};

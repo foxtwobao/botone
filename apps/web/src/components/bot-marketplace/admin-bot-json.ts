@@ -31,10 +31,8 @@ export type JsonImport =
 export type RenameRefusal = { keptId: string; pastedId: string };
 
 /**
- * Reads a pasted listing: it must match `MarketplaceBotSchema`, the one check the server
- * enforces. `currentId` rejects a paste that would rename a listing being edited, which the
- * server refuses. `renameRefusal` words that one refusal, since the message belongs to the
- * caller's language. Nothing is written until it parses cleanly.
+ * Validate with the server's schema before changing the form. The caller supplies the
+ * localized refusal for a paste that would rename the listing being edited.
  */
 export function importListingJson(
   text: string,

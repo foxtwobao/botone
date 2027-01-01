@@ -1,7 +1,7 @@
 // The auth surface of the offline fixture server (M1 + the sign-in alignment PR): better-auth's
 // credentials, email-OTP and social flows, capabilities, password reset, and get-session. The
 // email drives each branch so a test needs no config endpoint; every credential here is a fake
-// probe. Mounted from spike-sse-server.mjs, the server's one daemon.
+// probe.
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 // The revocation log the sign-out route appends to and /__state reports; spike-sse-server's

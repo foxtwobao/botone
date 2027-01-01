@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract, McpServerConfigInput } from "@rakazo/contracts";
+import { McpServerConfigInput } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   mcpServerAccountInput as coreAccountInput,
   catalogItemAccounts as coreAccounts,

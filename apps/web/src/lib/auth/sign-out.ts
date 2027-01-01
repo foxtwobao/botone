@@ -4,7 +4,7 @@ import {
   endCallBeforeSignOut,
   forgetSignedInUser,
   sessionChangedUnderPage,
-} from "../calls/call-session";
+} from "../calls/call-runtime-hooks";
 import { clearComposerDrafts } from "../composer/composer-draft";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection } from "../query/rpc";

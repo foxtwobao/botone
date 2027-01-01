@@ -22,7 +22,7 @@ import { messages as uk } from "@rakazo/i18n/locales/uk/messages.po";
 import { messages as vi } from "@rakazo/i18n/locales/vi/messages.po";
 import { messages as zhCN } from "@rakazo/i18n/locales/zh-CN/messages.po";
 import { messages as zhTW } from "@rakazo/i18n/locales/zh-TW/messages.po";
-import { productMessages } from "@rakazo/i18n/product-messages";
+import { productMessage, productMessages } from "@rakazo/i18n/product-messages";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useSyncExternalStore } from "react";
 import { installPluralRules } from "./plural-rules";
@@ -92,7 +92,9 @@ installPluralRules();
 // Lingui compiles messages at runtime only outside production. Release builds need it too: a
 // string the catalogs do not list yet falls back to its English source, which would otherwise show
 // its placeholders ("{used} of {limit} used") instead of the values.
-i18n.setMessagesCompiler(compileMessage);
+i18n.setMessagesCompiler((message) =>
+  compileMessage(message, (text) => productMessage(message, text)),
+);
 i18n.load("en", productMessages(en));
 i18n.activate("en");
 
@@ -211,20 +213,26 @@ export async function deviceLanguage(): Promise<string | null> {
 }
 
 export async function bootstrapI18n(): Promise<UiLocale> {
-  let stored: string | null = null;
   // Lazy: nearly every module imports i18n, including ones evaluated without native modules.
-  try {
-    const SecureStore = await import("expo-secure-store");
-    stored = await SecureStore.getItemAsync(UI_LOCALE_STORAGE_KEY);
-  } catch {
-    stored = null;
-  }
+  const [stored, device] = await Promise.all([
+    bestEffort(
+      "load saved UI locale",
+      import("expo-secure-store").then((SecureStore) =>
+        SecureStore.getItemAsync(UI_LOCALE_STORAGE_KEY),
+      ),
+    ),
+    deviceLanguage(),
+    refreshDeviceDateFormat(),
+  ]);
   const envDefault =
     typeof process !== "undefined" && typeof process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE === "string"
       ? process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE
       : null;
-  const locale = resolveUiLocale({ stored, envDefault, deviceLanguage: await deviceLanguage() });
-  await refreshDeviceDateFormat();
+  const locale = resolveUiLocale({
+    stored: stored ?? null,
+    envDefault,
+    deviceLanguage: device,
+  });
   activateUiLocale(locale);
   await applyDirection(locale);
   return locale;

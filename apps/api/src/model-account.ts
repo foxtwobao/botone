@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { SandboxProvider, SecretStore } from "@rakazo/adapter-kit";
 import type { configuredModelAccount } from "@rakazo/adapters";
 import {
@@ -15,10 +15,11 @@ import {
   modelAccountSettingsSchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
+import { hashToken, mintToken, sha256Hex } from "@rakazo/core/node/opaque-token";
 import type { PrismaClient } from "@rakazo/db";
 import {
   deleteUnreferencedCredentialSecret,
-  Prisma,
+  lockRows,
   requireMembership,
   runAsSystem,
 } from "@rakazo/db";
@@ -27,6 +28,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 import {
   initializeRunningModelComputers,
   mountComputerModelInitialization,
@@ -37,8 +39,6 @@ import { parseModelAccountSecret, serializeModelAccountSecret } from "./model-ac
 type Connection = NonNullable<ReturnType<typeof configuredModelAccount>>;
 const CALLBACK = "/api/model-account/callback";
 const TTL = 5 * 60_000;
-const random = () => randomBytes(32).toString("base64url");
-const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 // The browser proof cookie binds the callback to the browser that launched the flow. A __Host-
 // prefix needs HTTPS, so a development host that reaches the app over plain HTTP (listed in
 // RAKAZO_DEV_PLAIN_HTTP_HOSTS) uses the unprefixed name instead; everywhere else is unchanged.
@@ -90,7 +90,7 @@ export function modelAccountRoutes(deps: {
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
     if (error instanceof ExternalModelAccountError)
       return c.json({ error: error.reason }, error.reason === "authorization_required" ? 403 : 503);
-    getLogger().warn("Model account operation failed", { operation: c.req.routePath });
+    getLogger().warn("Model account operation failed", { operation: routePath(c) });
     return c.json({ error: "unavailable" }, 503);
   });
   const currentIdentity = async (userId: string) =>
@@ -163,9 +163,7 @@ export function modelAccountRoutes(deps: {
     });
     const id = `external-${current.accountId}`;
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM "account" WHERE "id" = ${current.accountId} FOR UPDATE`,
-      );
+      await lockRows(tx, { account: current.accountId });
       if (transaction) {
         const consumed = await tx.modelOAuthSession.deleteMany({ where: transaction });
         if (consumed.count !== 1) throw new Error("Authorization cancelled");
@@ -408,9 +406,7 @@ export function modelAccountRoutes(deps: {
       signal: c.req.raw.signal,
     });
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM "account" WHERE "id" = ${current.accountId} FOR UPDATE`,
-      );
+      await lockRows(tx, { account: current.accountId });
       await tx.secret.create({
         data: {
           id: stored.id,
@@ -516,15 +512,15 @@ export function modelAccountRoutes(deps: {
         return c.json({ error: "invalid_request" }, 400);
       returnTo = target.href;
     }
-    const ticket = random();
-    const id = hash(ticket);
-    const verifier = random();
+    const ticket = mintToken();
+    const id = hashToken(ticket);
+    const verifier = mintToken();
     const value: Transaction = {
       sessionId: signed.session.id,
       accountId: current.accountId,
       binding: current.binding,
       verifier,
-      browserProof: random(),
+      browserProof: mintToken(),
       launched: false,
       phase: "pending",
       native: c.req.header("origin") === "rakazo://",
@@ -554,9 +550,7 @@ export function modelAccountRoutes(deps: {
       },
     });
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM "session" WHERE "id" = ${signed.session.id} FOR UPDATE`,
-      );
+      await lockRows(tx, { session: signed.session.id });
       await tx.modelOAuthSession.deleteMany({
         where: { userId: owner.userId, provider: "external-model", scope: signed.session.id },
       });
@@ -579,7 +573,7 @@ export function modelAccountRoutes(deps: {
     const ticket = c.req.query("ticket");
     if (!ticket || !/^[A-Za-z0-9_-]{43}$/.test(ticket) || c.req.queries("ticket")?.length !== 1)
       return c.text("Invalid authorization", 400);
-    const id = hash(ticket);
+    const id = hashToken(ticket);
     const row = await prisma.modelOAuthSession.findFirst({
       where: { id, provider: "external-model", createdAt: { gt: new Date(Date.now() - TTL) } },
     });
@@ -702,7 +696,7 @@ export function modelAccountRoutes(deps: {
     if (!signed) return c.json({ error: "login_required" }, 401);
     const current = await identity(signed.user.id);
     const revocationOwner = await actor(signed.user.id);
-    const revocationId = hash(`revoke:${current.accountId}:${current.binding}`);
+    const revocationId = sha256Hex(`revoke:${current.accountId}:${current.binding}`);
     const revocation = await secrets.put(
       JSON.stringify({ accountId: current.accountId, binding: current.binding }),
       {
@@ -716,9 +710,7 @@ export function modelAccountRoutes(deps: {
     );
     // New runs cannot use a connection while its revocation outcome is unknown.
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
-        Prisma.sql`SELECT "id" FROM "account" WHERE "id" = ${current.accountId} FOR UPDATE`,
-      );
+      await lockRows(tx, { account: current.accountId });
       const id = `external-${current.accountId}`;
       const previous = await tx.userModelCredential.findFirst({
         where: { id, userId: signed.user.id },

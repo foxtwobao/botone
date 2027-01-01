@@ -4,7 +4,7 @@ appId: com.rakazo.app
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Account|Settings|Sign up for BotONE|Sign in to BotONE"
+    visible: "Account|Settings|Create your account|Sign in to BotONE"
     timeout: 40000
 - runFlow:
     when:
@@ -18,5 +18,5 @@ appId: com.rakazo.app
           timeout: 30000
       - tapOn: "Sign out"
 - extendedWaitUntil:
-    visible: "Sign up for BotONE|Sign in to BotONE"
+    visible: "Create your account|Sign in to BotONE"
     timeout: 20000

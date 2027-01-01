@@ -2,7 +2,7 @@
 // queue; a response publishes only when the queue reaches it, so an older reply cannot erase a
 // later edit. A new configure() generation fences responses from the previous Space.
 import type { ApprovalRuleView, AutoReviewView } from '../../contract/decode-approvals';
-import { approvalRuleEffectChoices, withSavedApprovalRule } from './approval-rules';
+import { approvalRuleEffectChoices, nextAwayModeForModeChange, withSavedApprovalRule } from './approval-rules';
 import type { ApprovalRuleChoice } from './approval-rules';
 
 export interface ApprovalLoad {
@@ -13,7 +13,7 @@ export interface ApprovalLoad {
 
 export interface ApprovalTransport {
   load: (scope: string, spaceId: string) => Promise<ApprovalLoad>;
-  setMode: (scope: string, spaceId: string, mode: string) => Promise<AutoReviewView>;
+  setMode: (scope: string, spaceId: string, mode: string, awayMode: string) => Promise<AutoReviewView>;
   setRule: (scope: string, spaceId: string, effect: string, matchKind: string,
     matchValue: string) => Promise<ApprovalRuleView>;
   removeRule: (scope: string, spaceId: string, id: string) => Promise<void>;
@@ -152,11 +152,12 @@ export class ApprovalController {
       || (mode === 'auto' && !settings.checkerAvailable && settings.mode !== 'auto')) return false;
     const scope = this.scope;
     const spaceId = this.spaceId;
+    const awayMode = nextAwayModeForModeChange(settings, mode);
     return this.enqueue((): void => {
-      this.publish({ mode: mode, enabled: settings.enabled, checkerAvailable: settings.checkerAvailable,
+      this.publish({ mode: mode, awayMode: awayMode, enabled: settings.enabled, checkerAvailable: settings.checkerAvailable,
         skipApprovals: settings.skipApprovals }, undefined, undefined, undefined, undefined);
     }, async (): Promise<void> => {
-      this.confirmedSettings = await this.transport.setMode(scope, spaceId, mode);
+      this.confirmedSettings = await this.transport.setMode(scope, spaceId, mode, awayMode);
     });
   }
 

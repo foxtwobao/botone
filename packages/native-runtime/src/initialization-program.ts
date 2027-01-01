@@ -29,9 +29,10 @@ async function write(file,content,mode=0o600){
   finally{await fs.rm(temp,{force:true})}
 }
 async function connection(grant){
+  const request=new AbortController();
   const response=await fetch(grant.url,{method:'POST',headers:{authorization:'Bearer '+grant.token},
-    redirect:'error',signal:AbortSignal.timeout(20000)});
-  if(!response.ok){await response.body?.cancel();const e=Error('connection_unavailable');e.status=response.status;throw e}
+    redirect:'error',signal:AbortSignal.any([request.signal,AbortSignal.timeout(20000)])});
+  if(!response.ok){request.abort();const e=Error('connection_unavailable');e.status=response.status;throw e}
   const raw=await response.text();
   if(raw.length>256*1024)throw Error('invalid_connection');
   const value=JSON.parse(raw);

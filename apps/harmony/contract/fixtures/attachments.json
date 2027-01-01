@@ -16,10 +16,17 @@
     },
     {
       "config": {
+        "maxUploadSizeBytes": 1048576
+      },
+      "bytes": 1048576,
+      "count": 4
+    },
+    {
+      "config": {
         "maxUploadSizeBytes": 20971520,
         "maxAttachmentsPerMessage": 8
       },
-      "bytes": 20971520,
+      "bytes": 10485760,
       "count": 8
     }
   ],
@@ -205,6 +212,16 @@
       "storedName": "probe.original"
     },
     {
+      "mimeType": "text/tab-separated-values",
+      "image": false,
+      "audio": false,
+      "inline": false,
+      "kind": "text",
+      "label": "TSV",
+      "extension": ".tsv",
+      "storedName": "probe.original"
+    },
+    {
       "mimeType": "application/vnd.ms-excel",
       "image": false,
       "audio": false,
@@ -370,6 +387,171 @@
       "name": "sheet.csv",
       "reported": "application/vnd.ms-excel",
       "expected": "text/csv"
+    },
+    {
+      "name": "sheet.csv",
+      "reported": "text/plain",
+      "expected": "text/csv"
+    },
+    {
+      "name": "sheet.tsv",
+      "reported": "text/plain",
+      "expected": "text/tab-separated-values"
+    },
+    {
+      "name": "code.txt",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.log",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.py",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.js",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.mjs",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.cjs",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.ts",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.tsx",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.jsx",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.sh",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.sql",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.yaml",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.yml",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.toml",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.xml",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.css",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.scss",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.go",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.rs",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.java",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.kt",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.swift",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.c",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.cpp",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.h",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.hpp",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.rb",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.php",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.ini",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.cfg",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
+    },
+    {
+      "name": "code.conf",
+      "reported": "application/octet-stream",
+      "expected": "text/plain"
     },
     {
       "name": "archive",

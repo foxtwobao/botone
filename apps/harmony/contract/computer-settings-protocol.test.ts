@@ -2,7 +2,8 @@
 // account HTTP route and userDeviceListSchema instead of joining the /rpc namespace.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { appContract, userDeviceListSchema } from "@rakazo/contracts";
+import { userDeviceListSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { seededBot } from "../scripts/bots/fixture.mjs";

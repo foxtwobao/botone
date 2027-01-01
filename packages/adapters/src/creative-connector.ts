@@ -7,7 +7,12 @@ import type {
   ManagedConnectorProvider,
 } from "@rakazo/adapter-kit";
 import { appConnectCard } from "@rakazo/core";
-import { recordSecurityEvent } from "@rakazo/db";
+import {
+  advisoryLock,
+  connectionProviderLock,
+  isSpaceMember,
+  recordSecurityEvent,
+} from "@rakazo/db";
 import { z } from "zod";
 import type { UserAccessCredential } from "./configured-apps.js";
 import type { CreativeCapabilities } from "./creative-contracts.js";
@@ -144,9 +149,7 @@ export class CreativeAppConnector implements ManagedConnectorProvider {
       throw new CreativeServiceError("forbidden", 403);
     const [identity, member, user] = await Promise.all([
       this.identityReader(context.userId),
-      this.deps.prisma.spaceMember.findUnique({
-        where: { spaceId_userId: { spaceId: context.spaceId, userId: context.userId } },
-      }),
+      isSpaceMember(this.deps.prisma, context),
       this.deps.prisma.user.findUnique({ where: { id: context.userId }, select: { id: true } }),
     ]);
     if (!identity || !member || !user) throw new CreativeServiceError("forbidden", 403);
@@ -187,7 +190,7 @@ export class CreativeAppConnector implements ManagedConnectorProvider {
     const prefix = this.prefix(context, identity);
     const row = await this.deps.prisma.$transaction(async (tx) => {
       const scope = this.connectionScope(context);
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('connection-provider'), hashtext(${scope}))`;
+      await advisoryLock(tx, connectionProviderLock(scope));
       const rows = await tx.connection.findMany({
         where: {
           spaceId: context.spaceId,

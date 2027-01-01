@@ -2,11 +2,17 @@
   "items": {
     "additionalProperties": false,
     "properties": {
+      "author": {
+        "type": "string"
+      },
       "id": {
         "type": "string"
       },
       "label": {
         "type": "string"
+      },
+      "standard": {
+        "type": "boolean"
       }
     },
     "required": ["id", "label"],

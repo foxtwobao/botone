@@ -4,6 +4,7 @@
 // stored name, static-PNG sniff), packages/core/src/primitives/format-file-size.ts. The port keeps
 // the reference's decisions value-for-value; fixtures/attachments.json pins both sides.
 
+/** The inline RPC used on Harmony accepts at most 10 MiB, even on servers that stream larger files. */
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const ATTACHMENT_MAX_COUNT = 4;
 export const ATTACHMENT_COUNT_CEILING = 100;
@@ -29,7 +30,7 @@ const FILE_MIME_TYPES: string[] = [
   ...AUDIO_MIME_TYPES,
   'video/mp4', 'video/quicktime', 'video/3gpp',
   'image/heic', 'image/heif',
-  'application/pdf', 'application/epub+zip', 'text/plain', 'text/markdown', 'text/csv',
+  'application/pdf', 'application/epub+zip', 'text/plain', 'text/markdown', 'text/csv', 'text/tab-separated-values',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -96,7 +97,7 @@ export interface UploadLimits {
 }
 
 export function attachmentMaxBytes(config?: UploadLimits | null): number {
-  return config?.maxUploadSizeBytes ?? ATTACHMENT_MAX_BYTES;
+  return Math.min(config?.maxUploadSizeBytes ?? ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_BYTES);
 }
 
 export function attachmentMaxCount(config?: UploadLimits | null): number {
@@ -132,7 +133,7 @@ const EXTENSION_MIME_TYPES: Record<string, string> = {
   '.webp': 'image/webp', '.gif': 'image/gif',
   '.pdf': 'application/pdf', '.epub': 'application/epub+zip',
   '.txt': 'text/plain', '.md': 'text/markdown',
-  '.markdown': 'text/markdown', '.csv': 'text/csv',
+  '.markdown': 'text/markdown', '.csv': 'text/csv', '.tsv': 'text/tab-separated-values',
   '.xls': 'application/vnd.ms-excel',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -140,6 +141,15 @@ const EXTENSION_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html', '.htm': 'text/html', '.json': 'application/json',
   '.zip': 'application/zip', '.rar': 'application/vnd.rar', '.7z': 'application/x-7z-compressed',
 };
+
+const PLAIN_TEXT_EXTENSIONS: string[] = [
+  '.log', '.py', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.sh', '.sql', '.yaml', '.yml', '.toml',
+  '.xml', '.css', '.scss', '.go', '.rs', '.java', '.kt', '.swift', '.c', '.cpp', '.h', '.hpp', '.rb',
+  '.php', '.ini', '.cfg', '.conf',
+];
+for (const extension of PLAIN_TEXT_EXTENSIONS) {
+  EXTENSION_MIME_TYPES[extension] = 'text/plain';
+}
 
 const MIME_TYPE_EXTENSIONS: Record<string, string> = {};
 for (const extension of Object.keys(EXTENSION_MIME_TYPES)) {
@@ -193,6 +203,9 @@ export function inferAttachmentMimeType(name: string, reportedType?: string): st
   const dot = name.lastIndexOf('.');
   const extensionType = dot < 0 ? undefined : EXTENSION_MIME_TYPES[name.slice(dot).toLowerCase()];
   if (extensionType === 'text/markdown' && (!reportedType || reportedType === 'text/plain')) {
+    return extensionType;
+  }
+  if ((extensionType === 'text/csv' || extensionType === 'text/tab-separated-values') && reportedType === 'text/plain') {
     return extensionType;
   }
   if (extensionType === 'text/csv' && reportedType === 'application/vnd.ms-excel') {

@@ -1,4 +1,4 @@
-import { assertRunCanWriteHistory } from "@rakazo/db";
+import { assertRunCanWriteHistory, lockRows } from "@rakazo/db";
 import type { ApprovalCardOptions } from "../approvals/approval-ask.js";
 import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -20,7 +20,7 @@ export async function gateHostApproval(
     return { result: { error: "The action changed. Request approval again." } };
   const lease = { owner: ctx.workerId, fence: ctx.fence };
   const decision = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${run.threadId} FOR UPDATE`;
+    await lockRows(tx, { threads: run.threadId });
     await assertRunCanWriteHistory(tx, run.id, { lease });
     const interaction = await tx.nativeInteraction.findUnique({
       where: { runId_requestId: { runId: run.id, requestId: id } },

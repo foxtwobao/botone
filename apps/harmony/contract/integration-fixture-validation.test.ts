@@ -1,4 +1,4 @@
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handleApprovalsRpc, resetApprovalsFixture } from "../scripts/approvals/fixture.mjs";
 import {

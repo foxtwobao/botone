@@ -7,7 +7,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getEventIteratorSchemaDetails } from "@orpc/contract";
 import {
-  appContract,
   BotEmailRecipientSchema,
   MarketplaceBotCatalogEntrySchema,
   MarketplaceBotInstallInput,
@@ -19,6 +18,7 @@ import {
   RunStatus,
   SpaceChangeKind,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {

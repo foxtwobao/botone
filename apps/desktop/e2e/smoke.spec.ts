@@ -150,7 +150,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     process.platform === "darwin" ? ["abort", "onEvent", "start", "stop"] : [],
   );
   expect(renderer.platform).toBe(process.platform);
-  expect(renderer.nativeWindowFrame).toBe(process.platform === "win32");
+  expect(renderer.nativeWindowFrame).toBe(process.platform !== "darwin");
   expect(renderer.state).toEqual({ minimized: false, maximized: false, fullScreen: false });
   // An unpackaged run has no update feed, and that is reported as a state rather than an error.
   expect(renderer.update).toMatchObject({ phase: "unsupported", availableVersion: null });

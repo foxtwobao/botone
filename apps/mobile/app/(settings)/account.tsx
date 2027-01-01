@@ -1,4 +1,4 @@
-import { ph } from "@lingui/core/macro";
+import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type {
   BillingStatus,
@@ -17,6 +17,7 @@ import {
   planWindowRemainingPercent,
   SELF_HOST_URL,
   SUPPORT_EMAIL,
+  usdToCredits,
 } from "@rakazo/contracts";
 import { accountDisplay, formatCompactCount } from "@rakazo/core";
 import {
@@ -26,7 +27,7 @@ import {
   usageModelKey,
   usageModelLabels,
 } from "@rakazo/core/usage-model-labels";
-import { customUsageNote, formatResetWait } from "@rakazo/i18n/billing";
+import { customUsageNote, formatCredits, formatResetWait } from "@rakazo/i18n/billing";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -52,6 +53,7 @@ import {
 import { SpendingLimitRow, useSpendingStatus } from "../../components/settings/spending-limit-row";
 import { AccountInitial } from "../../components/ui/account-initial";
 import { AppMark } from "../../components/ui/app-mark";
+import { ErrorText } from "../../components/ui/error-text";
 import { RowMenu } from "../../components/ui/row-menu";
 import { currentApiBase, rpc } from "../../lib/api/api";
 import { displaySavedServer } from "../../lib/api/endpoint";
@@ -74,7 +76,6 @@ import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted-support";
 import { IN_APP_PAYMENTS } from "../../lib/billing/store-payments";
-import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { appUsageSupported } from "../../lib/devices/app-usage";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -136,7 +137,6 @@ export default function Account() {
   const [creditsUsd, setCreditsUsd] = useState<number | null>(null);
   const [planUsage, setPlanUsage] = useState<BillingStatus["planUsage"]>();
   const [planEnding, setPlanEnding] = useState(false);
-  const [media, setMedia] = useState<BillingStatus["media"]>();
   // Messaging appears only on servers that have a chat app connected, as on web.
   const [messagingEnabled, setMessagingEnabled] = useState(false);
   const stacked = useStackedSettings();
@@ -199,7 +199,6 @@ export default function Account() {
         setPlanUsage(status.planUsage);
         setPlanEnding(status.cancelAtPeriodEnd);
         setCreditsUsd(status.planUsage ? null : modelCreditsUsd(status));
-        setMedia(status.media);
       })
       .catch(() => undefined);
   }, []);
@@ -242,7 +241,10 @@ export default function Account() {
       title={t`Usage`}
       detail={
         usage
-          ? t`${ph({ runs: count.format(usage.runs) })} runs, ${ph({ tokens: tokenCount(usage) })} tokens`
+          ? `${plural(usage.runs, {
+              one: `${count.format(usage.runs)} run`,
+              other: `${count.format(usage.runs)} runs`,
+            })}, ${t`${ph({ tokens: tokenCount(usage) })} tokens`}`
           : undefined
       }
       value={usage ? cost(usage) : undefined}
@@ -269,15 +271,7 @@ export default function Account() {
       key="credits"
       accessible
       title={t`Credits`}
-      value={t`${ph({ amount: usd.format(creditsUsd) })} left`}
-    />
-  ) : null;
-  const mediaRow = media ? (
-    <SettingsRow
-      key="media"
-      accessible
-      title={t`Images and video`}
-      value={t`${ph({ left: usd.format(media.leftCents / 100) })} of ${ph({ limit: usd.format(media.limitCents / 100) })} left`}
+      value={t`${ph({ amount: formatCredits(usdToCredits(creditsUsd), dateLocaleForUi(locale)) })} left`}
     />
   ) : null;
   const refreshPlan = useSave({
@@ -354,7 +348,10 @@ export default function Account() {
       {usage.models.map((row) => {
         const key = usageModelKey(row);
         const { label, providerLabel } = labels.byKey.get(key)!;
-        const totals = t`${ph({ calls: count.format(row.modelCalls) })} calls, ${ph({ tokens: tokenCount(row) })} tokens`;
+        const totals = `${plural(row.modelCalls, {
+          one: `${count.format(row.modelCalls)} call`,
+          other: `${count.format(row.modelCalls)} calls`,
+        })}, ${t`${ph({ tokens: tokenCount(row) })} tokens`}`;
         return (
           <SettingsRow
             key={key}
@@ -379,8 +376,6 @@ export default function Account() {
     setSigningOut(true);
     setSignOutError(null);
     try {
-      // Hang up while the session still exists, so the server records the call's end.
-      await endCallBeforeSessionEnd();
       await signOut({ allAccounts: severalAccounts });
       replaceWithSignIn();
     } catch (err) {
@@ -416,14 +411,16 @@ export default function Account() {
       href: "/shared-pages",
       icon: { ios: "doc.on.doc", android: "documents-outline" },
     },
-    ...enabledWorkspaceApps(me?.labs).map((app: WorkspaceAppDescriptor) => {
-      const meta = WORKSPACE_APP_META[app.id as WorkspaceAppId];
-      return {
-        title: meta.label(),
-        href: app.mobilePath as Href,
-        icon: { ios: meta.ios, android: meta.android },
-      };
-    }),
+    ...enabledWorkspaceApps(me?.labs, { showCollections: true }).map(
+      (app: WorkspaceAppDescriptor) => {
+        const meta = WORKSPACE_APP_META[app.id as WorkspaceAppId];
+        return {
+          title: meta.label(),
+          href: app.mobilePath as Href,
+          icon: { ios: meta.ios, android: meta.android },
+        };
+      },
+    ),
   ];
 
   return (
@@ -438,7 +435,6 @@ export default function Account() {
             <SettingsGroup footer={usageFooter}>
               {usageBlock}
               {creditsRow}
-              {mediaRow}
             </SettingsGroup>
             {planGroups}
             {usageModels}
@@ -514,6 +510,7 @@ export default function Account() {
             approvals={approvals}
             disabled={signingOut}
             leading={icon({ ios: "checkmark.shield", android: "shield-checkmark-outline" })}
+            awayLeading={icon({ ios: "moon", android: "moon-outline" })}
           />
           {approvals.ruleCount ? (
             <ApprovalRulesRow
@@ -735,11 +732,7 @@ export default function Account() {
             onPress={() => void handleSignOut()}
             prominence="secondary"
           />
-          {signOutError ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {signOutError}
-            </Text>
-          ) : null}
+          {signOutError ? <ErrorText style={styles.error}>{signOutError}</ErrorText> : null}
         </View>
 
         <View style={styles.about}>

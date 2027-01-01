@@ -1833,15 +1833,6 @@
     },
     {
       "locale": "en",
-      "msgid": "{0} occurrences",
-      "message": "{0} occurrences",
-      "values": {
-        "0": 3
-      },
-      "expected": "3 occurrences"
-    },
-    {
-      "locale": "en",
       "msgid": "{0} of {1} left",
       "message": "{0} of {1} left",
       "values": {
@@ -3077,6 +3068,15 @@
     },
     {
       "locale": "en",
+      "msgid": "{price} in AI credits each month",
+      "message": "{price} in AI credits each month",
+      "values": {
+        "price": "value"
+      },
+      "expected": "value in AI credits each month"
+    },
+    {
+      "locale": "en",
       "msgid": "{price}, {usage}",
       "message": "{price}, {usage}",
       "values": {
@@ -3545,6 +3545,15 @@
         "label": "value"
       },
       "expected": "About value"
+    },
+    {
+      "locale": "en",
+      "msgid": "Account actions for {name}",
+      "message": "Account actions for {name}",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Account actions for Ada"
     },
     {
       "locale": "en",
@@ -4572,15 +4581,6 @@
     },
     {
       "locale": "en",
-      "msgid": "Default ({defaultSpeechModelLabel})",
-      "message": "Default ({defaultSpeechModelLabel})",
-      "values": {
-        "defaultSpeechModelLabel": "value"
-      },
-      "expected": "Default (value)"
-    },
-    {
-      "locale": "en",
       "msgid": "Delete \"{0}\"?",
       "message": "Delete \"{0}\"?",
       "values": {
@@ -5548,6 +5548,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Model ID for {0}",
+      "message": "Model ID for {0}",
+      "values": {
+        "0": 3
+      },
+      "expected": "Model ID for 3"
+    },
+    {
+      "locale": "en",
       "msgid": "Model: {model}",
       "message": "Model: {model}",
       "values": {
@@ -6340,24 +6349,6 @@
         "day": "value"
       },
       "expected": "Renews value"
-    },
-    {
-      "locale": "en",
-      "msgid": "Repeats every {0} day(s)",
-      "message": "Repeats every {0} day(s)",
-      "values": {
-        "0": 3
-      },
-      "expected": "Repeats every 3 day(s)"
-    },
-    {
-      "locale": "en",
-      "msgid": "Repeats every {0} week(s)",
-      "message": "Repeats every {0} week(s)",
-      "values": {
-        "0": 3
-      },
-      "expected": "Repeats every 3 week(s)"
     },
     {
       "locale": "en",
@@ -7246,6 +7237,15 @@
         "count": 3
       },
       "expected": "This deletes all 3 versions of this artifact. This can't be undone."
+    },
+    {
+      "locale": "en",
+      "msgid": "This model is temporarily unavailable. Try again after {time}.",
+      "message": "This model is temporarily unavailable. Try again after {time}.",
+      "values": {
+        "time": "value"
+      },
+      "expected": "This model is temporarily unavailable. Try again after value."
     },
     {
       "locale": "en",
@@ -9926,15 +9926,6 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "{0} occurrences",
-      "message": "{0} 次",
-      "values": {
-        "0": 3
-      },
-      "expected": "3 次"
-    },
-    {
-      "locale": "zh-CN",
       "msgid": "{0} of {1} left",
       "message": "剩余 {0}（共 {1}）",
       "values": {
@@ -11170,6 +11161,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "{price} in AI credits each month",
+      "message": "每月 {price} 的 AI 额度",
+      "values": {
+        "price": "value"
+      },
+      "expected": "每月 value 的 AI 额度"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{price}, {usage}",
       "message": "{price}，{usage}",
       "values": {
@@ -11638,6 +11638,15 @@
         "label": "value"
       },
       "expected": "关于 value"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "Account actions for {name}",
+      "message": "{name} 的账户操作",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada 的账户操作"
     },
     {
       "locale": "zh-CN",
@@ -12665,15 +12674,6 @@
     },
     {
       "locale": "zh-CN",
-      "msgid": "Default ({defaultSpeechModelLabel})",
-      "message": "默认（{defaultSpeechModelLabel}）",
-      "values": {
-        "defaultSpeechModelLabel": "value"
-      },
-      "expected": "默认（value）"
-    },
-    {
-      "locale": "zh-CN",
       "msgid": "Delete \"{0}\"?",
       "message": "删除“{0}”？",
       "values": {
@@ -13641,6 +13641,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Model ID for {0}",
+      "message": "{0} 的模型 ID",
+      "values": {
+        "0": 3
+      },
+      "expected": "3 的模型 ID"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "Model: {model}",
       "message": "模型：{model}",
       "values": {
@@ -14433,24 +14442,6 @@
         "day": "value"
       },
       "expected": "将于 value 续订"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "Repeats every {0} day(s)",
-      "message": "每 {0} 天重复",
-      "values": {
-        "0": 3
-      },
-      "expected": "每 3 天重复"
-    },
-    {
-      "locale": "zh-CN",
-      "msgid": "Repeats every {0} week(s)",
-      "message": "每 {0} 周重复",
-      "values": {
-        "0": 3
-      },
-      "expected": "每 3 周重复"
     },
     {
       "locale": "zh-CN",
@@ -15339,6 +15330,15 @@
         "count": 3
       },
       "expected": "这将删除此产物的全部 3 个版本，且无法撤销。"
+    },
+    {
+      "locale": "zh-CN",
+      "msgid": "This model is temporarily unavailable. Try again after {time}.",
+      "message": "此模型暂时不可用。请在 {time} 之后重试。",
+      "values": {
+        "time": "value"
+      },
+      "expected": "此模型暂时不可用。请在 value 之后重试。"
     },
     {
       "locale": "zh-CN",
@@ -18019,15 +18019,6 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "{0} occurrences",
-      "message": "{0} 次",
-      "values": {
-        "0": 3
-      },
-      "expected": "3 次"
-    },
-    {
-      "locale": "zh-TW",
       "msgid": "{0} of {1} left",
       "message": "剩餘 {0}（共 {1}）",
       "values": {
@@ -19263,6 +19254,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "{price} in AI credits each month",
+      "message": "每月 {price} 的 AI 額度",
+      "values": {
+        "price": "value"
+      },
+      "expected": "每月 value 的 AI 額度"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "{price}, {usage}",
       "message": "{price}，{usage}",
       "values": {
@@ -19731,6 +19731,15 @@
         "label": "value"
       },
       "expected": "關於 value"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Account actions for {name}",
+      "message": "{name} 的帳號操作",
+      "values": {
+        "name": "Ada"
+      },
+      "expected": "Ada 的帳號操作"
     },
     {
       "locale": "zh-TW",
@@ -20758,15 +20767,6 @@
     },
     {
       "locale": "zh-TW",
-      "msgid": "Default ({defaultSpeechModelLabel})",
-      "message": "預設（{defaultSpeechModelLabel}）",
-      "values": {
-        "defaultSpeechModelLabel": "value"
-      },
-      "expected": "預設（value）"
-    },
-    {
-      "locale": "zh-TW",
       "msgid": "Delete \"{0}\"?",
       "message": "刪除「{0}」？",
       "values": {
@@ -21734,6 +21734,15 @@
     },
     {
       "locale": "zh-TW",
+      "msgid": "Model ID for {0}",
+      "message": "{0} 的模型 ID",
+      "values": {
+        "0": 3
+      },
+      "expected": "3 的模型 ID"
+    },
+    {
+      "locale": "zh-TW",
       "msgid": "Model: {model}",
       "message": "模型：{model}",
       "values": {
@@ -22526,24 +22535,6 @@
         "day": "value"
       },
       "expected": "於 value 續訂"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "Repeats every {0} day(s)",
-      "message": "每 {0} 天重複",
-      "values": {
-        "0": 3
-      },
-      "expected": "每 3 天重複"
-    },
-    {
-      "locale": "zh-TW",
-      "msgid": "Repeats every {0} week(s)",
-      "message": "每 {0} 週重複",
-      "values": {
-        "0": 3
-      },
-      "expected": "每 3 週重複"
     },
     {
       "locale": "zh-TW",
@@ -23432,6 +23423,15 @@
         "count": 3
       },
       "expected": "這將刪除此成品的全部 3 個版本，且無法復原。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "This model is temporarily unavailable. Try again after {time}.",
+      "message": "此模型暫時無法使用。請在 {time} 後再試。",
+      "values": {
+        "time": "value"
+      },
+      "expected": "此模型暫時無法使用。請在 value 後再試。"
     },
     {
       "locale": "zh-TW",

@@ -1,4 +1,4 @@
-// Offline B15 fixture: tickets, collections, pins, and bots import routes.
+// Offline B15 fixture: collections, pins, and bots import routes.
 import { tsImport } from "tsx/esm/api";
 import { seededBot } from "../bots/fixture.mjs";
 import { outputJson, parseInput } from "../bots/fixture-contract.mjs";
@@ -6,7 +6,6 @@ import { bearer, json, rpcError } from "../fixture-http.mjs";
 import { resetGroups, restoreFixtureGroup } from "../group-fixture.mjs";
 
 const SPACE = "space-fake";
-const BOARD_ID = "board-fake";
 
 let state = null;
 const {
@@ -15,15 +14,8 @@ const {
   agentImportSelection,
   agentImportUncheckedByDefault,
 } = await tsImport("@rakazo/core", import.meta.url);
-const { ticketInScope, GROUP_MEMBER_MIN, GROUP_MEMBER_MAX } = await tsImport(
-  "@rakazo/contracts",
-  import.meta.url,
-);
+const { GROUP_MEMBER_MIN, GROUP_MEMBER_MAX } = await tsImport("@rakazo/contracts", import.meta.url);
 const procedures = new Set([
-  "tickets/list",
-  "tickets/create",
-  "tickets/move",
-  "tickets/update",
   "collections/list",
   "collections/create",
   "collections/archive",
@@ -40,27 +32,6 @@ const procedures = new Set([
 
 function now() {
   return "2026-11-21T10:00:00.000Z";
-}
-
-function ticket(id, number, title, status, archivedAt = null) {
-  return {
-    id,
-    boardId: BOARD_ID,
-    spaceId: SPACE,
-    number,
-    ref: `T-${number}`,
-    title,
-    description: null,
-    status,
-    priority: "normal",
-    assigneeBotId: "bot-1",
-    createdByBotId: null,
-    createdByUserId: "user-fake",
-    createdAt: "2026-11-20T10:00:00.000Z",
-    updatedAt: now(),
-    completedAt: status === "done" || status === "closed" ? now() : null,
-    archivedAt,
-  };
 }
 
 function collection(id, name, kind = null, pinned = false) {
@@ -124,24 +95,40 @@ export function resetTasksFixture(bots) {
   state = {
     bots,
     imports: new Map(),
-    tickets: [
-      ticket("ticket-1", 1, "Ship B15 board", "todo"),
-      ticket("ticket-2", 2, "Review lists", "doing"),
-      ticket("ticket-3", 3, "Archived note", "closed", "2026-11-19T09:00:00.000Z"),
-    ],
     collections: [
       collection("collection-1", "Deals", null, true),
       collection("collection-2", "Calendar", "calendar"),
+      collection("board-list", "Tasks", "migrated_board"),
     ],
     records: {
       "collection-1": [
         record("record-1", "collection-1", { title: "Acme", status: "open", notes: "Follow up" }),
       ],
       "collection-2": [],
+      "board-list": [
+        record("ticket-1", "board-list", {
+          ticket_id: "T-1",
+          title: "Ship B15 board",
+          status: "todo",
+          comments: "Keep me",
+        }),
+        record("ticket-2", "board-list", {
+          ticket_id: "T-2",
+          title: "Review lists",
+          status: "doing",
+        }),
+        {
+          ...record("ticket-3", "board-list", {
+            ticket_id: "T-3",
+            title: "Archived note",
+            status: "closed",
+          }),
+          archivedAt: now(),
+        },
+      ],
     },
     writes: [],
     nextBot: 1,
-    nextTicket: 4,
     nextCollection: 3,
     nextRecord: 2,
   };
@@ -235,7 +222,6 @@ export function handleTasksRpc(req, res, body, signal) {
   if (path === "/__tasksState") {
     json(res, 200, {
       writes: state.writes,
-      tickets: state.tickets.length,
       collections: state.collections.length,
     });
     return true;
@@ -255,26 +241,17 @@ export function handleTasksRpc(req, res, body, signal) {
     rpcError(res, 400, "BAD_REQUEST", "Input validation failed");
     return true;
   }
-  if (path === "/rpc/tickets/list") {
-    const rows = state.tickets.filter(
-      (row) =>
-        ticketInScope(row, input.scope ?? "board") &&
-        (!input.status || row.status === input.status),
-    );
-    outputJson(res, contract, { tickets: rows });
-    return true;
-  }
   if (path === "/rpc/collections/list") {
     outputJson(
       res,
       contract,
-      state.collections.filter((row) => !row.archivedAt),
+      state.collections.filter((row) => !row.archivedAt || input?.includeArchived),
     );
     return true;
   }
   if (input.collectionId || proc.startsWith("pins/")) {
     const collection = state.collections.find(
-      (row) => row.id === input.collectionId && !row.archivedAt,
+      (row) => row.id === input.collectionId && (!row.archivedAt || proc === "collections/archive"),
     );
     if (!collection) {
       rpcError(res, 404, "NOT_FOUND", "List not found");
@@ -300,49 +277,12 @@ export function handleTasksRpc(req, res, body, signal) {
     return true;
   }
   state.writes.push(proc.startsWith("bots/") ? { path } : { path, input });
-  if (path === "/rpc/tickets/create") {
-    const created = ticket(
-      `ticket-${state.nextTicket++}`,
-      state.nextTicket - 1,
-      input.title,
-      "todo",
-    );
-    created.assigneeBotId = input.assigneeBotId;
-    created.description = input.description ?? null;
-    created.priority = input.priority ?? "normal";
-    state.tickets.push(created);
-    outputJson(res, "tickets.create", created);
-    signal?.("board");
-    return true;
-  }
-  if (path === "/rpc/tickets/move") {
-    const row = state.tickets.find((ticketRow) => ticketRow.id === input.id);
-    if (!row) {
-      rpcError(res, 404, "NOT_FOUND", "Missing");
-      return true;
-    }
-    row.status = input.status;
-    outputJson(res, "tickets.move", row);
-    signal?.("board");
-    return true;
-  }
-  if (path === "/rpc/tickets/update") {
-    const row = state.tickets.find((ticketRow) => ticketRow.id === input.id);
-    if (!row) {
-      rpcError(res, 404, "NOT_FOUND", "Missing");
-      return true;
-    }
-    if (input.archived === true) row.archivedAt = now();
-    if (input.archived === false) row.archivedAt = null;
-    outputJson(res, "tickets.update", row);
-    signal?.("board");
-    return true;
-  }
   if (path === "/rpc/collections/create") {
     const created = collection(`collection-${state.nextCollection++}`, input.name, input.kind);
     created.recordCount = 0;
     if (input.memberOnly) created.memberUserId = "user-fake";
     if (input.fields) created.fields = input.fields;
+    if (input.views) created.views = input.views;
     state.collections.push(created);
     state.records[created.id] = [];
     outputJson(res, "collections.create", created);
