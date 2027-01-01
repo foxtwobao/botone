@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,7 +12,7 @@ import type * as oauthPort from "../entry/src/main/ets/stores/model-oauth-store.
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const storesDir = path.join(appRoot, "entry/src/main/ets/stores");
-const outDir = mkdtempSync(path.join(tmpdir(), "harmony-model-connection-store-"));
+const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-model-connection-store-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 
 writeFileSync(

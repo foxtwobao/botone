@@ -13,21 +13,22 @@ export function resolvePeripheralActor(
       (await auth.$context).secretConfig,
     );
     if (!account) return null;
-    const membership = await prisma.spaceMember.findFirst({
+    const space = await prisma.space.findFirst({
       where: {
-        userId: account.user.id,
-        role: "owner",
-        space: { isDefault: true, createdByUserId: account.user.id, deletingAt: null },
+        isDefault: true,
+        createdByUserId: account.user.id,
+        deletingAt: null,
+        memberships: { some: { userId: account.user.id, role: "owner" } },
       },
-      orderBy: [{ space: { createdAt: "asc" } }, { spaceId: "asc" }],
-      select: { spaceId: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
     });
-    if (!membership) return null;
+    if (!space) return null;
     return {
       actor: {
         userId: account.user.id,
         email: account.user.email,
-        spaceId: membership.spaceId,
+        spaceId: space.id,
         isDeploymentOwner: false,
       },
       accountId: account.id,

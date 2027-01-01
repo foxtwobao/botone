@@ -56,7 +56,10 @@ export function createB15SmokeSteps({
         tapText("Ship B15 board");
         choose("Blocked");
         visible("Blocked");
-        wrote("/rpc/tickets/move", (body) => body.id === "ticket-1" && body.status === "blocked");
+        wrote(
+          "/rpc/collections/records/save",
+          (body) => body.recordId === "ticket-1" && body.values.status === "blocked",
+        );
         tapText("Ship B15 board");
         choose("Archive task");
         choose("Open tasks");
@@ -64,14 +67,20 @@ export function createB15SmokeSteps({
         waitFor("archived", ["Archived note"]);
         tapText("Ship B15 board");
         choose("Restore task");
-        wrote("/rpc/tickets/update", (body) => body.id === "ticket-1" && body.archived === false);
+        wrote(
+          "/rpc/collections/records/archive",
+          (body) => body.recordId === "ticket-1" && body.archived === false,
+        );
         choose("New task");
         visible("Title");
         input("Smoke task");
         choose("Create");
         visible("All tasks");
         waitFor("created task", ["Smoke task"]);
-        wrote("/rpc/tickets/create", (body) => body.title === "Smoke task" && !!body.assigneeBotId);
+        wrote(
+          "/rpc/collections/records/save",
+          (body) => body.values.title === "Smoke task" && !!body.values.assignee,
+        );
         shot("b15-board-created");
         tapText("Ship B15 board");
         // The picker is also reachable from the header. Choose the menu item in the overlay.

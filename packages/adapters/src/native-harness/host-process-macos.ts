@@ -12,8 +12,8 @@ import {
   unlinkSync,
 } from "node:fs";
 import { createRequire as createHostRequire } from "node:module";
-import type { Readable, Writable } from "node:stream";
 import type { NativeProcessTree } from "../providers/computer/desktop/desktop-process-tree.js";
+import { controlHostProcess } from "./host-process-control.js";
 
 export interface HostProcessMarker {
   directory: string;
@@ -477,34 +477,5 @@ export async function spawnMacosHostCommand(
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe", ...fds],
   });
   releaseMarker(actualMarker, !child.pid);
-  const control = child.stdio[3] as Writable;
-  const status = child.stdio[4] as Readable;
-  let clean = false;
-  let acknowledgement = "";
-  child.once("error", () => {
-    if (!child.pid) clean = true;
-  });
-  status.setEncoding("utf8");
-  status.on("data", (chunk: string) => {
-    acknowledgement += chunk;
-    clean = acknowledgement === "clean\n";
-  });
-  control.on("error", () => {});
-  status.on("error", () => {});
-  control.write(
-    `${JSON.stringify({ argv, cwd, env, marker: actualMarker, sandboxRoot: !marker })}\n`,
-  );
-  return {
-    child: child as ChildProcessWithoutNullStreams,
-    tree: {
-      alive: () => !clean,
-      kill: () => control.end(),
-      close() {
-        if (clean) {
-          control.destroy();
-          status.destroy();
-        }
-      },
-    },
-  };
+  return controlHostProcess(child, { argv, cwd, env, marker: actualMarker, sandboxRoot: !marker });
 }

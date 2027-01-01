@@ -1,62 +1,51 @@
 import { app, dialog } from "electron";
 import { desktop } from "../desktop-state.js";
 import { t } from "../i18n.js";
+import { createAppOpener } from "../windows/app-opener.js";
 import type { PackagedTarget } from "./packaged-startup.js";
 import { resolvePackagedStartupTarget } from "./packaged-startup.js";
 import { probeServer } from "./probe-server.js";
 
 /** A release retries the same server without opening the instance chooser. */
 export function createFixedServerStartup(connect: (url: string) => Promise<string | null>) {
-  let inProgress = false;
-  return {
-    busy: () => inProgress,
-    async open(url: string) {
-      if (inProgress) return;
-      inProgress = true;
-      try {
-        while (!desktop.quitting) {
-          const error = await connect(url);
-          if (desktop.quitting) return;
-          if (error === null) {
-            if (process.platform !== "darwin" && desktop.mainWindow === null) app.quit();
-            return;
-          }
-          const { response } = await dialog.showMessageBox({
-            type: "warning",
-            title: app.getName(),
-            message: error,
-            detail: url,
-            buttons: [t("Retry"), t("Quit")],
-            defaultId: 0,
-            cancelId: 1,
-            noLink: true,
-          });
-          if (response !== 0) {
-            app.quit();
-            return;
-          }
-        }
-      } finally {
-        inProgress = false;
+  return createAppOpener(async (url) => {
+    while (!desktop.quitting) {
+      const error = await connect(url);
+      if (desktop.quitting) return false;
+      if (error === null) {
+        if (process.platform !== "darwin" && desktop.mainWindow === null) app.quit();
+        return desktop.mainWindow !== null;
       }
-    },
-  };
+      const { response } = await dialog.showMessageBox({
+        type: "warning",
+        title: app.getName(),
+        message: error,
+        detail: url,
+        buttons: [t("Retry"), t("Quit")],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (response !== 0) {
+        app.quit();
+        return false;
+      }
+    }
+    return false;
+  });
 }
 
 /**
  * A release that names one server opens that server on every launch and on every reopen of
  * its window, asking Retry or Quit while it cannot be reached.
  */
-export function fixedServerStartup(deps: {
-  open: (url: string) => Promise<void>;
-  applyPendingLinks: () => void;
-}) {
+export function fixedServerStartup(open: (url: string) => Promise<void>) {
   let url: string | null = null;
   const startup = createFixedServerStartup(async (target) => {
     desktop.setupError = null;
     const reachability = await probeServer(target, undefined, desktop.currentSetup?.headers);
     if (!reachability.ok) return reachability.error ?? t("Could not reach that address.");
-    await deps.open(target);
+    await open(target);
     return desktop.setupError;
   });
   return {
@@ -78,12 +67,9 @@ export function fixedServerStartup(deps: {
       }
       return target;
     },
-    /** Reopens the packaged server; false when the window shows another server. */
-    reopen(): boolean {
-      if (url === null || (desktop.currentTargetUrl ?? url) !== url) return false;
-      void startup.open(url).then(deps.applyPendingLinks);
-      return true;
-    },
+    /** Join an ongoing launch so menu commands also run after a fixed server reopens. */
+    reopen: () =>
+      url !== null && (desktop.currentTargetUrl ?? url) === url ? startup.open(url) : null,
     start: (target: PackagedTarget) =>
       target.kind === "app" && target.source === "fixed" ? startup.open(target.url) : null,
   };

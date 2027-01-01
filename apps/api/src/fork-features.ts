@@ -5,7 +5,7 @@ import type { Auth } from "@rakazo/auth";
 import type { Hono } from "hono";
 import { createConnectedApps } from "./connected-apps.js";
 import type { AppEnv } from "./env.js";
-import { loadEnv } from "./env.js";
+import { loadEnv, withEnvOverrides } from "./env.js";
 import type { ModelAccountEnv } from "./model-account-env.js";
 import { loadModelAccountEnv } from "./model-account-env.js";
 import { createModelAccountFeature } from "./model-account-setup.js";
@@ -13,12 +13,11 @@ import type { PeripheralBridgeRuntime } from "./peripheral/peripheral-setup.js";
 import { loadPeripheralBridge } from "./peripheral/peripheral-setup.js";
 import type { RouterDeps } from "./router.js";
 
-/**
- * The app's configuration before its overrides apply: the environment the API loads, with the
- * account model's beside it. One merged value then reaches the routes and the sandbox alike.
- */
-export function loadForkEnv(): AppEnv & ModelAccountEnv {
-  return { ...loadEnv(process.env), ...loadModelAccountEnv() };
+/** The routes and the sandbox share the same overrides, including the account model. */
+export function loadForkEnv(
+  overrides: Partial<AppEnv & ModelAccountEnv> = {},
+): AppEnv & ModelAccountEnv {
+  return { ...loadModelAccountEnv(), ...withEnvOverrides(loadEnv(process.env), overrides) };
 }
 
 /**

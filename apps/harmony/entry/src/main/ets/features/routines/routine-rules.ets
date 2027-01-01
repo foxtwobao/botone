@@ -31,7 +31,6 @@ export interface MobileRoutineDraft {
   emailSenders: string | null;
   active: boolean;
   sendToMessagingApp?: boolean;
-  rememberItems?: boolean;
   timezone: string | null;
   endsOn: string;
   webhookEnabled?: boolean;
@@ -52,12 +51,9 @@ export interface RoutineRequestBody {
   notify?: boolean;
   inChat?: boolean;
   sendToMessagingApp?: boolean;
-  rememberItems?: boolean;
   useComputer?: boolean;
-  webhookEnabled?: boolean;
-  githubEnabled?: boolean;
-  messageProvider?: string | null;
-  emailSenders?: string | null;
+  subscriptions?: Record<string, Object>[];
+  expectedSubscriptions?: Record<string, Object>[];
   eventFilters?: Object;
   watch?: Object | null;
   endsAt?: string | null;
@@ -100,7 +96,6 @@ export interface MobileRoutineDraftPatch {
   emailSenders?: string | null;
   active?: boolean;
   sendToMessagingApp?: boolean;
-  rememberItems?: boolean;
   timezone?: string | null;
   endsOn?: string;
   webhookEnabled?: boolean;
@@ -134,14 +129,12 @@ export function routineDraftWith(draft: MobileRoutineDraft, patch: MobileRoutine
     endsOn: patch.endsOn ?? draft.endsOn,
   };
   const sendToMessagingApp = patch.sendToMessagingApp ?? draft.sendToMessagingApp;
-  const rememberItems = patch.rememberItems ?? draft.rememberItems;
   const webhookEnabled = patch.webhookEnabled ?? draft.webhookEnabled;
   const githubEnabled = patch.githubEnabled ?? draft.githubEnabled;
   const messageProvider = patch.messageProvider !== undefined ? patch.messageProvider : draft.messageProvider;
   const watch = patch.watch !== undefined ? patch.watch : draft.watch;
   const useComputer = patch.useComputer ?? draft.useComputer;
   if (sendToMessagingApp !== undefined) next.sendToMessagingApp = sendToMessagingApp;
-  if (rememberItems !== undefined) next.rememberItems = rememberItems;
   if (webhookEnabled !== undefined) next.webhookEnabled = webhookEnabled;
   if (githubEnabled !== undefined) next.githubEnabled = githubEnabled;
   if (messageProvider !== undefined) next.messageProvider = messageProvider;
@@ -205,6 +198,9 @@ export function routineCopy(routine: RoutineView, name: string, now: number): Ro
   copy.webhookEnabled = keepCreatorTriggers ? routine.webhookEnabled : false;
   copy.githubEnabled = keepCreatorTriggers ? routine.githubEnabled : false;
   copy.emailSenders = keepCreatorTriggers ? routine.emailSenders : null;
+  if (!keepCreatorTriggers && copy.subscriptions !== undefined) {
+    copy.subscriptions = copy.subscriptions.filter((row: Record<string, Object>): boolean => row['kind'] === 'chat');
+  }
   return copy;
 }
 
@@ -220,7 +216,6 @@ export function draftFromRoutine(routine: RoutineView): MobileRoutineDraft {
     emailSenders: routine.emailSenders,
     active: routine.active,
     sendToMessagingApp: routine.sendToMessagingApp ?? false,
-    rememberItems: routine.rememberItems ?? false,
     timezone: routine.timezone,
     endsOn: endsOnDay(routine),
   };
@@ -241,7 +236,9 @@ export function routineEventTriggered(triggers: RoutineTriggerState, emailSender
 }
 
 export function routineDraftEventTriggered(draft: MobileRoutineDraft, source: RoutineView | null): boolean {
-  return routineEventTriggered(draftWebTriggers(source, draft), draft.emailSenders);
+  return routineEventTriggered(draftWebTriggers(source, draft), draft.emailSenders)
+    || (source?.subscriptions ?? []).some((row: Record<string, Object>): boolean =>
+      row['kind'] === 'event' || row['kind'] === 'app');
 }
 
 export function routineRepeats(crons: string[], watching: boolean): boolean {
@@ -277,11 +274,10 @@ export function routineEndUpdate(routine: RoutineView, endsOn: string, repeats: 
 }
 
 export function routineComputerUpdate(routine: RoutineView, useComputer: boolean | undefined,
-  name: string, prompt: string, eventTriggered: boolean): RoutineRequestBody {
+  name: string, prompt: string): RoutineRequestBody {
   const body: RoutineRequestBody = {};
   if (routine.useComputer === undefined) return body;
   const on = useComputer ?? routine.useComputer;
-  if (on && eventTriggered) return body;
   if (on !== routine.useComputer) {
     body.useComputer = on;
     if (on) body.prompt = prompt;
@@ -304,12 +300,7 @@ function mergeBody(target: RoutineRequestBody, patch: RoutineRequestBody): void 
   if (patch.crons !== undefined) target.crons = patch.crons;
   if (patch.active !== undefined) target.active = patch.active;
   if (patch.sendToMessagingApp !== undefined) target.sendToMessagingApp = patch.sendToMessagingApp;
-  if (patch.rememberItems !== undefined) target.rememberItems = patch.rememberItems;
   if (patch.useComputer !== undefined) target.useComputer = patch.useComputer;
-  if (patch.webhookEnabled !== undefined) target.webhookEnabled = patch.webhookEnabled;
-  if (patch.githubEnabled !== undefined) target.githubEnabled = patch.githubEnabled;
-  if (patch.messageProvider !== undefined) target.messageProvider = patch.messageProvider;
-  if (patch.emailSenders !== undefined) target.emailSenders = patch.emailSenders;
   if (patch.watch !== undefined) target.watch = patch.watch;
   if (patch.endsAt !== undefined) target.endsAt = patch.endsAt;
 }
@@ -323,27 +314,24 @@ export function routineChanges(draft: MobileRoutineDraft, routine: RoutineView):
   if (name !== undefined) body.name = name;
   if (prompt !== undefined) body.prompt = prompt;
   if (!routineScheduleLocked(routine) && !sameCrons(crons, savedCrons)) body.crons = crons;
-  if (draft.emailSenders !== routine.emailSenders) body.emailSenders = draft.emailSenders;
   if (draft.active !== routine.active) body.active = draft.active;
-  const rememberItems = draft.rememberItems ?? false;
-  if (rememberItems !== (routine.rememberItems ?? false)) body.rememberItems = rememberItems;
   if (draft.sendToMessagingApp !== undefined
     && draft.sendToMessagingApp !== (routine.sendToMessagingApp ?? false)) {
     body.sendToMessagingApp = draft.sendToMessagingApp;
   }
-  if (draft.webhookEnabled !== undefined && draft.webhookEnabled !== routine.webhookEnabled) {
-    body.webhookEnabled = draft.webhookEnabled;
-  }
-  if (draft.githubEnabled === false && routine.githubEnabled) body.githubEnabled = false;
-  if (draft.messageProvider !== undefined && draft.messageProvider !== routine.messageProvider) {
-    body.messageProvider = draft.messageProvider;
+  const kept = draftWebTriggers(routine, draft);
+  if (kept.webhookEnabled !== routine.webhookEnabled || kept.githubEnabled !== routine.githubEnabled
+    || kept.messageProvider !== routine.messageProvider || draft.emailSenders !== routine.emailSenders) {
+    body.subscriptions = subscriptionRows(routine, kept, draft.emailSenders);
+    body.expectedSubscriptions = routine.subscriptions
+      ?? subscriptionRows(routine, draftWebTriggers(routine, emptyRoutineDraft()), routine.emailSenders);
   }
   if (draft.watch === null && routine.watch !== null) body.watch = null;
   mergeBody(body, routineEndUpdate(routine, draft.endsOn,
     routineCanEnd(routineScheduleLocked(routine) ? routine.crons : crons,
       draft.watch !== null && routine.watch !== null, routineDraftEventTriggered(draft, routine))));
   mergeBody(body, routineComputerUpdate(routine, draft.useComputer, name ?? routine.name,
-    prompt ?? routine.prompt, routineDraftEventTriggered(draft, routine)));
+    prompt ?? routine.prompt));
   return body;
 }
 
@@ -367,7 +355,7 @@ function watchNarrowable(watch: Object | null): boolean {
 }
 
 function filterInput(entries: RoutineEventFilterView[], source: RoutineView | null,
-  kept: RoutineTriggerState, emailSenders: string | null): Object {
+  kept: RoutineTriggerState, emailSenders: string | null): Record<string, Object> {
   const output: Record<string, Object> = {};
   for (const entry of entries) {
     const active = entry.trigger === 'webhook' ? kept.webhookEnabled
@@ -389,6 +377,40 @@ function filterInput(entries: RoutineEventFilterView[], source: RoutineView | nu
   return output;
 }
 
+function subscriptionRow(kind: string, filters: Record<string, Object>): Record<string, Object> {
+  const row: Record<string, Object> = {};
+  row['kind'] = kind;
+  const filter = filters[kind] as Record<string, Object> | undefined;
+  if (filter !== undefined) {
+    for (const key of Object.keys(filter)) row[key] = filter[key];
+  }
+  return row;
+}
+
+// The editor changes legacy triggers only. Retain Space events and app subscriptions intact.
+function subscriptionRows(source: RoutineView | null, kept: RoutineTriggerState, emailSenders: string | null,
+  filters: Record<string, Object> = filterInput(source?.eventFilters ?? [], source, kept, emailSenders)): Record<string, Object>[] {
+  const rows: Record<string, Object>[] = [];
+  if (kept.webhookEnabled) rows.push(subscriptionRow('webhook', filters));
+  if (kept.githubEnabled) rows.push(subscriptionRow('git', filters));
+  if (emailSenders) {
+    const email = subscriptionRow('email', filters);
+    email['senders'] = emailSenders;
+    rows.push(email);
+  }
+  if (kept.messageProvider) {
+    const chat = subscriptionRow('chat', filters);
+    chat['provider'] = kept.messageProvider;
+    rows.push(chat);
+  }
+  for (const kind of ['event', 'app']) {
+    for (const row of source?.subscriptions ?? []) {
+      if (row['kind'] === kind) rows.push(row);
+    }
+  }
+  return rows;
+}
+
 function saveError(error: string): RoutineSaveRequest {
   return { kind: 'error', error: error, body: null };
 }
@@ -403,9 +425,9 @@ export function routineSaveRequest(draft: MobileRoutineDraft, routine: RoutineVi
   if (!validRoutineCrons(crons, routineScheduleLocked(routine))) return saveError('cron');
   const source = routine ?? copyOf;
   const kept = draftWebTriggers(source, draft);
-  const otherTriggers = kept.webhookEnabled || kept.githubEnabled || kept.messageProvider !== null
-    || kept.watch !== null;
-  if (crons.length === 0 && !draft.emailSenders && !otherTriggers) return saveError('trigger');
+  if (crons.length === 0 && kept.watch === null && !routineDraftEventTriggered(draft, source)) {
+    return saveError('trigger');
+  }
   if (routine !== null) {
     const body = routineChanges(draft, routine);
     if (!bodyChanged(body)) return { kind: 'unchanged', error: '', body: null };
@@ -425,19 +447,20 @@ export function routineSaveRequest(draft: MobileRoutineDraft, routine: RoutineVi
     notify: source?.notify ?? true,
   };
   if (draft.sendToMessagingApp !== undefined) body.sendToMessagingApp = draft.sendToMessagingApp;
-  if (draft.rememberItems !== undefined) body.rememberItems = draft.rememberItems;
   if (endsAt !== null) body.endsAt = endsAt;
-  if (draft.emailSenders) body.emailSenders = draft.emailSenders;
+  const filters = filterInput(source?.eventFilters ?? [], source, kept, draft.emailSenders);
+  body.subscriptions = subscriptionRows(source, kept, draft.emailSenders, filters);
   if (source !== null) {
-    body.webhookEnabled = kept.webhookEnabled;
-    body.githubEnabled = kept.githubEnabled;
-    body.messageProvider = kept.messageProvider;
     body.watch = kept.watch;
     body.inChat = source.inChat;
-    body.eventFilters = filterInput(source.eventFilters, source, kept, draft.emailSenders);
-  } else {
-    if (draft.webhookEnabled) body.webhookEnabled = true;
-    if (draft.messageProvider) body.messageProvider = draft.messageProvider;
+    if (kept.watch !== null && filters['watch'] !== undefined) {
+      const watch = JSON.parse(JSON.stringify(kept.watch)) as Record<string, Object>;
+      watch['filter'] = filters['watch'];
+      body.watch = watch;
+      const eventFilters: Record<string, Object> = {};
+      eventFilters['watch'] = filters['watch'];
+      body.eventFilters = eventFilters;
+    }
   }
   return { kind: 'create', error: '', body: body };
 }
@@ -447,10 +470,10 @@ export function addRoutineTrigger(draft: MobileRoutineDraft, key: string): Mobil
     const preset: CronPreset = { freq: 'Every day', n: 3, unit: 'minutes', time: '9:00 AM', cron: '' };
     return routineDraftWith(draft, { schedules: [...draft.schedules, preset] });
   }
-  if (key === 'email') return routineDraftWith(draft, { emailSenders: 'owner', useComputer: false });
-  if (key === 'webhook') return routineDraftWith(draft, { webhookEnabled: true, useComputer: false });
+  if (key === 'email') return routineDraftWith(draft, { emailSenders: 'owner' });
+  if (key === 'webhook') return routineDraftWith(draft, { webhookEnabled: true });
   if (key.startsWith('chat:')) {
-    return routineDraftWith(draft, { messageProvider: key.slice('chat:'.length), useComputer: false });
+    return routineDraftWith(draft, { messageProvider: key.slice('chat:'.length) });
   }
   return draft;
 }

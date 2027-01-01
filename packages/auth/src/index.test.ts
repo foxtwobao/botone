@@ -60,7 +60,6 @@ describe("auth policy", () => {
       {
         secret: "offline-auth-secret-at-least-32-characters",
         baseURL: "https://api.example.test",
-        apiUrl: "https://api.example.test",
         webOrigin: "https://app.example.test",
         signupsEnabled: "true",
         signupAllowlist: "",
@@ -86,7 +85,6 @@ describe("auth policy", () => {
     const auth = createAuth({} as never, {
       secret: "test-secret-that-is-long-enough-for-better-auth",
       baseURL: "http://127.0.0.1:3100",
-      apiUrl: "http://127.0.0.1:3100",
       webOrigin: "http://127.0.0.1:5173",
       signupsEnabled: undefined,
       signupAllowlist: undefined,
@@ -249,7 +247,6 @@ describe("stored account names", () => {
   const auth = createAuth({} as never, {
     secret: "offline-auth-secret-at-least-32-characters",
     baseURL: "https://api.example.test",
-    apiUrl: "https://api.example.test",
     webOrigin: "https://app.example.test",
     signupsEnabled: "true",
     signupAllowlist: "",
@@ -276,7 +273,6 @@ it("preserves readable numbered account names on writes", async () => {
   const auth = createAuth({} as never, {
     secret: "offline-auth-secret-at-least-32-characters",
     baseURL: "https://api.example.test",
-    apiUrl: "https://api.example.test",
     webOrigin: "https://app.example.test",
     signupsEnabled: "true",
     signupAllowlist: "",
@@ -309,7 +305,6 @@ describe("bearer sessions", () => {
     const auth = createAuth(prisma as never, {
       secret,
       baseURL: "https://api.example.test",
-      apiUrl: "https://api.example.test",
       webOrigin: "https://app.example.test",
       signupsEnabled: "true",
       signupAllowlist: "",

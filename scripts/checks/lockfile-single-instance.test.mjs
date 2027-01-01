@@ -9,15 +9,10 @@ import { test } from "node:test";
 // installed variant, key shape `name@version(peer@ver(...))` (quoted when it contains special
 // characters, `: {}` when the package has no dependencies).
 //
-// Baseline, calibrated against the current lockfile:
-// - "@lingui/core": 1 — hard limit. The @babel/core pin exists to keep the babel peer variant
-//   from splitting it in two. Anything above 1 is a regression.
-// - "vitest": 2 — status quo. apps/web resolves vite 8.3.5 while the rest of the workspace
-//   resolves 8.4.0, which yields two vitest peer variants. Tighten to 1 once apps/web's vite
-//   matches the workspace; raise only with a comment explaining which importers diverge.
+// Lingui shares a locale and Vitest shares assertion plugins across packages.
 const BASELINES = {
   "@lingui/core": 1,
-  vitest: 2,
+  vitest: 1,
 };
 
 /** Counts snapshot entries per base package name in the `snapshots:` section of a pnpm lockfile. */

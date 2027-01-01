@@ -280,26 +280,6 @@ describe("reasoning efforts an endpoint refuses", () => {
     });
   });
 
-  it("reads a level-not-supported error that names no parameter", () => {
-    const levels = acceptedReasoningEfforts(
-      model({ off: "none", xhigh: "xhigh", max: "max" }),
-      '400: {"message":"level \\"medium\\" not supported, valid levels: low, high, max","type":"invalid_request_error","param":"","code":null}',
-    );
-    const narrowed = model(levels);
-    expect(getSupportedThinkingLevels(narrowed)).toEqual(["off", "low", "high", "max"]);
-    expect(levels?.off).toBeUndefined();
-    expect(clampThinkingLevel(narrowed, "medium")).toBe("high");
-    expect(clampThinkingLevel(narrowed, "xhigh")).toBe("max");
-    expect(clampThinkingLevel(narrowed, "minimal")).toBe("low");
-    // Unrelated "valid levels" errors without a rejected effort level never clamp thinking.
-    expect(
-      acceptedReasoningEfforts(
-        model({}),
-        "400: level urgent not supported, valid levels: low, high",
-      ),
-    ).toBeUndefined();
-  });
-
   it("reads supported levels from a chat template error without a param field", () => {
     const levels = acceptedReasoningEfforts(
       model({ off: "none", xhigh: "xhigh", max: "max" }),
@@ -310,6 +290,31 @@ describe("reasoning efforts an endpoint refuses", () => {
     expect(levels?.off).toBeUndefined();
     expect(clampThinkingLevel(narrowed, "medium")).toBe("high");
     expect(clampThinkingLevel(narrowed, "minimal")).toBe("low");
+  });
+
+  it("uses a compatible server's valid levels when it rejects a thinking level", () => {
+    const target = { ...model({ xhigh: "xhigh" }), provider: OPENAI_COMPATIBLE_PROVIDER_ID };
+    const message = 'level "xhigh" not supported, valid levels: low, medium, high';
+    const error = `400: ${JSON.stringify({ message: `${message}\r\n` })}`;
+    const levels = acceptedReasoningEfforts(target, error);
+    expect(getSupportedThinkingLevels(model(levels))).toEqual(["off", "low", "medium", "high"]);
+    expect(acceptedReasoningEfforts(target, `${message}\n`)).toEqual(levels);
+    expect(
+      acceptedReasoningEfforts(
+        target,
+        `openai-compatible API error (400): 400 ${message.replace("xhigh", "none")}`,
+      ),
+    ).toEqual(levels);
+    expect(
+      acceptedReasoningEfforts(
+        target,
+        '400: {"message":"level medium not supported, valid levels: low, medium, high","param":""}',
+      ),
+    ).toEqual(levels);
+    expect(acceptedReasoningEfforts(target, `priority ${message}`)).toBeUndefined();
+    expect(
+      acceptedReasoningEfforts(target, JSON.stringify({ message, param: "priority" })),
+    ).toBeUndefined();
   });
 
   it("sends no effort for off when a gateway refuses an effort without listing any", () => {

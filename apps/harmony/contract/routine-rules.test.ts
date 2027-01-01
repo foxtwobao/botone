@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  appContract,
   parseBotEmailName as upstreamParseBotEmailName,
   suggestedEmailName as upstreamSuggestedEmailName,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   ENGLISH_CRON_LABELS,
   botChatApps as upstreamBotChatApps,
@@ -30,7 +30,7 @@ import {
   routineTriggerRows as upstreamTriggerRows,
 } from "@rakazo/mobile/lib/routines/routine.js";
 import { routineSaveRequest as upstreamSaveRequest } from "@rakazo/mobile/lib/routines/routine-draft.js";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type * as decoderPort from "../entry/src/main/ets/contract/decode-routines.ets";
 import type * as emailPort from "../entry/src/main/ets/features/routines/routine-email-rules.ets";
 import type * as rulesPort from "../entry/src/main/ets/features/routines/routine-rules.ets";
@@ -84,7 +84,6 @@ const rawRoutine = (id = "routine-daily", over: Record<string, unknown> = {}) =>
   notify: true,
   inChat: false,
   sendToMessagingApp: false,
-  rememberItems: false,
   webhookEnabled: true,
   githubEnabled: true,
   messageProvider: "slack",
@@ -240,7 +239,6 @@ describe("Harmony routine draft and write rules match Expo", () => {
     ];
     created.endsOn = "2027-02-01";
     created.sendToMessagingApp = true;
-    created.rememberItems = true;
     const request = compareSave(created, null, null, "America/New_York");
     expect(request.kind).toBe("create");
     expect(request.body).toMatchObject({ endsAt: "2027-02-02T04:59:59.999Z" });
@@ -304,8 +302,46 @@ describe("Harmony routine draft and write rules match Expo", () => {
     const chatRemoved = rules.draftFromRoutine(view(rawRoutine()));
     chatRemoved.messageProvider = null;
     const removal = compareSave(chatRemoved, rawRoutine());
-    expect(removal.body).toEqual({ routineId: "routine-daily", messageProvider: null });
+    expect(removal.body?.subscriptions?.map((row) => row.kind)).toEqual([
+      "webhook",
+      "git",
+      "email",
+    ]);
+    expect(removal.body?.expectedSubscriptions?.map((row) => row.kind)).toEqual([
+      "webhook",
+      "git",
+      "email",
+      "chat",
+    ]);
     expect(schema("routines.update").safeParse(removal.body).success).toBe(true);
+  });
+
+  it("preserves opaque Space and app subscriptions when another trigger changes", () => {
+    const subscriptions = [
+      { kind: "event", topic: "news.alert", contains: ["invoice"] },
+      { kind: "app", provider: "example", app: "demo", event: "created", accountId: "account-1" },
+    ];
+    const base = rawRoutine("routine-events", {
+      crons: [],
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      emailSenders: null,
+      eventFilters: {},
+      subscriptions,
+    });
+    const draft = rules.draftFromRoutine(view(base));
+    expect(compareSave(draft, null, base).body?.subscriptions).toEqual(subscriptions);
+    const update = compareSave(rules.addRoutineTrigger(draft, "webhook"), base);
+    expect(update.body?.expectedSubscriptions).toEqual(subscriptions);
+    expect(update.body?.subscriptions).toEqual([{ kind: "webhook" }, ...subscriptions]);
+    expect(schema("routines.update").safeParse(update.body).success).toBe(true);
+    const copy = rules.routineCopy(
+      view({ ...base, canUseInboundTriggers: false }),
+      "Copy",
+      Date.now(),
+    );
+    expect(copy?.subscriptions).toEqual([]);
   });
 
   it("locks one-shot schedules and applies copy pause, expiry and inbound-trigger rules", () => {
@@ -342,7 +378,7 @@ describe("Harmony routine draft and write rules match Expo", () => {
     expect(schema("routines.create").safeParse(request.body).success).toBe(true);
   });
 
-  it("enforces computer approval/mutual exclusion and end-date serialization", () => {
+  it("retains computer approval with events and serializes end dates only for schedules", () => {
     const base = rawRoutine("routine-computer", {
       webhookEnabled: false,
       githubEnabled: false,
@@ -350,34 +386,29 @@ describe("Harmony routine draft and write rules match Expo", () => {
       emailSenders: null,
       eventFilters: {},
       useComputer: false,
-      rememberItems: false,
       sendToMessagingApp: true,
     });
     const draft = rules.draftFromRoutine(view(base));
     draft.useComputer = true;
-    draft.rememberItems = true;
     draft.endsOn = "2027-02-01";
     const request = compareSave(draft, base);
     expect(request.body).toMatchObject({
       routineId: "routine-computer",
       useComputer: true,
       prompt: base.prompt,
-      rememberItems: true,
       endsAt: "2027-02-01T23:59:59.999Z",
     });
     expect(schema("routines.update").safeParse(request.body).success).toBe(true);
     const eventDraft = rules.addRoutineTrigger(draft, "webhook");
     expect(rules.routineDraftEventTriggered(eventDraft, view(base))).toBe(true);
-    expect(eventDraft.useComputer).toBe(false);
-    expect(
-      rules.routineComputerUpdate(
-        view(base),
-        true,
-        base.name as string,
-        base.prompt as string,
-        true,
-      ),
-    ).toEqual({});
+    expect(eventDraft.useComputer).toBe(true);
+    expect(compareSave(eventDraft, base).body).toEqual({
+      routineId: "routine-computer",
+      useComputer: true,
+      prompt: base.prompt,
+      expectedSubscriptions: [],
+      subscriptions: [{ kind: "webhook" }],
+    });
   });
 
   it("refuses empty fields, missing triggers and invalid cron without producing an RPC body", () => {
@@ -452,7 +483,11 @@ describe("Harmony bot email names match the shared contract", () => {
 });
 
 describe("Harmony routine summaries, messaging and history match upstream", () => {
-  it("renders row details, trigger filters and owner/delayed states identically", () => {
+  it("renders row details, trigger filters and owner/delayed states identically", ({
+    onTestFinished,
+  }) => {
+    vi.setSystemTime(new Date("2026-12-27T00:00:00.000Z"));
+    onTestFinished(() => vi.useRealTimers());
     for (const raw of [
       rawRoutine(),
       rawRoutine("paused", { active: false }),

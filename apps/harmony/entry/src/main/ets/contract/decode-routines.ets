@@ -29,12 +29,12 @@ export interface RoutineView {
   notify: boolean;
   inChat: boolean;
   sendToMessagingApp?: boolean;
-  rememberItems?: boolean;
   webhookEnabled: boolean;
   githubEnabled: boolean;
   messageProvider: string | null;
   emailSenders: string | null;
   eventFilters: RoutineEventFilterView[];
+  subscriptions?: Record<string, Object>[];
   /** Opaque web-created watch, kept byte-for-byte when a copy or unrelated edit is saved. */
   watch: Object | null;
   lastRunAt: string | null;
@@ -112,7 +112,6 @@ export function decodeRoutine(json: Object | null): RoutineView | null {
   const inChatRaw = record['inChat'];
   const inChat = inChatRaw === undefined ? false : typeof inChatRaw === 'boolean' ? inChatRaw as boolean : null;
   const sendToMessagingApp = optionalBoolean(record, 'sendToMessagingApp');
-  const rememberItems = optionalBoolean(record, 'rememberItems');
   const webhookEnabled = readBoolean(record, 'webhookEnabled');
   const githubEnabled = readBoolean(record, 'githubEnabled');
   const messageProvider = readOptionalText(record, 'messageProvider');
@@ -132,7 +131,7 @@ export function decodeRoutine(json: Object | null): RoutineView | null {
   const useComputer = optionalBoolean(record, 'useComputer');
   if (!id || !botId || name === null || prompt === null || crons === null || timezone === null
     || active === null || notify === null || inChat === null || sendToMessagingApp === null
-    || rememberItems === null || webhookEnabled === null || githubEnabled === null
+    || webhookEnabled === null || githubEnabled === null
     || messageProvider === undefined || emailSenders === undefined || filters === null
     || watch === null && watchRaw !== null || lastRunAt === undefined || nextRunAt === undefined
     || endsAt === undefined || scheduleDelayed === null || createdAt === null || editable === null
@@ -146,8 +145,18 @@ export function decodeRoutine(json: Object | null): RoutineView | null {
     eventFilters: filters, watch: watch, lastRunAt: lastRunAt, nextRunAt: nextRunAt, endsAt: endsAt,
     createdAt: createdAt,
   };
+  const subscriptions = record['subscriptions'];
+  if (subscriptions !== undefined) {
+    if (!Array.isArray(subscriptions)) return null;
+    const rows: Record<string, Object>[] = [];
+    for (const value of subscriptions as Object[]) {
+      const row = asRecord(value);
+      if (row === null || !readString(row, 'kind')) return null;
+      rows.push(row);
+    }
+    view.subscriptions = rows;
+  }
   if (sendToMessagingApp !== undefined) view.sendToMessagingApp = sendToMessagingApp;
-  if (rememberItems !== undefined) view.rememberItems = rememberItems;
   if (scheduleDelayed !== undefined) view.scheduleDelayed = scheduleDelayed;
   if (editable !== undefined) view.editable = editable;
   if (canUseInboundTriggers !== undefined) view.canUseInboundTriggers = canUseInboundTriggers;

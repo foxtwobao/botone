@@ -1,8 +1,13 @@
 // B05 in-memory routines, runs and auxiliary messaging/email RPCs. All ids are fake probes.
 import { createRequire } from "node:module";
 import { BotEmailNameSchema } from "@rakazo/contracts/bot-email";
+import { tsImport } from "tsx/esm/api";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 
+const { legacyRoutineFromSubscriptions, subscriptionsFromLegacyRoutine } = await tsImport(
+  "@rakazo/contracts",
+  import.meta.url,
+);
 const require = createRequire(new URL("../../../../packages/core/package.json", import.meta.url));
 const { Cron } = require("croner");
 
@@ -88,7 +93,6 @@ function seedRoutines() {
       messageProvider: "slack",
       emailSenders: "owner",
       sendToMessagingApp: false,
-      rememberItems: false,
       eventFilters: {
         chat: { contains: ["invoice"], where: { from: ["ada@example.com"], channel: ["general"] } },
         webhook: { where: { action: ["created"] } },
@@ -103,7 +107,6 @@ function seedRoutines() {
       createdAt: "2026-12-21T09:00:00.000Z",
       prompt: "Check this computer and report changes.",
       useComputer: false,
-      rememberItems: false,
       sendToMessagingApp: true,
       editable: true,
       canUseInboundTriggers: true,
@@ -244,7 +247,11 @@ function mergeDefined(target, input, keys) {
 }
 
 function publicRoutine(routine) {
-  return { ...routine, eventFilters: structuredClone(routine.eventFilters ?? {}) };
+  return {
+    ...routine,
+    subscriptions: routine.subscriptions ?? subscriptionsFromLegacyRoutine(routine),
+    eventFilters: structuredClone(routine.eventFilters ?? {}),
+  };
 }
 
 export function installRoutineTemplate(templateRoutines, botId) {
@@ -259,7 +266,6 @@ export function installRoutineTemplate(templateRoutines, botId) {
       createdAt: new Date(createdAt + index).toISOString(),
       editable: true,
       canUseInboundTriggers: true,
-      rememberItems: false,
       sendToMessagingApp: false,
       useComputer: false,
     });
@@ -448,23 +454,14 @@ export function handleRoutinesRpc(req, res, body) {
     }
     const candidate = {
       crons: input.crons ?? [],
-      webhookEnabled: input.webhookEnabled ?? false,
-      githubEnabled: input.githubEnabled ?? false,
-      messageProvider: input.messageProvider ?? null,
-      emailSenders: input.emailSenders ?? null,
+      ...legacyRoutineFromSubscriptions(input.subscriptions ?? [], input.eventFilters?.watch),
+      subscriptions: input.subscriptions ?? [],
       watch: input.watch ?? null,
     };
     if (!validTrigger(candidate, res)) return true;
     if (candidate.crons.includes("@once"))
       return bad(res, "One-shot schedules must be created from chat.");
-    if (
-      candidate.crons.length === 0 &&
-      !candidate.webhookEnabled &&
-      !candidate.githubEnabled &&
-      !candidate.messageProvider &&
-      !candidate.emailSenders &&
-      !candidate.watch
-    ) {
+    if (candidate.crons.length === 0 && candidate.subscriptions.length === 0 && !candidate.watch) {
       return bad(res, "Add a trigger");
     }
     if (candidate.watch && candidate.crons.length > 0)
@@ -481,12 +478,12 @@ export function handleRoutinesRpc(req, res, body) {
       notify: input.notify ?? true,
       inChat: input.inChat ?? false,
       sendToMessagingApp: input.sendToMessagingApp,
-      rememberItems: input.rememberItems,
       webhookEnabled: candidate.webhookEnabled,
       githubEnabled: candidate.githubEnabled,
       messageProvider: candidate.messageProvider,
       emailSenders: candidate.emailSenders,
-      eventFilters: input.eventFilters ?? {},
+      eventFilters: candidate.eventFilters,
+      subscriptions: candidate.subscriptions,
       watch: candidate.watch,
       endsAt: input.endsAt ?? null,
       nextRunAt:
@@ -499,7 +496,6 @@ export function handleRoutinesRpc(req, res, body) {
       useComputer: false,
     });
     if (routine.sendToMessagingApp === undefined) delete routine.sendToMessagingApp;
-    if (routine.rememberItems === undefined) delete routine.rememberItems;
     routines.push(routine);
     runs.set(id, []);
     writes.push({ procedure: path, input, space: req.headers["x-rakazo-space-id"] ?? "" });
@@ -537,35 +533,28 @@ export function handleRoutinesRpc(req, res, body) {
       "notify",
       "inChat",
       "sendToMessagingApp",
-      "rememberItems",
       "useComputer",
-      "webhookEnabled",
-      "githubEnabled",
-      "messageProvider",
-      "emailSenders",
+      "subscriptions",
       "eventFilters",
       "watch",
       "endsAt",
     ]);
+    if (input.subscriptions !== undefined) {
+      Object.assign(
+        next,
+        legacyRoutineFromSubscriptions(input.subscriptions, next.eventFilters?.watch),
+      );
+    }
     if (!validTrigger(next, res)) return true;
     if (
       next.crons.length === 0 &&
-      !next.webhookEnabled &&
-      !next.githubEnabled &&
-      !next.messageProvider &&
-      !next.emailSenders &&
+      (next.subscriptions ?? subscriptionsFromLegacyRoutine(next)).length === 0 &&
       !next.watch
     ) {
       return bad(res, "Add a trigger");
     }
     if (next.watch && next.crons.length > 0)
       return bad(res, "A change trigger cannot share a schedule");
-    if (
-      next.useComputer &&
-      (next.webhookEnabled || next.githubEnabled || next.messageProvider || next.emailSenders)
-    ) {
-      return bad(res, "Event-triggered routines cannot use your computer");
-    }
     if (input.active !== undefined || input.crons !== undefined) {
       next.nextRunAt =
         next.active && next.crons.length ? new Date(Date.now() + 3_600_000).toISOString() : null;

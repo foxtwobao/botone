@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type {
   AdapterContext,
   ConnectorCall,
@@ -6,8 +6,9 @@ import type {
   ConnectorProvider,
   ConnectorTool,
 } from "@rakazo/adapter-kit";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import { runAsTenant } from "@rakazo/db";
+import { cancelResponseBody, deadlineSignal } from "@rakazo/core";
+import { resolveEncryptionKey, timingSafeStringEqual } from "@rakazo/core/node/secrets-guard";
+import { isSpaceMember, runAsTenant } from "@rakazo/db";
 import { z } from "zod";
 import type { ApplicationServices, ConnectedApplication } from "./configured-apps.js";
 import { connectedContext } from "./integrations/connection-context.js";
@@ -120,15 +121,11 @@ export class ApplicationProxyConnector implements ConnectorProvider {
           redirect: "manual",
           headers: { authorization: this.authorization, "content-type": "application/json" },
           body,
-          signal: AbortSignal.any([
-            context.signal,
-            this.shutdown.signal,
-            AbortSignal.timeout(60_000),
-          ]),
+          signal: deadlineSignal(60_000, AbortSignal.any([context.signal, this.shutdown.signal])),
         },
       );
       if (!response.ok) {
-        await response.body?.cancel();
+        cancelResponseBody(response);
         throw new Error();
       }
       const result = await readBoundedText(response, MAX_BYTES);
@@ -166,9 +163,8 @@ export async function handleApplicationRequest(
 ): Promise<Response> {
   const app = apps.find((app) => app.connector.describe().id === id);
   if (!app || !services.credentials) return new Response(null, { status: 404 });
-  const expected = Buffer.from(`Bearer ${applicationForwardSecret(services.env)}`);
-  const supplied = Buffer.from(request.headers.get("authorization") || "");
-  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied))
+  const expected = `Bearer ${applicationForwardSecret(services.env)}`;
+  if (!timingSafeStringEqual(request.headers.get("authorization") ?? undefined, expected))
     return new Response(null, { status: 401 });
   try {
     const body = await readBoundedText(new Response(request.body), MAX_BYTES);
@@ -189,14 +185,7 @@ export async function handleApplicationRequest(
           leaseExpiresAt: { gt: new Date() },
         },
       });
-      const member = await prisma.spaceMember.findUnique({
-        where: {
-          spaceId_userId: {
-            userId: operation.context.userId,
-            spaceId: operation.context.spaceId,
-          },
-        },
-      });
+      const member = await isSpaceMember(prisma, operation.context);
       if (!run || !member) return new Response(null, { status: 403 });
       const rows = await prisma.connection.findMany({
         where: {

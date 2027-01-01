@@ -454,6 +454,10 @@
                       "minItems": 1,
                       "type": "array"
                     },
+                    "multiple": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "nativeDelivery": {
                       "enum": ["pending", "submitted", "delivered", "expired"],
                       "type": "string"
@@ -475,6 +479,9 @@
                       },
                       "required": ["origin"],
                       "type": "object"
+                    },
+                    "otherAnswer": {
+                      "type": "string"
                     },
                     "outgoingDraft": {
                       "additionalProperties": false,
@@ -506,10 +513,24 @@
                           "required": ["items", "action", "arguments", "operation"],
                           "type": "object"
                         },
+                        "fixedRecipient": {
+                          "const": true,
+                          "type": "boolean"
+                        },
                         "keys": {
                           "additionalProperties": false,
                           "properties": {
+                            "bcc": {
+                              "maxLength": 64,
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
+                              "type": "string"
+                            },
                             "body": {
+                              "maxLength": 64,
+                              "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
+                              "type": "string"
+                            },
+                            "cc": {
                               "maxLength": 64,
                               "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$",
                               "type": "string"
@@ -533,10 +554,34 @@
                           "required": ["body"],
                           "type": "object"
                         },
+                        "limits": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "maxRecipients": {
+                              "exclusiveMinimum": 0,
+                              "maximum": 50,
+                              "type": "integer"
+                            },
+                            "maxSubjectLength": {
+                              "exclusiveMinimum": 0,
+                              "maximum": 998,
+                              "type": "integer"
+                            },
+                            "requireBody": {
+                              "const": true,
+                              "type": "boolean"
+                            }
+                          },
+                          "type": "object"
+                        },
                         "replyLink": {
                           "format": "uri",
                           "maxLength": 2048,
                           "type": "string"
+                        },
+                        "singleRecipient": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "source": {
                           "maxLength": 80,
@@ -548,8 +593,16 @@
                             {
                               "additionalProperties": false,
                               "properties": {
+                                "bcc": {
+                                  "maxLength": 4000,
+                                  "type": "string"
+                                },
                                 "body": {
                                   "maxLength": 16000,
+                                  "type": "string"
+                                },
+                                "cc": {
+                                  "maxLength": 4000,
                                   "type": "string"
                                 },
                                 "kind": {
@@ -562,9 +615,7 @@
                                   "type": "string"
                                 },
                                 "to": {
-                                  "format": "email",
-                                  "maxLength": 254,
-                                  "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                                  "maxLength": 4000,
                                   "type": "string"
                                 }
                               },
@@ -739,6 +790,13 @@
                       },
                       "required": ["changes"],
                       "type": "object"
+                    },
+                    "selectedIds": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "settingsUpdate": {
                       "additionalProperties": false,
@@ -966,7 +1024,7 @@
                       "type": "string"
                     },
                     "status": {
-                      "enum": ["pending", "connected"],
+                      "enum": ["pending", "connected", "dismissed"],
                       "type": "string"
                     }
                   },
@@ -1080,6 +1138,11 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "availableSeconds": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "callId": {
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -1099,6 +1162,9 @@
                         "ended_by_user",
                         "time_limit"
                       ],
+                      "type": "string"
+                    },
+                    "endsAt": {
                       "type": "string"
                     },
                     "goal": {
@@ -1173,6 +1239,10 @@
                       "enum": ["created", "updated", "enabled", "disabled", "deleted", "ended"],
                       "type": "string"
                     },
+                    "github": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "kind": {
                       "const": "routine_event",
                       "type": "string"
@@ -1192,6 +1262,11 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "hop": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
                     "kind": {
                       "const": "delivery",
                       "type": "string"
@@ -1688,6 +1763,21 @@
                     "needsOAuth",
                     "status"
                   ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "feature": {
+                      "enum": ["media"],
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "trial_upgrade",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind", "feature"],
                   "type": "object"
                 },
                 {
@@ -2557,6 +2647,10 @@
                     "returnToMessageId": {
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "senderMessagedUser": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "text": {
                       "type": "string"

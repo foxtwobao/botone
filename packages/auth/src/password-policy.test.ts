@@ -42,7 +42,6 @@ function fixture({ breachedPasswordCheck = false } = {}) {
   const auth = createAuth(prisma as never, {
     secret: "offline-auth-secret-at-least-32-characters",
     baseURL,
-    apiUrl: baseURL,
     webOrigin,
     signupsEnabled: "true",
     signupAllowlist: "",

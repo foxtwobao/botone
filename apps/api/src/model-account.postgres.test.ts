@@ -185,7 +185,7 @@ postgres("external model account isolated PostgreSQL", () => {
     routeOptions.defaultModel = undefined;
     app = modelAccountRoutes(routeOptions);
     authorized = false;
-    await prisma.task.deleteMany({ where: { userId } });
+    await prisma.run.deleteMany({ where: { userId } });
     await prisma.userModelCredential.deleteMany({ where: { userId } });
     await prisma.modelOAuthSession.deleteMany({ where: { userId } });
     await prisma.session.update({

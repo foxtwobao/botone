@@ -21,10 +21,9 @@ export struct BoardPage {
   @Local refreshing: boolean = false;
 
   aboutToAppear(): void {
-    this.store.session.start(['board'], (): void => { void this.store.load(); }, (): void => {
+    this.store.session.start(['collections'], (): void => { void this.store.load(); }, (): void => {
       this.resetForm();
-      this.store.tickets = [];
-      this.store.scope = 'board';
+      this.store.reset();
     });
   }
 
@@ -102,7 +101,7 @@ export struct BoardPage {
     const input: Record<string, Object> = {};
     input['kind'] = 'create';
     input['title'] = this.title.trim();
-    input['assigneeBotId'] = owner.key;
+    input['assignee'] = owner.label;
     input['priority'] = this.priority;
     if (this.description.trim()) input['description'] = this.description.trim();
     if (await this.store.mutate.run(input)) this.resetForm();
@@ -190,6 +189,13 @@ export struct BoardPage {
   taskList() {
     if (!this.store.tickets.length && this.store.loading) {
       LoadingProgress().width(44).height(44)
+    } else if (this.store.boardArchived) {
+      Text(t('Archived')).fontColor(appearance.tokens().mutedForeground)
+      ActionButton({ label: t('Restore'), busy: this.store.mutate.pending, onTap: (): void => {
+        const input: Record<string, Object> = {};
+        input['kind'] = 'restoreBoard';
+        void this.store.mutate.run(input);
+      } })
     } else if (!this.scopedTickets().length && !this.store.error) {
       Text(this.store.scope === 'board' ? t('No tasks yet.') : t('No matching tasks'))
         .fontSize(typeScale.body.fontSize).fontColor(appearance.tokens().mutedForeground).padding(24)
@@ -216,7 +222,7 @@ export struct BoardPage {
   build() {
     NavDestination() {
       Column({ space: 12 }) {
-        ModelPageHeader({ title: t('Tasks'), actionLabel: t('New task'), actionEnabled: !this.store.mutate.pending,
+        ModelPageHeader({ title: t('Tasks'), actionLabel: t('New task'), actionEnabled: !this.store.mutate.pending && !this.store.boardArchived && !this.store.loading && !this.store.error,
           onBack: (): void => { this.stack.pop(); }, onAction: (): void => {
             this.store.mutate.reset();
             this.showCreate = true;

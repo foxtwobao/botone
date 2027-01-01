@@ -171,7 +171,7 @@ function button(name: string) {
 
 async function click(node: HTMLElement) {
   await act(async () => {
-    node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    node.click();
   });
 }
 

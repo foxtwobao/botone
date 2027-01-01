@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import type { CollectionField } from "@rakazo/contracts";
-import { AgentImportPlanSchema, appContract } from "@rakazo/contracts";
+import { AgentImportPlanSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   agentImportSelection,

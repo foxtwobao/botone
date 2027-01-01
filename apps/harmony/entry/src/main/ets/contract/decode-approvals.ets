@@ -12,6 +12,7 @@ export interface ApprovalRuleView {
 
 export interface AutoReviewView {
   mode: string;
+  awayMode?: string;
   enabled: boolean;
   checkerAvailable: boolean;
   skipApprovals: boolean;
@@ -22,7 +23,7 @@ function validEffect(value: string): boolean {
 }
 
 function validMatchKind(value: string): boolean {
-  return value === 'tool' || value === 'connector' || value === 'category' || value === 'site'
+  return value === 'tool' || value === 'command' || value === 'connector' || value === 'category' || value === 'site'
     || value === 'connection_tool';
 }
 
@@ -52,5 +53,11 @@ export function decodeAutoReview(json: Object | null): AutoReviewView | null {
   const skipApprovals = readBoolean(record, 'skipApprovals');
   if ((mode !== 'never' && mode !== 'auto' && mode !== 'ask') || enabled === null
     || checkerAvailable === null || skipApprovals === null) return null;
-  return { mode: mode, enabled: enabled, checkerAvailable: checkerAvailable, skipApprovals: skipApprovals };
+  const view: AutoReviewView = { mode: mode, enabled: enabled, checkerAvailable: checkerAvailable, skipApprovals: skipApprovals };
+  if (record['awayMode'] !== undefined) {
+    const awayMode = readString(record, 'awayMode');
+    if (awayMode !== 'never' && awayMode !== 'auto' && awayMode !== 'ask') return null;
+    view.awayMode = awayMode;
+  }
+  return view;
 }

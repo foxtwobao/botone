@@ -14,7 +14,8 @@ export function askTargets(bots: WorkspaceBot[], userId: string, personal: boole
 }
 
 export function ticketPrompt(ticket: TicketView, label: string, status: string): string {
-  return [`${label} ${ticket.ref} · ${ticket.title}`, status, ticket.description ?? '']
+  const heading = ticket.ref ? `${label} ${ticket.ref}` : label;
+  return [`${heading} · ${ticket.title}`, status, ticket.description ?? '']
     .filter((line: string): boolean => line.trim().length > 0).join('\n') + '\n';
 }
 

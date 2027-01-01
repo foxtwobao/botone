@@ -1,7 +1,7 @@
 {
   "apps/web/src/components/ExecutionSettings.tsx": 1,
   "apps/web/src/components/HostExecutionTarget.tsx": 1,
-  "apps/web/src/components/account/SignupSurvey.tsx": 3,
+  "apps/web/src/components/account/SignupSurvey.tsx": 2,
   "apps/web/src/components/computers/ComputerHomeVersions.tsx": 1,
   "apps/web/src/components/pages/SharePopover.tsx": 2,
   "apps/web/src/pages/onboarding/model-step.tsx": 4,

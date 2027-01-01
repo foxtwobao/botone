@@ -2,13 +2,14 @@ import {
   ATTACHMENT_ALLOWED_MIME_TYPES,
   ATTACHMENT_IMAGE_MAX_EDGE,
   ATTACHMENT_IMAGE_QUALITY,
-  ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_COUNT,
+  ATTACHMENT_PLAIN_TEXT_EXTENSIONS,
   artifactPreviewKind,
   attachmentMaxBytes,
   attachmentMaxCount,
   isAttachmentAudioMimeType,
   isAttachmentImageMimeType,
+  LEGACY_RPC_ATTACHMENT_MAX_BYTES,
 } from "@rakazo/contracts";
 import {
   artifactTypeLabel,
@@ -119,10 +120,15 @@ export async function generateAttachmentsFixture() {
     mimeType: string | null;
     existingCount: number;
   }> = [
-    { name: "edge.pdf", size: ATTACHMENT_MAX_BYTES, mimeType: "application/pdf", existingCount: 0 },
+    {
+      name: "edge.pdf",
+      size: LEGACY_RPC_ATTACHMENT_MAX_BYTES,
+      mimeType: "application/pdf",
+      existingCount: 0,
+    },
     {
       name: "large.pdf",
-      size: ATTACHMENT_MAX_BYTES + 1,
+      size: LEGACY_RPC_ATTACHMENT_MAX_BYTES + 1,
       mimeType: "application/pdf",
       existingCount: 0,
     },
@@ -136,13 +142,16 @@ export async function generateAttachmentsFixture() {
   ];
   return {
     constants: { imageMaxEdge: ATTACHMENT_IMAGE_MAX_EDGE, imageQuality: ATTACHMENT_IMAGE_QUALITY },
-    limits: [null, {}, { maxUploadSizeBytes: 20 * 1024 * 1024, maxAttachmentsPerMessage: 8 }].map(
-      (config) => ({
-        config,
-        bytes: attachmentMaxBytes(config),
-        count: attachmentMaxCount(config),
-      }),
-    ),
+    limits: [
+      null,
+      {},
+      { maxUploadSizeBytes: 1024 * 1024 },
+      { maxUploadSizeBytes: 20 * 1024 * 1024, maxAttachmentsPerMessage: 8 },
+    ].map((config) => ({
+      config,
+      bytes: Math.min(attachmentMaxBytes(config), LEGACY_RPC_ATTACHMENT_MAX_BYTES),
+      count: attachmentMaxCount(config),
+    })),
     mime: mimeTypes.map((mimeType) => ({
       mimeType,
       image: isAttachmentImageMimeType(mimeType),
@@ -157,6 +166,9 @@ export async function generateAttachmentsFixture() {
       ["photo.JPG", ""],
       ["notes.md", "text/plain"],
       ["sheet.csv", "application/vnd.ms-excel"],
+      ["sheet.csv", "text/plain"],
+      ["sheet.tsv", "text/plain"],
+      ...ATTACHMENT_PLAIN_TEXT_EXTENSIONS.map((ext) => [`code${ext}`, "application/octet-stream"]),
       ["archive", "application/x-zip-compressed"],
       ["archive", "application/x-rar"],
       ["archive", "application/x-7z"],
@@ -192,7 +204,13 @@ export async function generateAttachmentsFixture() {
     })),
     skip: candidates.map((candidate) => ({
       ...candidate,
-      expected: attachmentSkipReason(candidate, candidate.existingCount, 0) ?? "",
+      expected:
+        attachmentSkipReason(
+          candidate,
+          candidate.existingCount,
+          0,
+          LEGACY_RPC_ATTACHMENT_MAX_BYTES,
+        ) ?? "",
     })),
     send: [
       await sendCase(false, "Caption", 2, false, false),

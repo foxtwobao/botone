@@ -1,6 +1,6 @@
 // The group surface of the offline fixture server (M8): the group rows spaces/list renders and
 // the write RPCs the group screens send — create, update (with the membership precondition),
-// remove, archive and restore. Mounted from spike-sse-server.mjs, the server's one daemon. Every
+// remove, archive and restore. Every
 // group, bot and id here is a fake probe, never a real one.
 
 import { outputJson } from "./bots/fixture-contract.mjs";
@@ -128,7 +128,7 @@ function sameMembers(expected, actual) {
   return actual.every((botId) => wanted.has(botId));
 }
 
-/** The groups/* RPCs; true when this route answered. signal() sends the roster signal. */
+/** The groups RPCs. signal() sends the roster signal. */
 export function handleGroupsRpc(req, res, body, signal) {
   if (!req.url.startsWith("/rpc/groups/")) return false;
   if (bearer(req) !== "fake-token") {

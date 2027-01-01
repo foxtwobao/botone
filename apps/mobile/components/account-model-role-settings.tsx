@@ -17,15 +17,14 @@ import {
 import { createAccountModelRole } from "@rakazo/core";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { AccessibilityInfo, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo } from "react-native";
 import type { RpcArgs } from "../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../lib/api/api";
-import { mobileTokens } from "../lib/appearance/appearance";
 import { useI18n } from "../lib/model-account-i18n";
 import type { ModelPickerRequest } from "../lib/models/model-picker-selection";
-import { useThemedStyles } from "../lib/native/native";
 import { RowMenu } from "./models/model-role-settings";
 import { SettingsGroup, SettingsRow } from "./settings/settings-group";
+import { ErrorText } from "./ui/error-text";
 
 export function ModelRoleSettings({
   userId,
@@ -50,9 +49,6 @@ export function ModelRoleSettings({
 }) {
   const { t } = useI18n();
   const apiBase = currentApiBase();
-  const styles = useThemedStyles(() =>
-    StyleSheet.create({ error: { color: mobileTokens().destructive, padding: 16 } }),
-  );
   const controller = useMemo(() => {
     const requestContext = captureApiRequestContext(spaceId);
     const send = async <P extends RpcPath>(proc: P, input: RpcInput<P>) =>
@@ -226,11 +222,7 @@ export function ModelRoleSettings({
       {settings && settings.backups.length < MAX_MODEL_BACKUPS ? (
         <SettingsRow title={t("Add fallback")} disabled={busy} onPress={() => pick("add")} />
       ) : null}
-      {state.error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {state.error}
-        </Text>
-      ) : null}
+      {state.error ? <ErrorText style={{ padding: 16 }}>{state.error}</ErrorText> : null}
       {state.error ? (
         <SettingsRow
           title={t("Retry")}

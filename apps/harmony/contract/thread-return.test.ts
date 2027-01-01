@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import type * as threadStorePort from "../entry/src/main/ets/stores/thread-store
 import type { ThreadSnapshot } from "../entry/src/main/ets/thread/thread-snapshot.ets";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../entry/src/main/ets");
-const outDir = mkdtempSync(path.join(tmpdir(), "harmony-thread-return-"));
+const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-thread-return-"));
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
 // Platform transport stays controllable while the real store and page callback run unchanged.

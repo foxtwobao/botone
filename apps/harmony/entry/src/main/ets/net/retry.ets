@@ -1,4 +1,4 @@
-// Port of packages/core/src/primitives/retry-policy.ts (69 lines, fixture-aligned).
+// Port of packages/core/src/primitives/retry-policy.ts (fixture-aligned).
 // A failure without a response can succeed on retry, as can 5xx/429/408; any other status is
 // the server's answer — repeating it only polls. Sentinels replace TS's undefined: status 0
 // means no response, retryAfterMs -1 means the server asked for nothing.
@@ -28,7 +28,11 @@ export function parseRetryAfter(value: string | null, now: number): number | und
   if (!trimmed) {
     return undefined;
   }
-  const ms = /^\d+$/.test(trimmed) ? Number(trimmed) * 1000 : Date.parse(trimmed) - now;
+  const seconds = /^\d+$/.test(trimmed);
+  if (!seconds && !trimmed.includes(':')) {
+    return undefined;
+  }
+  const ms = seconds ? Number(trimmed) * 1000 : Date.parse(trimmed) - now;
   return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS) : undefined;
 }
 

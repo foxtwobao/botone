@@ -66,13 +66,13 @@ export async function continueNativeRun(services: RunExecutorServices, hold: Run
     );
   } else {
     const {
-      task,
+      prompt,
       thread,
       sourceMessage: source,
     } = await deps.prisma.run.findUniqueOrThrow({
       where: { id: run.id },
       select: {
-        task: { select: { prompt: true } },
+        prompt: true,
         thread: { select: { historyCompactionGeneration: true } },
         sourceMessage: { select: { id: true, seq: true, blocks: true } },
       },
@@ -148,7 +148,7 @@ export async function continueNativeRun(services: RunExecutorServices, hold: Run
       scope,
       fence,
       leaseExpiresAt: leaseExpiry(),
-      prompt: task.prompt,
+      prompt,
       instructions: bot.instructions,
       context,
       ...(session ? { session } : {}),

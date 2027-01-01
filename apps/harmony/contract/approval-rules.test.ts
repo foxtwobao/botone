@@ -2,9 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
+  nextAwayModeForModeChange as coreAwayMode,
   approvalRuleChoices as coreChoices,
+  approvalRuleEffectChoices as coreEffects,
   withSavedApprovalRule as coreMerge,
 } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
@@ -93,12 +95,27 @@ describe("Harmony approval rule ports", () => {
     ]);
     expect(rules.approvalRuleApplies("never", "deny")).toBe(true);
     expect(rules.approvalRuleApplies("never", "always_allow")).toBe(false);
+    expect(rules.approvalRuleApplies("never", "always_allow", "ask")).toBe(true);
     expect(rules.approvalRuleApplies("ask", "always_allow")).toBe(true);
     expect(rules.approvalRuleApplies(null, "require_approval")).toBe(true);
   });
 
+  it("keeps the same unattended approval mode as core across direct mode changes", () => {
+    const modes = ["ask", "auto", "never"] as const;
+    for (const current of modes) {
+      for (const awayMode of [...modes, undefined]) {
+        for (const next of modes) {
+          const before = { ...settings(current), awayMode };
+          expect(rules.nextAwayModeForModeChange(before, next)).toBe(
+            coreAwayMode(current, awayMode, next, before.checkerAvailable),
+          );
+        }
+      }
+    }
+  });
+
   it("keeps explicit-approval tools out of Always allow and old categories removable only", () => {
-    expect(rules.approvalRuleEffectChoices(rule("1", "deny", "place_call"))).toEqual([
+    expect(rules.approvalRuleEffectChoices(rule("1", "deny", "suggest_approval_rule"))).toEqual([
       "require_approval",
       "deny",
     ]);
@@ -111,9 +128,14 @@ describe("Harmony approval rule ports", () => {
   });
 
   it("matches the shared built-in picker and searches labels or structured values", () => {
-    const existing = [rule("1", "deny", "shell")];
+    const existing = [rule("1", "deny", "shell"), rule("2", "deny", "git push", "command")];
     const actual = rules.approvalRuleChoices(existing);
     expect(actual).toEqual(coreChoices(existing));
+    for (const choice of actual.filter((choice) => choice.matchKind === "command")) {
+      const command = rule("3", "deny", choice.matchValue, "command");
+      expect(rules.approvalRuleEffectChoices(command)).toEqual(coreEffects(command));
+      expect(rules.approvalRuleTitle(command)).toBe(`Shell · ${choice.matchValue}`);
+    }
     expect(actual.some((choice) => choice.matchValue === "shell")).toBe(false);
     expect(
       rules.searchApprovalRuleChoices(actual, "write file").map((choice) => choice.matchValue),

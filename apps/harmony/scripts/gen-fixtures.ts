@@ -503,7 +503,7 @@ function sampleValue(name: string, isPluralArg: boolean): string | number {
 /** Synthetic edge cases the real catalogs do not contain but the parser claims to support:
  * offset, exact =N matches, select, selectordinal, ordinary apostrophes, missing values, and
  * large-count # grouping. Quoted-section literals ('{name}') are out of scope: no shipped catalog
- * message uses them (see the shortcut note in icu.ets). Expected values come from @lingui/core, so the ArkTS port must match. */
+ * message uses them (see the shortcut note in icu.ets). Lingui supplies the reference values. */
 const ICU_EDGES: { msgid: string; values: Record<string, string | number> }[] = [
   { msgid: "{count, plural, offset:1 one {# item} other {# items}}", values: { count: 2 } },
   { msgid: "{count, plural, offset:1 one {# item} other {# items}}", values: { count: 1 } },

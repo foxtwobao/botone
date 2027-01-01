@@ -21,7 +21,7 @@ import {
   HostPlatformCallSchema,
   hostComputerTools,
 } from "@rakazo/contracts";
-import { deadlineSignal } from "@rakazo/core";
+import { deadlineSignal, settleWithTimeout } from "@rakazo/core";
 import { NativeHarnessExecutionService } from "@rakazo/native-runtime/service";
 import { z } from "zod";
 import type { HostHarnessAdapter } from "./host-adapter.js";
@@ -764,25 +764,16 @@ export class DesktopHarness {
         [...this.services.values()].map((service) => service.close({ cancelled: true })),
       );
       const abort = new AbortController();
-      let timeout: NodeJS.Timeout | undefined;
       try {
-        await Promise.race([
-          Promise.all(
-            [...this.runs.values()].map(async (run) => {
-              await run.pumping;
-              run.dirty = true;
-              await this.pump(run, abort.signal);
-            }),
-          ),
-          new Promise<void>((resolve) => {
-            timeout = setTimeout(() => {
-              abort.abort();
-              resolve();
-            }, 5000);
+        const draining = Promise.all(
+          [...this.runs.values()].map(async (run) => {
+            await run.pumping;
+            run.dirty = true;
+            await this.pump(run, abort.signal);
           }),
-        ]);
+        );
+        if ((await settleWithTimeout(draining, 5000)) === "done") await draining;
       } finally {
-        clearTimeout(timeout);
         abort.abort();
       }
       this.closed = true;

@@ -1,12 +1,14 @@
-import { bestEffort } from "@rakazo/logging";
+import { withReadCache } from "@rakazo/db";
+import { bestEffort, getLogger } from "@rakazo/logging";
 import { resolveRunMediaSources } from "../../media/media-sources.js";
-import { hostedMediaWithinAllowance } from "../../media/media-usage.js";
 import { isMeetingChat, recentChatMeetings } from "../../meetings/meeting-chat.js";
 import { recentMeetingContext } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { mayOpenModelStream, requeueComputerRun } from "../lifecycle/run-lifecycle.js";
 import { takeoverCheckpointOf } from "../turn/takeover-resume.js";
+import type { AssemblyTiming } from "./assembly-timing.js";
+import { assemblyTiming } from "./assembly-timing.js";
 import type { ToolModel } from "./run-assembly-capabilities.js";
 import {
   prepareRunComputer,
@@ -14,48 +16,143 @@ import {
   selectRunTools,
   startTurnModel,
 } from "./run-assembly-capabilities.js";
-import { buildTurnPrompt, createRunContext } from "./run-assembly-context.js";
+import { buildTurnPrompt, createRunContext, loadPromptHistory } from "./run-assembly-context.js";
 import { loadTurnContext, readThreadHistory } from "./run-assembly-history.js";
 import type { ConnectedRun } from "./run-assembly-records.js";
-import { connectRun, loadRunRecords, loadSavedTurn } from "./run-assembly-records.js";
+import {
+  connectRun,
+  loadRunRecords,
+  loadSavedTurn,
+  preloadRunMetadata,
+} from "./run-assembly-records.js";
 import { loadComputerInstructions } from "./run-computer-instructions.js";
+import { loadDeviceAccess } from "./run-device-access.js";
 import { loadModelFallbacks } from "./run-model-fallbacks.js";
 
-export async function assembleRunTools<Model extends ToolModel>(
+/** Undefined when setup ended the run or handed it back, so there is no turn to run. */
+export async function assembleRunTurn(services: RunExecutorServices, hold: RunHold) {
+  const startedAt = Date.now();
+  const timing = assemblyTiming();
+  let outcome = "failed";
+  try {
+    const result = await withReadCache(() => assemble(services, hold, timing));
+    outcome = result ? "ready" : "stopped";
+    return result?.model ? result : undefined;
+  } finally {
+    getLogger().info("run.assembly_timing", {
+      "run.id": hold.runId,
+      "run.attempt_id": hold.attempt.id,
+      "run.assembly_outcome": outcome,
+      "run.assembly_start_unix_ms": startedAt,
+      ...timing.finish(),
+    });
+  }
+}
+
+export function assembleRunTools(services: RunExecutorServices, hold: RunHold, native: ToolModel) {
+  return withReadCache(() => assemble(services, hold, assemblyTiming(), native));
+}
+
+async function assemble(
   services: RunExecutorServices,
   hold: RunHold,
-  start: (...args: Parameters<typeof startTurnModel>) => Promise<Model | undefined>,
+  timing: AssemblyTiming,
+  native?: ToolModel,
 ) {
   const saved = await loadSavedTurn(services, hold);
-  const records = await loadRunRecords(services, hold, { saved });
-  const connected = await connectRun(services, hold, { records });
-  const thread = await readThreadHistory(hold, { records });
-  const turnContext = await loadTurnContext(hold, { records, connected, thread });
-  const model = await start(hold, { saved, records });
-  if (!model) return;
-  const computer = await prepareRunComputer(hold, { records, connected, turnContext, model });
-  const capabilities = await resolveRunCapabilities(services, hold, {
-    saved,
-    records,
-    connected,
-    thread,
-    model,
-    computer,
-  });
-  const meetingChat = isMeetingChat(hold.run, records.thread, capabilities.sourceMessage);
-  const [meetings, media] = await Promise.all([
+  timing.stage("records");
+  const records = await loadRunRecords(services, hold, { saved, timing });
+  // These reads depend only on the authorized records. Start them alongside
+  // connector setup. Observe early failures even if setup stops before the join.
+  const meetingChat = isMeetingChat(hold.run, records.thread, records.sourceMessage);
+  const preloadedMetadata = preloadRunMetadata(hold, records);
+  void bestEffort("preload run metadata", preloadedMetadata);
+  const auxiliary = Promise.all([
     meetingChat
-      ? bestEffort(
-          "load recent meetings for direct chat",
-          recentChatMeetings(hold.deps.prisma, hold.run),
-        ).then((rows) => rows ?? [])
+      ? timing.measure("meetings", () =>
+          bestEffort(
+            "load recent meetings for direct chat",
+            recentChatMeetings(hold.deps.prisma, hold.run),
+          ).then((rows) => rows ?? []),
+        )
       : Promise.resolve([]),
-    !records.nativeTools && hold.deps.artifacts
-      ? hostedMediaWithinAllowance(hold.deps.prisma, services.mediaGeneration).then(
-          (mediaGeneration) => resolveRunMediaSources({ ...hold.deps, mediaGeneration }, hold.run),
+    !native && hold.deps.artifacts
+      ? timing.measure("media", () =>
+          resolveRunMediaSources(
+            { ...hold.deps, mediaGeneration: services.mediaGeneration },
+            hold.run,
+          ),
         )
       : Promise.resolve({}),
   ]);
+  void bestEffort("prepare meeting and media context", auxiliary);
+  timing.stage("connect_history");
+  const history = timing.measure("history", () => readThreadHistory(hold, { records }));
+  void bestEffort("prepare thread history", history);
+  const connected = await timing.measure("connect", () =>
+    connectRun(services, hold, { records, timing }),
+  );
+  const deviceAccess = loadDeviceAccess(hold, records, connected);
+  void bestEffort("prepare device access", deviceAccess);
+  // Model setup only needs records and run.started; start it before awaiting history so
+  // model checks overlap with history loading and decryption.
+  const modelPromise = timing.measure("model_start", () =>
+    native ? Promise.resolve(undefined) : startTurnModel(hold, { saved, records }),
+  );
+  void bestEffort(
+    "start turn model",
+    modelPromise.then((started) => started?.recordModelWrite),
+  );
+  const thread = await history;
+  timing.stage("turn_context");
+  const turnContext = await loadTurnContext(hold, { records, connected, thread, timing });
+  timing.stage("model");
+  const model = await modelPromise;
+  const toolModel = model ?? native;
+  if (!toolModel) return;
+  timing.stage("computer");
+  const computer = await prepareRunComputer(hold, {
+    records,
+    connected,
+    turnContext,
+    model: toolModel,
+  });
+  // Recent turn images and checkpoint answers depend only on history, model, and computer vision;
+  // start loading them now so object-storage reads overlap with capability and tool setup.
+  const promptHistory =
+    model &&
+    loadPromptHistory(hold, {
+      timing,
+      saved,
+      records,
+      connected,
+      thread,
+      turnContext,
+      model,
+      computer,
+    });
+  if (promptHistory) void bestEffort("load prompt history", promptHistory);
+  timing.stage("capabilities_media");
+  const preloaded = await preloadedMetadata;
+  const [capabilities, [meetings, media]] = await Promise.all([
+    timing.measure("capability_resolution", () =>
+      resolveRunCapabilities(services, hold, {
+        saved,
+        records,
+        deviceAccess,
+        thread,
+        model: toolModel,
+        computer,
+        preloaded,
+      }),
+    ),
+    auxiliary,
+  ]);
+  timing.stage("tools");
+  const fallbacksPromise =
+    model &&
+    timing.measure("fallbacks", () => loadModelFallbacks(hold, { records, model, capabilities }));
+  if (fallbacksPromise) void bestEffort("load model fallbacks", fallbacksPromise);
   const tools = await selectRunTools(services, hold, {
     media,
     saved,
@@ -64,7 +161,9 @@ export async function assembleRunTools<Model extends ToolModel>(
     turnContext,
     capabilities,
     meetingTranscriptsAvailable: meetings.some(({ status }) => status === "ready"),
+    preloaded,
   });
+  timing.stage("computer_instructions");
   const computerInstructions = await loadComputerInstructions(hold, {
     records,
     connected,
@@ -72,12 +171,14 @@ export async function assembleRunTools<Model extends ToolModel>(
     capabilities,
     tools,
   });
+  timing.stage("context");
   const ctx = await createRunContext(services, hold, {
     saved,
     records,
     connected,
+    thread,
     turnContext,
-    model,
+    model: toolModel,
     computer,
     capabilities,
     tools,
@@ -85,6 +186,35 @@ export async function assembleRunTools<Model extends ToolModel>(
     meetingChat,
     media,
   });
+  if (!model || !fallbacksPromise) return { ctx };
+  timing.stage("prompt_fallbacks");
+  const [prompt, fallbacks] = await Promise.all([
+    timing.measure("prompt_build", () =>
+      buildTurnPrompt(hold, {
+        timing,
+        saved,
+        records,
+        connected,
+        thread,
+        turnContext,
+        model,
+        computer,
+        capabilities,
+        tools,
+        ctx,
+        preloaded,
+        promptHistory,
+        meetingContext: recentMeetingContext(
+          meetings,
+          tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
+        ),
+      }),
+    ),
+    fallbacksPromise,
+    model.recordModelWrite,
+  ]);
+  timing.stage("lease_check");
+  if (!(await turnMayStillStart(hold, { connected }))) return;
   return {
     saved,
     records,
@@ -97,26 +227,9 @@ export async function assembleRunTools<Model extends ToolModel>(
     tools,
     computerInstructions,
     ctx,
-    meetings,
+    prompt,
+    fallbacks,
   };
-}
-
-/** Undefined when setup ended the run or handed it back, so there is no turn to run. */
-export async function assembleRunTurn(services: RunExecutorServices, hold: RunHold) {
-  const assembled = await assembleRunTools(services, hold, startTurnModel);
-  if (!assembled) return;
-  const { meetings, ...turn } = assembled;
-  const { connected, records, model, capabilities, tools } = turn;
-  const prompt = await buildTurnPrompt(hold, {
-    ...turn,
-    meetingContext: recentMeetingContext(
-      meetings,
-      tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
-    ),
-  });
-  if (!(await turnMayStillStart(hold, { connected }))) return;
-  const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });
-  return { ...turn, prompt, fallbacks };
 }
 
 export type AssembledTurn = NonNullable<Awaited<ReturnType<typeof assembleRunTurn>>>;

@@ -1,5 +1,5 @@
 import { isDevPlainHttpHost } from "@rakazo/contracts";
-import { readBoundedJsonResponse } from "@rakazo/core";
+import { deadlineSignal, readBoundedJsonResponse } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import type {
@@ -178,7 +178,7 @@ export class ResellerModelAccountProvider implements ExternalModelAccountProvide
     signal?: AbortSignal,
     timeoutMs = 35_000,
   ): Promise<unknown> {
-    const timeout = AbortSignal.timeout(timeoutMs);
+    const timeout = deadlineSignal(timeoutMs, signal);
     let httpStatus: number | undefined;
     try {
       const response = await this.fetchImpl(`${this.origin}/api/apps/${path}`, {
@@ -190,14 +190,10 @@ export class ResellerModelAccountProvider implements ExternalModelAccountProvide
         body: JSON.stringify(body),
         redirect: "error",
         cache: "no-store",
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: timeout,
       });
       httpStatus = response.status;
-      const data = await readBoundedJsonResponse<unknown>(
-        response,
-        64 * 1024,
-        signal ? AbortSignal.any([signal, timeout]) : timeout,
-      );
+      const data = await readBoundedJsonResponse<unknown>(response, 64 * 1024, timeout);
       if (response.status !== 200) {
         const error = z.object({ error: z.string(), retryable: z.boolean() }).safeParse(data);
         if (

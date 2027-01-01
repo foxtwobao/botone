@@ -1,5 +1,6 @@
 import type { Actor, HostGrant, HostPlatformCall } from "@rakazo/contracts";
 import { HostDispatchSchema } from "@rakazo/contracts";
+import { isSpaceMember } from "@rakazo/db";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { RunExecutorServices } from "../runs/lifecycle/run-attempt.js";
 import { holdRun } from "../runs/lifecycle/run-attempt.js";
@@ -38,16 +39,14 @@ export async function executeHostPlatformTool(
     include: {
       ...executionRelations,
       routine: true,
+      sourceMessage: { select: { createdAt: true } },
       bot: { select: { executionConfiguration: true, disabledBuiltinTools: true } },
       attempts: { where: { status: "running" } },
     },
   });
   const attempt = run?.attempts.find((a) => a.fence === run.leaseFence);
   if (!run || !attempt) throw new HostExecutionError("CONFLICT");
-  const member = await deps.prisma.spaceMember.findUnique({
-    where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-    select: { userId: true },
-  });
+  const member = await isSpaceMember(deps.prisma, run);
   if (!member) throw new HostExecutionError("FORBIDDEN");
 
   // Host sync alone owns the attempt, lease renewal and finalization.
@@ -55,6 +54,8 @@ export async function executeHostPlatformTool(
     run,
     runId: run.id,
     current: run,
+    stampedStartedAt: null,
+    computerSwitching: undefined,
     workerId: saved.installationId,
     fence: run.leaseFence,
     attempt,

@@ -1,7 +1,7 @@
 import type { SandboxProvider, SecretStore } from "@rakazo/adapter-kit";
 import { ACTIVE_RUN_STATUSES } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
+import { lockRows, runAsSystem } from "@rakazo/db";
 import { executionStartSchema } from "@rakazo/native-runtime/wire";
 import { expireNativeInteractions } from "./answers.js";
 import { executionConnectionClient } from "./connection.js";
@@ -53,8 +53,7 @@ export async function stopNativeThreadRuns(
           await client.stop({ runId: run.id, scope, fence: run.leaseFence });
         }
         const events = await deps.prisma.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
-          await tx.$queryRaw`SELECT id FROM runs WHERE id = ${run.id} FOR UPDATE`;
+          await lockRows(tx, { threads: threadId, runs: run.id });
           return expireNativeInteractions(tx, run.id);
         });
         for (const event of events) await deps.events.notify(threadId, event.seq);

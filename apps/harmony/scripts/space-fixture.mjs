@@ -1,7 +1,7 @@
 // The Space surface of the offline fixture server (A1): spaces/list answers per selected Space
 // (x-rakazo-space-id), every answer carries the Space list, a deleted Space answers 401, and a
 // hold control keeps one spaces/list answer in flight so a switch can be driven under it.
-// Mounted from spike-sse-server.mjs, the server's one daemon. Every id and name here is a fake
+// Every id and name here is a fake
 // probe, never a real one.
 
 import { seededBot } from "./bots/fixture.mjs";
@@ -231,7 +231,7 @@ function handleArchivedRoute(req, res, body, signal) {
   return false;
 }
 
-/** spaces/list, archive controls and the two hold controls; true when this route answered. */
+/** spaces/list, archive controls and the two hold controls. */
 export function handleSpaceRoute(req, res, body, signal) {
   if (handleArchivedRoute(req, res, body, signal)) return true;
   if (req.url === "/rpc/spaces/list") {

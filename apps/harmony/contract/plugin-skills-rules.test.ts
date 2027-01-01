@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract, CapabilityInstallSchema } from "@rakazo/contracts";
+import { CapabilityInstallSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   browsablePlugins as upstreamBrowse,
   skillDirectoryQuery as upstreamDirectoryQuery,

@@ -1,7 +1,7 @@
 // Exercises the real voiceForBot/setVoiceForBot store wiring (with kit and engine edges stubbed)
 // over consecutive reads: an explicit cross-language choice must stay chosen instead of being
 // downgraded to a plain auto-assignment string on the first read.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type * as voiceStorePort from "../entry/src/main/ets/voice/bot-voices-store.ets";
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = mkdtempSync(path.join(tmpdir(), "harmony-voice-store-"));
+const outDir = mkdtempSync(path.join(realpathSync(tmpdir()), "harmony-voice-store-"));
 afterAll(() => rmSync(outDir, { force: true, recursive: true }));
 mkdirSync(path.join(outDir, "voice"), { recursive: true });
 

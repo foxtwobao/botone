@@ -39,9 +39,9 @@ export const approvalTransport: ApprovalTransport = {
     if (settings === null || rules === null) throw decodeFailure();
     return { settings: settings, rules: rules, followingAccount: false };
   },
-  setMode: async (scope: string, spaceId: string, mode: string): Promise<AutoReviewView> => {
+  setMode: async (scope: string, spaceId: string, mode: string, awayMode: string): Promise<AutoReviewView> => {
     const context = await contextFor(spaceId);
-    const settings = decodeAutoReview(await rpc('autoReview/set', autoReviewSetInput(scope, mode),
+    const settings = decodeAutoReview(await rpc('autoReview/set', autoReviewSetInput(scope, mode, awayMode),
       { context: context }));
     if (settings === null) throw decodeFailure();
     return settings;

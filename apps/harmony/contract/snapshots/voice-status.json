@@ -23,6 +23,9 @@
     "realtimeOnly": {
       "type": "boolean"
     },
+    "synthesize": {
+      "type": "boolean"
+    },
     "transcribe": {
       "type": "boolean"
     },

@@ -1,3 +1,4 @@
+import { cancelResponseBody, deadlineSignal } from "@rakazo/core";
 import { z } from "zod";
 import type { UserAccessCredential } from "./configured-apps.js";
 import type {
@@ -115,7 +116,7 @@ export class UserCreativeProvider implements CreativeProvider {
           },
           ...(input ? { body: JSON.stringify(input) } : {}),
           ...(referenceBytes ? { body: Buffer.from(referenceBytes) } : {}),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+          signal: deadlineSignal(20_000, signal),
         });
       } catch (error) {
         if (error instanceof CreativeServiceError) throw error;
@@ -124,7 +125,7 @@ export class UserCreativeProvider implements CreativeProvider {
     };
     let response = await send(await credential.accessToken());
     if (response.status === 401 && credential.refreshAccessToken) {
-      await response.body?.cancel();
+      cancelResponseBody(response);
       const token = await credential.refreshAccessToken().catch((error: unknown) => {
         if (error instanceof CreativeServiceError) throw error;
         throw new CreativeServiceError("authentication_unavailable", 503);
@@ -189,7 +190,7 @@ export class UserCreativeProvider implements CreativeProvider {
     z.uuid().parse(operationId);
     const response = await this.request(identity, `/jobs/${operationId}`, signal, input);
     if (response.status !== 200 && response.status !== 202) {
-      await response.body?.cancel();
+      cancelResponseBody(response);
       throw new CreativeServiceError("invalid_response");
     }
     return this.readJob(response, operationId);

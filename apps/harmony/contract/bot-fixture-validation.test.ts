@@ -1,4 +1,5 @@
-import { appContract, MemoryDocumentSchema } from "@rakazo/contracts";
+import { MemoryDocumentSchema } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   handleBotsHttp,

@@ -159,6 +159,9 @@ export struct ApprovalsPage {
     if (settings?.mode === 'auto') {
       return t('A model approves routine actions and asks you about the rest.');
     }
+    if (settings?.mode === 'never' && (settings.awayMode === 'ask' || settings.awayMode === 'auto')) {
+      return t('In your chats, asks only before purchases and the first use of your computer.');
+    }
     if (settings?.mode === 'never') {
       return t('Asks only before purchases and the first use of your computer. Only Block rules apply.');
     }
@@ -256,7 +259,7 @@ export struct ApprovalsPage {
                       ApprovalRuleRow({
                         rule: rule,
                         disabled: this.state().saving || this.state().loading
-                          || !approvalRuleApplies(this.state().settings?.mode ?? null, rule.effect),
+                          || !approvalRuleApplies(this.state().settings?.mode ?? null, rule.effect, this.state().settings?.awayMode),
                         onChange: (effect: string): void => { void this.controller.changeRule(rule, effect); },
                         onRemove: (): void => { void this.controller.removeRule(rule); },
                       })

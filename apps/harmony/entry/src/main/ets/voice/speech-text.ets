@@ -38,16 +38,22 @@ const FILE_PATH = /(?:[\w.@-]+\/)+([\w.-]+\.\w{1,6})\b/g;
 const MAX_PATH_LENGTH = 512;
 const FILE_NAME = /^[\w.-]+\.\w{1,6}$/;
 
+const NUMBER_OR_INITIALS = /^(?:v?\d+|[a-z])(?:\.(?:\d+|[a-z]))*\.?$/i;
+
 /** `a/b/c/file.ts` → `file.ts`. A path's directories are for the eye. */
 function shortenPaths(text: string): string {
   return text.replace(PATH_LIKE, (run: string): string => {
     if (run.length <= MAX_PATH_LENGTH) {
-      return run.replace(FILE_PATH, '$1');
+      return run.replace(FILE_PATH, (path: string, name: string): string =>
+        path.split('/').every((part: string): boolean => NUMBER_OR_INITIALS.test(part)) ? path : name);
     }
     const name = run.slice(run.lastIndexOf('/') + 1);
     return name !== run && FILE_NAME.test(name) ? name : run;
   });
 }
+
+const BARE_LINK =
+  /\bhttps?:\/\/[^\s`、。〈-】（）！，．：；？｡…]*[^\s`、。〈-】（）！，．：；？｡….,;:!?*]/g;
 
 const ENDS_SENTENCE = /[.!?:;]\s*$/;
 
@@ -110,7 +116,7 @@ export function speakable(input: string): string {
     alt ? `. (image: ${alt}) ` : '. (an image) ');
   text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
   text = text.replace(/<https?:\/\/[^>\s]+>/g, ' a link ');
-  text = text.replace(/\bhttps?:\/\/\S+/g, ' a link ');
+  text = text.replace(BARE_LINK, ' a link ');
   text = text.replace(/^\s*\|?[\s:-]*\|[\s|:-]*$/gm, '');
   text = text.replace(/^\s*\|(.+)\|\s*$/gm, (_whole: string, row: string): string =>
     row.split('|').map((cell: string): string => cell.trim()).filter(Boolean).join(', '));

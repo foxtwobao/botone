@@ -25,6 +25,7 @@ it("loads creative logic only on the application host and uses its credential bo
     );
     expect(f.db.$executeRaw).toHaveBeenCalledWith(
       expect.anything(),
+      "connection-provider",
       "synthetic-shared-connection-scope",
     );
     const context = f.context();

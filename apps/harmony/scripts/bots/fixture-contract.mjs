@@ -2,7 +2,8 @@
 import { tsImport } from "tsx/esm/api";
 import { json } from "../fixture-http.mjs";
 
-const { appContract, userDeviceListSchema } = await tsImport("@rakazo/contracts", import.meta.url);
+const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
+const { userDeviceListSchema } = await tsImport("@rakazo/contracts", import.meta.url);
 
 function contractSchema(path, kind) {
   const procedure = path.split(".").reduce((current, key) => current[key], appContract);

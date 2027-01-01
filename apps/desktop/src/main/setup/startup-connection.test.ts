@@ -61,7 +61,7 @@ describe("fixed-server startup", () => {
         expect.objectContaining({ detail: url, message: error, buttons: ["Retry", "Quit"] }),
       ),
     );
-    await startup.open(url);
+    expect(startup.open(url)).toBe(opening);
     expect(startup.busy()).toBe(true);
     expect(connect).toHaveBeenCalledExactlyOnceWith(url);
     answer.resolve({ response: 0 });
@@ -93,7 +93,7 @@ describe("fixed-server startup", () => {
       .mockImplementationOnce(async () => {
         desktop.setupError = null;
       });
-    const startup = fixedServerStartup({ open, applyPendingLinks: vi.fn() });
+    const startup = fixedServerStartup(open);
 
     const starting = startup.start({ kind: "app", url, source: "fixed" });
     await vi.waitFor(() =>
@@ -162,7 +162,6 @@ describe("fixed-server startup", () => {
     async (saved) => {
       const dir = mkdtempSync(path.join(tmpdir(), "fixed-server-"));
       const open = vi.fn().mockResolvedValue(undefined);
-      const applyPendingLinks = vi.fn();
       try {
         writeFileSync(
           path.join(dir, "package.json"),
@@ -173,17 +172,16 @@ describe("fixed-server startup", () => {
         vi.stubEnv("RAKAZO_FORCE_SETUP", undefined);
         desktop.currentSetup = saved;
         probeServer.mockResolvedValue({ ok: true });
-        const startup = fixedServerStartup({ open, applyPendingLinks });
+        const startup = fixedServerStartup(open);
         const target = await startup.resolve(dir);
         expect(desktop.currentSetup).toEqual(saved.serverUrl === url ? saved : null);
         await startup.start(target);
-        expect(startup.reopen()).toBe(true);
-        await vi.waitFor(() => expect(applyPendingLinks).toHaveBeenCalledOnce());
+        await expect(startup.reopen()).resolves.toBe(true);
         const expected = [url, undefined, saved.serverUrl === url ? headers : undefined];
         expect(probeServer.mock.calls).toEqual([expected, expected]);
         expect(open.mock.calls).toEqual([[url], [url]]);
         desktop.currentTargetUrl = "https://switched.example.com";
-        expect(startup.reopen()).toBe(false);
+        expect(startup.reopen()).toBeNull();
       } finally {
         desktop.currentSetup = null;
         desktop.currentTargetUrl = null;

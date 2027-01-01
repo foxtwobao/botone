@@ -7,16 +7,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { linkifyExplicitUrls } from "@rakazo/core/user-markdown";
 import { fixtureLiterals } from "./fixture-literals.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-interface Linkifier {
-  set(options: Record<string, unknown>): Linkifier;
-  add(schema: string, definition: null): Linkifier;
+type Linkifier = Parameters<typeof linkifyExplicitUrls>[0]["linkify"] & {
   match(text: string): unknown;
   re: Record<string, RegExp | undefined>;
-}
+};
 
 /**
  * The linkifier as core's plainTextLinkParts configures its own. It is core's dependency,
@@ -27,9 +26,7 @@ function chatUiLinkifier(): Linkifier {
   const loaded = coreRequire("linkify-it") as Linkifier | { default: new () => Linkifier };
   const LinkifyIt = "default" in loaded ? loaded.default : (loaded as new () => Linkifier);
   const linkify = new LinkifyIt();
-  linkify.set({ fuzzyLink: false });
-  linkify.add("ftp:", null);
-  linkify.add("//", null);
+  linkifyExplicitUrls({ set: () => {}, linkify });
   // Each validator builds its pattern lazily, at the first address it is asked about.
   linkify.match("http://a.b");
   linkify.match("mailto:a@b.co");
@@ -65,7 +62,7 @@ export function linkifyPatterns(): {
       source: re.schema_search!.source,
       flags: re.schema_search!.flags,
     },
-    httpTail: validator(re, "http"),
+    httpTail: validator(re, "chatHttp"),
     mailtoTail: validator(re, "mailto"),
     email: { source: re.email_fuzzy_global!.source, flags: re.email_fuzzy_global!.flags },
   };

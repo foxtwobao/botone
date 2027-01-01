@@ -282,11 +282,7 @@ export function AdminBotListingForm({ row }: { row: MarketplaceBotAdminRow | nul
     return importListingJson(draft, row?.listing.id ?? createdSlug, renameRefusal);
   }
 
-  /**
-   * Applies the unapplied paste to the form; null when there is none. A paste that was never
-   * applied must not be silently saved or previewed over, so a save and a preview apply it
-   * first. A refusal goes to `onRefuse` and nothing changes.
-   */
+  /** Saving or previewing the old form would silently discard a pending paste. */
   function applyDraft(onRefuse: (issues: JsonImportIssue[]) => void): JsonImport | null {
     if (jsonDraft === null) return null;
     const tried = readPaste(jsonDraft);

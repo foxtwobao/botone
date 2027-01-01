@@ -94,6 +94,7 @@ export default function approvalsTest() {
       expect(controller.snapshot().rules?.length).assertEqual(3);
       expect(await controller.setMode('never')).assertTrue();
       expect(controller.snapshot().settings?.mode).assertEqual('never');
+      expect(controller.snapshot().settings?.awayMode).assertEqual('ask');
 
       const shell = controller.snapshot().rules!.find((rule): boolean => rule.matchValue === 'shell')!;
       expect(await controller.changeRule(shell, 'always_allow')).assertTrue();

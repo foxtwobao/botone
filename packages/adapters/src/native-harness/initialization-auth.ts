@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { secretEquals } from "@rakazo/core/node/secret-equals";
 import { z } from "zod";
 
 const grantSchema = z
@@ -27,7 +28,7 @@ export function readComputerInitializationGrant(key: string, token: string): Gra
     if (!body || !mac || extra) return null;
     const actual = Buffer.from(mac, "base64url");
     const expected = signature(key, body);
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+    if (!secretEquals(actual, expected)) return null;
     return grantSchema.parse(JSON.parse(Buffer.from(body, "base64url").toString()));
   } catch {
     return null;

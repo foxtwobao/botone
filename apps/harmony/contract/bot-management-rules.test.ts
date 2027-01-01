@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  appContract,
   MemoryDocumentSchema,
   isEmptyBotMemory as upstreamIsEmptyBotMemory,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   botLookState as upstreamBotLookState,
   botLookWithColor as upstreamBotLookWithColor,

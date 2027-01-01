@@ -11,19 +11,29 @@ export const meetingPage = `<!doctype html>
 <script src="${MEETING_MEDIA_PATH}/bridge.js" defer></script>
 </head>
 <body>
+<img class="bg" src="${MEETING_MEDIA_PATH}/mark.webp" alt="">
 <main>
-  <img src="${MEETING_MEDIA_PATH}/mark.webp" alt="BotONE" width="96" height="96">
+  <span class="wordmark">BotONE</span>
   <h1></h1>
 </main>
 </body>
 </html>`;
 
 export const meetingTileStyles = `
-:root { color-scheme: dark; font: 1rem system-ui, sans-serif; }
-body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
-main { display: grid; justify-items: center; gap: 1.5rem; width: min(90vw, 42rem); text-align: center; }
-img { width: clamp(3rem, 15vw, 6rem); height: auto; }
-h1 { margin: 0; font-size: clamp(1.25rem, 5vw, 2.5rem); font-weight: 600; overflow-wrap: anywhere; }
+@font-face {
+  font-family: "Aeonik";
+  src: url("${MEETING_MEDIA_PATH}/font.woff") format("woff");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font: 500 1rem "Aeonik", system-ui, -apple-system, sans-serif; }
+body { margin: 0; height: 100dvh; position: relative; overflow: hidden; background: #000; color: #fff; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% center; display: block; }
+main { position: relative; z-index: 1; height: 100%; width: min(56vw, 40rem); padding: 0 8.5vw; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: clamp(0.65rem, 1.8vw, 1.35rem); background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.35) 68%, rgba(0, 0, 0, 0) 100%); }
+.wordmark { font-size: clamp(1rem, 2.8vw, 2.25rem); color: rgba(255, 255, 255, 0.62); }
+h1 { margin: 0; font-size: clamp(1.75rem, 7.6vw, 5.5rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 h1:empty { display: none; }
 `;
 
@@ -184,7 +194,7 @@ async function start() {
   const response = await fetch(base + "/session", { headers, credentials: "omit" });
   if (!response.ok || closed) return;
   const session = await response.json();
-  document.querySelector("h1").textContent = session.botName + " · BotONE";
+  document.querySelector("h1").textContent = session.botName;
   if (!session.voice) return;
 
   step = "microphone";

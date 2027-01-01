@@ -1,15 +1,17 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { JobPublisher, SandboxProvider } from "@rakazo/adapter-kit";
 import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
 import type { Actor, HostFrame, HostGrant, HostStart, MessageBlock } from "@rakazo/contracts";
 import { HostDispatchSchema } from "@rakazo/contracts";
 import { ACTIVE_RUN_STATUSES, ClientError } from "@rakazo/core";
+import { secretEquals } from "@rakazo/core/node/secret-equals";
 import type { HostExecution, Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   appendEventInTransaction,
   cancelRunsInTransaction,
   createThreadMessageInTransaction,
   expireComputerExecutionLeases,
+  lockRows,
   partialReplyClientNonce,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
@@ -48,9 +50,7 @@ interface HostActor {
 
 function hostTokenMatches(saved: string, token: string) {
   const candidate = digest(token);
-  return (
-    saved.length === candidate.length && timingSafeEqual(Buffer.from(saved), Buffer.from(candidate))
-  );
+  return secretEquals(saved, candidate);
 }
 
 /** The delayed job can only expire a desktop run; it can never dispatch its prompt. */
@@ -111,7 +111,7 @@ export async function startHostExecution(
   if (!threadRef) throw new HostExecutionError("NOT_FOUND");
   const nonce = `host:${digest([actor.userId, input.botId, input.installationId, input.clientNonce])}`;
   const result = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadRef.id} FOR UPDATE`;
+    await lockRows(tx, { threads: threadRef.id });
     // Clear may have advanced the history while this start waited for the lock.
     const thread = await tx.thread.findUniqueOrThrow({ where: { id: threadRef.id } });
     const bot = await tx.bot.findFirst({
@@ -120,7 +120,8 @@ export async function startHostExecution(
     if (!bot) throw new HostExecutionError("NOT_FOUND");
     const existing = await tx.run.findUnique({
       where: { spaceId_clientNonce: { spaceId: actor.spaceId, clientNonce: nonce } },
-      include: { hostExecution: true, task: true },
+      include: { hostExecution: true },
+      omit: { prompt: false },
     });
     if (existing) {
       authorize(existing.hostExecution, who, input.token);
@@ -128,7 +129,7 @@ export async function startHostExecution(
         throw new HostExecutionError("CONFLICT");
       if (!existing.sourceMessageId) throw new HostExecutionError("CONFLICT");
       if (
-        existing.task.prompt !== input.text ||
+        existing.prompt !== input.text ||
         existing.hostExecution.installationId !== input.installationId ||
         existing.hostExecution.profileId !== input.profileId ||
         existing.hostExecution.engineVersion !== input.engineVersion
@@ -219,23 +220,13 @@ export async function startHostExecution(
     });
     const now = new Date();
     const leaseExpiresAt = new Date(now.getTime() + LEASE_MS);
-    const task = await tx.task.create({
-      data: {
-        spaceId: actor.spaceId,
-        userId: actor.userId,
-        botId: bot.id,
-        threadId: thread.id,
-        prompt: input.text,
-        status: "running",
-      },
-    });
     const run = await tx.run.create({
       data: {
         spaceId: actor.spaceId,
         userId: actor.userId,
         botId: bot.id,
         threadId: thread.id,
-        taskId: task.id,
+        prompt: input.text,
         trigger: "user",
         runsInLocalWorkspace: input.target === "workspace",
         status: "running",
@@ -270,7 +261,7 @@ export async function startHostExecution(
       botId: bot.id,
       runId: run.id,
       type: "run.started",
-      payload: { taskId: task.id },
+      payload: { taskId: run.taskId },
     });
     const saved = await tx.hostExecution.create({
       data: {
@@ -338,8 +329,7 @@ export async function syncHostExecution(
 ) {
   const authorized = await authorizedHostExecution(deps, who, input);
   const result = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${authorized.run.threadId} FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM runs WHERE id = ${input.runId} FOR UPDATE`;
+    await lockRows(tx, { threads: authorized.run.threadId, runs: input.runId });
     const run = await tx.run.findUniqueOrThrow({ where: { id: input.runId } });
     const saved = await tx.hostExecution.findUniqueOrThrow({ where: { runId: input.runId } });
     authorize(saved, who, input.token);
@@ -446,8 +436,7 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
       });
   }
   const closed = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${run.threadId} FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM runs WHERE id = ${run.id} FOR UPDATE`;
+    await lockRows(tx, { threads: run.threadId, runs: run.id });
     const current = await tx.run.findUnique({
       where: { id: runId },
       select: { status: true, sourceMessageId: true },

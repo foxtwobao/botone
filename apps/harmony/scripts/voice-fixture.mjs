@@ -1,6 +1,6 @@
 // The voice surface of the offline fixture server (M7): the RPCs the Voice settings page reads
 // and writes, voice/prepare, and the two /api/voice routes with a byte body. Every provider id,
-// key and voice here is a fake probe. Mounted from spike-sse-server.mjs, the server's one daemon.
+// key and voice here is a fake probe.
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 let state = null;
@@ -99,7 +99,7 @@ function status() {
   };
 }
 
-/** The voice/* RPCs; true when this route answered. */
+/** The voice RPCs. */
 export function handleVoiceRpc(req, res, body) {
   if (!req.url.startsWith("/rpc/voice/")) return false;
   if (bearer(req) !== "fake-token") {
@@ -163,7 +163,7 @@ export function handleVoiceRpc(req, res, body) {
   }
 }
 
-/** The two /api/voice routes: JSON in, JSON or bytes out; true when this route answered. */
+/** The two /api/voice routes: JSON in, JSON or bytes out. */
 export function handleVoiceHttp(req, res, body) {
   if (req.url !== "/api/voice/speak" && req.url !== "/api/voice/transcribe") return false;
   if (bearer(req) !== "fake-token") {

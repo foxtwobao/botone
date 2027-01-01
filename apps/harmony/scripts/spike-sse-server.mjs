@@ -72,7 +72,7 @@ const ME = {
   defaultProvider: "fake-provider",
   defaultModel: "fake-model",
   templateSharingEnabled: true,
-  labs: ["board", "collections"],
+  labs: [],
 };
 resetModelAccountFixture(ME);
 // Model connects update ME's needsModel/defaultProvider/defaultModel.
