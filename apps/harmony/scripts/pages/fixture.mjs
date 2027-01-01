@@ -3,8 +3,11 @@ import { tsImport } from "tsx/esm/api";
 import { outputJson } from "../bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "../fixture-http.mjs";
 
-const { appContract, PageAskEventSchema, PageCollectionsTickSchema, PageSourceTickSchema } =
-  await tsImport("@rakazo/contracts", import.meta.url);
+const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
+const { PageAskEventSchema, PageCollectionsTickSchema, PageSourceTickSchema } = await tsImport(
+  "@rakazo/contracts",
+  import.meta.url,
+);
 const { pageViewerCode } = await tsImport(
   "../../../../packages/page-kit/src/compile.ts",
   import.meta.url,

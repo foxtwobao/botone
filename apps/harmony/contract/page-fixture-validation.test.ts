@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  appContract,
   PageAskEventSchema,
   PageCollectionsTickSchema,
   PageSourceTickSchema,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
