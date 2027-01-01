@@ -136,9 +136,7 @@ describe("B09a real contract boundary", () => {
       expect(contractPort.decodeGroup({ ...wireGroup(), canDelete })).toBeNull();
     }
 
-    // The inbox reads groups through spaces/list, from `current` for the selected Space, and the
-    // row's menu is captured when the row is built: a change to the permission must replace the
-    // row, or its menu keeps the old Delete item.
+    // The inbox reads groups through spaces/list, from `current` for the selected Space.
     const nav = appContract.spaces.list["~orpc"].outputSchema.parse({
       current: {
         id: "space-fake",
@@ -153,8 +151,13 @@ describe("B09a real contract boundary", () => {
     const deniedRow = decodePort.decodeInboxSpaces(nav)?.[0]?.groups[0];
     expect(deniedRow?.canDelete).toBe(false);
 
-    const rowKey = (group: GroupView) => organizationPort.inboxRowRenderKey(rowOf(group!));
-    expect(new Set([rowKey(allowed!), deniedRow!, rowKey(unstated!)]).size).toBe(3);
+    // The row's menu is captured when the row is built, so a change to the permission must change
+    // the render key: otherwise the row keeps the menu it was built with, Delete item included.
+    const rowKey = (group: GroupView) => organizationPort.inboxRowRenderKey(rowOf(group));
+    expect(rowKey(deniedRow!)).toBe(rowKey(denied!));
+    // Allowed -> denied, and unstated (older server) -> denied.
+    expect(rowKey(allowed!)).not.toBe(rowKey(denied!));
+    expect(rowKey(unstated!)).not.toBe(rowKey(denied!));
   });
 
   it("finds every procedure in the actual appContract tree and checks schemas", () => {
