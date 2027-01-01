@@ -22,7 +22,7 @@ import { messages as uk } from "@rakazo/i18n/locales/uk/messages.po";
 import { messages as vi } from "@rakazo/i18n/locales/vi/messages.po";
 import { messages as zhCN } from "@rakazo/i18n/locales/zh-CN/messages.po";
 import { messages as zhTW } from "@rakazo/i18n/locales/zh-TW/messages.po";
-import { productMessages } from "@rakazo/i18n/product-messages";
+import { productMessage, productMessages } from "@rakazo/i18n/product-messages";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useSyncExternalStore } from "react";
 import { installPluralRules } from "./plural-rules";
@@ -92,7 +92,9 @@ installPluralRules();
 // Lingui compiles messages at runtime only outside production. Release builds need it too: a
 // string the catalogs do not list yet falls back to its English source, which would otherwise show
 // its placeholders ("{used} of {limit} used") instead of the values.
-i18n.setMessagesCompiler(compileMessage);
+i18n.setMessagesCompiler((message) =>
+  compileMessage(message, (text) => productMessage(message, text)),
+);
 i18n.load("en", productMessages(en));
 i18n.activate("en");
 
