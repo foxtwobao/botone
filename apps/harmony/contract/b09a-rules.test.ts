@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import {
   activitySections,
   appendNewerThreadPage,

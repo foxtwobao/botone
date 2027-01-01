@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { deferred } from "@rakazo/core/test-async";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type * as botStorePort from "../entry/src/main/ets/features/bots/bot-management-store.ets";

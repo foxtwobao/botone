@@ -1,5 +1,5 @@
 import { crc32, inflateSync } from "node:zlib";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handleArtifactRoute, resetArtifacts } from "../scripts/artifact-fixture.mjs";
 

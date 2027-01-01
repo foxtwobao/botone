@@ -1,4 +1,4 @@
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, expect, it } from "vitest";
 import { seededBot } from "../scripts/bots/fixture.mjs";
 import { activeGroups, handleGroupsRpc, resetGroups } from "../scripts/group-fixture.mjs";

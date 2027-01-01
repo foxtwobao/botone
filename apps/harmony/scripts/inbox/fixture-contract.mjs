@@ -1,6 +1,6 @@
 import { tsImport } from "tsx/esm/api";
 
-const { appContract } = await tsImport("@rakazo/contracts", import.meta.url);
+const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
 
 export function schemaFor(path, kind) {
   const procedure = path.split(".").reduce((current, key) => current?.[key], appContract);
