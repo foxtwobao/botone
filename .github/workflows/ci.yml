@@ -84,7 +84,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Menu bar chat state transitions
-        if: runner.os == 'macOS'
+        # Menu bar chat requires macOS 26. The fork also tests older Macs on the Intel image.
+        if: runner.os == 'macOS' && matrix.os != 'macos-15-intel'
         working-directory: apps/desktop/native
         run: |
           swiftc -swift-version 6 mini-chat/{Composer,Conversation,MenuFlight,PanelSwipe,Protocol}.swift tests/mini-chat/main.swift -o "$RUNNER_TEMP/menu-chat-tests"
@@ -185,8 +186,10 @@ jobs:
       - name: Fuses and native smoke test
         working-directory: apps/desktop
         run: |
-          node scripts/verify-fuses.cjs out/win-unpacked/Rakazo.exe
-          out/win-unpacked/Rakazo.exe --native-smoke-test
+          product_name=$(node -p "require('./package.json').build.productName")
+          executable="out/win-unpacked/$product_name.exe"
+          node scripts/verify-fuses.cjs "$executable"
+          "$executable" --native-smoke-test
       - name: Postgres
         run: |
           pgbin="$(cygpath "$PGBIN")"

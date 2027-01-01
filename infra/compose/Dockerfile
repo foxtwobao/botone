@@ -77,6 +77,7 @@ COPY --chmod=755 packages/core packages/core
 COPY --chmod=755 packages/db packages/db
 COPY --chmod=755 packages/logging packages/logging
 COPY --chmod=755 packages/memory packages/memory
+COPY --chmod=755 packages/native-runtime packages/native-runtime
 COPY --chmod=755 packages/page-kit packages/page-kit
 COPY --chmod=755 packages/ui-tokens packages/ui-tokens
 COPY --chmod=755 apps/api apps/api
