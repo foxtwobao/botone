@@ -218,6 +218,8 @@ export class CreativeAppConnector implements ManagedConnectorProvider {
         },
       });
     });
+    if (row?.status === "connected" && identity.updatedAt)
+      await this.creativeJobs.resumeAfterLogin(context.spaceId, row.id, identity.updatedAt);
     if (!row?.providerRef || row.status !== "pending") return;
     try {
       await this.provider.capabilities(identity, context.signal);
@@ -226,6 +228,7 @@ export class CreativeAppConnector implements ManagedConnectorProvider {
         error instanceof CreativeServiceError &&
         [
           "authorization_required",
+          "authentication_required",
           "authentication_unavailable",
           "unavailable",
           "rate_limited",

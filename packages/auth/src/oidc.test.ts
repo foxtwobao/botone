@@ -587,6 +587,19 @@ describe("OIDC callbacks", () => {
       expect(rows("account")[0]?.providerId).toBe("credential");
     },
   );
+  it("preserves the provider rejection when an expired access token is refreshed", async () => {
+    setup();
+    await signIn();
+    const account = rows("account")[0]!;
+    account.refreshToken = await sealIdToken(secret, "fake.refresh.token");
+    account.accessTokenExpiresAt = new Date(0);
+    const body = { accountId: String(account.id), userId: String(account.userId) };
+    for (const request of [auth.api.getAccessToken, auth.api.refreshToken]) {
+      await expect(request({ body })).rejects.toMatchObject({
+        cause: { status: 400, error: "invalid_grant" },
+      });
+    }
+  });
   it("stores provider tokens encrypted and still reads them", async () => {
     setup();
     await signIn();

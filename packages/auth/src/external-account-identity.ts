@@ -31,12 +31,27 @@ export async function readExternalAccountIdentity(
   if (!issuer) return null;
   const accounts = await prisma.account.findMany({
     where: { userId, providerId: "oidc" },
-    select: { id: true, providerId: true, accountId: true, idToken: true },
+    select: {
+      id: true,
+      providerId: true,
+      accountId: true,
+      idToken: true,
+      updatedAt: true,
+      accessTokenExpiresAt: true,
+    },
   });
   const identities = await Promise.all(
     accounts.map(async (account) => {
       const identity = await readOidcAccountIdentity(account, issuer, key);
-      return identity ? { accountId: account.id, binding: account.accountId, ...identity } : null;
+      return identity
+        ? {
+            accountId: account.id,
+            binding: account.accountId,
+            updatedAt: account.updatedAt,
+            accessTokenExpiresAt: account.accessTokenExpiresAt,
+            ...identity,
+          }
+        : null;
     }),
   );
   const current = identities.filter((identity) => identity !== null);

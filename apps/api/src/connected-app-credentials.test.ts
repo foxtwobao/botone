@@ -6,7 +6,14 @@ import { userAppCredentialReader } from "./connected-app-credentials.js";
 
 const { identity } = vi.hoisted(() => ({ identity: vi.fn() }));
 vi.mock("@rakazo/auth/identity", () => ({ readExternalAccountIdentity: identity }));
-const prisma = {} as PrismaClient;
+const grant = { refreshToken: "sealed", refreshTokenExpiresAt: null };
+const prisma = {
+  $queryRaw: async () => [{ fence: 1n }],
+  account: {
+    findFirst: vi.fn(async () => grant as typeof grant | null),
+    updateMany: vi.fn(async () => ({ count: 1 })),
+  },
+};
 const actor: Actor = {
   userId: "user-a",
   spaceId: "space-a",
@@ -16,6 +23,8 @@ const actor: Actor = {
 const binding = {
   accountId: "account-a",
   binding: "binding-a",
+  updatedAt: new Date(1000),
+  accessTokenExpiresAt: new Date(0),
   issuer: "https://identity.example.test",
   subject: "subject-a",
 };
@@ -36,7 +45,7 @@ function authFixture() {
     auth,
     getAccessToken,
     refreshToken,
-    read: userAppCredentialReader(prisma, auth, binding.issuer),
+    read: userAppCredentialReader(prisma as unknown as PrismaClient, auth, binding.issuer),
   };
 }
 beforeEach(() => {
@@ -100,6 +109,7 @@ it("separates invalid authentication from temporary failures without exposing pr
     status: 503,
     message: "Application credential: authentication_unavailable",
   });
+  identity.mockResolvedValue({ ...binding, updatedAt: new Date(2000) });
   f.getAccessToken.mockResolvedValueOnce({
     accessToken: "expired-access",
     accessTokenExpiresAt: new Date(0),
@@ -107,4 +117,83 @@ it("separates invalid authentication from temporary failures without exposing pr
   await expect(
     f.read(actor.userId).then((credential) => credential!.accessToken()),
   ).rejects.toMatchObject({ code: "authentication_required" });
+});
+
+it("shares one automatic refresh across independently initialized apps for the same account", async () => {
+  const f = authFixture();
+  const readers = await Promise.all(Array.from({ length: 5 }, () => f.read(actor.userId)));
+  const tokens = await Promise.all(readers.map((reader) => reader!.accessToken()));
+  expect(tokens).toEqual(Array(5).fill("fake-user-access"));
+  expect(f.getAccessToken).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])(
+  "retires only the rejected grant and stops until login (forced %s)",
+  async (force) => {
+    const f = authFixture();
+    const call = force ? f.refreshToken : f.getAccessToken;
+    call.mockRejectedValueOnce(
+      new Error("wrapped", { cause: { status: 400, error: "invalid_grant" } }),
+    );
+    const read = async () => {
+      const credential = (await f.read(actor.userId))!;
+      return force ? credential.refreshAccessToken!() : credential.accessToken();
+    };
+    await expect(read()).rejects.toMatchObject({ status: 401 });
+    expect(prisma.account.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: binding.accountId,
+        accountId: binding.binding,
+        userId: actor.userId,
+        providerId: "oidc",
+        updatedAt: binding.updatedAt,
+        refreshToken: grant.refreshToken,
+      },
+      data: { refreshToken: null, refreshTokenExpiresAt: null },
+    });
+    prisma.account.findFirst.mockResolvedValueOnce({ ...grant, refreshToken: "" });
+    await expect(read()).rejects.toMatchObject({ status: 401 });
+    expect(call).toHaveBeenCalledOnce();
+    identity.mockResolvedValue({ ...binding, updatedAt: new Date(2000) });
+    await expect(read()).resolves.toBeTruthy();
+  },
+);
+
+it("does not clear a rotated grant or back off the next login after a stale rejection", async () => {
+  const f = authFixture();
+  f.getAccessToken.mockRejectedValueOnce(
+    new Error("wrapped", { cause: { status: 400, error: "invalid_grant" } }),
+  );
+  prisma.account.updateMany.mockResolvedValueOnce({ count: 0 });
+  const credential = (await f.read(actor.userId))!;
+  await expect(credential.accessToken()).rejects.toMatchObject({ status: 503 });
+  identity.mockResolvedValue({ ...binding, updatedAt: new Date(3000) });
+  await expect(credential.accessToken()).resolves.toBe("fake-user-access");
+});
+
+it("backs off temporary failures without revoking credentials and resets after success", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = authFixture();
+    const read = async () => (await f.read(actor.userId))!.accessToken();
+    f.getAccessToken
+      .mockRejectedValueOnce(
+        new Error("wrapped", { cause: { status: 503, error: "invalid_grant" } }),
+      )
+      .mockRejectedValueOnce(new Error("timeout"));
+    await expect(read()).rejects.toMatchObject({ status: 503 });
+    await expect(read()).rejects.toMatchObject({ status: 503 });
+    expect(f.getAccessToken).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(30_001);
+    await expect(read()).rejects.toMatchObject({ status: 503 });
+    await vi.advanceTimersByTimeAsync(29_999);
+    await expect(read()).rejects.toMatchObject({ status: 503 });
+    expect(f.getAccessToken).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30_002);
+    await expect(read()).resolves.toBe("fake-user-access");
+    await expect(read()).resolves.toBe("fake-user-access");
+    expect(prisma.account.updateMany).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -9,6 +9,7 @@ import { ApplicationProxyConnector, handleApplicationRequest } from "./applicati
 export interface UserAccessCredential {
   accountId: string;
   binding: string;
+  updatedAt?: Date;
   /** Obtain a current decrypted token only when making an external request. */
   accessToken(): Promise<string>;
   /** Refresh through the existing user account flow, retaining the same verified binding. */

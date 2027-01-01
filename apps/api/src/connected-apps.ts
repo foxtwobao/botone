@@ -14,13 +14,17 @@ export async function createConnectedApps(
   getAuth: () => Auth,
 ) {
   const { prisma, artifacts, events, env } = services;
+  let credentials: ReturnType<typeof userAppCredentialReader> | undefined;
   const apps = await loadConfiguredApps({
     prisma,
     artifacts,
     events,
     env: process.env,
     maxUploadSizeBytes: env.maxUploadSizeBytes,
-    credentials: (userId) => userAppCredentialReader(prisma, getAuth(), env.oidc?.issuer)(userId),
+    credentials: (userId) => {
+      credentials ??= userAppCredentialReader(prisma, getAuth(), env.oidc?.issuer);
+      return credentials(userId);
+    },
     providerScopeKey,
   });
   return {

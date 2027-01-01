@@ -40,6 +40,7 @@ export function createApplication(
       return {
         accountId: identity.accountId,
         binding: identity.binding,
+        updatedAt: identity.updatedAt,
         accessToken: () => credentialCall(() => identity.accessToken()),
         refreshAccessToken: identity.refreshAccessToken
           ? () => credentialCall(() => identity.refreshAccessToken!())

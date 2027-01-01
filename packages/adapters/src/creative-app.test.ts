@@ -1090,13 +1090,49 @@ describe("creative app v1 offline contract", () => {
     });
     await tool(f, "creative_submit", musicInput);
     const id = String(f.effects[0]!.id);
-    expect(f.effects[0]!.status).toBe("creative_pending");
+    expect(f.effects[0]!.status).toBe("creative_waiting_auth");
     expect(f.effects[0]!.result).toMatchObject({ errorCode: "authentication_required" });
     expect(f.remote.size).toBe(0);
     f.tokens.set("fake-access-a", "account-a");
-    await f.rebuild().creativeJobs.poll(id);
+    const restored = f.rebuild();
+    await restored.creativeJobs.poll(id);
+    await restored.creativeJobs.reconcile();
+    const identity = f.identities.get("user-a")!;
+    identity.updatedAt = new Date(0);
+    await restored.ensureConnection(f.context());
+    expect(f.effects[0]!.status).toBe("creative_waiting_auth");
+    expect(f.putCount()).toBe(0);
+    identity.updatedAt = new Date(Date.now() + 1000);
+    await restored.ensureConnection(f.context());
     expect(f.remote.get(`account-a:${id}`)!.job.operationId).toBe(id);
     expect(f.putCount()).toBe(1);
+  });
+  it("backs off an uncertain remote result across restarts without resubmitting", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = creativeFixture();
+      await f.connect();
+      await tool(f, "creative_submit", musicInput);
+      const id = String(f.effects[0]!.id);
+      const remote = f.remote.get(`account-a:${id}`)!;
+      remote.job.status = "unknown";
+      remote.job.errorCode = "submission_uncertain";
+      const job = vi.spyOn(f.provider, "job");
+      await f.connector.creativeJobs.poll(id);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await f.connector.creativeJobs.poll(id);
+      const restored = f.rebuild();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await restored.creativeJobs.poll(id);
+      expect(job).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      output(f);
+      await restored.creativeJobs.poll(id);
+      expect(f.effects[0]!.status).toBe("creative_succeeded");
+      expect(f.putCount()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("checks pending creations after chat completion and stops local timers on shutdown", async () => {
     vi.useFakeTimers();

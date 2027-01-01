@@ -53,6 +53,8 @@ const stateSchema = z.object({
   remoteStatus: z.enum(["queued", "running", "succeeded", "failed", "unknown"]).default("queued"),
   errorCode: z.string().optional(),
   retries: z.number().int().default(0),
+  retryDelay: z.number().optional(),
+  retryAt: z.number().optional(),
   delivered: z.record(z.string(), z.string()).default({}),
   referenceTransfers: z.record(z.string(), referenceTransferSchema).default({}),
   submission: creativeInputSchema.optional(),
@@ -273,12 +275,37 @@ export class CreativeJobs {
       ...(state.errorCode ? { errorCode: state.errorCode } : {}),
     };
   }
+  async resumeAfterLogin(spaceId: string, connectionId: string, updatedAt: Date) {
+    const waiting = await this.deps.prisma.externalEffect.findMany({
+      where: {
+        spaceId,
+        kind: { in: KINDS },
+        status: "creative_waiting_auth",
+        request: { path: ["connectionId"], equals: connectionId },
+        updatedAt: { lt: updatedAt },
+      },
+      select: { id: true, updatedAt: true },
+    });
+    await Promise.allSettled(
+      waiting.map(async (effect) => {
+        const resumed = await this.deps.prisma.externalEffect.updateMany({
+          where: { id: effect.id, status: "creative_waiting_auth", updatedAt: effect.updatedAt },
+          data: { status: "creative_pending" },
+        });
+        if (resumed.count) await this.poll(effect.id);
+      }),
+    );
+  }
   async reconcile() {
     await runAsSystem("restore creative job checks", async () => {
       const rows = await this.deps.prisma.externalEffect.findMany({
         where: {
           kind: { in: KINDS },
-          status: { in: ["creative_pending", "creative_polling"] },
+          OR: [
+            { status: "creative_polling" },
+            { status: "creative_pending", result: { path: ["retryAt"], equals: Prisma.DbNull } },
+            { status: "creative_pending", result: { path: ["retryAt"], lte: Date.now() } },
+          ],
           updatedAt: { lt: new Date(Date.now() - 90_000) },
         },
         select: { id: true },
@@ -324,6 +351,18 @@ export class CreativeJobs {
       status: "creative_polling",
       result: { path: ["leaseToken"], equals: state.leaseToken },
     };
+    const reschedule = async (delay: number) => {
+      const updated = await prisma.externalEffect.updateMany({
+        where: fence,
+        data: { status: "creative_pending", result: state },
+      });
+      if (updated.count) await this.enqueue(operationId, delay);
+    };
+    const retryLater = () => {
+      state.retryDelay = Math.min((state.retryDelay ?? 15_000) * 2, 15 * 60_000);
+      if (state.retryDelay > 30_000) state.retryAt = Date.now() + state.retryDelay;
+      return reschedule(state.retryDelay);
+    };
     const context: AdapterContext = {
       operationId,
       traceId: operationId,
@@ -349,6 +388,10 @@ export class CreativeJobs {
         where: { id: intent.threadId, spaceId: effect.spaceId },
       });
       if (!run || !thread) throw new CreativeServiceError("forbidden", 403);
+      // Always honor disconnects and cancellations, even while remote reads are backed off.
+      if (state.retryAt && state.retryAt > Date.now())
+        return reschedule(state.retryAt - Date.now());
+      delete state.retryAt;
       let snapshot: CreativeJob;
       if (state.dispatched && intent.referencePlan && !state.submission)
         throw new CreativeServiceError("invalid_response");
@@ -440,12 +483,8 @@ export class CreativeJobs {
       state.remoteStatus = snapshot.status;
       state.errorCode = snapshot.errorCode;
       if (snapshot.status === "queued" || snapshot.status === "running") {
-        const updated = await prisma.externalEffect.updateMany({
-          where: fence,
-          data: { status: "creative_pending", result: state },
-        });
-        if (updated.count) await this.enqueue(operationId);
-        return;
+        delete state.retryDelay;
+        return reschedule(30_000);
       }
       if (snapshot.status === "failed") {
         const saved = await prisma.externalEffect.updateMany({
@@ -559,14 +598,13 @@ export class CreativeJobs {
           state.delivered[outputKey] = attached.artifactId;
         }
       }
+      if (snapshot.status === "unknown" && !snapshot.outputs.length) return retryLater();
+      delete state.retryDelay;
+      if (snapshot.status === "unknown") return reschedule(30_000);
       await prisma.externalEffect.updateMany({
         where: fence,
-        data: {
-          status: snapshot.status === "unknown" ? "creative_pending" : "creative_succeeded",
-          result: state,
-        },
+        data: { status: "creative_succeeded", result: state },
       });
-      if (snapshot.status === "unknown") await this.enqueue(operationId);
     } catch (error) {
       if (error instanceof CreativeServiceError) state.errorCode = error.code;
       const terminal =
@@ -595,11 +633,15 @@ export class CreativeJobs {
           this.access.authorizationBlock(),
         ]);
       }
-      const updated = await prisma.externalEffect.updateMany({
+      const waiting =
+        error instanceof CreativeServiceError && error.code === "authentication_required";
+      if (!terminal && !waiting) return retryLater();
+      clearTimeout(this.scheduled.get(operationId));
+      this.scheduled.delete(operationId);
+      await prisma.externalEffect.updateMany({
         where: fence,
-        data: { status: terminal ? "creative_failed" : "creative_pending", result: state },
+        data: { status: terminal ? "creative_failed" : "creative_waiting_auth", result: state },
       });
-      if (updated.count && !terminal) await this.enqueue(operationId);
       if (terminal) throw new CreativeServiceError(error.code, error.status);
     }
   }
