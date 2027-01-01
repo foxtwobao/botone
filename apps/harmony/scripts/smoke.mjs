@@ -8,9 +8,9 @@ import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
+import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
 import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
 import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
-import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
 const EMAIL = "ada@example.com";
