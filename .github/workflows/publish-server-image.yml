@@ -147,7 +147,7 @@ jobs:
     name: Validate ${{ matrix.name }} image
     if: github.event_name == 'pull_request'
     needs: [validate-targets]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.name == 'computer' && 'ubuntu-26.04' || 'ubuntu-latest' }}
     timeout-minutes: 90
     permissions:
       contents: read
