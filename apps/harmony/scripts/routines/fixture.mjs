@@ -246,6 +246,18 @@ function mergeDefined(target, input, keys) {
   for (const key of keys) if (input[key] !== undefined) target[key] = input[key];
 }
 
+// The API's stableStringify (packages/adapters), which the Harmony scripts cannot import.
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 function publicRoutine(routine) {
   return {
     ...routine,
@@ -505,6 +517,20 @@ export function handleRoutinesRpc(req, res, body) {
   if (path === "/rpc/routines/update") {
     const routine = routines.find((row) => row.id === input.routineId);
     if (!routine) return bad(res, "Routine not found");
+    // Same precondition as the API: the editor saves against the triggers it opened with.
+    if (
+      input.expectedSubscriptions !== undefined &&
+      stableStringify(input.expectedSubscriptions) !==
+        stableStringify(publicRoutine(routine).subscriptions)
+    ) {
+      rpcError(
+        res,
+        409,
+        "CONFLICT",
+        "Routine triggers changed. Reopen the routine to review them.",
+      );
+      return true;
+    }
     if (input.name !== undefined && (typeof input.name !== "string" || !input.name.trim())) {
       return bad(res, "Name is required");
     }
