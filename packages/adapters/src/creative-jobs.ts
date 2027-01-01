@@ -35,6 +35,7 @@ const KIND = "creative_job";
 const REFERENCE_KIND = "creative_reference_job";
 const MEDIA_REFERENCE_KIND = "creative_media_reference_job";
 const KINDS = [KIND, REFERENCE_KIND, MEDIA_REFERENCE_KIND];
+const UNKNOWN_RESULT_WINDOW_MS = 24 * 60 * 60_000;
 const intentSchema = z.object({
   connectionId: z.string(),
   ref: z.string(),
@@ -55,6 +56,7 @@ const stateSchema = z.object({
   retries: z.number().int().default(0),
   retryDelay: z.number().optional(),
   retryAt: z.number().optional(),
+  unknownUntil: z.number().optional(),
   delivered: z.record(z.string(), z.string()).default({}),
   referenceTransfers: z.record(z.string(), referenceTransferSchema).default({}),
   submission: creativeInputSchema.optional(),
@@ -236,6 +238,7 @@ export class CreativeJobs {
     const saved = intentSchema.parse(effect.request);
     if (!isDeepStrictEqual(comparableIntent(saved), comparableIntent(request)))
       throw new CreativeServiceError("operation_conflict", 409);
+    if (effect.status === "creative_timed_out") return this.publicResult(effect);
     // Schedule before network I/O; the reconciler also repairs a crash between these writes.
     await this.enqueue(effect.id);
     await this.poll(effect.id);
@@ -272,6 +275,7 @@ export class CreativeJobs {
     return {
       operationId: effect.id,
       status: state.remoteStatus,
+      ...(effect.status === "creative_timed_out" ? { pollingStopped: true } : {}),
       ...(state.errorCode ? { errorCode: state.errorCode } : {}),
     };
   }
@@ -351,7 +355,24 @@ export class CreativeJobs {
       status: "creative_polling",
       result: { path: ["leaseToken"], equals: state.leaseToken },
     };
+    // Stopping local checks says nothing about the remote outcome or billing.
+    const stopChecking = async () => {
+      clearTimeout(this.scheduled.get(operationId));
+      this.scheduled.delete(operationId);
+      delete state.retryAt;
+      delete state.retryDelay;
+      await prisma.externalEffect.updateMany({
+        where: fence,
+        data: { status: "creative_timed_out", result: state },
+      });
+    };
+    if (state.unknownUntil !== undefined && Date.now() >= state.unknownUntil) return stopChecking();
     const reschedule = async (delay: number) => {
+      if (state.unknownUntil !== undefined) {
+        delay = Math.min(delay, state.unknownUntil - Date.now());
+        if (delay <= 0) return stopChecking();
+        if (state.retryAt) state.retryAt = Math.min(state.retryAt, state.unknownUntil);
+      }
       const updated = await prisma.externalEffect.updateMany({
         where: fence,
         data: { status: "creative_pending", result: state },
@@ -482,6 +503,9 @@ export class CreativeJobs {
       state.accepted = true;
       state.remoteStatus = snapshot.status;
       state.errorCode = snapshot.errorCode;
+      if (snapshot.status === "unknown")
+        state.unknownUntil ??= Date.now() + UNKNOWN_RESULT_WINDOW_MS;
+      else delete state.unknownUntil;
       if (snapshot.status === "queued" || snapshot.status === "running") {
         delete state.retryDelay;
         return reschedule(30_000);

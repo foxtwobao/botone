@@ -1134,6 +1134,89 @@ describe("creative app v1 offline contract", () => {
       vi.useRealTimers();
     }
   });
+  it("stops checking a continuously unknown result after 24 hours, even after restart or replay", async () => {
+    vi.useFakeTimers();
+    const f = creativeFixture();
+    const restored = f.rebuild().creativeJobs;
+    try {
+      await f.connect();
+      await tool(f, "creative_submit", musicInput);
+      const id = String(f.effects[0]!.id);
+      const remote = f.remote.get(`account-a:${id}`)!;
+      remote.job.status = "unknown";
+      remote.job.errorCode = "submission_uncertain";
+      const day = 24 * 60 * 60_000;
+      await f.connector.creativeJobs.poll(id);
+      await vi.advanceTimersByTimeAsync(day - 1_000);
+      restored.start();
+      await restored.poll(id);
+      expect(f.effects[0]!.status).toBe("creative_pending");
+      const calls = f.history.length;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(f.effects[0]!.status).toBe("creative_timed_out");
+      expect(f.effects[0]!.result).not.toHaveProperty("retryAt");
+      await vi.advanceTimersByTimeAsync(120_000);
+      await f.rebuild().creativeJobs.poll(id);
+      expect(f.history).toHaveLength(calls);
+      const replay = await tool(f, "creative_submit", musicInput);
+      expect(replay).toMatchObject([
+        {
+          type: "result",
+          data: {
+            operationId: id,
+            status: "unknown",
+            errorCode: "submission_uncertain",
+            pollingStopped: true,
+          },
+        },
+      ]);
+      expect(f.putCount()).toBe(1);
+      expect(f.messages).toHaveLength(0);
+    } finally {
+      await restored.stop();
+      vi.useRealTimers();
+    }
+  });
+  it("resets the unknown deadline on progress and keeps partial files when polling ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = creativeFixture();
+      await f.connect();
+      await tool(f, "creative_submit", musicInput);
+      const id = String(f.effects[0]!.id);
+      const remote = f.remote.get(`account-a:${id}`)!;
+      const hour = 60 * 60_000;
+      await vi.advanceTimersByTimeAsync(25 * hour);
+      remote.job.status = "unknown";
+      await f.connector.creativeJobs.poll(id);
+      await vi.advanceTimersByTimeAsync(23 * hour);
+      remote.job.status = "running";
+      await f.connector.creativeJobs.poll(id);
+      output(f);
+      remote.job.status = "unknown";
+      remote.job.errorCode = "output_incomplete";
+      await f.connector.creativeJobs.poll(id);
+      await vi.advanceTimersByTimeAsync(2 * hour);
+      await f.rebuild().creativeJobs.poll(id);
+      expect(f.effects[0]!.status).toBe("creative_pending");
+      await vi.advanceTimersByTimeAsync(22 * hour);
+      const restored = f.rebuild().creativeJobs;
+      await restored.poll(id);
+      expect(f.effects[0]!.status).toBe("creative_timed_out");
+      expect(
+        await restored.result(f.context(), id, String(f.connections[0]!.providerRef)),
+      ).toMatchObject({
+        status: "unknown",
+        errorCode: "output_incomplete",
+        pollingStopped: true,
+      });
+      expect(f.artifacts).toHaveLength(1);
+      expect(f.messages).toHaveLength(1);
+      expect(f.putCount()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("checks pending creations after chat completion and stops local timers on shutdown", async () => {
     vi.useFakeTimers();
     const f = creativeFixture();

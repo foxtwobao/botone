@@ -373,6 +373,7 @@ it("checks each media byte limit and known type count without enabling music ref
 
 it("resumes uncertain media uploads and paid responses with the original mixed reference IDs", async () => {
   const f = await mediaFixture();
+  vi.useFakeTimers();
   try {
     f.loseReferenceResponse();
     await f.execute(f.input);
@@ -384,12 +385,17 @@ it("resumes uncertain media uploads and paid responses with the original mixed r
     const uploads = f.referenceUploads.length;
     const request = f.history.find((item) => item.method === "PUT")!.input;
     f.setCatalog({ models: [], defaults: {} });
+    const calls = f.history.length;
+    await restored.creativeJobs.poll(id);
+    expect(f.history).toHaveLength(calls);
+    await vi.advanceTimersByTimeAsync(60_000);
     await restored.creativeJobs.poll(id);
     expect(f.putCount()).toBe(1);
     expect(f.referenceUploads).toHaveLength(uploads);
     expect(f.effects[0]!.result).toMatchObject({ submission: request, accepted: true });
     await restored.creativeJobs.stop();
   } finally {
+    vi.useRealTimers();
     await f.connector.creativeJobs.stop();
   }
 });
