@@ -108,6 +108,6 @@ it("keeps showing what was saved when reading the connections again fails", asyn
     settings: { images: false, maxTokens: 2048, reasoning: false },
   });
   expect(client.models.credentials).toHaveBeenCalledTimes(2);
-  expect(host.querySelector("output")?.textContent).toBe("2048");
+  await vi.waitFor(() => expect(host.querySelector("output")?.textContent).toBe("2048"));
   expect(button("Save")).toBeUndefined();
 });
