@@ -50,6 +50,7 @@ export struct Field {
   @Param email: boolean = false;
   /** Numeric keyboard with a hard length cap: the one-time code field. */
   @Param numeric: boolean = false;
+  @Param decimal: boolean = false;
   /** Maximum characters, 0 for the platform default. */
   @Param maxLength: number = 0;
   /** The system's show/hide icon on a password field (non-TV default true). */
@@ -69,8 +70,9 @@ export struct Field {
         .alignSelf(ItemAlign.Start)
       TextInput({ text: this.value, placeholder: this.placeholder })
         .type(this.secure ? InputType.Password
-          : this.numeric ? InputType.Number
-            : this.email ? InputType.Email : InputType.Normal)
+          : this.decimal ? InputType.NUMBER_DECIMAL
+            : this.numeric ? InputType.Number
+              : this.email ? InputType.Email : InputType.Normal)
         .maxLength(this.maxLength > 0 ? this.maxLength : Number.MAX_SAFE_INTEGER)
         .showPasswordIcon(this.secure && this.passwordIcon)
         .height(46)

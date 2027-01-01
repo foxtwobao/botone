@@ -1,6 +1,5 @@
 // Emulator smoke: one loud-failure pass over launch, sign-in, chat, settings and sign-out.
-// Run twice to prove repeatability: node apps/harmony/scripts/smoke.mjs && node apps/harmony/scripts/smoke.mjs
-// Requires the fixture on 8787, a connected emulator, devecocli and the installed app.
+// Run twice to prove repeatability; requires the fixture on 8787, emulator, devecocli and installed app.
 // Assertions accept the zh-CN and en strings of each msgid.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -9,6 +8,7 @@ import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
+import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
 import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
 import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
 
@@ -824,7 +824,6 @@ try {
   step("settings", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
-    // The account avatar sits right of the Archived link in the inbox header.
     const archived = findNode("已归档", "Archived");
     if (!archived) throw new Error("inbox header missing");
     tap(archived.bounds[2] + 80, 205);
@@ -833,6 +832,7 @@ try {
     if (!model) throw new Error("model row missing its server label");
   });
   b08b.computersSettings();
+  createB13SmokeSteps(smokeTools).runBasicOrganizationFlow();
   step("integrations navigation", () => {
     tapText("Integrations", "集成", "整合");
     waitFor("integrations catalog", ["Add custom", "添加自定义", "新增自訂項目"]);

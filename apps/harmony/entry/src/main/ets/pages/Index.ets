@@ -61,6 +61,12 @@ import { BotTemplateSharePage } from '../features/bots/templates/BotTemplateShar
 import { RoutinesPage } from '../features/routines/RoutinesPage';
 import { RoutinePage } from '../features/routines/RoutinePage';
 import { RoutineRunsPage } from '../features/routines/RoutineRunsPage';
+import { NewOrganizationPage } from '../features/organizations/NewOrganizationPage';
+import { OrganizationSettingsPage } from '../features/organizations/OrganizationSettingsPage';
+import { OrganizationMembersPage } from '../features/organizations/OrganizationMembersPage';
+import { OrganizationModelsPage } from '../features/organizations/OrganizationModelsPage';
+import { OrganizationIntegrationsPage } from '../features/organizations/OrganizationIntegrationsPage';
+import { OrganizationActivityPage } from '../features/organizations/OrganizationActivityPage';
 import { ShareTargetSheet } from '../features/chat/share-target-sheet';
 import { incomingShare } from '../stores/incoming-share-store';
 import { clearSmokeNavigation, consumeSmokeNavigation } from '../app/navigation-smoke';
@@ -275,6 +281,19 @@ struct Index {
       })
     } else if (name === 'groupSettings') {
       GroupSettingsPage({ stack: this.stack, groupId: route.groupId, spaceId: route.spaceId ?? '' })
+    } else if (name === 'newOrganization') {
+      NewOrganizationPage({ stack: this.stack })
+    } else if (name === 'organization') {
+      // B13: the active organization; its sub-pages take the one to show by id.
+      OrganizationSettingsPage({ stack: this.stack, deleteOrganization: route?.deleteOrganization === true })
+    } else if (name === 'organizationMembers') {
+      OrganizationMembersPage({ stack: this.stack, organizationId: route?.organizationId ?? '' })
+    } else if (name === 'organizationModels') {
+      OrganizationModelsPage({ stack: this.stack, organizationId: route?.organizationId ?? '' })
+    } else if (name === 'organizationIntegrations') {
+      OrganizationIntegrationsPage({ stack: this.stack, organizationId: route?.organizationId ?? '' })
+    } else if (name === 'organizationActivity') {
+      OrganizationActivityPage({ stack: this.stack })
     } else if (name === 'chat') {
       // A chat belongs to the Space it was opened in; a switch drops the old stack (A2), so
       // rendering one from another Space is a defensive refusal, never a normal path.

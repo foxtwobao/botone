@@ -5,6 +5,7 @@
 // heals a stale value through the 401 recovery.
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { assetGetString, assetPutString, assetRemoveString } from './asset-store';
+import { clearOrganizationSpaces } from './organization-space-memory';
 
 const SPACE_KEY = 'rakazo.space_id';
 
@@ -22,11 +23,17 @@ export async function saveSelectedSpace(id: string): Promise<void> {
   await assetPutString(SPACE_KEY, id);
 }
 
-/** Forgets the selection; a failure is only reported, never surfaced to the caller. */
+/** Unlike sign-out, recovery from a deleted Space needs to know if storage refused the removal. */
+export async function removeStoredSpace(): Promise<void> {
+  await assetRemoveString(SPACE_KEY);
+}
+
+/** Forgets the selection and the Space remembered per organization; a failure is only reported. */
 export async function clearSelectedSpace(): Promise<void> {
   try {
-    await assetRemoveString(SPACE_KEY);
+    await removeStoredSpace();
   } catch (err) {
     hilog.warn(0, 'SpaceSelection', 'Could not clear the stored Space');
   }
+  await clearOrganizationSpaces();
 }

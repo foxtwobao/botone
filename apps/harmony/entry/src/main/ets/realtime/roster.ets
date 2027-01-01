@@ -2,7 +2,7 @@
 // notifications/subscribe for the whole app, open while any screen holds it and only in the
 // foreground. Every (re)connection opens with a roster signal, so reconnecting catches up on what
 // was missed; that signal invalidates and re-reads the roster. SpaceChangeKind frames dispatch to
-// their readers; organizations is ignored (no organization UI in Phase 1); heartbeats only prove
+// their readers, including organization-wide changes. Heartbeats only prove
 // liveness (the parser already drops them). Reconnect backoff is 1s→30s before the stream ever
 // opened, then the 0–15s reconnect spread once it has; a non-retryable 4xx suspends until the
 // session or Space changes. There is NO timed fallback re-read and NO polling: reads happen only
@@ -14,16 +14,8 @@ import { isRetryableError, reconnectDelayMs, retryDelayMs } from '../net/retry';
 import { subscribeRpcEvents } from '../net/sse';
 import type { SseEvent, SseHandle } from '../net/sse';
 import { subscribeSession, subscribeSpaceSelection } from '../net/session';
-
-/** The Space change kinds the stream forwards (the SpaceChangeKind enum, pinned by snapshot). */
-export const SPACE_CHANGE_KINDS: string[] = [
-  'computerUpdates', 'deploymentModel', 'runs', 'routines', 'meetings', 'artifacts', 'meetingCalendar',
-  'pages', 'nativeCalendar', 'preferences', 'botTemplates', 'collections', 'pins',
-];
-
-export function isSpaceChangeKind(type: string): boolean {
-  return SPACE_CHANGE_KINDS.includes(type);
-}
+import { isSpaceChangeKind } from './space-change';
+export { isSpaceChangeKind, SPACE_CHANGE_KINDS } from './space-change';
 
 /** Opens one notifications/subscribe stream; injectable so the state machine replays offline. */
 export type RosterOpen = (context: RpcContext, onEvent: (event: SseEvent) => void) => SseHandle;
@@ -35,6 +27,7 @@ function realOpen(context: RpcContext, onEvent: (event: SseEvent) => void): SseH
 
 const rosterListeners: Set<() => void> = new Set();
 const spaceChangeListeners: Set<(kind: string) => void> = new Set();
+const organizationListeners: Set<() => void> = new Set();
 
 /** Runs on each roster signal, including the one every (re)connection opens with. */
 export function subscribeRoster(listener: () => void): () => void {
@@ -52,6 +45,14 @@ export function subscribeSpaceChange(listener: (kind: string) => void): () => vo
   };
 }
 
+/** Runs on each organizations signal. */
+export function subscribeOrganizations(listener: () => void): () => void {
+  organizationListeners.add(listener);
+  return (): void => {
+    organizationListeners.delete(listener);
+  };
+}
+
 function notifyRoster(): void {
   for (const listener of rosterListeners) {
     listener();
@@ -61,6 +62,12 @@ function notifyRoster(): void {
 function notifySpaceChange(kind: string): void {
   for (const listener of spaceChangeListeners) {
     listener(kind);
+  }
+}
+
+function notifyOrganizations(): void {
+  for (const listener of organizationListeners) {
+    listener();
   }
 }
 
@@ -159,8 +166,10 @@ export class RosterStream {
               notifyRoster();
             } else if (isSpaceChangeKind(type)) {
               notifySpaceChange(type);
+            } else if (type === 'organizations') {
+              notifyOrganizations();
             }
-            // alert / organizations / unknown: ignored in Phase 1.
+            // alert / unknown: ignored here.
           });
           await this.handle.done;
         }

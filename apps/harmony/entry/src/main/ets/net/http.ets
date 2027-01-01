@@ -17,7 +17,7 @@ export const RPC_TIMEOUT_MS = 8_000;
 export const MAX_AUTH_RESPONSE_BYTES = 256 * 1024;
 export const MAX_RPC_RESPONSE_BYTES = 16 * 1024 * 1024;
 
-function responseHeaders(raw: Object): Record<string, string> {
+export function responseHeaders(raw: Object): Record<string, string> {
   const record = raw as Record<string, Object>;
   const headers: Record<string, string> = {};
   for (const key of Object.keys(record)) {

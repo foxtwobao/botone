@@ -22,6 +22,7 @@ import { spaceStore } from '../../stores/space-store';
 import { defaultModelEntry } from '../../stores/model-display';
 import { outbox } from '../../outbox/outbox';
 import type { ThreadRoute } from '../chat/thread-route';
+import { OrganizationRow } from '../organizations/OrganizationRow';
 
 /** Each shipped language named in itself (core APP_LOCALE_LABELS) — product data, not copy.
  * Built by key assignment: ArkTS rejects Record literals with entries (M1 constraint). */
@@ -248,8 +249,10 @@ export struct SettingsPage {
             .borderRadius(12)
             .alignItems(HorizontalAlign.Start)
 
-            // Account facts: Space and model read-only; server navigates to its management page.
+            // Account facts: organization (B13), Space and model read-only; server navigates to its
+            // management page.
             Column() {
+              OrganizationRow({ stack: this.stack })
               if (spaceStore.currentName || app.spaceName) {
                 ValueRow({ label: t('Space'), value: spaceStore.currentName || app.spaceName })
               }

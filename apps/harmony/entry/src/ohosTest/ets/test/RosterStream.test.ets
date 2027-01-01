@@ -99,13 +99,14 @@ export default function rosterStreamTest() {
       setSelectedSpace('');
     });
 
-    it('space_change_kinds_are_the_ten_enum_values', 0, () => {
+    it('space_change_kinds_include_integration_inventory', 0, () => {
       expect(isSpaceChangeKind('runs')).assertTrue();
       expect(isSpaceChangeKind('computerUpdates')).assertTrue();
       expect(isSpaceChangeKind('pages')).assertTrue();
       expect(isSpaceChangeKind('nativeCalendar')).assertTrue();
       expect(isSpaceChangeKind('deploymentModel')).assertTrue();
       expect(isSpaceChangeKind('preferences')).assertTrue();
+      expect(isSpaceChangeKind('integrationInventory')).assertTrue();
       expect(isSpaceChangeKind('roster')).assertFalse();
       expect(isSpaceChangeKind('organizations')).assertFalse();
       expect(isSpaceChangeKind('heartbeat')).assertFalse();
