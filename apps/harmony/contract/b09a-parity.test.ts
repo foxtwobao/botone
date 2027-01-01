@@ -1,34 +1,26 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import * as core from "@rakazo/core";
+import { transform } from "esbuild";
 import { expect, it } from "vitest";
 import { readCatalog } from "../scripts/po.ts";
 import { decodePort, organizationPort, savedPort } from "./b09a-port-loader.ts";
 
 // Mobile files also import RN/Expo IO. Load their real, self-contained functions, not the
 // native module graph; this follows the ArkTS port loader without mocking network modules.
-const requireMobile = createRequire(new URL("../../mobile/package.json", import.meta.url));
-const ts: typeof import("typescript") = requireMobile("typescript");
-function mobileFunctions(file: string, names: string[], bindings: Record<string, unknown>) {
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(new URL(`../../mobile/lib/${file}`, import.meta.url), "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const selected = source.statements.filter(
-    (node) => ts.isFunctionDeclaration(node) && node.name && names.includes(node.name.text),
-  );
-  expect(selected).toHaveLength(names.length);
-  const code = ts.transpile(
-    selected
-      .map((node) => node.getText(source))
-      .join("\n")
-      .replace(/\bexport\s+/g, ""),
-    { target: ts.ScriptTarget.ESNext },
-  );
+// A top-level function declaration ends at the first line that closes with a brace.
+async function mobileFunctions(file: string, names: string[], bindings: Record<string, unknown>) {
+  const source = readFileSync(new URL(`../../mobile/lib/${file}`, import.meta.url), "utf8");
+  const selected = names.map((name) => {
+    const start = new RegExp(`^(?:export )?(?:async )?function ${name}\\(`, "m").exec(source);
+    if (!start) throw new Error(`${file} has no top-level function ${name}`);
+    return source.slice(start.index, source.indexOf("\n}", start.index) + 2);
+  });
+  const { code } = await transform(selected.join("\n").replace(/\bexport\s+/g, ""), {
+    loader: "ts",
+    target: "esnext",
+  });
   const t = (parts: TemplateStringsArray) => parts.join("");
   const load = new Function(
     "t",
@@ -39,7 +31,7 @@ function mobileFunctions(file: string, names: string[], bindings: Record<string,
 }
 
 it("keeps the Space fold, snooze and section target shared with Expo", async () => {
-  const { spaceInboxItems } = mobileFunctions(
+  const { spaceInboxItems } = await mobileFunctions(
     "inbox/inbox-spaces.ts",
     [
       "spaceInboxItems",
@@ -51,7 +43,7 @@ it("keeps the Space fold, snooze and section target shared with Expo", async () 
     ],
     { chatSnoozed: core.chatSnoozed, groupBotsForSidebar: core.groupBotsForSidebar },
   );
-  const { findOrganizeTarget } = mobileFunctions(
+  const { findOrganizeTarget } = await mobileFunctions(
     "inbox/sections/organize-target.ts",
     ["findOrganizeTarget"],
     {},
@@ -153,11 +145,15 @@ it("keeps the Space fold, snooze and section target shared with Expo", async () 
   expect(organizationPort.organizeSpace(local.slice(0, 1), row)).toBeUndefined();
 });
 
-it("keeps only the safe, bounded transcript fields kept by the Expo projection", () => {
-  const { savedThreadSnapshot } = mobileFunctions("inbox/saved-chats.ts", ["savedThreadSnapshot"], {
-    identitySource: (value: unknown) => value,
-    SAVED_CHAT_MESSAGES: savedPort.SAVED_CHAT_MESSAGES,
-  });
+it("keeps only the safe, bounded transcript fields kept by the Expo projection", async () => {
+  const { savedThreadSnapshot } = await mobileFunctions(
+    "inbox/saved-chats.ts",
+    ["savedThreadSnapshot"],
+    {
+      identitySource: (value: unknown) => value,
+      SAVED_CHAT_MESSAGES: savedPort.SAVED_CHAT_MESSAGES,
+    },
+  );
   const source = {
     threadId: "thread-a",
     botId: "bot-a",
