@@ -69,7 +69,8 @@ runs:
         # different runners of one macOS user must never touch each other's dir.
         rm -rf "$HOME/setup-pnpm-$RUNNER_NAME" || true
         echo "PNPM_HOME=$HOME/setup-pnpm-$RUNNER_NAME/node_modules/.bin" >> "$GITHUB_ENV"
-        echo "NPM_CONFIG_STORE_DIR=$HOME/.pnpm-stores/$RUNNER_NAME" >> "$GITHUB_ENV"
+        # Keep the store on the checkout volume, which can differ from HOME on the Mac runners.
+        echo "PNPM_CONFIG_STORE_DIR=${GITHUB_WORKSPACE%/*}/.pnpm-stores/$RUNNER_NAME" >> "$GITHUB_ENV"
 
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       if: steps.toolchain-cache.outputs.cache-hit != 'true'
@@ -167,16 +168,17 @@ runs:
         # Electron's own postinstall is not an allowed build, so the binary comes from the step below.
         export ELECTRON_SKIP_BINARY_DOWNLOAD=1
         export pnpm_config_prefer_offline=true
-        arch_args=()
+        install_args=(--frozen-lockfile)
         if [[ "${RUNNER_OS}" == "Linux" ]]; then
-          arch_args=(--cpu=current)
+          install_args+=(--cpu=current)
+        elif [[ "${RUNNER_OS}" == "macOS" ]]; then
+          # The Mac runners' mirror can omit Koffi releases needed for pnpm's age check.
+          install_args+=(--config.@koromix:registry=https://registry.npmjs.org/)
         fi
-        filter_args=()
         if [[ -n "${SETUP_FILTER}" ]]; then
-          filter_args=(--filter "${SETUP_FILTER}" --filter rakazo)
+          install_args+=(--filter "${SETUP_FILTER}" --filter rakazo)
         fi
-        # macOS's bash 3.2 treats an empty array as unset under `set -u`.
-        pnpm install --frozen-lockfile ${arch_args[@]+"${arch_args[@]}"} ${filter_args[@]+"${filter_args[@]}"}
+        pnpm install "${install_args[@]}"
 
     - name: Save node_modules
       if: steps.keys.outputs.cacheable == 'true' && steps.node-modules.outputs.cache-hit != 'true'
