@@ -20,7 +20,8 @@ jobs:
     name: Fork tests
     uses: ./.github/workflows/test-suites.yml
     with:
-      runner: ubuntu-latest
+      # Match the main test suite. The self-hosted ubuntu-latest runner injects proxy settings.
+      runner: ubuntu-26.04
 
   harmony-contract:
     name: Harmony contracts

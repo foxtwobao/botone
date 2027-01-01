@@ -52,7 +52,8 @@ jobs:
     if: github.event_name == 'push'
     uses: ./.github/workflows/test-suites.yml
     with:
-      runner: ubuntu-latest
+      # Keep offline tests off the self-hosted ubuntu-latest runner with its system proxy.
+      runner: ubuntu-26.04
 
   # Desktop + its workspace deps only. A full-workspace install on Windows also links supervisor
   # (dockerode → cpu-features) and spends about a minute on a node-gyp rebuild that fails without
