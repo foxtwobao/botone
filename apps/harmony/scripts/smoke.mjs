@@ -9,6 +9,7 @@ import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
 import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
+import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
 import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
@@ -563,9 +564,7 @@ try {
       routineUpdate({
         routineId: "market-routine-market-topic-watch-1",
         crons: [],
-        emailSenders: "owner",
-        webhookEnabled: true,
-        githubEnabled: true,
+        subscriptions: [{ kind: "email", senders: "owner" }, { kind: "webhook" }, { kind: "git" }],
         watch: { type: "github", owner: "example", repo: "project" },
       });
       sh('hdc shell "uitest uiInput keyEvent Back"');
@@ -585,7 +584,7 @@ try {
   });
 
   step("routine email claim and Run now", () => {
-    routineUpdate({ routineId: "market-routine-market-topic-watch-1", emailSenders: null });
+    routineUpdate({ routineId: "market-routine-market-topic-watch-1", subscriptions: [] });
     fixture("/__routineControl", { emailBotId: "market-topic-watch", emailAddress: null });
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(700);
@@ -615,13 +614,7 @@ try {
     shot("routine-email-claimed");
     tapText("Save", "保存", "儲存");
     waitFor("routine read view after email claim", ["Run history", "运行记录", "執行紀錄"]);
-    waitForRoutine("claimed email trigger saved", (state) => {
-      const update = state.writes.filter((row) => row.procedure === "/rpc/routines/update").at(-1);
-      return (
-        state.emails["market-topic-watch"]?.address === "topic-watch@example.com" &&
-        update?.input.emailSenders === "owner"
-      );
-    });
+    waitForRoutine("claimed email trigger saved", claimedEmailTriggerSaved);
     tapText("Run now", "立即运行", "立即執行");
     waitForRoutine("successful manual run", (state) =>
       (state.runs["market-routine-market-topic-watch-1"] ?? []).some(
