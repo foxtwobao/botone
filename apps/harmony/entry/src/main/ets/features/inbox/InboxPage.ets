@@ -512,8 +512,11 @@ export struct InboxPage {
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             SymbolGlyph($r('sys.symbol.chevron_down')).fontSize('16vp').fontColor([appearance.tokens().mutedForeground])
           }.constraintSize({ minHeight: 44 }).layoutWeight(1).bindMenu(this.spaceMenu)
-        } else Text(this.spaceTitle).fontSize(typeScale.title.fontSize).fontWeight(FontWeight.Bold).fontColor(appearance.tokens().foreground)
-        if (!this.switchable) Blank()
+        } else {
+          // Takes the spare width so the five header actions keep theirs beside a long Space name.
+          Text(this.spaceTitle).fontSize(typeScale.title.fontSize).fontWeight(FontWeight.Bold).fontColor(appearance.tokens().foreground)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        }
         Column({ space: 3 }) {
           ForEach([0, 1], () => {
             Row({ space: 3 }) {
