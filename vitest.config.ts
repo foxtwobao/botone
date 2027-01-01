@@ -15,7 +15,6 @@ const include = [
   "apps/web/server/**/*.test.ts",
   "apps/mobile/{lib,components}/**/*.test.{ts,tsx}",
   "apps/mobile/plugins/**/*.test.js",
-  "apps/harmony/contract/**/*.test.ts",
   "apps/api/src/**/*.test.ts",
   "apps/worker/src/**/*.test.ts",
   "apps/cli/src/**/*.test.ts",
@@ -63,13 +62,9 @@ const skippedSuites = [
   ...(process.env.VERIFY_COMPOSE_BACKUP === "1" ? [] : ["**/*.backup.test.*"]),
 ];
 
-// Harmony date fixtures are generated in a fixed time zone.
-const harmonyContract = globSync("apps/harmony/contract/**/*.test.ts", { cwd: root });
 const copyTestDatabase = Boolean(process.env.COPY_TEST_DATABASE);
 const { isolated, isolatedDom, sharedDom } = partitionTestFiles(
-  include.flatMap((pattern) =>
-    globSync(pattern, { cwd: root, exclude: [...skippedSuites, ...harmonyContract] }),
-  ),
+  include.flatMap((pattern) => globSync(pattern, { cwd: root, exclude: skippedSuites })),
   processes,
   (file) => {
     const source = readFileSync(path.join(root, file), "utf8");
@@ -160,7 +155,7 @@ export default defineConfig({
       // source; stub them out in tests (they never render anyway).
       ...["react-native-fit-image", "@react-native-vector-icons/material-design-icons"].map(
         (dep) => ({
-          find: new RegExp(`^${dep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+          find: new RegExp(`^${dep.replace(/[/]/g, "\\/")}$`),
           replacement: fileURLToPath(
             new URL("./packages/chat-ui/src/native-test-stubs.tsx", import.meta.url),
           ),
@@ -180,9 +175,14 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     projects: [
+      // Harmony date fixtures are generated in a fixed time zone.
       {
         extends: true,
-        test: { name: "harmony", include: harmonyContract, env: { TZ: "Asia/Shanghai" } },
+        test: {
+          name: "harmony",
+          include: ["apps/harmony/contract/**/*.test.ts"],
+          env: { TZ: "Asia/Shanghai" },
+        },
       },
       { extends: true, test: { name: "processes", include: processes } },
       { extends: true, test: { name: "isolated", include: isolated } },
@@ -209,14 +209,7 @@ export default defineConfig({
         test: {
           name: "shared",
           include,
-          exclude: [
-            ...processes,
-            ...isolated,
-            ...isolatedDom,
-            ...sharedDom,
-            ...harmonyContract,
-            ...skippedSuites,
-          ],
+          exclude: [...processes, ...isolated, ...isolatedDom, ...sharedDom, ...skippedSuites],
           isolate: false,
           ...(copyTestDatabase ? { env: { RAKAZO_REUSE_WORKER_DB: "1" } } : {}),
         },
