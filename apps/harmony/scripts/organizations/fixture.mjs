@@ -16,7 +16,10 @@ import {
 import { navigation as spaceNavigation } from "../space-fixture.mjs";
 
 const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
-const { AuditEventFilterSchema } = await tsImport("@rakazo/contracts", import.meta.url);
+const { AuditEventFilterSchema, InvitationEmailSchema } = await tsImport(
+  "@rakazo/contracts",
+  import.meta.url,
+);
 const { normalizeAllowedDomain, emailMatchesAllowedDomains, MAX_ORGANIZATION_ALLOWED_DOMAINS } =
   await tsImport("@rakazo/core", import.meta.url);
 
@@ -527,6 +530,9 @@ function createInvitations(_req, input, signal) {
   const emails = [...new Set(input.emails.map((email) => email.toLowerCase()))];
   for (const email of emails) {
     try {
+      // The contract's input takes any string here; the server checks each address on its own.
+      if (!InvitationEmailSchema.safeParse(email).success)
+        refuse(400, "INVALID_EMAIL", "Enter a valid email");
       const invitation = invite(rosterState, email);
       if (!emailed(email)) manual.push({ email, url: invitation.url });
     } catch (error) {

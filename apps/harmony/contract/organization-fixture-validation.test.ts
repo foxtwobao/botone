@@ -157,10 +157,14 @@ describe("Harmony organization fixture", () => {
       budgetCents: -1,
     });
     validation("/rpc/organizations/members/addAllowedDomain", { ...HOME, domain: "d".repeat(301) });
-    validation("/rpc/organizations/invitations/createMany", {
-      ...HOME,
-      emails: ["not-an-address"],
-    });
+    // The contract's input takes any string: one mistyped address is refused on its own, as the
+    // server refuses it, and a list too long for the input is refused by the input itself.
+    expect(
+      refused("/rpc/organizations/invitations/createMany", {
+        ...HOME,
+        emails: ["not-an-address"],
+      }),
+    ).toEqual({ json: { code: "INVALID_EMAIL", status: 400, message: "Enter a valid email" } });
     validation("/rpc/organizations/invitations/createMany", {
       ...HOME,
       emails: Array.from({ length: 51 }, (_, index) => `person${index}@example.com`),
