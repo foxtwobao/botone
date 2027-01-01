@@ -2,7 +2,7 @@
 // output schema accepts (it parses each one before sending), and input the server would refuse gets
 // the server's refusal. The behaviours here are the ones the Harmony screens rely on offline.
 import type { RpcOutput } from "@rakazo/contracts";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetGroups } from "../scripts/group-fixture.mjs";
 import { handleModelsRpc, resetModelsFixture } from "../scripts/model-fixture.mjs";

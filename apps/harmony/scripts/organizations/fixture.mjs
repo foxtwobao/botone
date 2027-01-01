@@ -15,10 +15,8 @@ import {
 } from "../model-fixture.mjs";
 import { navigation as spaceNavigation } from "../space-fixture.mjs";
 
-const { appContract, AuditEventFilterSchema } = await tsImport(
-  "@rakazo/contracts",
-  import.meta.url,
-);
+const { appContract } = await tsImport("@rakazo/contracts/app-contract", import.meta.url);
+const { AuditEventFilterSchema } = await tsImport("@rakazo/contracts", import.meta.url);
 const { normalizeAllowedDomain, emailMatchesAllowedDomains, MAX_ORGANIZATION_ALLOWED_DOMAINS } =
   await tsImport("@rakazo/core", import.meta.url);
 

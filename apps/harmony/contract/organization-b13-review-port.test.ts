@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { deferred } from "@rakazo/core/test-async";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { resetGroups } from "../scripts/group-fixture.mjs";

@@ -12,10 +12,10 @@ import type {
 } from "@rakazo/contracts";
 import {
   AuditEventListInputSchema,
-  appContract,
   OrganizationModelConnectInputSchema,
   parseCreditBudget,
 } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import type { AuditFilterDraft, MemberFilter } from "@rakazo/core";
 import {
   accountDisplay,

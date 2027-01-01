@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { appContract } from "@rakazo/contracts";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { expect, it } from "vitest";
 import { createB13SmokeSteps, onScreen, pressTarget } from "../scripts/organizations/smoke-b13.mjs";
 
