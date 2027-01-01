@@ -2,6 +2,7 @@ import type { BillingStatus } from "@rakazo/contracts";
 import { computerHoursOut } from "@rakazo/contracts";
 import { MODEL_SIGN_IN_EXPIRED_ERROR, normalizeRunError } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
+import "../i18n/i18n";
 import {
   computerHoursOutCopy,
   runErrorActionLabel,
@@ -75,7 +76,7 @@ describe("computer hours out", () => {
   it.each([
     [
       { funding: "credits", balanceUsd: 0 },
-      "You're out of Rakazo credits, which pay for computer time.",
+      "You're out of BotONE credits, which pay for computer time.",
       "Add credits",
     ],
     [
