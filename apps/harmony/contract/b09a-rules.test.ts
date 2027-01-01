@@ -131,8 +131,10 @@ describe("B09a real contract boundary", () => {
       expect(organizationPort.groupCanBeDeleted(group!)).toBe(group!.canDelete ?? true);
     }
     expect(organizationPort.groupCanBeDeleted(denied!)).toBe(false);
-    // A value of another type is not a permission the row can act on.
-    expect(contractPort.decodeGroup({ ...wireGroup(), canDelete: "no" })).toBeNull();
+    // Only an absent field is a permission the row can act on; a null or another type fails the row.
+    for (const canDelete of ["no", null]) {
+      expect(contractPort.decodeGroup({ ...wireGroup(), canDelete })).toBeNull();
+    }
 
     // The inbox reads groups through spaces/list, from `current` for the selected Space, and the
     // row's menu is captured when the row is built: a change to the permission must replace the
@@ -150,6 +152,7 @@ describe("B09a real contract boundary", () => {
     });
     const deniedRow = decodePort.decodeInboxSpaces(nav)?.[0]?.groups[0];
     expect(deniedRow?.canDelete).toBe(false);
+
     const rowKey = (group: GroupView) => organizationPort.inboxRowRenderKey(rowOf(group!));
     expect(new Set([rowKey(allowed!), deniedRow!, rowKey(unstated!)]).size).toBe(3);
   });

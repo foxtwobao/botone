@@ -457,9 +457,13 @@ export function decodeGroup(json: Object | null): GroupView | null {
     spaceId: readOptionalText(record, 'spaceId') ?? '', sectionId: readOptionalText(record, 'sectionId') ?? null,
     members: [],
   };
-  const canDelete = readOptionalBooleanValue(record, 'canDelete');
-  if (canDelete === undefined) return null;
-  if (canDelete !== null) result.canDelete = canDelete;
+  // Stricter than canEdit in decodeBot, as GroupSchema is: this gates a destructive action, so
+  // only an absent field reads as allowed; a null or another type fails the row.
+  const canDelete = record['canDelete'];
+  if (canDelete !== undefined) {
+    if (typeof canDelete !== 'boolean') return null;
+    result.canDelete = canDelete as boolean;
+  }
   return result;
 }
 
