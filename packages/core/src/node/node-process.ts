@@ -27,6 +27,8 @@ export interface NodeProcess extends EventEmitter {
   kill(signal?: NodeJS.Signals): boolean;
   /** Hands the script its one input: on stdin under Node, as a `process.parentPort` message in Electron. */
   writeInput(input: string): void;
+  /** Sends a duplex message to a long-lived script (parentPort in Electron, stdin line under Node). */
+  postMessage?(message: unknown): void;
 }
 
 export type ForkNode = (script: NodeScript) => NodeProcess;
@@ -71,6 +73,10 @@ const spawnNode: ForkNode = (script) => {
   return Object.assign(child, {
     writeInput: (input: string) => {
       child.stdin.end(input);
+    },
+    postMessage: (message: unknown) => {
+      const text = typeof message === "string" ? message : `${JSON.stringify(message)}\n`;
+      child.stdin.write(text);
     },
   });
 };

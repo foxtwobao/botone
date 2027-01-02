@@ -3,6 +3,8 @@ import { access, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { DesktopHostProfile } from "@rakazo/contracts";
+import { errorMessage } from "@rakazo/core";
+import { getLogger } from "@rakazo/logging";
 import { createHostCodexDriver } from "@rakazo/native-runtime/codex";
 import type { HarnessDriverFactory, HarnessProcess } from "@rakazo/native-runtime/driver";
 import { hostDisabledFeatures } from "@rakazo/native-runtime/host-policy";
@@ -344,8 +346,10 @@ export async function inspectHostHarness(includeModels = false): Promise<HostHar
     } finally {
       await child.stop();
     }
-  } catch {
+  } catch (error) {
     /* A failed probe never authorizes a process. */
+    const code = errorMessage(error, "");
+    if (/^host_[a-z_]+$/.test(code)) getLogger().warn("Host harness probe failed", { code });
   }
   return adapter;
 }

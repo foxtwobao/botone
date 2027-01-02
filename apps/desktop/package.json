@@ -152,6 +152,10 @@
           "to": "mini-chat/rakazo-mini-chat"
         },
         {
+          "from": "build/host-owner/rakazo-host-owner",
+          "to": "host-owner/rakazo-host-owner"
+        },
+        {
           "from": "assets/es.lproj",
           "to": "es.lproj"
         },

@@ -9,7 +9,7 @@ module.exports = async ({ electronPlatformName, appOutDir, packager }) => {
   const contents = path.join(appOutDir, `${name}.app`, "Contents");
   // Local builds may omit helpers unsupported by their SDK. Signed releases need all of them.
   const required = packager.config.forceCodeSigning;
-  const binaries = ["speech", "point", "mac-apps", "mini-chat"]
+  const binaries = ["speech", "point", "mac-apps", "mini-chat", "host-owner"]
     .map((helper) => path.join(contents, "Resources", helper, `rakazo-${helper}`))
     .filter((file) => required || existsSync(file));
   if (!binaries.length) return;

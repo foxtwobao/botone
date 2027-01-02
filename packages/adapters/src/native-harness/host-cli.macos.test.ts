@@ -16,7 +16,11 @@ import {
   resolveHostExecutable,
 } from "./host-adapter.js";
 import { launchHostProcess } from "./host-process.js";
-import { createHostProcessMarker, macosHostOwnershipAvailable } from "./host-process-macos.js";
+import {
+  createHostProcessMarker,
+  macosHostOwnershipAvailable,
+  probeMacosHostOwnership,
+} from "./host-process-macos.js";
 
 // CI installs an official CLI. A developer without it skips these offline checks.
 // No native account is read and no turn/model request is sent. Any accidental model call
@@ -43,8 +47,10 @@ describe.skipIf(process.platform !== "darwin")("native CLI macOS policies", () =
     };
     executable = await resolveHostExecutable({ env, home });
     if (process.env.CI) expect(executable, "installed CLI discovery").toBeDefined();
-    const owned = executable ? await macosHostOwnershipAvailable() : false;
-    if (process.env.CI) expect(owned, "native process ownership").toBe(true);
+    const probeResult = executable ? await probeMacosHostOwnership() : { success: false };
+    const owned = probeResult.success && (await macosHostOwnershipAvailable());
+    if (process.env.CI)
+      expect(owned, probeResult.diagnostic ?? "native process ownership").toBe(true);
     if (executable && owned) {
       const probe = await launchHostProcess({
         executable,

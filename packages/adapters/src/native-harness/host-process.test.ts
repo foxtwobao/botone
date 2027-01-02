@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import {
   access,
   mkdir,
@@ -13,12 +14,14 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { promisify } from "node:util";
+import type { NodeProcess } from "@rakazo/core/node/node-process";
 import { createHostCodexDriver } from "@rakazo/native-runtime/codex";
 import type { HarnessProcess } from "@rakazo/native-runtime/driver";
 import { startRequest } from "@rakazo/native-runtime/testing";
 import type { NativeExecutionEvent } from "@rakazo/native-runtime/types";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { launchHostProcess } from "./host-process.js";
 import {
   createHostProcessMarker,
@@ -26,7 +29,9 @@ import {
   MACOS_HOST_OWNER,
   macosHostOwnershipAvailable,
   probeMacosHostOwnership,
+  resolveMacosHostOwnerPath,
 } from "./host-process-macos.js";
+import * as hostProcessOwner from "./host-process-owner.js";
 import { WINDOWS_HOST_WRAPPER } from "./host-process-windows.js";
 
 const supported = ["linux", "win32", "darwin"].includes(process.platform);
@@ -34,6 +39,7 @@ describe.skipIf(!supported)("host protocol process", () => {
   const roots: string[] = [];
   const processes: HarnessProcess[] = [];
   afterEach(async () => {
+    vi.restoreAllMocks();
     await Promise.all(processes.splice(0).map((child) => child.stop()));
     await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
   });
@@ -133,6 +139,88 @@ describe.skipIf(!supported)("host protocol process", () => {
     expect(JSON.parse(await next())).toEqual({ message: "你好" });
     await child.write({ message: "second frame" });
     expect(JSON.parse(await next())).toEqual({ message: "second frame" });
+  });
+
+  it("runs the Windows wrapper over process.parentPort messages for Electron utility processes", async () => {
+    // Exercise the Electron utilityProcess parentPort branch deterministically on every OS.
+    const { child } = await launch(`
+      const { EventEmitter } = require('node:events');
+      const readline = require('node:readline');
+      const port = new EventEmitter();
+      process.parentPort = port;
+      readline.createInterface({ input: process.stdin }).on('line', line => {
+        port.emit('message', { data: JSON.parse(line) });
+      });
+      ${WINDOWS_HOST_WRAPPER}
+    `);
+    const next = output(child);
+    await child.write({
+      argv: [
+        process.execPath,
+        "-e",
+        "require('node:readline').createInterface({input:process.stdin}).on('line',line=>console.log(line));",
+      ],
+      env: { SystemRoot: process.env.SystemRoot, PRIVATE_FIXTURE: "bootstrap-only" },
+    });
+    await child.write(`${JSON.stringify({ message: "你好-port" })}\n`);
+    expect(JSON.parse(await next())).toEqual({ message: "你好-port" });
+    await child.write(`${JSON.stringify({ message: "second-port-frame" })}\n`);
+    expect(JSON.parse(await next())).toEqual({ message: "second-port-frame" });
+  });
+
+  it("writes protocol frames via postMessage when owned by a stdin-less NodeProcess", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "host-node-process-"));
+    roots.push(root);
+    const executable = path.join(root, process.platform === "win32" ? "fixture.exe" : "fixture");
+    await writeFile(executable, "fixture");
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+    const posted: unknown[] = [];
+    let alive = true;
+    let exitCode: number | null = null;
+    const fake = Object.assign(new EventEmitter(), {
+      pid: 4242,
+      stdout,
+      stderr,
+      get exitCode() {
+        return exitCode;
+      },
+      signalCode: null as NodeJS.Signals | null,
+      kill: () => {
+        alive = false;
+        exitCode = 0;
+        stdout.end();
+        stderr.end();
+        fake.emit("close", 0, null);
+        return true;
+      },
+      writeInput: () => {},
+      postMessage: (message: unknown) => {
+        posted.push(message);
+        if (typeof message === "string") stdout.write(message);
+      },
+    }) as NodeProcess;
+    vi.spyOn(hostProcessOwner, "spawnOwnedHostCommand").mockImplementationOnce(async () => {
+      setTimeout(() => fake.emit("spawn"), 0);
+      return {
+        child: fake,
+        tree: {
+          alive: () => alive,
+          kill: () => {
+            fake.kill("SIGKILL");
+          },
+          close: () => {},
+        },
+      };
+    });
+    const child = await launchHostProcess({ executable, args: [], workspace: root, env: {} });
+    processes.push(child);
+    const next = output(child);
+    await child.write({ message: "via-postMessage" });
+    expect(posted).toEqual([`${JSON.stringify({ message: "via-postMessage" })}\n`]);
+    expect(JSON.parse(await next())).toEqual({ message: "via-postMessage" });
+    await expect(child.write("x".repeat(3 * 1024 * 1024))).rejects.toThrow("host_input_limit");
+    await child.stop();
   });
 
   it("delivers output and exit that occur before listeners attach", async () => {
@@ -258,14 +346,20 @@ describe.skipIf(!supported)("host protocol process", () => {
   it.skipIf(process.platform !== "darwin")(
     "confirms an owner pipe closed before bootstrap without launching a process",
     async () => {
-      const owner = spawn(
-        process.execPath,
-        ["-e", MACOS_HOST_OWNER, createRequire(import.meta.url).resolve("koffi")],
-        {
-          env: { ELECTRON_RUN_AS_NODE: "1" },
-          stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
-        },
-      );
+      const helper = resolveMacosHostOwnerPath();
+      const owner = helper
+        ? spawn(helper, ["run"], {
+            env: {},
+            stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+          })
+        : spawn(
+            process.execPath,
+            ["-e", MACOS_HOST_OWNER, createRequire(import.meta.url).resolve("koffi")],
+            {
+              env: {},
+              stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+            },
+          );
       const acknowledgement: Buffer[] = [];
       owner.stdio[4]!.on("data", (data: Buffer) => acknowledgement.push(data));
       const closed = new Promise((resolve) => owner.once("close", resolve));
