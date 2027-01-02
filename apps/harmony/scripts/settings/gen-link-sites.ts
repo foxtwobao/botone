@@ -58,5 +58,5 @@ if (!exceptions.length || rules.length < 1000) {
   throw new Error(`gen-link-sites: unexpected suffix list (${rules.length} rules)`);
 }
 const out = path.resolve(here, "../../entry/src/main/resources/rawfile/link-sites.json");
-writeFileSync(out, `${JSON.stringify({ exceptions, rules })}\n`);
+writeFileSync(out, `${JSON.stringify({ exceptions, rules }, null, 2)}\n`);
 console.log(`gen-link-sites: ${rules.length} rules, ${exceptions.length} exceptions`);
