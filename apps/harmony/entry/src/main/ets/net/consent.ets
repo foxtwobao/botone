@@ -226,8 +226,8 @@ export async function ensureAiDataConsent(proc: string, body: Record<string, Obj
     return;
   }
   const target = aiConsentTarget(body);
-  if (proc === 'pageReviews/askRevision') target['pageId'] = body['pageId'];
-  if (proc === 'routines/runFromPage') target['routineId'] = body['routineId'];
+  if (proc === 'pageReviews/askRevision' && typeof body['pageId'] === 'string') target['pageId'] = body['pageId'];
+  if (proc === 'routines/runFromPage' && typeof body['routineId'] === 'string') target['routineId'] = body['routineId'];
   await ensureUsesConsent(uses, target, context);
 }
 
