@@ -5,6 +5,7 @@ import type { ModelMenuChoice } from '../models/ui/model-controls';
 import { t } from '../../i18n/i18n';
 import { rpc } from '../../net/rpc';
 import { RpcError, errorText } from '../../net/errors';
+import { hapticSuccess } from '../settings/device/haptics';
 import { selectedSpaceId } from '../../net/session';
 import { decodeInboxSpaces } from './inbox-decode';
 import type { InboxSpaceView } from './inbox-organization';
@@ -56,7 +57,10 @@ export struct NewSectionPage {
         : await this.actions.createSection(this.spaceId, name,
           this.route?.botId ? 'bot' : (this.route?.groupId ? 'group' : undefined),
           this.route?.botId || this.route?.groupId || undefined);
-      if (result) this.stack.pop();
+      if (result) {
+        hapticSuccess();
+        this.stack.pop();
+      }
       else this.error = this.actions.error || t('Could not create section');
     } catch (err) {
       this.error = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not create section'));

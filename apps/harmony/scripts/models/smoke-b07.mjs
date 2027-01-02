@@ -24,9 +24,11 @@ export function createB07SmokeSteps({
     waitFor("settings", ["Settings", "设置", "設定"]);
   };
   const setTheme = (theme) => {
+    tapText("General", "通用", "一般");
     tapText("Appearance", "外观", "外觀");
     tapText(theme, theme === "Light" ? "浅色" : "深色", theme === "Light" ? "淺色" : "深色模式");
     sleep(700);
+    sh('hdc shell "uitest uiInput keyEvent Back"');
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("inbox after appearance", ["Alpha", "Beta"]);
     openSettings();

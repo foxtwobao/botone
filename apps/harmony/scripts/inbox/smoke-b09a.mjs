@@ -620,8 +620,10 @@ export function createB09aSmokeSteps({
         waitFor("inbox after clear", ["Alpha", "Beta"]);
         if (process.env.B05_SHOT_DIR) {
           openSettings();
+          tapText("General", "通用", "一般");
           tapText("Appearance", "外观", "外觀");
           tapText("Dark", "深色", "深色模式");
+          back();
           back();
           waitFor("dark inbox", ["Alpha", "Beta"]);
           shot("inbox-dark");
@@ -631,8 +633,10 @@ export function createB09aSmokeSteps({
           shot("search-dark");
           back();
           openSettings();
+          tapText("General", "通用", "一般");
           tapText("Appearance", "外观", "外觀");
           tapText("Light", "浅色", "淺色");
+          back();
           back();
           waitFor("light inbox restored", ["Alpha", "Beta"]);
         }

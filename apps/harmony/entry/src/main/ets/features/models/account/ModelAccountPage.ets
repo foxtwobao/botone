@@ -17,6 +17,7 @@ import { AccountModelLimitsSection } from './AccountModelLimitsSection';
 import { modelAccountCanConnect, modelAccountConnectAction, modelAccountIdentityUnavailable,
   modelAccountMessage, modelAccountNeedsSetup } from './model-account-rules';
 import { resolveModelAccountNavigation, safeModelAccountExternalUrl } from './model-account-protocol';
+import { openExternalLink } from '../../chat/external-link';
 import type { ModelAccountStatusView } from './model-account-protocol';
 import { IntegrationOAuthSheet } from '../../integrations/oauth/oauth-web-sheet';
 import { openAuthSession, ssoStackOf } from '../../signin/sso-session';
@@ -179,15 +180,14 @@ export struct ModelAccountPage {
     if (linked) await this.changed();
   }
 
+  /** The provider's own page, behind the same untrusted-site prompt as a chat link (B10). */
   private openExternal(target: string): void {
     if (!safeModelAccountExternalUrl(target)) return;
-    void app.openExternal(target).then((opened: boolean): void => {
-      if (!opened) {
-        this.getUIContext().showAlertDialog({
-          title: t('Could not continue'), message: '',
-          confirm: { value: t('OK'), action: (): void => {} },
-        });
-      }
+    openExternalLink(this.getUIContext(), target, (): void => {
+      this.getUIContext().showAlertDialog({
+        title: t('Could not continue'), message: '',
+        confirm: { value: t('OK'), action: (): void => {} },
+      });
     });
   }
 

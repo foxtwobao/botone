@@ -37,6 +37,7 @@ for (const name of [
     path.join(outDir, `${name}.ts`),
     readFileSync(path.join(source, `${name}.ets`), "utf8")
       .replace("../../contract/approval-catalog.generated", "./approval-catalog.generated.ts")
+      .replace("import { t } from '../../i18n/i18n';", "const t = (id: string): string => id;")
       .replace("from './approval-rules'", "from './approval-rules.ts'"),
   );
 }

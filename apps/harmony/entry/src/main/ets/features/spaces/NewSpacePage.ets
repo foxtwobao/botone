@@ -4,6 +4,7 @@ import { ModelPageHeader } from '../models/ui/model-controls';
 import { t } from '../../i18n/i18n';
 import { rpc } from '../../net/rpc';
 import { RpcError, errorText } from '../../net/errors';
+import { hapticSuccess } from '../settings/device/haptics';
 import { selectedSpaceId } from '../../net/session';
 import { app } from '../../app/app-state';
 import { spaceSwitcher } from './space-switch-controller';
@@ -38,6 +39,7 @@ export struct NewSpacePage {
         return;
       }
       await app.loadMe();
+      hapticSuccess();
       this.stack.clear();
     } catch (err) {
       this.error = errorText(err instanceof RpcError ? err as RpcError : null, t('Could not create space'));

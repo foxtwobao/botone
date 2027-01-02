@@ -282,7 +282,14 @@
     "Home": "Home",
     "Memory destination": "Memory destination",
     "Open page": "Open page",
-    "Pinned pages": "Pinned pages"
+    "Pinned pages": "Pinned pages",
+    "Load image": "Load image",
+    "Invalid custom headers": "Invalid custom headers",
+    "Notifications are blocked.": "Notifications are blocked.",
+    "Dashboard": "Dashboard",
+    "Review and answer pending approval cards across your bots in one place": "Review and answer pending approval cards across your bots in one place",
+    "Open a GitHub issue or email {email}.": "Open a GitHub issue or email {email}.",
+    "Could not open the store": "Could not open the store"
   },
   "zh-CN": {
     "Could not search": "无法搜索",
@@ -567,7 +574,14 @@
     "Home": "平台首页",
     "Memory destination": "记忆保存位置",
     "Open page": "打开页面",
-    "Pinned pages": "置顶页面"
+    "Pinned pages": "置顶页面",
+    "Load image": "加载图片",
+    "Invalid custom headers": "自定义请求头无效",
+    "Notifications are blocked.": "通知已被禁用。",
+    "Dashboard": "工作台",
+    "Review and answer pending approval cards across your bots in one place": "在一个地方查看并处理所有机器人的待审批卡片",
+    "Open a GitHub issue or email {email}.": "提交 GitHub issue 或发送邮件至 {email}。",
+    "Could not open the store": "无法打开应用市场"
   },
   "zh-TW": {
     "Could not search": "無法搜尋",
@@ -852,6 +866,13 @@
     "Home": "平台首頁",
     "Memory destination": "記憶儲存位置",
     "Open page": "開啟頁面",
-    "Pinned pages": "置頂頁面"
+    "Pinned pages": "置頂頁面",
+    "Load image": "載入圖片",
+    "Invalid custom headers": "自訂標頭無效",
+    "Notifications are blocked.": "通知已被封鎖。",
+    "Dashboard": "工作臺",
+    "Review and answer pending approval cards across your bots in one place": "在一個地方查看並處理所有機器人的待審批卡片",
+    "Open a GitHub issue or email {email}.": "提交 GitHub issue 或寄信至 {email}。",
+    "Could not open the store": "無法開啟應用市場"
   }
 }

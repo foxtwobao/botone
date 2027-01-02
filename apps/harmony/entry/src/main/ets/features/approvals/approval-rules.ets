@@ -1,6 +1,8 @@
 // Native port of core approval-rule-settings: fixed effect groups, the built-in tool picker and
 // the saved-rule merge. Match values remain structured; there is deliberately no free-form regex.
 import type { ApprovalRuleView, AutoReviewView } from '../../contract/decode-approvals';
+import type { ModelMenuChoice } from '../models/ui/model-controls';
+import { t } from '../../i18n/i18n';
 import { BUILTIN_APPROVAL_TOOLS, COMMON_APPROVAL_COMMANDS, STANDING_APPROVAL_COMMANDS,
   STANDING_APPROVAL_DISABLED_TOOLS } from '../../contract/approval-catalog.generated';
 
@@ -186,4 +188,41 @@ export function autoReviewSetInput(scope: string, mode: string, awayMode: string
   input['mode'] = mode;
   input['awayMode'] = awayMode;
   return input;
+}
+
+export function approvalModeLabel(mode: string): string {
+  if (mode === 'never') return t('Never ask');
+  if (mode === 'auto') return t('Auto');
+  if (mode === 'ask') return t('Ask');
+  return '';
+}
+
+/** Auto needs an approval model; it stays listed while chosen so the choice is visible. */
+export function approvalModeChoices(settings: AutoReviewView | null): ModelMenuChoice[] {
+  const choices: ModelMenuChoice[] = [{ key: 'never', label: t('Never ask') }];
+  if (settings?.checkerAvailable || settings?.mode === 'auto') {
+    choices.push({ key: 'auto', label: t('Auto') });
+  }
+  choices.push({ key: 'ask', label: t('Ask') });
+  return choices;
+}
+
+/** What the chosen mode does, in one line; empty while the settings are unknown. */
+export function approvalModeDetail(settings: AutoReviewView | null): string {
+  if (settings?.mode === 'auto' && !settings.checkerAvailable) {
+    return t('Add a model in Settings to use this.');
+  }
+  if (settings?.mode === 'auto') {
+    return t('A model approves routine actions and asks you about the rest.');
+  }
+  if (settings?.mode === 'never' && (settings.awayMode === 'ask' || settings.awayMode === 'auto')) {
+    return t('In your chats, asks only before purchases and the first use of your computer.');
+  }
+  if (settings?.mode === 'never') {
+    return t('Asks only before purchases and the first use of your computer. Only Block rules apply.');
+  }
+  if (settings?.mode === 'ask') {
+    return t('Asks before sending, spending or changing anything in your apps.');
+  }
+  return '';
 }

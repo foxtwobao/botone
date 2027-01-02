@@ -10,7 +10,8 @@ import { ApprovalController } from './approval-controller';
 import type { ApprovalState } from './approval-controller';
 import { approvalTransport } from './approval-transport';
 import { approvalRuleApplies, approvalRuleEffectChoices, approvalRuleGroups,
-  approvalRulePath, approvalRuleTitle } from './approval-rules';
+  approvalRulePath, approvalRuleTitle, approvalModeLabel, approvalModeChoices,
+  approvalModeDetail } from './approval-rules';
 import type { ApprovalRuleGroup } from './approval-rules';
 import { ModelMenuRow, ModelPageHeader, ModelSectionLabel, ModelSettingsRow } from '../models/ui/model-controls';
 import type { ModelMenuChoice } from '../models/ui/model-controls';
@@ -20,13 +21,6 @@ function groupTitle(effect: string): string {
   if (effect === 'always_allow') return t('Always allow');
   if (effect === 'require_approval') return t('Always ask');
   return t('Blocked');
-}
-
-function modeLabel(mode: string): string {
-  if (mode === 'never') return t('Never ask');
-  if (mode === 'auto') return t('Auto');
-  if (mode === 'ask') return t('Ask');
-  return '';
 }
 
 function ruleTitle(rule: ApprovalRuleView): string {
@@ -141,36 +135,6 @@ export struct ApprovalsPage {
       ?? t('Unavailable Space');
   }
 
-  private modeChoices(): ModelMenuChoice[] {
-    const settings = this.state().settings;
-    const choices: ModelMenuChoice[] = [{ key: 'never', label: t('Never ask') }];
-    if (settings?.checkerAvailable || settings?.mode === 'auto') {
-      choices.push({ key: 'auto', label: t('Auto') });
-    }
-    choices.push({ key: 'ask', label: t('Ask') });
-    return choices;
-  }
-
-  private modeDetail(): string {
-    const settings = this.state().settings;
-    if (settings?.mode === 'auto' && !settings.checkerAvailable) {
-      return t('Add a model in Settings to use this.');
-    }
-    if (settings?.mode === 'auto') {
-      return t('A model approves routine actions and asks you about the rest.');
-    }
-    if (settings?.mode === 'never' && (settings.awayMode === 'ask' || settings.awayMode === 'auto')) {
-      return t('In your chats, asks only before purchases and the first use of your computer.');
-    }
-    if (settings?.mode === 'never') {
-      return t('Asks only before purchases and the first use of your computer. Only Block rules apply.');
-    }
-    if (settings?.mode === 'ask') {
-      return t('Asks before sending, spending or changing anything in your apps.');
-    }
-    return '';
-  }
-
   private openRules(): void {
     if (!this.state().rules || this.state().followingAccount || this.state().error) return;
     const route: ThreadRoute = { botId: '', groupId: '', title: '', spaceId: this.selectedSpace || undefined };
@@ -231,8 +195,8 @@ export struct ApprovalsPage {
               Column() {
                 ModelMenuRow({
                   label: t('Approvals'),
-                  value: modeLabel(this.state().settings?.mode ?? ''),
-                  choices: this.modeChoices(),
+                  value: approvalModeLabel(this.state().settings?.mode ?? ''),
+                  choices: approvalModeChoices(this.state().settings),
                   selected: this.state().settings?.mode ?? '',
                   disabled: this.state().saving || this.state().loading || this.state().settings === null,
                   onSelect: (key: string): void => { void this.controller.setMode(key); },
@@ -241,8 +205,8 @@ export struct ApprovalsPage {
               .width('100%')
               .backgroundColor(appearance.tokens().card)
               .borderRadius(12)
-              if (this.modeDetail()) {
-                Text(this.modeDetail())
+              if (approvalModeDetail(this.state().settings)) {
+                Text(approvalModeDetail(this.state().settings))
                   .fontSize(typeScale.secondary.fontSize)
                   .fontColor(appearance.tokens().mutedForeground)
                   .width('100%')

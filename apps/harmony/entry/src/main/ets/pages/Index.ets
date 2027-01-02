@@ -15,6 +15,15 @@ import { NewSectionPage } from '../features/inbox/NewSectionPage';
 import { NewSpacePage } from '../features/spaces/NewSpacePage';
 import { SearchPage } from '../features/search/SearchPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { GeneralPage } from '../features/settings/GeneralPage';
+import { LanguagePage } from '../features/settings/LanguagePage';
+import { LabsPage } from '../features/settings/LabsPage';
+import { FeedbackPage } from '../features/settings/feedback/FeedbackPage';
+import { SpendingLimitPage } from '../features/settings/spending/SpendingLimitPage';
+import { BillingPage } from '../features/settings/billing/BillingPage';
+import { PaywallPage } from '../features/settings/billing/PaywallPage';
+import { WalletPage } from '../features/settings/billing/WalletPage';
+import { InvitePage } from '../features/settings/billing/InvitePage';
 import { ArchivedPage } from '../features/archived/ArchivedPage';
 import { ServerPage } from '../features/server/ServerPage';
 import { SsoPage } from '../features/signin/SsoPage';
@@ -22,6 +31,8 @@ import { VoicePage } from '../features/settings/VoicePage';
 import { VoicePlayerBar } from '../features/chat/voice-player-bar';
 import { ThreadPage } from '../features/chat/ThreadPage';
 import type { ThreadRoute } from '../features/chat/thread-route';
+import { i18nStore } from '../i18n/i18n';
+import { isRtlLocale } from '../i18n/ui-locale';
 import { NewGroupPage } from '../features/groups/NewGroupPage';
 import { GroupSettingsPage } from '../features/groups/GroupSettingsPage';
 import { NewBotPage } from '../features/bots/NewBotPage';
@@ -182,7 +193,26 @@ struct Index {
     } else if (name === 'archived') {
       ArchivedPage({ stack: this.stack, organizationId: route?.organizationId ?? '' })
     } else if (name === 'settings') {
-      SettingsPage({ stack: this.stack })
+      // B10: `usage` opens the usage view, which also lists single models.
+      SettingsPage({ stack: this.stack, focus: route?.focus ?? '' })
+    } else if (name === 'general') {
+      GeneralPage({ stack: this.stack })
+    } else if (name === 'language') {
+      LanguagePage({ stack: this.stack })
+    } else if (name === 'labs') {
+      LabsPage({ stack: this.stack })
+    } else if (name === 'feedback') {
+      FeedbackPage({ stack: this.stack })
+    } else if (name === 'spendingLimit') {
+      SpendingLimitPage({ stack: this.stack })
+    } else if (name === 'billing') {
+      BillingPage({ stack: this.stack })
+    } else if (name === 'paywall') {
+      PaywallPage({ stack: this.stack })
+    } else if (name === 'wallet') {
+      WalletPage({ stack: this.stack })
+    } else if (name === 'invite') {
+      InvitePage({ stack: this.stack })
     } else if (name === 'voice') {
       VoicePage({ stack: this.stack })
     } else if (name === 'board') {
@@ -370,6 +400,8 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    // B10: Arabic and Hebrew read right to left; the layout follows the app language only.
+    .direction(isRtlLocale(i18nStore.locale) ? Direction.Rtl : Direction.Ltr)
     .backgroundColor(appearance.tokens().background)
     .bindSheet(app.phase === 'me' && app.me !== null && incomingShare.pending !== null, this.shareTarget(), {
       height: SheetSize.MEDIUM,

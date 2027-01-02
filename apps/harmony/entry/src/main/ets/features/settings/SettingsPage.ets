@@ -1,81 +1,68 @@
-// SettingsPage (design §7.2 M4): the signed-in account's settings. Read-first — the identity,
-// Space, server and model are calm summary rows; the server row navigates to ServerPage (M1),
-// appearance and language open native menus, the version is a plain row, and sign-out is the one
-// destructive action at the bottom. The model row shows the server's label when
-// me.defaultProvider/defaultModel matches models/list, else the translatable "Space default" —
-// never a raw id — and opens the models page (M9) to connect one. Copy reuses catalog msgids; the
-// locale names are product data (each language in its own name, the same in every locale).
+// SettingsPage (design §7.2 M4, B10): the signed-in account's settings, grouped as upstream's
+// account screen: the account, the core settings, the organization and server, the voice, the
+// shortcuts, usage and allowances, the support links, and sign-out as the one destructive action.
+// Read-first: rows are calm summaries, usage is re-read on each visit, and nothing polls. A row
+// exists only where its page exists on HarmonyOS. Copy reuses catalog msgids; the locale names are
+// product data (each language in its own name, the same in every locale).
 import { bundleManager } from '@kit.AbilityKit';
-import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText } from '../../uikit/controls';
-import { t } from '../../i18n/i18n';
-import { localePreference, setLocalePreference, SHIPPED_LOCALES } from '../../i18n/i18n';
+import { appearance } from '../../uikit/theme';
+import { t, currentLocale } from '../../i18n/i18n';
 import { app } from '../../app/app-state';
 import { signOut } from '../../net/auth';
 import { errorText, RpcError } from '../../net/errors';
 import { currentApiBase } from '../../net/server-store';
-import { selectedSpaceId } from '../../net/session';
 import { displaySavedServer } from '../../net/endpoint';
-import { settingsStore } from '../../stores/settings-store';
+import { selectedSpaceId } from '../../net/session';
 import { spaceStore } from '../../stores/space-store';
-import { defaultModelEntry } from '../../stores/model-display';
 import { outbox } from '../../outbox/outbox';
+import { ModelSettingsRow } from '../models/ui/model-controls';
 import type { ThreadRoute } from '../chat/thread-route';
 import { OrganizationRow } from '../organizations/OrganizationRow';
-
-/** Each shipped language named in itself (core APP_LOCALE_LABELS) — product data, not copy.
- * Built by key assignment: ArkTS rejects Record literals with entries (M1 constraint). */
-const LOCALE_LABELS: Record<string, string> = {};
-LOCALE_LABELS['en'] = 'English';
-LOCALE_LABELS['zh-CN'] = '简体中文';
-LOCALE_LABELS['zh-TW'] = '繁體中文';
-
-/** A label/value row. A @ComponentV2 child, not a @Builder: builder params bind once on first
- * render, so a traced value (model label, appearance, locale) would never refresh (verified on
- * device); @Param re-syncs when the parent re-renders. */
-@ComponentV2
-struct ValueRow {
-  @Param label: string = '';
-  @Param value: string = '';
-
-  build() {
-    Row() {
-      Text(this.label)
-        .fontSize(typeScale.secondary.fontSize)
-        .fontColor(appearance.tokens().mutedForeground)
-      Blank()
-      Text(this.value)
-        .fontSize(typeScale.body.fontSize)
-        .fontColor(appearance.tokens().foreground)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .constraintSize({ maxWidth: '60%' })
-    }
-    .width('100%')
-    .padding({ top: 12, bottom: 12 })
-  }
-}
+import { ApprovalRows } from './ApprovalRows';
+import { refreshAccount } from './account-preferences';
+import { parseLabs } from './labs-rules';
+import { UsageSections } from './usage/UsageSections';
+import { spendingLimitSummary } from './usage/usage-rules';
+import { usageStore } from './usage/usage-store';
+import {
+  canWriteReview, formatNativeVersionLabel, installedBundleName, openStoreListing, openWriteReview,
+  storeUpdateAvailable,
+} from './support/app-update';
+import {
+  CHANGELOG_URL, FEEDBACK_ISSUE_URL, PRIORITY_SUPPORT_URL, SELF_HOST_URL, SUPPORT_EMAIL,
+  SUPPORTER_URL, selfHosted,
+} from './support/support-links';
 
 @ComponentV2
 export struct SettingsPage {
   @Param stack: NavPathStack = new NavPathStack();
+  /** `usage` opens on the usage view, which also lists single models. */
+  @Param focus: string = '';
   @Local signingOut: boolean = false;
   @Local error: string = '';
   @Local version: string = '';
+  @Local bundleName: string = '';
+  @Local storeUpdate: boolean = false;
+  /** Counts this screen's visits, so rows re-read what another page may have changed. */
+  @Local visit: number = 0;
 
   aboutToAppear(): void {
-    void settingsStore.load();
-    void this.loadVersion();
+    void this.loadAbout();
+    void refreshAccount().catch((): void => {});
+    void usageStore.load(this.focus === 'usage');
   }
 
-  private async loadVersion(): Promise<void> {
+  private async loadAbout(): Promise<void> {
     try {
       const info = await bundleManager.getBundleInfoForSelf(0);
-      this.version = info.versionName;
+      this.version = formatNativeVersionLabel(info.versionName, String(info.versionCode));
     } catch (err) {
       this.version = '';
     }
+    this.bundleName = await installedBundleName();
+    this.storeUpdate = await storeUpdateAvailable(app.abilityContext());
   }
 
   private async doSignOut(): Promise<void> {
@@ -129,69 +116,89 @@ export struct SettingsPage {
     }
   }
 
-  /** The model row's value: the server's label, or the generic translatable fallback (Q6). */
-  private modelLabel(): string {
-    const entry = defaultModelEntry(app.me, settingsStore.catalog);
-    return entry !== null ? entry.label : t('Space default');
+  private open(name: string, inSpace: boolean = false): void {
+    const route: ThreadRoute = {
+      botId: '', groupId: '', title: '', spaceId: inSpace ? selectedSpaceId() || undefined : undefined,
+    };
+    this.stack.pushPathByName(name, route);
   }
 
-  private appearanceLabel(): string {
-    const pref = appearance.preference;
-    return pref === 'light' ? t('Light') : pref === 'dark' ? t('Dark') : t('System');
+  /** First-party links are the app's own, so they open without the untrusted-site prompt. */
+  private openUrl(address: string): void {
+    void app.openExternal(address);
   }
 
-  private languageLabel(): string {
-    const pref = localePreference();
-    return pref === 'system' ? t('System') : (LOCALE_LABELS[pref] ?? pref);
+  private sendFeedback(): void {
+    if (app.me === null) {
+      return;
+    }
+    if (app.me.billingEnabled === true) {
+      this.stack.pushPathByName('feedback', null);
+      return;
+    }
+    // A self-hosted server takes no feedback: the project's issue tracker and support mail do.
+    this.getUIContext().showAlertDialog({
+      title: t('Send feedback'),
+      message: t('Open a GitHub issue or email {email}.', { 'email': SUPPORT_EMAIL }),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      buttons: [
+        {
+          value: t('Open a GitHub issue'),
+          fontColor: appearance.tokens().foreground,
+          action: (): void => { this.openUrl(FEEDBACK_ISSUE_URL); },
+        },
+        {
+          value: t('Email us'),
+          fontColor: appearance.tokens().foreground,
+          action: (): void => {
+            void app.openExternal(`mailto:${SUPPORT_EMAIL}`).then((opened: boolean): void => {
+              if (!opened) {
+                this.getUIContext().showAlertDialog({
+                  title: t('Email us'), message: SUPPORT_EMAIL, autoCancel: true,
+                  alignment: DialogAlignment.Center,
+                });
+              }
+            });
+          },
+        },
+        { value: t('Cancel'), fontColor: appearance.tokens().mutedForeground, action: (): void => {} },
+      ],
+    });
   }
 
-  @Builder
-  appearanceMenu() {
-    Menu() {
-      MenuItem({ content: t('System') })
-        .selected(appearance.preference === 'system')
-        .selectIcon(true)
-        .contentFontColor(appearance.tokens().foreground)
-        .onClick((): void => {
-          void appearance.setPreference('system');
-        })
-      MenuItem({ content: t('Light') })
-        .selected(appearance.preference === 'light')
-        .selectIcon(true)
-        .contentFontColor(appearance.tokens().foreground)
-        .onClick((): void => {
-          void appearance.setPreference('light');
-        })
-      MenuItem({ content: t('Dark') })
-        .selected(appearance.preference === 'dark')
-        .selectIcon(true)
-        .contentFontColor(appearance.tokens().foreground)
-        .onClick((): void => {
-          void appearance.setPreference('dark');
-        })
+  private supportRakazo(): void {
+    this.getUIContext().showAlertDialog({
+      title: t('Support Rakazo'),
+      message: t('Rakazo is free to self-host. If you\'d like to support it, '
+        + 'subscribers can email support@rakazo.com for help.'),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      buttons: [
+        {
+          value: t('Support for $25 / month'), fontColor: appearance.tokens().foreground,
+          action: (): void => { this.openUrl(SUPPORTER_URL); },
+        },
+        {
+          value: t('Priority support for $100 / month'), fontColor: appearance.tokens().foreground,
+          action: (): void => { this.openUrl(PRIORITY_SUPPORT_URL); },
+        },
+        { value: t('Not now'), fontColor: appearance.tokens().mutedForeground, action: (): void => {} },
+      ],
+    });
+  }
+
+  private async update(): Promise<void> {
+    this.error = '';
+    if (!(await openStoreListing(app.abilityContext(), this.bundleName))) {
+      this.error = t('Could not open the store');
     }
   }
 
-  @Builder
-  languageMenu() {
-    Menu() {
-      MenuItem({ content: t('System') })
-        .selected(localePreference() === 'system')
-        .selectIcon(true)
-        .contentFontColor(appearance.tokens().foreground)
-        .onClick((): void => {
-          void setLocalePreference('system');
-        })
-      ForEach(SHIPPED_LOCALES, (locale: string): void => {
-        MenuItem({ content: LOCALE_LABELS[locale] ?? locale })
-          .selected(localePreference() === locale)
-          .selectIcon(true)
-          .contentFontColor(appearance.tokens().foreground)
-          .onClick((): void => {
-            void setLocalePreference(locale);
-          })
-      }, (locale: string): string => locale)
-    }
+  private spendingValue(): string {
+    const limit = usageStore.spending?.limit;
+    return limit === null || limit === undefined ? t('None')
+      : spendingLimitSummary(currentLocale(), limit.amount, limit.currency, limit.period);
   }
 
   build() {
@@ -249,207 +256,98 @@ export struct SettingsPage {
             .borderRadius(12)
             .alignItems(HorizontalAlign.Start)
 
-            // Account facts: organization (B13), Space and model read-only; server navigates to its
-            // management page.
+            // Core settings. Vault, Wallet and This phone have no page on HarmonyOS.
+            Column() {
+              ModelSettingsRow({ title: t('General'), chevron: true, onTap: (): void => { this.open('general'); } })
+              ModelSettingsRow({ title: t('Models'), chevron: true, onTap: (): void => { this.open('models'); } })
+              ApprovalRows({ stack: this.stack, visit: this.visit })
+              if (usageStore.spending?.shown) {
+                ModelSettingsRow({
+                  title: t('Spending limit'), value: this.spendingValue(), chevron: true,
+                  onTap: (): void => { this.open('spendingLimit'); },
+                })
+              }
+              ModelSettingsRow({ title: t('Computers'), chevron: true, onTap: (): void => { this.open('computers'); } })
+            }
+            .width('100%')
+            .backgroundColor(appearance.tokens().card)
+            .borderRadius(12)
+
             Column() {
               OrganizationRow({ stack: this.stack })
               if (spaceStore.currentName || app.spaceName) {
-                ValueRow({ label: t('Space'), value: spaceStore.currentName || app.spaceName })
+                ModelSettingsRow({
+                  title: t('Space'), value: spaceStore.currentName || app.spaceName, interactive: false,
+                })
               }
-              Row() {
-                Text(t('Server'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                Text(displaySavedServer(app.serverBase || currentApiBase()))
-                  .fontSize(typeScale.body.fontSize)
-                  .fontColor(appearance.tokens().link)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .constraintSize({ maxWidth: '60%' })
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .onClick((): void => {
-                this.stack.pushPathByName('server', null);
-              })
-              Row() {
-                Text(t('Model'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                Text(this.modelLabel())
-                  .fontSize(typeScale.body.fontSize)
-                  .fontColor(appearance.tokens().link)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .constraintSize({ maxWidth: '60%' })
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .onClick((): void => {
-                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
-                this.stack.pushPathByName('models', route);
-              })
-              Row() {
-                Text(t('Approvals'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Approvals'))
-              .onClick((): void => {
-                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
-                this.stack.pushPathByName('approvals', route);
-              })
-              Row() {
-                Text(t('Integrations'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Integrations'))
-              .onClick((): void => {
-                const route: ThreadRoute = {
-                  botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
-                };
-                this.stack.pushPathByName('integrations', route);
-              })
-              Row() {
-                Text(t('Skills'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Skills'))
-              .onClick((): void => {
-                const route: ThreadRoute = {
-                  botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
-                };
-                this.stack.pushPathByName('skills', route);
-              })
-              Row() {
-                Text(t('Pages shared with you'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .constraintSize({ minHeight: 44 })
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Pages shared with you'))
-              .onClick((): void => {
-                this.stack.pushPathByName('sharedPages', null);
-              })
-              Row() {
-                Text(t('Pages'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .constraintSize({ minHeight: 44 })
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Pages'))
-              .onClick((): void => {
-                const route: ThreadRoute = {
-                  botId: '', groupId: '', title: '', spaceId: selectedSpaceId() || undefined,
-                };
-                this.stack.pushPathByName('pages', route);
-              })
-              Row() {
-                Text(t('Artifacts'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Artifacts'))
-              .onClick((): void => {
-                const route: ThreadRoute = { botId: '', groupId: '', title: '' };
-                this.stack.pushPathByName('artifacts', route);
-              })
-              Row() {
-                Text(t('Voice'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                Text(t('Voice'))
-                  .fontSize(typeScale.body.fontSize)
-                  .fontColor(appearance.tokens().link)
-              }
-              .width('100%')
-              .padding({ top: 12, bottom: 12 })
-              .onClick((): void => {
-                this.stack.pushPathByName('voice', null);
+              ModelSettingsRow({
+                title: t('Server'), value: displaySavedServer(app.serverBase || currentApiBase()), chevron: true,
+                onTap: (): void => { this.stack.pushPathByName('server', null); },
               })
             }
             .width('100%')
-            .padding({ left: 16, right: 16 })
             .backgroundColor(appearance.tokens().card)
             .borderRadius(12)
 
-            // Preferences: appearance and language, each a row opening a native menu (bindMenu on
-            // the row itself — a CustomBuilder passed through a @Builder param never opens).
             Column() {
-              ValueRow({ label: t('Appearance'), value: this.appearanceLabel() })
-                .bindMenu(this.appearanceMenu)
-              ValueRow({ label: t('Language'), value: this.languageLabel() })
-                .bindMenu(this.languageMenu)
-              Row() {
-                Text(t('Import an agent'))
-                  .fontSize(typeScale.secondary.fontSize)
-                  .fontColor(appearance.tokens().mutedForeground)
-                Blank()
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize('16vp')
-                  .fontColor([appearance.tokens().mutedForeground])
-              }
-              .width('100%')
-              .constraintSize({ minHeight: 44 })
-              .padding({ top: 12, bottom: 12 })
-              .accessibilityText(t('Import an agent'))
-              .onClick((): void => { this.stack.pushPathByName('agentImport', null); })
+              ModelSettingsRow({ title: t('Voice'), chevron: true, onTap: (): void => { this.stack.pushPathByName('voice', null); } })
             }
             .width('100%')
-            .padding({ left: 16, right: 16 })
             .backgroundColor(appearance.tokens().card)
             .borderRadius(12)
 
-            if (this.version) {
+            // Shortcuts to what the account owns; Tasks and Lists are listed as the inbox menu has them.
+            Column() {
+              ModelSettingsRow({ title: t('Integrations'), chevron: true, onTap: (): void => { this.open('integrations', true); } })
+              ModelSettingsRow({ title: t('Skills'), chevron: true, onTap: (): void => { this.open('skills', true); } })
+              ModelSettingsRow({ title: t('Bot templates'), chevron: true, onTap: (): void => { this.open('botTemplates'); } })
+              ModelSettingsRow({ title: t('Artifacts'), chevron: true, onTap: (): void => { this.open('artifacts'); } })
+              ModelSettingsRow({
+                title: t('Pages shared with you'), chevron: true,
+                onTap: (): void => { this.stack.pushPathByName('sharedPages', null); },
+              })
+              ModelSettingsRow({ title: t('Pages'), chevron: true, onTap: (): void => { this.open('pages', true); } })
+              ModelSettingsRow({ title: t('Tasks'), chevron: true, onTap: (): void => { this.stack.pushPathByName('board', null); } })
+              ModelSettingsRow({ title: t('Lists'), chevron: true, onTap: (): void => { this.stack.pushPathByName('collections', null); } })
+            }
+            .width('100%')
+            .backgroundColor(appearance.tokens().card)
+            .borderRadius(12)
+
+            UsageSections({ showModels: this.focus === 'usage' })
+
+            if (parseLabs(app.me.labsAvailable).length) {
               Column() {
-                ValueRow({ label: t('Version'), value: this.version })
+                ModelSettingsRow({ title: t('Labs'), chevron: true, onTap: (): void => { this.open('labs'); } })
               }
               .width('100%')
-              .padding({ left: 16, right: 16 })
               .backgroundColor(appearance.tokens().card)
               .borderRadius(12)
             }
+
+            Column() {
+              ModelSettingsRow({ title: t('Changelog'), chevron: true, onTap: (): void => { this.openUrl(CHANGELOG_URL); } })
+              ModelSettingsRow({
+                title: t('Send feedback'), chevron: app.me.billingEnabled === true,
+                onTap: (): void => { this.sendFeedback(); },
+              })
+              if (selfHosted()) {
+                ModelSettingsRow({
+                  title: t('Self-hosting guide'), chevron: true,
+                  onTap: (): void => { this.openUrl(`${SELF_HOST_URL}/#configure-and-operate`); },
+                })
+                ModelSettingsRow({ title: t('Support Rakazo'), chevron: true, onTap: (): void => { this.supportRakazo(); } })
+              }
+              if (canWriteReview(this.bundleName)) {
+                ModelSettingsRow({
+                  title: t('Rate Rakazo'), chevron: true,
+                  onTap: (): void => { void openWriteReview(app.abilityContext()); },
+                })
+              }
+            }
+            .width('100%')
+            .backgroundColor(appearance.tokens().card)
+            .borderRadius(12)
 
             ErrorText({ message: this.error })
             ActionButton({
@@ -460,6 +358,29 @@ export struct SettingsPage {
                 void this.doSignOut();
               },
             })
+
+            // About: the embedded version, and the store's page when a newer build is there.
+            Column({ space: 12 }) {
+              if (this.version) {
+                Text(this.version)
+                  .fontSize(13)
+                  .fontColor(appearance.tokens().mutedForeground)
+                  .textAlign(TextAlign.Center)
+              }
+              Text(t('Embedded'))
+                .fontSize(13)
+                .fontColor(appearance.tokens().mutedForeground)
+                .textAlign(TextAlign.Center)
+              if (app.updateRequired || this.storeUpdate) {
+                ActionButton({
+                  label: t('Update'), kind: 'secondary',
+                  onTap: (): void => { void this.update(); },
+                })
+              }
+            }
+            .width('100%')
+            .padding({ top: 8, bottom: 8 })
+            .alignItems(HorizontalAlign.Center)
           }
         }
         .width('100%')
@@ -472,5 +393,6 @@ export struct SettingsPage {
     }
     .hideTitleBar(true)
     .backgroundColor(appearance.tokens().background)
+    .onShown((): void => { this.visit += 1; })
   }
 }

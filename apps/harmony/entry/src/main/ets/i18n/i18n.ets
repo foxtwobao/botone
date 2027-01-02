@@ -1,35 +1,26 @@
 // Catalog runtime (design §6.6): the codegen JSON (msgid → msgstr) loads from rawfile; t() looks
 // up and evaluates ICU-lite. A missing translation falls back to the msgid — the English source
-// string — exactly like lingui. Phase 1 ships en / zh-CN / zh-TW. The locale preference (system /
-// en / zh-CN / zh-TW) persists in preferences; System re-resolves from the device locale, including
-// when the system language changes while the app runs. The store is @ObservedV2 so a locale switch
-// re-renders every screen whose build() calls t() (the same tracking appearance.tokens() uses).
+// string — exactly like lingui. B10 ships every app language (i18n/ui-locale). The locale
+// preference (system or one app language) persists in preferences; System re-resolves from the
+// device locale, including when the system language changes while the app runs. The store is
+// @ObservedV2 so a locale switch re-renders every screen whose build() calls t() (the same
+// tracking appearance.tokens() uses).
 import { common } from '@kit.AbilityKit';
 import { i18n as systemI18n } from '@kit.LocalizationKit';
 import { preferences } from '@kit.ArkData';
 import { util } from '@kit.ArkTS';
 import { formatIcu } from './icu';
+import { APP_LOCALES, isLocalePreference, normalizeUiLocale } from './ui-locale';
 
 const PREFS_NAME = 'rakazo.i18n';
 const PREF_KEY = 'rakazo.uiLocale';
 
-/** The locales Phase 1 ships catalogs for, in the order the picker lists them. */
-export const SHIPPED_LOCALES: string[] = ['en', 'zh-CN', 'zh-TW'];
-
-/** system | en | zh-CN | zh-TW. */
-export function isLocalePreference(value: string): boolean {
-  return value === 'system' || SHIPPED_LOCALES.includes(value);
-}
+/** The app languages this build ships catalogs for, in the order the picker lists them. */
+export const SHIPPED_LOCALES: string[] = APP_LOCALES;
 
 /** System locale → a shipped catalog; anything else reads English. */
 export function resolveLocale(systemLocale: string): string {
-  const lower = systemLocale.toLowerCase();
-  if (lower.startsWith('zh')) {
-    return lower.includes('hant') || lower.includes('-tw') || lower.includes('-hk') || lower.includes('-mo')
-      ? 'zh-TW'
-      : 'zh-CN';
-  }
-  return 'en';
+  return normalizeUiLocale(systemLocale);
 }
 
 /** The device locale tag via the non-deprecated instance API (getSystemLocale is deprecated). */
@@ -39,7 +30,7 @@ function systemLocaleTag(): string {
 
 @ObservedV2
 export class I18nStore {
-  /** The resolved catalog locale (en / zh-CN / zh-TW). */
+  /** The resolved catalog locale (one of the app languages). */
   @Trace locale: string = 'en';
   /** The user's choice: system or a shipped locale. */
   @Trace preference: string = 'system';
@@ -136,7 +127,7 @@ export function currentLocale(): string {
   return i18nStore.locale;
 }
 
-/** The locale preference for the settings picker (system / en / zh-CN / zh-TW). */
+/** The locale preference for the settings picker (system or one app language). */
 export function localePreference(): string {
   return i18nStore.preference;
 }

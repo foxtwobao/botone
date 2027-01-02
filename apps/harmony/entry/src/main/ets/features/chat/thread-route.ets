@@ -65,4 +65,6 @@ export interface ThreadRoute {
   renameSectionId?: string;
   /** B16: accepted for navigation compatibility; side-chat UI belongs to that later batch. */
   sideThreadId?: string;
+  /** B10: the Settings view to open (`usage` lists single models under the allowances). */
+  focus?: string;
 }

@@ -12,8 +12,14 @@ import type { MdNode } from '../../thread/markdown-types';
 import { userTextRuns } from '../../thread/message-mentions';
 import type { UserMentionTarget, UserTextRun } from '../../thread/message-mentions';
 import { sanitizeMarkdownUrl } from '../../thread/message-links';
-import { app } from '../../app/app-state';
+import { openExternalLink } from './external-link';
 import { putClipboard } from './bubble-clipboard';
+import { inlineWords, paragraphSegments } from './markdown-runs';
+import type { ParagraphSegment } from './markdown-runs';
+import { MarkdownImage } from './markdown-image';
+import { codeLanguageLabel, codeTokenColor, highlightCode, isProseFence } from '../../thread/markdown-code-highlight';
+import type { CodeToken } from '../../thread/markdown-code-highlight';
+import { tableTextDirection } from '../../thread/text-direction';
 
 /** Where a link opens, or empty when it opens nothing: only the schemes the app may follow. */
 function openableHref(href: string): string {
@@ -72,18 +78,36 @@ struct InlineRuns {
     })
   }
 
-  /** Opens the address a link run names, outside the app, as the mobile bubble does. */
+  /** Opens the address a link run names, outside the app, asking first for a site not trusted. */
   private open(run: TextRun): void {
     if (run.href !== '') {
-      void app.openExternal(run.href);
+      openExternalLink(this.getUIContext(), run.href);
     }
   }
 }
 
+/** rtl when the table's header reads right to left: its first column then sits on the right. */
+function tableDirection(node: MdNode): string {
+  const headers: string[] = [];
+  const rows: string[][] = [];
+  for (const section of node.children) {
+    for (const row of section.children) {
+      const cells: string[] = row.children.map((cell: MdNode): string => inlineWords(cell));
+      if (section.type === 'thead') {
+        headers.push(...cells);
+      } else {
+        rows.push(cells);
+      }
+    }
+  }
+  return tableTextDirection(headers, rows);
+}
+
 /**
- * A fenced or indented code block: monospace, the full width to scroll in, and a copy button
- * that turns to "Copied" for a moment once the code is on the clipboard. Mobile overlays an icon
- * button on the block's corner; a labelled button above the code covers none of it.
+ * A fenced or indented code block: monospace, colored by what each piece is (B10), named by its
+ * language, the full width to scroll in, and a copy button that turns to "Copied" for a moment
+ * once the code is on the clipboard. Mobile overlays an icon button on the block's corner; a
+ * labelled button above the code covers none of it. A plain-text fence wraps as prose.
  */
 @ComponentV2
 export struct CodeBlock {
@@ -91,11 +115,23 @@ export struct CodeBlock {
   @Param code: string = '';
   /** The code as its author wrote it, tabs kept: what the copy button puts on the clipboard. */
   @Param copyCode: string = '';
+  /** The language the fence names; empty for a fence that names none. */
+  @Param language: string = '';
   @Param selectable: boolean = false;
   @Local copied: boolean = false;
   private restoreTimer: number = -1;
+  /** The code as colored pieces, read once: the block's text does not change under it. */
+  private tokens: CodeToken[] = [];
+  private prose: boolean = false;
+  private label: string = '';
   /** False once the block is gone: the clipboard may still answer a copy started before. */
   private mounted: boolean = true;
+
+  aboutToAppear(): void {
+    this.prose = isProseFence(this.language, this.code);
+    this.label = this.prose ? '' : codeLanguageLabel(this.language);
+    this.tokens = highlightCode(this.code, this.language);
+  }
 
   aboutToDisappear(): void {
     this.mounted = false;
@@ -121,7 +157,20 @@ export struct CodeBlock {
 
   build() {
     Column({ space: 4 }) {
+      if (this.prose) {
+        // A plain-text draft wraps like a paragraph; it is read, not copied as code.
+        Text(this.code.trimEnd())
+          .fontSize(typeScale.body.fontSize)
+          .lineHeight(typeScale.body.lineHeight)
+          .fontColor(appearance.tokens().foreground)
+          .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
+      } else {
       Row() {
+        if (this.label) {
+          Text(this.label)
+            .fontSize(typeScale.caption.fontSize)
+            .fontColor(appearance.tokens().mutedForeground)
+        }
         Blank()
         Button(this.copied ? t('Copied') : t('Copy code'))
           .height(28)
@@ -136,7 +185,12 @@ export struct CodeBlock {
       Scroll() {
         // The parser keeps the newline that closes the last line; drawn, it is a blank line that
         // leaves every block bottom-heavy.
-        Text(this.code.trimEnd())
+        Text() {
+          ForEach(this.tokens, (token: CodeToken): void => {
+            Span(token.text)
+              .fontColor(codeTokenColor(token.kind, appearance.dark) ?? appearance.tokens().foreground)
+          }, (token: CodeToken, index: number): string => `${index}:${token.kind}:${token.text}`)
+        }
           .fontFamily('monospace')
           .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().foreground)
@@ -146,6 +200,7 @@ export struct CodeBlock {
       .scrollBar(BarState.Off)
       .width('100%')
       .align(Alignment.Start)
+      }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -176,7 +231,21 @@ struct MarkdownNode {
           selectable: this.selectable })
       }, (child: MdNode, index: number): string => `${index}:${child.type}:${child.text.slice(0, 40)}`)
     } else if (node.type === 'p') {
-      InlineRuns({ node: node, color: this.color, style: typeScale.body, selectable: this.selectable })
+      // An image takes its own line: the text around it stays inline runs (B10).
+      Column({ space: BLOCK_GAP }) {
+        ForEach(paragraphSegments(node), (segment: ParagraphSegment): void => {
+          if (segment.image !== null) {
+            MarkdownImage({
+              href: segment.image.href, alt: inlineWords(segment.image), title: segment.image.title,
+              selectable: this.selectable,
+            })
+          } else if (segment.text !== null) {
+            InlineRuns({ node: segment.text, color: this.color, style: typeScale.body, selectable: this.selectable })
+          }
+        }, (segment: ParagraphSegment): string => segment.key)
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
     } else if (node.type === 'h') {
       // A heading opens a wider gap above itself than the gap under it, so the levels read apart
       // from each other and from the paragraph under them.
@@ -192,7 +261,9 @@ struct MarkdownNode {
       // A fence with nothing in it (a stray closing fence) draws nothing, as mobile's code list
       // leaves it out.
       if (node.text.trim() !== '') {
-        CodeBlock({ code: node.text, copyCode: node.copyText, selectable: this.selectable })
+        CodeBlock({
+          code: node.text, copyCode: node.copyText, language: node.lang, selectable: this.selectable,
+        })
       }
     } else if (node.type === 'blockquote' || node.type === 'quote' || node.type === 'admonition') {
       // The bar is the quote's own left border, so it is as tall as the quote whatever that is
@@ -262,7 +333,9 @@ struct MarkdownNode {
       }
       .alignItems(HorizontalAlign.Start)
     } else if (node.type === 'table') {
-      // Cells wrap instead of scrolling, so the table stays inside the bubble at any font size.
+      // Cells keep a readable width and the table scrolls sideways (B10); a table whose header
+      // reads right to left lists its first column on the right.
+      Scroll() {
       Column() {
         ForEach(node.children, (section: MdNode): void => {
           ForEach(section.children, (row: MdNode, rowIndex: number): void => {
@@ -275,7 +348,7 @@ struct MarkdownNode {
                   weight: cell.type === 'th' ? FontWeight.Bold : FontWeight.Normal,
                   selectable: this.selectable,
                 })
-                  .layoutWeight(1)
+                  .constraintSize({ minWidth: 80, maxWidth: 260 })
                   .padding({ left: 6, right: 6, top: 8, bottom: 8 })
                   .border({
                     width: { right: cellIndex < row.children.length - 1 ? 1 : 0 },
@@ -295,6 +368,12 @@ struct MarkdownNode {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .border({ width: 1, color: appearance.tokens().border })
+      .direction(tableDirection(node) === 'rtl' ? Direction.Rtl : Direction.Ltr)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .align(Alignment.Start)
     } else if (node.type === 'hr') {
       Divider()
         .color(appearance.tokens().border)
@@ -307,7 +386,7 @@ struct MarkdownNode {
         .onClick((): void => {
           const href = openableHref(node.href);
           if (href !== '') {
-            void app.openExternal(href);
+            openExternalLink(this.getUIContext(), href);
           }
         })
     } else {
@@ -397,7 +476,7 @@ export struct UserText {
             : { type: TextDecorationType.Underline, color: this.color })
           .onClick((): void => {
             if (run.href !== '') {
-              void app.openExternal(run.href);
+              openExternalLink(this.getUIContext(), run.href);
             }
           })
       }, (run: UserTextRun, index: number): string => `${index}:${run.text}:${run.href}`)

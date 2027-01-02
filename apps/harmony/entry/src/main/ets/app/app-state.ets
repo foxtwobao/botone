@@ -30,6 +30,9 @@ import { settingsStore } from '../stores/settings-store';
 import { incomingShare } from '../stores/incoming-share-store';
 import { spaceStore } from '../stores/space-store';
 import { composerModelPickerPreference } from '../stores/composer-model-picker-preference';
+import { devicePreferences } from '../features/settings/device/device-preferences';
+import { initLinkSites } from '../net/link-sites';
+import { linkTrust } from '../net/link-trust';
 import { outbox } from '../outbox/outbox';
 import { sweepOutbox } from '../outbox/outbox-disk';
 import { initSavedChats, refreshSavedChatsSession, readSavedInbox, savedDefaultSpace, writeSavedInbox } from '../features/inbox/saved-chats';
@@ -92,6 +95,11 @@ export class AppState {
     this.unwatchSession = null;
   }
 
+  /** The ability context the platform kits bind their system pages and dialogs to. */
+  abilityContext(): common.UIAbilityContext | null {
+    return this.context;
+  }
+
   async bootstrap(context: common.UIAbilityContext): Promise<void> {
     this.context = context;
     clearArtifactCache(context);
@@ -103,6 +111,9 @@ export class AppState {
       this.updateRequired = true;
     });
     this.unwatchSession = this.watchSession();
+    linkTrust.followAccount((): MeView | null => this.me);
+    // The public suffix list names the sites external links go to; a link asks until it loads.
+    void initLinkSites(context);
     // The stores listen for roster signals and foreground catch-up; the screens own the stream
     // holder (RosterHolder), so it opens only while a signed-in screen is actually shown.
     rosterStore.start();
@@ -120,6 +131,7 @@ export class AppState {
       await appearance.init(context);
       await loadI18n(context);
       await composerModelPickerPreference.init(context);
+      await devicePreferences.init(context);
       initReturningUser(context);
     } catch (err) {
       this.setPhase('signIn');
@@ -166,6 +178,8 @@ export class AppState {
       clearArtifactCache(this.context);
     }
     spaceStore.reset();
+    // Trusted link sites belong to the account that saved them.
+    linkTrust.forget();
     void loadSessionToken().then((token: string): void => {
       if (!token) {
         incomingShare.cancel();
@@ -228,6 +242,8 @@ export class AppState {
       // The same answer fills the Space screens: its name and every Space the person can open.
       spaceStore.updateFromNavigation(navigation, decodeSpaceSummaries(spacesValue));
       this.me = me;
+      // The account is known: read the sites it opens without asking (B10).
+      void linkTrust.load();
       writeSavedInbox(spacesValue, me.userId, me.name);
       this.spaceName = navigation !== null ? navigation.currentName : '';
       this.setPhase('me');
