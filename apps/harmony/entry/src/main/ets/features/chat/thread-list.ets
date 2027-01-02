@@ -19,6 +19,7 @@ export struct ThreadRowView {
   @Param row: ThreadRow = new ThreadRow();
   /** The row continues the same sender's previous row. */
   @Param continued: boolean = false;
+  @Param highlighted: boolean = false;
   @Param busy: boolean = false;
   @Param members: ThreadMember[] = [];
   @Param computerActive: boolean = false;
@@ -58,6 +59,33 @@ export struct ThreadRowView {
       .padding({ top: 12, bottom: 6 })
   }
 
+  @Builder
+  bubble() {
+    MessageBubble({
+      message: this.row.message,
+      parent: this.parent,
+      busy: this.busy,
+      members: this.members,
+      computerActive: this.computerActive,
+      meId: app.me?.userId ?? '',
+      fallbackAuthor: this.fallbackAuthor,
+      botId: this.botId,
+      groupId: this.groupId,
+      canReply: this.canReply,
+      readOnly: this.readOnly,
+      showSender: this.showSender,
+      continued: this.continued,
+      userBubble: this.userBubble,
+      onSpeak: (message: LiveMessage): void => { this.onSpeak(message); },
+      onReply: (message: LiveMessage): void => { this.onReply(message); },
+      onQuote: (message: LiveMessage, excerpt: string): void => { this.onQuote(message, excerpt); },
+      onJumpTo: (messageId: string): void => { this.onJumpTo(messageId); },
+      onAnswer: (message: LiveMessage, answer: string): Promise<boolean> => this.onAnswer(message, answer),
+      onOpenApprovals: (): void => { this.onOpenApprovals(); },
+      onOpenComputer: (botId: string, name: string): void => { this.onOpenComputer(botId, name); },
+    })
+  }
+
   build() {
     if (this.row.type === 'day') {
       // The label resolves here (build-time t()), never baked into the row: a hot locale switch
@@ -87,43 +115,13 @@ export struct ThreadRowView {
         },
       })
     } else {
-      MessageBubble({
-        message: this.row.message,
-        parent: this.parent,
-        busy: this.busy,
-        members: this.members,
-        computerActive: this.computerActive,
-        meId: app.me?.userId ?? '',
-        fallbackAuthor: this.fallbackAuthor,
-        botId: this.botId,
-        groupId: this.groupId,
-        canReply: this.canReply,
-        readOnly: this.readOnly,
-        showSender: this.showSender,
-        continued: this.continued,
-        userBubble: this.userBubble,
-        onSpeak: (message: LiveMessage): void => {
-          this.onSpeak(message);
-        },
-        onReply: (message: LiveMessage): void => {
-          this.onReply(message);
-        },
-        onQuote: (message: LiveMessage, excerpt: string): void => {
-          this.onQuote(message, excerpt);
-        },
-        onJumpTo: (messageId: string): void => {
-          this.onJumpTo(messageId);
-        },
-        onAnswer: (message: LiveMessage, answer: string): Promise<boolean> => {
-          return this.onAnswer(message, answer);
-        },
-        onOpenApprovals: (): void => {
-          this.onOpenApprovals();
-        },
-        onOpenComputer: (botId: string, name: string): void => {
-          this.onOpenComputer(botId, name);
-        },
-      })
+      if (this.highlighted) {
+        Column() { this.bubble() }
+          .id('thread-highlight').backgroundColor(appearance.tokens().accent)
+          .borderRadius(12)
+      } else {
+        this.bubble()
+      }
     }
   }
 }

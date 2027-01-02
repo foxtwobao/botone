@@ -88,7 +88,7 @@ export function aiDataUsesForProcedure(proc: string): string[] {
 }
 
 /** The thread target a gated request names: groupId wins over botId (core aiConsentTarget). */
-export function aiConsentTarget(body: Record<string, Object>): Record<string, Object> {
+export function aiConsentTarget(body: Record<string, Object | null>): Record<string, Object> {
   const target: Record<string, Object> = {};
   const groupId = body['groupId'];
   const botId = body['botId'];
@@ -213,7 +213,7 @@ function ensureRecipient(context: RpcContext, status: AiConsentStatus, recipient
  * the caller's pinned context; throws AiConsentBlocked on any refusal/failure so the original
  * request is never dispatched. A 404 from status means the server predates the procedure.
  */
-export async function ensureAiDataConsent(proc: string, body: Record<string, Object>,
+export async function ensureAiDataConsent(proc: string, body: Record<string, Object | null>,
   context: RpcContext): Promise<void> {
   const uses = aiDataUsesForProcedure(proc);
   if (uses.length === 0) {

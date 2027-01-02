@@ -12,8 +12,24 @@ export struct ThreadHeader {
   /** The bot whose run is working, by name; empty when no run is working. */
   @Param workingName: string = '';
   @Param botColor: string = '';
+  @Param readOnly: boolean = false;
+  @Param restoring: boolean = false;
+  @Event onExport: () => void = (): void => {};
+  @Event onClear: () => void = (): void => {};
+  @Event onRestore: () => void = (): void => {};
   @Event onBack: () => void = (): void => {};
   @Event onOpenProfile: () => void = (): void => {};
+
+  // Built here, where its callbacks live: a builder passed to another component loses `this`.
+  @Builder chatMenu() {
+    Menu() {
+      MenuItem({ content: this.groupId ? t('Group settings') : t('View profile') })
+        .onClick((): void => { this.onOpenProfile(); })
+      MenuItem({ content: t('Export chat') }).onClick((): void => { this.onExport(); })
+      if (!this.groupId) MenuItem({ content: t('Clear conversation') })
+        .contentFontColor(appearance.tokens().destructive).onClick((): void => { this.onClear(); })
+    }.backgroundColor(appearance.tokens().popover)
+  }
 
   build() {
     Row({ space: 4 }) {
@@ -62,6 +78,15 @@ export struct ThreadHeader {
       .onClick((): void => {
         this.onOpenProfile();
       })
+      if (this.readOnly) {
+        Text(t('Restore')).fontSize(typeScale.secondary.fontSize).fontColor(appearance.tokens().link)
+          .constraintSize({ minHeight: 44 }).padding({ left: 8, right: 8 })
+          .enabled(!this.restoring).accessibilityText(t('Restore')).onClick((): void => { this.onRestore(); })
+      } else {
+        Text('⋯').fontSize(22).fontColor(appearance.tokens().foreground)
+          .id('thread-actions').accessibilityText(t('Chat actions')).constraintSize({ minWidth: 44, minHeight: 44 })
+          .bindMenu(this.chatMenu)
+      }
     }
     .width('100%')
     .padding({ left: 4, right: 16, top: 8, bottom: 8 })

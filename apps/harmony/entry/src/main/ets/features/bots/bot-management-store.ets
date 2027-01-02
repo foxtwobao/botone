@@ -1,5 +1,7 @@
 // Space-pinned bot management reads and writes. Pages render @Trace state; every mutation replaces
 // the affected value and invalidates the shared roster/chat reads, including when it settles off-screen.
+import { forgetRemovedBot, forgetSavedThread } from '../inbox/saved-chats';
+import { currentSessionGeneration } from '../../net/session';
 import { decodeBotList, decodeMe } from '../../contract/decode';
 import type { BotView } from '../../contract/decode';
 import {
@@ -12,6 +14,7 @@ import {
   decodeMemoryDocument,
   decodeMemoryList,
   decodeMemorySuggestions,
+  decodeRemovedGroupIds,
   decodeRemovedGroups,
   decodeScratchpadItem,
   decodeScratchpadList,
@@ -86,7 +89,7 @@ export class BotManagementStore {
   @Trace suggestions: MemorySuggestionView[] = [];
   @Trace canReviewSuggestions: boolean = false;
   private send: IntegrationSend;
-  private spaceId: string = '';
+  readonly spaceId: string;
   private generation: number = 0;
   private mutationVersion: number = 0;
   private contextGeneration: number = 0;
@@ -547,8 +550,9 @@ export class BotManagementStore {
     }
   }
 
-  async removeBot(botId: string, deleteMemories: boolean): Promise<boolean> {
-    if (this.pending || isBotDeletionPending(botId)) return false;
+  async removeBot(botId: string, deleteMemories: boolean): Promise<string[] | null> {
+    if (this.pending || isBotDeletionPending(botId)) return null;
+    const session = currentSessionGeneration();
     this.pending = 'delete';
     this.actionError = '';
     const finishDeletion = beginBotDeletion(botId, this.spaceId);
@@ -556,12 +560,15 @@ export class BotManagementStore {
     body['botId'] = botId;
     body['deleteMemories'] = deleteMemories;
     try {
-      await this.send('bots/remove', body, 120000);
+      const removed = decodeRemovedGroupIds(await this.send('bots/remove', body, 120000));
+      if (removed === null) throw new RpcError('Unexpected response from the server');
+      if (session !== currentSessionGeneration()) return null;
+      forgetRemovedBot(this.spaceId, botId, removed);
       invalidateBotReads();
-      return true;
+      return removed;
     } catch (err) {
-      this.actionError = failure(err as Object, t('Could not delete bot'));
-      return false;
+      if (session === currentSessionGeneration()) this.actionError = failure(err as Object, t('Could not delete bot'));
+      return null;
     } finally {
       finishDeletion();
       this.pending = '';
@@ -576,6 +583,7 @@ export class BotManagementStore {
     body['botId'] = botId;
     try {
       await this.send('threads/clear', body);
+      forgetSavedThread(botId, '');
       queryCache.invalidate('threads/get');
       queryCache.invalidate('threads/messages');
       return true;

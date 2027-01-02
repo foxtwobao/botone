@@ -29,6 +29,15 @@ export function createB08bSmokeSteps({
       sleep(250);
     }
   };
+  const openAlphaChat = (label) => {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      if (!findNode("thread-send")) tapText("Alpha");
+      if (findNode("thread-send")) return;
+      if (Date.now() > deadline) throw new Error(`B08b ${label} did not open the chat`);
+      sleep(300);
+    }
+  };
   const waitGone = (label, variants) => {
     const deadline = Date.now() + 12_000;
     for (;;) {
@@ -142,10 +151,10 @@ export function createB08bSmokeSteps({
 
         // The floating pill must not consume the destination's normal navigation.
         dismissAssistantOnboarding();
-        tapText("Alpha");
+        openAlphaChat("ordinary navigation with update pill");
         if (findNode("小艺对话")) {
           dismissAssistantOnboarding();
-          tapText("Alpha");
+          openAlphaChat("ordinary navigation after onboarding");
         }
         waitFor("ordinary chat with update pill", ["thread-send"]);
         back();

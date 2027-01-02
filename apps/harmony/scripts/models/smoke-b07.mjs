@@ -6,7 +6,6 @@ export function createB07SmokeSteps({
   shot,
   sleep,
   step,
-  tap,
   tapExact,
   tapText,
   waitFor,
@@ -21,9 +20,7 @@ export function createB07SmokeSteps({
   };
   const restoreOrdinary = () => fixture("/__modelAccount", { action: "restoreOrdinary" });
   const openSettings = () => {
-    const archived = findNode("已归档", "Archived");
-    if (!archived) throw new Error("inbox header missing");
-    tap(archived.bounds[2] + 80, 205);
+    tapText("inbox-settings");
     waitFor("settings", ["Settings", "设置", "設定"]);
   };
   const setTheme = (theme) => {

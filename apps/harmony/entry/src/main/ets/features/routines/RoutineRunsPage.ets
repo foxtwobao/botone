@@ -58,7 +58,7 @@ export struct RoutineRunsPage {
       const route: ThreadRoute = {
         botId: destination.botId, groupId: destination.groupId, title: title,
         spaceId: this.spaceId || undefined,
-        // B09 owns messageId targeting; ThreadPage currently opens the conversation without it.
+        messageId: run.messageId ?? undefined,
       };
       this.stack.pushPathByName('chat', route);
       return;

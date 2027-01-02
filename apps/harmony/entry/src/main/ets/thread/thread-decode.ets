@@ -237,6 +237,7 @@ export interface ThreadMessagePage {
   threadId: string;
   messages: LiveMessage[];
   olderCursor: number | null;
+  coveredThroughSeq?: number;
 }
 
 /** threads/messages → a history page (prependThreadHistoryPage consumes it in the UI stage). */
@@ -255,5 +256,10 @@ export function decodeThreadMessagePage(json: Object | null): ThreadMessagePage 
     return null;
   }
   const page: ThreadMessagePage = { threadId: threadId, messages: messages, olderCursor: olderCursor };
+  const coverage = record['coveredThroughSeq'];
+  if (coverage !== undefined && coverage !== null) {
+    if (typeof coverage !== 'number' || !Number.isInteger(coverage as number) || (coverage as number) < 0) return null;
+    page.coveredThroughSeq = coverage as number;
+  }
   return page;
 }

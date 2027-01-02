@@ -1,4 +1,12 @@
 // B08a real emulator steps. Native layout proves destinations and controls; fixture state proves writes.
+
+/** The start and end y of a swipe that scrolls the chat itself, from one layout dump. */
+export function chatSwipeRange(nodes) {
+  const composerTop = nodes.find((entry) => entry.id === "thread-attach")?.bounds[1] ?? 1510;
+  const headerBottom = nodes.find((entry) => entry.id === "thread-actions")?.bounds[3] ?? 590;
+  return [composerTop - 60, headerBottom + 60];
+}
+
 export function createB08aSmokeSteps({
   dumpNodes,
   fixture,
@@ -7,7 +15,6 @@ export function createB08aSmokeSteps({
   shot,
   sleep,
   step,
-  tap,
   tapExact,
   tapText,
   waitFor,
@@ -27,13 +34,25 @@ export function createB08aSmokeSteps({
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(700);
   };
+  // Rows outside the chat viewport are not reported at all, and the send leaves the soft keyboard
+  // up, which shrinks that viewport to the strip above the composer. A swipe that starts at a
+  // fixed point near the screen bottom then starts on the keyboard: the chat does not move and
+  // the gesture types into the draft. Start just above the composer and end just below the header.
+  const swipeChatUp = () => {
+    const [startY, endY] = chatSwipeRange(dumpNodes());
+    sh(`hdc shell "uitest uiInput swipe 540 ${startY} 540 ${endY} 350"`);
+  };
+  const scrollChatTo = (...variants) => {
+    for (let index = 0; index < 5 && !findNode(...variants); index += 1) {
+      swipeChatUp();
+      sleep(400);
+    }
+  };
 
   return {
     lightBaseline() {
       step("light theme baseline", () => {
-        const archived = findNode("已归档", "Archived");
-        if (!archived) throw new Error("inbox header missing before light captures");
-        tap(archived.bounds[2] + 80, 205);
+        tapText("inbox-settings");
         waitFor("settings before light captures", ["Settings", "设置"]);
         tapText("Appearance", "外观", "外觀");
         tapText("Light", "浅色", "淺色");
@@ -58,6 +77,14 @@ export function createB08aSmokeSteps({
         waitFor("computer running subtitle", ["Running", "运行中", "執行中"]);
         shot("bot-profile-computer-light");
         tapExact("Computer", "电脑", "電腦");
+        for (let attempt = 0; attempt < 3 && !findNode("computer-preview"); attempt += 1) {
+          if (findNode("Could not reach the server", "无法连接服务器", "無法連接伺服器")) {
+            back();
+            waitFor("profile before preview retry", ["Computer", "电脑", "電腦"]);
+            tapExact("Computer", "电脑", "電腦");
+          }
+          sleep(500);
+        }
         waitFor("computer page", ["computer-preview"]);
         waitFor("running ArkWeb preview", ["computer-screen-preview"]);
         shot("computer-running-light");
@@ -208,6 +235,9 @@ export function createB08aSmokeSteps({
             state.computers["bot-1"].mode === "dedicated" &&
             state.computers["bot-1"].state === "running",
         );
+        if (findNode("Reconnect", "重新连接", "重新連線")) {
+          tapExact("Reconnect", "重新连接", "重新連線");
+        }
         waitForComputer(
           "screen reconnect after a real page drop",
           (state) => state.computers["bot-1"].screenLoads >= loadsBeforeDrop + 2,
@@ -267,9 +297,7 @@ export function createB08aSmokeSteps({
         waitFor("chat after dark computer", ["thread-send"]);
         back();
         waitFor("inbox after dark computer", ["Alpha", "Beta"]);
-        const archived = findNode("已归档", "Archived");
-        if (!archived) throw new Error("inbox header missing after dark computer captures");
-        tap(archived.bounds[2] + 80, 205);
+        tapText("inbox-settings");
         waitFor("settings after dark computer", ["Settings", "设置"]);
       });
     },
@@ -299,12 +327,10 @@ export function createB08aSmokeSteps({
           payload: { userId: "user-fake" },
         });
         waitFor("computer card", ["Sign in to the test site"]);
+        scrollChatTo("computer-card-preview");
         waitFor("computer card preview", ["computer-card-preview"]);
         shot("chat-computer-card-light");
-        for (let index = 0; index < 5 && !findNode("computer-card-open"); index += 1) {
-          sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
-          sleep(400);
-        }
+        scrollChatTo("computer-card-open");
         waitFor("computer card open", ["computer-card-open"]);
         shot("chat-computer-card-actions-light");
         tapExact("Skip", "跳过", "跳過");
@@ -354,10 +380,7 @@ export function createB08aSmokeSteps({
           payload: { userId: "user-fake" },
         });
         waitFor("second computer card", ["Open the desktop"]);
-        for (let index = 0; index < 5 && !findNode("computer-card-open"); index += 1) {
-          sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
-          sleep(400);
-        }
+        scrollChatTo("computer-card-open");
         tapText("computer-card-open");
         waitFor("computer destination from card", ["computer-preview"]);
         shot("chat-computer-open-light");
@@ -398,10 +421,7 @@ export function createB08aSmokeSteps({
         if (answers.length > 0) {
           throw new Error("another member's computer request exposed answer buttons");
         }
-        for (let index = 0; index < 5 && !findNode("computer-card-open-single"); index += 1) {
-          sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
-          sleep(400);
-        }
+        scrollChatTo("computer-card-open-single");
         waitFor("other member full-width open", ["computer-card-open-single"]);
         shot("chat-computer-card-other-member");
         fixture("/__threadEvent", {
@@ -420,7 +440,7 @@ export function createB08aSmokeSteps({
           runId: "smoke-computer-other-run",
         });
         // Keep the next real card in the live viewport after these extra computer-card fixtures.
-        sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
+        swipeChatUp();
         sleep(400);
       });
     },

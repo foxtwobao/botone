@@ -16,7 +16,7 @@ import {
   ModelToggleRow,
 } from '../models/ui/model-controls';
 import { BotManagementStore } from './bot-management-store';
-import type { RemovedGroupView } from '../../contract/decode-bots';
+import { BotDeleteConfirmation } from './confirm-delete-bot';
 import { BotLookAvatar } from './bot-look-view';
 import { botProfileActionIds } from './bot-settings-rules';
 import { exportTextFile } from './export-text-file';
@@ -40,6 +40,7 @@ export struct BotProfilePage {
   @Local computer: ComputerStatusView | null = null;
   @Local computerLoaded: boolean = false;
   private computerGeneration: number = 0;
+  private deletion: BotDeleteConfirmation = new BotDeleteConfirmation();
   private active: boolean = false;
   private shownOnce: boolean = false;
 
@@ -149,43 +150,13 @@ export struct BotProfilePage {
     });
   }
 
-  private groupWarning(groups: RemovedGroupView[] | null): string {
-    if (groups === null) {
-      return t('Groups left with fewer than two active bots are deleted too, including their messages, files, and pages.');
-    }
-    if (groups.length === 0) return '';
-    const names = groups.map((group: RemovedGroupView): string => group.name).join(', ');
-    return groups.length === 1
-      ? t('The group {names} will be deleted too, including its messages, files, and pages.', { 'names': names })
-      : t('The groups {names} will be deleted too, including its messages, files, and pages.', { 'names': names });
-  }
-
   private async confirmDelete(): Promise<void> {
-    const groups = await this.store.removalPreview(this.botId);
-    if (!this.active) return;
-    const warning = this.groupWarning(groups);
-    const detail = t('Its conversation, files, and routines will be permanently deleted. What should happen to its memories?');
-    this.getUIContext().showAlertDialog({
-      title: t('Delete {name}?', { 'name': this.title() }),
-      message: warning ? `${warning}\n\n${detail}` : detail,
-      autoCancel: true,
-      buttons: [
-        { value: t('Cancel'), fontColor: appearance.tokens().mutedForeground, action: (): void => {} },
-        { value: t('Keep memories'), fontColor: appearance.tokens().destructive, action: (): void => {
-          void this.removeBot(false);
-        } },
-        { value: t('Delete memories too'), fontColor: appearance.tokens().destructive, action: (): void => {
-          void this.removeBot(true);
-        } },
-      ],
-    });
-  }
-
-  private async removeBot(deleteMemories: boolean): Promise<void> {
-    if (await this.store.removeBot(this.botId, deleteMemories)) {
-      await rosterStore.load();
-      if (this.active) this.stack.clear();
-    }
+    const removed = await this.deletion.confirmDeleteBot(this.store, this.botId, this.title(),
+      (): boolean => this.active,
+      (dialog: AlertDialogParamWithOptions): void => { this.getUIContext().showAlertDialog(dialog); });
+    if (removed === null) return;
+    await rosterStore.load();
+    if (this.active) this.stack.clear();
   }
 
   private runAction(id: string): void {

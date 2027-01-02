@@ -49,16 +49,31 @@ export const rosterStore = { load() {} };
 export const chatModelStore = { load() {} };
 export const focusPromptThreadActive = () => {};
 export const cancelFocusPrompt = () => {};
+// The real pure-logic window modules run here; the offline snapshot cache has no disk in tests.
+export { appendNewerThreadPage, aroundBody, openThreadWindow, syncThreadWindow, threadWindowMessages,
+  threadWindowSnapshot } from './thread-paging.ts';
+export const readSavedThread = () => null;
+export const writeSavedThread = () => {};
 `,
 );
 const imports = `import { foreground, control, ThreadStream, SaveController, RpcError, outbox,
 asRecord, readNumber, rpc, selectedSpaceId, sendTarget, isDeliveryMessage, historyGapAtEnd,
 errorText, isServerUnreachable, rosterStore, chatModelStore, focusPromptThreadActive,
-cancelFocusPrompt } from './dependencies.ts';\n`;
+cancelFocusPrompt, appendNewerThreadPage, aroundBody, openThreadWindow, syncThreadWindow,
+threadWindowMessages, threadWindowSnapshot, readSavedThread, writeSavedThread } from './dependencies.ts';\n`;
 const store = readFileSync(path.join(root, "stores/thread-store.ets"), "utf8")
   .replace(/^import (?!type\b)[\s\S]*?from ['"][^'"]+['"];\n/gm, "")
   .replace(/@(ObservedV2|Trace|Computed)\s*/g, "");
 writeFileSync(path.join(outDir, "thread-store.ts"), imports + store);
+// The rebased tree's window functions are pure logic; run the real modules like the port test.
+writeFileSync(
+  path.join(outDir, "thread-window.ts"),
+  readFileSync(path.join(root, "thread/thread-window.ets"), "utf8"),
+);
+writeFileSync(
+  path.join(outDir, "thread-paging.ts"),
+  readFileSync(path.join(root, "thread/thread-paging.ets"), "utf8"),
+);
 // The real foreground store drives the store's own listener and resume path.
 writeFileSync(
   path.join(outDir, "foreground.ts"),

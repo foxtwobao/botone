@@ -1,5 +1,6 @@
 // Attachment and Files RPC fixture used by the Harmony device suite and the walkthrough.
 import { createHash } from "node:crypto";
+import { outputJson, validInput } from "./bots/fixture-contract.mjs";
 import { bearer, json, rpcError } from "./fixture-http.mjs";
 
 const artifacts = new Map();
@@ -205,7 +206,7 @@ window.openProbe = () => {
     description: "A one-pixel PNG",
     mimeType: "image/png",
     content: Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZrS8AAAAASUVORK5CYII=",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOI/w8AAcABX77TsnkAAAAASUVORK5CYII=",
       "base64",
     ),
   });
@@ -260,14 +261,15 @@ function validId(value) {
   return typeof value === "string" && value.length > 0 && !value.includes("\0");
 }
 
-function readArtifact(res, artifact, id) {
+function readArtifact(res, artifact, id, procedure = "artifacts.getById") {
   if (!artifact) return rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
   if (uploadControl.failReadId === id) {
     return rpcError(res, 503, "UNAVAILABLE", "Artifact read unavailable");
   }
   const delay = Math.min(2_000, Number(uploadControl.readDelays?.[id]) || 0);
-  if (delay <= 0) return json(res, 200, { json: artifact });
-  const timer = setTimeout(() => json(res, 200, { json: artifact }), delay);
+  const answer = () => outputJson(res, procedure, artifact);
+  if (delay <= 0) return answer();
+  const timer = setTimeout(answer, delay);
   res.once("close", () => clearTimeout(timer));
 }
 
@@ -440,6 +442,9 @@ function handleArtifactRpc(req, res, body) {
   const input = JSON.parse(body).json;
   if (bearer(req) !== "fake-token") return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
   const proc = req.url.slice("/rpc/artifacts/".length);
+  if (proc === "get" && !validInput("artifacts.get", input)) {
+    return rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+  }
   artifactCalls.push({
     proc,
     input: proc === "create" ? { ...input, contentBase64: undefined } : input,
@@ -455,7 +460,7 @@ function handleArtifactRpc(req, res, body) {
   if (proc === "get") {
     const artifact = artifacts.get(input.artifactId);
     return artifact && targetOf(artifact) === targetOf(input)
-      ? readArtifact(res, artifact, input.artifactId)
+      ? readArtifact(res, artifact, input.artifactId, "artifacts.get")
       : rpcError(res, 404, "NOT_FOUND", "Attachment unavailable");
   }
   if (proc === "markUp") return markUp(res, input);

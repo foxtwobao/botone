@@ -5,17 +5,26 @@
 // (zh-TW → en and en → zh-TW), the two the verifier reproduced on device.
 import { describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
-import { inboxDisplayItems, inboxItemKey } from '../../../main/ets/features/inbox/InboxPage';
-import type { InboxRow } from '../../../main/ets/stores/roster-projection';
+import { buildInboxRows } from '../../../main/ets/features/inbox/inbox-organization';
+import type { InboxListRow, InboxSpaceView } from '../../../main/ets/features/inbox/inbox-organization';
+import type { BotView } from '../../../main/ets/contract/decode';
 import { daySeparatorLabel, projectRows } from '../../../main/ets/stores/thread-store';
 import { i18nStore, setLocalePreference, t } from '../../../main/ets/i18n/i18n';
 import type { LiveMessage, ThreadSnapshot } from '../../../main/ets/thread/thread-snapshot';
 
-function row(id: string, pinned: boolean): InboxRow {
+function row(id: string, pinned: boolean): BotView {
   return {
-    kind: 'bot', id: id, name: id, color: '', working: false, unread: false,
-    pinned: pinned, preview: '', updatedAt: '2026-11-22T10:00:00Z', autoSpeak: false,
+    id: id, name: id, color: '', status: 'idle', unread: false,
+    pinned: pinned, preview: '', updatedAt: '2026-11-22T10:00:00Z', snoozedUntil: null, autoSpeak: false,
   };
+}
+
+function inboxDisplayItems(rows: BotView[]): InboxListRow[] {
+  const space: InboxSpaceView = {
+    id: 's1', name: 'Space', isDefault: true, hasContent: true, hasGuests: false,
+    canDelete: false, botCount: rows.length, bots: rows, groups: [], botSections: [],
+  };
+  return buildInboxRows([space], new Set<string>(), 's1', Date.parse('2026-11-22T10:00:00Z'), null);
 }
 
 function message(id: string, iso: string): LiveMessage {
@@ -28,15 +37,17 @@ function message(id: string, iso: string): LiveMessage {
 export default function hotLocaleTest() {
   describe('HotLocaleSwitch', () => {
     it('inbox_projection_carries_no_baked_translation', 0, () => {
-      const rows: InboxRow[] = [row('pinned-bot', true), row('plain-bot', false)];
+      const rows: BotView[] = [row('pinned-bot', true), row('plain-bot', false)];
       const items = inboxDisplayItems(rows);
-      expect(items.length).assertEqual(3);
-      expect(items[0].type).assertEqual('heading');
-      // The heading item holds no text at all — the label resolves in build() via t('Pinned').
-      expect(JSON.stringify(items[0])).assertEqual('{"type":"heading","row":null}');
+      expect(items.length).assertEqual(4);
+      expect(items[0].kind).assertEqual('section');
+      // Built-in headings hold no baked label — inboxRowTitle resolves them during render.
+      expect(items[0].title).assertEqual('');
+      expect(items[2].title).assertEqual('');
+      expect(JSON.stringify(items[0]).includes('Pinned')).assertEqual(false);
       // The LazyForEach key is locale-independent: a switch re-renders in place, never re-keys.
-      expect(inboxItemKey(items[0])).assertEqual('heading');
-      expect(inboxItemKey(items[1])).assertEqual(inboxItemKey(items[1]));
+      expect(items[0].key).assertEqual('s1:pinned');
+      expect(items[1].key).assertEqual('s1:bot:pinned-bot');
       // No pinned rows → no heading.
       expect(inboxDisplayItems([row('plain-bot', false)]).length).assertEqual(1);
     });

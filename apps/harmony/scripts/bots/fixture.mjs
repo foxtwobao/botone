@@ -446,6 +446,14 @@ export function handleBotsRpc(req, res, body, signal) {
     return true;
   }
   const input = JSON.parse(body || "{}").json ?? {};
+  if (
+    (req.url === "/rpc/bots/create" && !validInput("bots.create", input)) ||
+    (req.url === "/rpc/bots/removePreview" && !validInput("bots.removePreview", input)) ||
+    (req.url === "/rpc/bots/remove" && !validInput("bots.remove", input))
+  ) {
+    rpcError(res, 400, "BAD_REQUEST", "Invalid request");
+    return true;
+  }
   if (state.failTemplates && req.url === "/rpc/bots/templates") {
     res.destroy();
     return true;

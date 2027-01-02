@@ -15,6 +15,7 @@ import { RpcError, errorText } from '../../net/errors';
 import { decodeOk } from '../../contract/decode';
 import { decodeGroupWithMembers } from '../../contract/decode-groups';
 import type { BotView, GroupView } from '../../contract/decode';
+import { groupCanBeDeleted } from '../inbox/inbox-organization';
 import { BotChecklist } from './group-pickers';
 import {
   activeMemberIds,
@@ -126,6 +127,12 @@ export struct GroupSettingsPage {
       }
     }
     return null;
+  }
+
+  /** As on Expo: the button waits only for an explicit false, not for the group to load. */
+  private canDeleteGroup(): boolean {
+    const group = this.findGroup();
+    return group === null || groupCanBeDeleted(group);
   }
 
   private activeBotIds(): string[] {
@@ -359,18 +366,20 @@ export struct GroupSettingsPage {
           onTap: (): void => { void this.exportGroupChat(); },
         })
         ErrorText({ message: this.removeError })
-        ActionButton({
-          label: t('Delete group'),
-          kind: 'destructive',
-          busy: this.removal.pending,
-          disabled: this.saving.pending,
-          onTap: (): void => {
-            const group = this.findGroup();
-            if (group !== null) {
-              this.confirmDelete(group);
-            }
-          },
-        })
+        if (this.canDeleteGroup()) {
+          ActionButton({
+            label: t('Delete group'),
+            kind: 'destructive',
+            busy: this.removal.pending,
+            disabled: this.saving.pending,
+            onTap: (): void => {
+              const group = this.findGroup();
+              if (group !== null) {
+                this.confirmDelete(group);
+              }
+            },
+          })
+        }
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 16, bottom: 24 })

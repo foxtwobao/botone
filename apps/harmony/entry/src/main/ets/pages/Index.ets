@@ -11,6 +11,9 @@ import { modelAccountStore } from '../stores/model-account-store';
 import { appearance } from '../uikit/theme';
 import { SignInPage } from '../features/signin/SignInPage';
 import { InboxPage } from '../features/inbox/InboxPage';
+import { NewSectionPage } from '../features/inbox/NewSectionPage';
+import { NewSpacePage } from '../features/spaces/NewSpacePage';
+import { SearchPage } from '../features/search/SearchPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { ArchivedPage } from '../features/archived/ArchivedPage';
 import { ServerPage } from '../features/server/ServerPage';
@@ -160,7 +163,13 @@ struct Index {
 
   @Builder
   destinations(name: string, route: ThreadRoute) {
-    if (name === 'server') {
+    if (name === 'newSection') {
+      NewSectionPage({ stack: this.stack, route: route })
+    } else if (name === 'newSpace') {
+      NewSpacePage({ stack: this.stack })
+    } else if (name === 'search') {
+      SearchPage({ stack: this.stack })
+    } else if (name === 'server') {
       ServerPage({ stack: this.stack })
     } else if (name === 'sso') {
       // The in-app incognito auth session; its route param carries the proxy URL.

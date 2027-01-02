@@ -46,6 +46,11 @@ export interface InboxRow {
   working: boolean;
   /** The bot reads its finished replies aloud; false for a group. */
   autoSpeak: boolean;
+  snoozedUntil?: string | null;
+  sectionId?: string | null;
+  spaceId?: string;
+  notifyOnFinish?: boolean | null;
+  threadId?: string | null;
 }
 
 export function rosterChatTitle(rows: InboxRow[], botId: string, groupId: string, fallback: string): string {
@@ -72,6 +77,11 @@ export function projectInbox(bots: BotView[], groups: GroupView[], now: number):
       unread: bot.unread, pinned: bot.pinned, color: bot.color, working: isRunWorking(bot.status),
       autoSpeak: bot.autoSpeak,
     };
+    row.snoozedUntil = bot.snoozedUntil;
+    row.sectionId = bot.sectionId;
+    row.spaceId = bot.spaceId;
+    row.notifyOnFinish = bot.notifyOnFinish;
+    row.threadId = bot.threadId;
     (bot.pinned ? pinned : rest).push(row);
   }
   for (const group of groups) {
@@ -82,6 +92,9 @@ export function projectInbox(bots: BotView[], groups: GroupView[], now: number):
       kind: 'group', id: group.id, name: group.name, preview: group.preview, updatedAt: group.updatedAt,
       unread: group.unread, pinned: group.pinned, color: '', working: false, autoSpeak: false,
     };
+    row.snoozedUntil = group.snoozedUntil;
+    row.sectionId = group.sectionId;
+    row.spaceId = group.spaceId;
     (group.pinned ? pinned : rest).push(row);
   }
   return [...pinned, ...rest];

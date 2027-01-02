@@ -1,3 +1,5 @@
+import { crc32, inflateSync } from "node:zlib";
+import { appContract } from "@rakazo/contracts/app-contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handleArtifactRoute, resetArtifacts } from "../scripts/artifact-fixture.mjs";
 
@@ -100,6 +102,30 @@ describe("Harmony artifact fixture contracts", () => {
     expect(
       invoke<FixtureArtifact>("/rpc/artifacts/getById", { artifactId: "artifact-notes-v1" }).status,
     ).toBe(404);
+  });
+
+  it("returns a decodable image through the target-scoped artifact contract", () => {
+    const result = invoke<FixtureArtifact>("/rpc/artifacts/get", {
+      botId: "bot-1",
+      artifactId: "artifact-image",
+    });
+    expect(result.status).toBe(200);
+    const image = appContract.artifacts.get["~orpc"].outputSchema.parse(result.body);
+    const png = Buffer.from(image.contentBase64, "base64");
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    let offset = 8;
+    const data: Buffer[] = [];
+    while (offset + 12 <= png.length) {
+      const length = png.readUInt32BE(offset);
+      const type = png.toString("ascii", offset + 4, offset + 8);
+      const chunk = png.subarray(offset + 4, offset + 8 + length);
+      expect(crc32(chunk)).toBe(png.readUInt32BE(offset + 8 + length));
+      if (type === "IDAT") data.push(chunk.subarray(4));
+      offset += length + 12;
+    }
+    expect(offset).toBe(png.length);
+    expect(inflateSync(Buffer.concat(data)).length).toBeGreaterThan(0);
+    expect(invoke("/rpc/artifacts/get", { botId: "bot-1", artifactId: 123 }).status).toBe(400);
   });
 
   it("validates markup and creates one idempotent marked copy", () => {

@@ -54,4 +54,8 @@ export interface ThreadRoute {
   /** B13: open organization settings with delete confirmation expanded. */
   deleteOrganization?: boolean;
   readOnly?: boolean;
+  /** B09a: section rename uses the same real form as creation. */
+  renameSectionId?: string;
+  /** B16: accepted for navigation compatibility; side-chat UI belongs to that later batch. */
+  sideThreadId?: string;
 }

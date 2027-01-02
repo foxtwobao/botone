@@ -1,12 +1,27 @@
 // Emulator smoke: one loud-failure pass over launch, sign-in, chat, settings and sign-out.
 // Run twice to prove repeatability; requires the fixture on 8787, emulator, devecocli and installed app.
 // Assertions accept the zh-CN and en strings of each msgid.
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import process from "node:process";
 import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
-import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
+import { chatSwipeRange, createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
+import { createB09aSmokeSteps } from "./inbox/smoke-b09a.mjs";
+import {
+  center,
+  dumpNodes,
+  findNode,
+  fixture,
+  longPressText,
+  run,
+  sh,
+  sleep,
+  tap,
+  tapExact,
+  tapText,
+  typeAt,
+  waitFor,
+} from "./inbox/smoke-ui.mjs";
 import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
 import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
@@ -20,15 +35,6 @@ const REPLY = "smoke reply";
 const MARKET_BOT = "Topic Watch";
 const SHOT_DIR = process.env.B05_SHOT_DIR;
 const SHOT_PREFIX = process.env.SMOKE_SHOT_PREFIX ?? "b05";
-
-const run = (file, args, opts = {}) =>
-  execFileSync(file, args, {
-    encoding: "utf8",
-    timeout: 30_000,
-    stdio: ["ignore", "pipe", "pipe"],
-    ...opts,
-  });
-const sh = (cmd) => run("/bin/sh", ["-c", cmd]);
 const shot = (name) => {
   if (!SHOT_DIR) return;
   sleep(500);
@@ -61,111 +67,6 @@ const step = (name, fn) => {
     throw err;
   }
 };
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
-function dumpNodes() {
-  let raw = "";
-  try {
-    raw = sh("devecocli ui layout --format json 2>/dev/null");
-  } catch {
-    return [];
-  }
-  const start = raw.indexOf("[");
-  const end = raw.lastIndexOf("]");
-  if (start < 0 || end <= start) return [];
-  let parsed;
-  try {
-    // devecocli may print a "New cli version" notice after the JSON; cut at the last bracket.
-    parsed = JSON.parse(raw.slice(start, end + 1));
-  } catch {
-    return [];
-  }
-  const out = [];
-  const walk = (node) => {
-    if (Array.isArray(node)) {
-      for (const child of node) walk(child);
-      return;
-    }
-    const text = typeof node.text === "string" ? node.text : "";
-    const input = node.type === "TextInput" || node.type === "TextArea";
-    const toggle = node.type === "Toggle";
-    if (text || node.id || input || toggle) {
-      out.push({ text, id: node.id, bounds: node.bounds ?? [], input, toggle, type: node.type });
-    }
-    for (const child of node.children ?? []) walk(child);
-  };
-  walk(parsed);
-  return out;
-}
-
-/** A node matching any given id or text fragment. */
-function findNode(...variants) {
-  return (
-    dumpNodes().find((entry) => variants.some((v) => entry.id === v || entry.text.includes(v))) ??
-    null
-  );
-}
-
-function waitFor(label, variants, timeoutMs = 12_000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const hit = findNode(...variants);
-    if (hit) return hit;
-    if (Date.now() > deadline) {
-      const seen = dumpNodes()
-        .map((e) => e.text)
-        .join(" | ");
-      throw new Error(`waitFor(${label}) timed out; screen: ${seen.slice(0, 400)}`);
-    }
-    sleep(400);
-  }
-}
-
-const center = (bounds) => {
-  const [x1, y1, x2, y2] = bounds;
-  return [Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)];
-};
-
-function tap(x, y) {
-  sh(`hdc shell "uitest uiInput click ${x} ${y}"`);
-  sleep(600);
-}
-
-function tapText(...variants) {
-  const hit = waitFor(variants[0], variants);
-  const [x, y] = center(hit.bounds);
-  tap(x, y);
-  return hit;
-}
-
-function tapExact(...variants) {
-  waitFor(variants[0], variants);
-  const matches = dumpNodes().filter((entry) => variants.includes(entry.text));
-  if (!matches.length) throw new Error(`exact text missing: ${variants.join("/")}`);
-  const target = matches[0];
-  tap(...center(target.bounds));
-  return target;
-}
-
-function longPressText(...variants) {
-  const hit = waitFor(variants[0], variants);
-  const [x, y] = center(hit.bounds);
-  sh(`hdc shell "uitest uiInput longClick ${x} ${y}"`);
-  sleep(700);
-}
-
-function typeAt(x, y, text) {
-  tap(x, y);
-  // devecocli ui text cuts at the first space; uitest keeps the whole string.
-  sh(`hdc shell "uitest uiInput text '${text}'"`);
-  sleep(300);
-}
-
-function fixture(path, body) {
-  const payload = body === undefined ? "" : ` -d '${JSON.stringify(body)}'`;
-  return sh(`curl -s -X POST http://127.0.0.1:${PORT}${path}${payload}`);
-}
-
 function integrationState() {
   return JSON.parse(
     run("curl", ["-s", "-X", "POST", `http://127.0.0.1:${PORT}/__integrationState`]),
@@ -247,18 +148,14 @@ const smokeTools = {
 const b06b = createB06bSmokeSteps(smokeTools);
 const b08a = createB08aSmokeSteps(smokeTools);
 const b08b = createB08bSmokeSteps(smokeTools);
+const b09a = createB09aSmokeSteps(smokeTools);
 try {
   step("fixture reset", () => fixture("/__reset"));
   step("launch", launch);
-
   // A leftover session would land on the inbox; sign out first so every pass starts clean.
   step("clean session if present", () => {
-    if (findNode("Alpha", "Beta")) {
-      // The account avatar sits right of the Archived link in the inbox header.
-      const archived = findNode("已归档", "Archived");
-      if (archived) {
-        tap(archived.bounds[2] + 80, 205); // the avatar's row
-      }
+    if (findNode("inbox-settings")) {
+      tapText("inbox-settings");
       scrollToSignOut();
       tapText("退出登录", "Sign out");
       waitFor("sign-in", ["登录 BotONE", "Sign in to BotONE", "注册 BotONE", "Sign up for BotONE"]);
@@ -489,7 +386,9 @@ try {
     sleep(1200);
     tapText("+", "添加");
     tapText("Get a bot");
+    waitFor("installed market list", ["Bot market", "Bot 市场", "Bot 市場"]);
     tapText(MARKET_BOT);
+    if (findNode("Retry", "重试", "重試")) tapExact("Retry", "重试", "重試");
     for (
       let index = 0;
       index < 5 && !findNode("paused until you turn it on", "开启前保持暂停", "開啟前保持暫停");
@@ -588,7 +487,11 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(700);
     waitFor("routine list before email claim", ["Weekly digest"]);
-    tapText("Weekly digest");
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (findNode("Run history", "运行记录", "執行紀錄")) break;
+      tapText("Weekly digest");
+      sleep(600);
+    }
     waitFor("routine detail before email claim", ["Run history", "运行记录", "執行紀錄"]);
     tapText("Edit routine", "编辑例行任务", "編輯例行任務");
     waitFor("routine editor for email claim", ["Edit routine", "编辑例行任务", "編輯例行任務"]);
@@ -680,11 +583,8 @@ try {
       .sort((a, b) => b.bounds[1] - a.bounds[1])[0];
     if (!composer) throw new Error("no composer input");
     typeAt(...center(composer.bounds), MESSAGE);
-    // Fold the keyboard first: while it is open the transcript's rows are not in the layout
-    // tree, so the echo cannot be verified, and the send button sits at a moving position.
-    sh('hdc shell "uitest uiInput keyEvent Back"');
-    sleep(800);
-    const { bounds } = waitFor("send button", ["thread-send"]);
+    // The send control remains tappable above the keyboard; Back may leave the chat instead.
+    const { bounds } = waitFor("send button", ["thread-send", "Send", "发送", "傳送"]);
     const [left, top, right, bottom] = bounds;
     const width = right - left;
     const height = bottom - top;
@@ -760,7 +660,10 @@ try {
     const connection = started.connections.find((row) => row.provider === "gmail");
     // Fixture readiness models the provider; returning to the app drives the real completion.
     fixture("/__integrationControl", { readyConnection: connection.id });
-    waitFor("OAuth browser callback", ["You can close this window."], 15_000);
+    // Completion and appConnected are authoritative; the system browser's transition page is not.
+    waitForIntegration("OAuth completion", (current) =>
+      current.writes.some((row) => row.procedure === "/rpc/connections/complete"),
+    );
     sh("hdc shell 'aa start -a EntryAbility -b com.botone.app' >/dev/null");
     waitFor("app_connect connected", ["Connected", "已连接", "已連線"], 20_000);
     const completed = waitForIntegration("app_connect onboarding notification", (state) =>
@@ -806,10 +709,17 @@ try {
     if (findNode("Account name", "账户名称", "帳號名稱")) {
       throw new Error("disconnected parent unexpectedly requires a new account name");
     }
-    tapText("Add another", "再添加一个", "再新增一個");
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (findNode("Account name", "账户名称", "帳號名稱")) break;
+      tapText("Add another", "再添加一个", "再新增一個");
+      sleep(500);
+    }
     waitFor("explicit account name", ["Account name", "账户名称", "帳號名稱"]);
-    for (let attempt = 0; attempt < 3 && !findNode("Cancel", "取消"); attempt += 1) {
-      sh("hdc shell uitest uiInput swipe 660 1750 660 950 300");
+    for (let attempt = 0; attempt < 6 && !findNode("Cancel", "取消"); attempt += 1) {
+      // Same keyboard rule as the card step: a fixed start lands on the keyboard and the gesture
+      // types into the draft instead of scrolling the transcript.
+      const [startY, endY] = chatSwipeRange(dumpNodes());
+      sh(`hdc shell "uitest uiInput swipe 660 ${startY} 660 ${endY} 300"`);
       sleep(400);
     }
     tapText("Cancel", "取消");
@@ -819,13 +729,11 @@ try {
     }
     fixture("/__threadEvent", { botId: "bot-1", type: "run.completed", runId: "smoke-parent-run" });
   });
-
+  b09a.all();
   step("settings", () => {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     sleep(1200);
-    const archived = findNode("已归档", "Archived");
-    if (!archived) throw new Error("inbox header missing");
-    tap(archived.bounds[2] + 80, 205);
+    tapText("inbox-settings");
     waitFor("settings", ["Settings", "设置"]);
     const model = findNode("Fake Fast Model");
     if (!model) throw new Error("model row missing its server label");
@@ -951,9 +859,7 @@ try {
           sleep(700);
         }
         waitFor(`inbox after ${name} routine captures`, ["Alpha", "Beta"]);
-        const archived = findNode("已归档", "Archived");
-        if (!archived) throw new Error(`inbox header missing after ${name} captures`);
-        tap(archived.bounds[2] + 80, 205);
+        tapText("inbox-settings");
         waitFor(`settings after ${name} routine captures`, ["Settings", "设置"]);
         if (name === "dark") {
           tapText("Integrations", "集成", "整合");

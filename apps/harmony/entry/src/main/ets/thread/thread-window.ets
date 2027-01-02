@@ -1,9 +1,7 @@
 // The history window (design §9 R4: memory must not grow linearly with history length). Loaded
 // history is capped at N durable messages. Paging back moves the reading position to the OLD
-// end, so the window keeps the oldest loaded messages and evicts the NEWEST side — evicting the
-// old end would drop the page the reader just loaded. The evicted newest side is reachable
-// through the store's jumpToLatest() (one threads/get back to the recent page; core
-// leaveThreadWindow's role, Phase 1 shape). Applied at the stream's single commit point, so
+// end, so the window normally evicts the newest rows. Forward paging instead evicts the
+// oldest rows and reopens their older cursor. Applied at the stream's commit point, so
 // every path that grows the snapshot — open/settle/disconnect refresh, receipt, prepend —
 // passes through it.
 import type { LiveMessage, ThreadSnapshot } from './thread-snapshot';
@@ -33,34 +31,28 @@ export function isAtBottom(lastRowBottom: number, viewportBottom: number, slack:
   return firstRowVisible || lastRowBottom >= viewportBottom - slack;
 }
 
-/** Keep the oldest HISTORY_WINDOW_MESSAGES durable messages plus every live row (progress and
- * subagent rows belong to the open run, not to history). olderCursor is untouched — it points
- * below the oldest loaded message, and the old end is what survives. Idempotent; the same
- * snapshot comes back when nothing is evicted. */
-export function trimHistoryWindow(snapshot: ThreadSnapshot): ThreadSnapshot {
+/** Count durable rows, not sequence numbers: gaps and live progress do not consume the budget. */
+export function trimHistoryWindow(snapshot: ThreadSnapshot, forward: boolean = false): ThreadSnapshot {
   let durable = 0;
   for (const message of snapshot.messages) {
-    if (!isLiveRow(message)) {
-      durable += 1;
-    }
+    if (!isLiveRow(message)) durable += 1;
   }
-  if (durable <= HISTORY_WINDOW_MESSAGES) {
-    return snapshot;
-  }
-  let keep = HISTORY_WINDOW_MESSAGES;
+  if (durable <= HISTORY_WINDOW_MESSAGES) return snapshot;
+  const skip = forward ? durable - HISTORY_WINDOW_MESSAGES : 0;
+  let index = 0;
+  let olderCursor = snapshot.olderCursor;
   const messages: LiveMessage[] = [];
   for (const message of snapshot.messages) {
     if (isLiveRow(message)) {
       messages.push(message);
       continue;
     }
-    if (keep > 0) {
-      keep -= 1;
-      messages.push(message);
-    }
+    if (index === skip && forward) olderCursor = message.seq ?? olderCursor;
+    if (index >= skip && index < skip + HISTORY_WINDOW_MESSAGES) messages.push(message);
+    index += 1;
   }
   const next: ThreadSnapshot = {
-    threadId: snapshot.threadId, cursor: snapshot.cursor, olderCursor: snapshot.olderCursor,
+    threadId: snapshot.threadId, cursor: snapshot.cursor, olderCursor,
     messages: messages, run: snapshot.run, activeRuns: snapshot.activeRuns,
   };
   if (snapshot.botId !== undefined) {

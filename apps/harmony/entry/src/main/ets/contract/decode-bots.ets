@@ -192,6 +192,7 @@ export function decodeBotDetails(json: Object | null): BotDetailsView | null {
     id: base.id, name: base.name, color: base.color, pinned: base.pinned, unread: base.unread,
     preview: base.preview, status: base.status, updatedAt: base.updatedAt,
     snoozedUntil: base.snoozedUntil, autoSpeak: base.autoSpeak,
+    sectionId: base.sectionId ?? null, threadId: base.threadId ?? null,
     modelProvider: base.modelProvider, modelId: base.modelId,
     modelCredentialId: base.modelCredentialId, thinkingLevel: base.thinkingLevel,
     spaceId: spaceId, ownerId: ownerId ?? '', description: description, instructions: instructions,
@@ -383,7 +384,15 @@ function removedGroup(value: Object | null): RemovedGroupView | null {
 }
 
 export function decodeRemovedGroups(json: Object | null): RemovedGroupView[] | null {
-  return decodeRows(json, removedGroup);
+  const groups = decodeRows(json, removedGroup);
+  // A partly decoded preview would silently omit a group from a permanent deletion warning.
+  return groups !== null && groups.length === (json as Object[]).length ? groups : null;
+}
+
+export function decodeRemovedGroupIds(json: Object | null): string[] | null {
+  const result = asRecord(json);
+  if (result === null || result['ok'] !== true) return null;
+  return result['removedGroupIds'] === undefined ? [] : strings(result['removedGroupIds']);
 }
 
 export function decodeClaimedAddress(json: Object | null): string | null {
