@@ -74,8 +74,11 @@ export class SseParser {
     }
     const event = json as Record<string, Object>;
     const type = event['type'];
+    const kind = event['kind'];
     // Heartbeats prove liveness only; forwarding one would advance the caller's cursor.
-    if (typeof type === 'string' && (type as string) !== 'heartbeat') {
+    // Event iterators whose events are a `kind` union (pages/ask) carry no `type`.
+    if (typeof type === 'string' ? type !== 'heartbeat'
+      : type === undefined && (kind === 'working' || kind === 'answer' || kind === 'failed')) {
       this.onEvent(event);
     }
   }
@@ -217,27 +220,33 @@ export function openSse(url: string, headers: Record<string, string>, body: stri
     handle.recycled = true;
     finish();
   }, MAX_STREAM_AGE_MS);
-  request.requestInStream(url, {
-    method: http.RequestMethod.POST,
-    header: requestHeaders,
-    extraData: body,
-    connectTimeout: RPC_TIMEOUT_MS,
-    // The kit's deadline on the whole stream: the backstop for a recycle that never came, ten
-    // seconds after MAX_STREAM_AGE_MS ends the stream itself.
-    readTimeout: MAX_STREAM_AGE_MS + 10_000,
-    expectDataType: http.HttpDataType.STRING,
-    maxRedirects: 0,
-  }).then((responseCode: number) => {
-    code = responseCode;
-    if (responseCode < 200 || responseCode >= 300) {
-      fail(new RpcError(`SSE request failed (${responseCode})`, responseCode));
-    } else if (ended) {
-      finish();
-    }
-  }, (err: Object) => {
+  try {
+    request.requestInStream(url, {
+      method: http.RequestMethod.POST,
+      header: requestHeaders,
+      extraData: body,
+      connectTimeout: RPC_TIMEOUT_MS,
+      // The kit's deadline on the whole stream: the backstop for a recycle that never came, ten
+      // seconds after MAX_STREAM_AGE_MS ends the stream itself.
+      readTimeout: MAX_STREAM_AGE_MS + 10_000,
+      expectDataType: http.HttpDataType.STRING,
+      maxRedirects: 0,
+    }).then((responseCode: number) => {
+      code = responseCode;
+      if (responseCode < 200 || responseCode >= 300) {
+        fail(new RpcError(`SSE request failed (${responseCode})`, responseCode));
+      } else if (ended) {
+        finish();
+      }
+    }, (err: Object) => {
+      const message = err instanceof Error ? (err as Error).message : String(err);
+      fail(new RpcError(message, 0, '', -1, true, false));
+    });
+  } catch (err) {
+    // A request the kit refuses before it leaves ends the stream like a transport failure.
     const message = err instanceof Error ? (err as Error).message : String(err);
     fail(new RpcError(message, 0, '', -1, true, false));
-  });
+  }
 
   return handle;
 }

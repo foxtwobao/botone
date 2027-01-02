@@ -13,11 +13,15 @@ const run = (file, args, opts = {}) =>
 const sh = (cmd) => run("/bin/sh", ["-c", cmd]);
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function dumpNodes() {
+/** The nodes on screen. `quick` skips the CLI for uitest's own dump: about half the time, and less
+ *  still on a busy host. For a state that will not wait for the slower read. */
+function dumpNodes(quick = false) {
   let raw = "";
-  try {
-    raw = sh("devecocli ui layout --format json 2>/dev/null");
-  } catch {}
+  if (!quick) {
+    try {
+      raw = sh("devecocli ui layout --format json 2>/dev/null");
+    } catch {}
+  }
   const start = raw.indexOf("[");
   let parsed;
   try {

@@ -39,6 +39,7 @@ import type { ShareContent } from '../../thread/incoming-share';
 import type { ThreadRoute } from './thread-route';
 import { answerThreadWrite, runThreadWrite, threadInteractions } from './thread-write-gate';
 import { ComposerBar } from './composer-bar';
+import { pageReply } from '../pages/page-review-rules';
 import { holdRow, JumpToLatest, LoadOlderRow, ThreadRowView, topRow, WorkingFooter } from './thread-list';
 import { unreadDividerMessageId } from '../../thread/unread-divider';
 import { chatUserBubbleColors, type BubbleColors } from '../../thread/bot-bubble-colors';
@@ -226,14 +227,6 @@ export struct ThreadPage {
     this.store.setVisible(true);
     this.reloadSource();
     this.holder.start();
-    const share = this.route?.share;
-    if (share !== undefined) {
-      this.route!.share = undefined;
-      this.draft = share.text;
-      if (share.files.length) {
-        void this.importShare(share);
-      }
-    }
   }
 
   aboutToDisappear(): void {
@@ -269,6 +262,7 @@ export struct ThreadPage {
     }
     this.attachments = [];
     this.draft = '';
+    if (this.route) this.route.pageRef = undefined;
     this.replyTarget = null;
     this.replyQuote = '';
     this.attachmentNotice = '';
@@ -445,6 +439,13 @@ export struct ThreadPage {
       void rosterStore.load();
       this.store.refresh();
       if (this.botId) void chatModelStore.load(this.botId, this.sourceSpace);
+    }
+    const share = this.route?.share;
+    if (share !== undefined) {
+      if (this.route?.pageRef) { this.replyTarget = null; this.replyQuote = ''; }
+      this.route!.share = undefined;
+      this.draft = this.draft && this.route?.pageRef ? `${this.draft}\n\n${share.text}` : share.text;
+      if (share.files.length) void this.importShare(share);
     }
     this.shownOnce = true;
   }
@@ -663,8 +664,8 @@ export struct ThreadPage {
     if (this.isReadOnly || !this.canSend || this.scope !== currentScope()) {
       return;
     }
-    const text = this.draft.trim();
-    if (text.length > THREAD_MESSAGE_TEXT_MAX_LENGTH) {
+    const reply = pageReply(this.draft.trim(), this.store.snapshot?.messages ?? [], this.route?.pageRef, this.replyTarget?.id);
+    if (reply.text.length > THREAD_MESSAGE_TEXT_MAX_LENGTH) {
       const values: Record<string, string | number> = {};
       values['limit'] = new Intl.NumberFormat(currentLocale()).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
       this.attachmentNotice = t('Messages can be up to {limit} characters.', values);
@@ -672,7 +673,7 @@ export struct ThreadPage {
     }
     this.attachmentNotice = '';
     this.atBottom = true;
-    this.store.sendDraft(text, this.attachments, this.replyTarget?.id ?? '',
+    this.store.sendDraft(reply.text, this.attachments, this.replyTarget?.id ?? reply.replyToMessageId ?? '',
       this.replyQuote, imagesAsFiles);
   }
 
@@ -756,6 +757,7 @@ export struct ThreadPage {
         this.stack.pushPathByName('approvals', route);
       },
       onOpenComputer: (botId: string, name: string): void => { if (botId) this.stack.pushPathByName('computer', { botId: botId, groupId: '', title: name, name: name, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
+      onOpenPage: (pageId: string, title: string): void => { if (!this.route?.readOnly) this.stack.pushPathByName('page', { botId: this.botId, groupId: this.groupId, title: title, pageId: pageId, spaceId: this.sourceSpace || undefined } as ThreadRoute); },
       onRetry: (nonce: string): void => {
         runThreadWrite(this.isReadOnly, (): void => { void this.outboxQueue.retry(nonce); });
       },
@@ -947,7 +949,7 @@ export struct ThreadPage {
         voiceNotice: this.voiceNotice,
         voiceNoticeAction: this.voiceNoticeAction,
         sendAfterDictation: this.sendAfterDictation,
-        onDraftChange: (value: string): void => { this.draft = value; },
+        onDraftChange: (value: string): void => { this.draft = value; if (!value && this.route) this.route.pageRef = undefined; },
         onEdit: (): void => { this.store.resetAttempt(); },
         onSend: (): void => { this.sendDraft(); },
         onStop: (): void => { const input: Record<string, Object> = {}; this.store.stop.run(input); },

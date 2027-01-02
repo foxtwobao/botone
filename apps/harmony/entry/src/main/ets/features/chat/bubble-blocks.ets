@@ -284,6 +284,7 @@ export struct BlockContent {
   @Event onAnswer: (answer: string) => Promise<boolean> = (_answer: string): Promise<boolean> =>
     Promise.resolve(false);
   @Event onOpenApprovals: () => void = (): void => {};
+  @Event onOpenPage: (pageId: string, title: string) => void = (_pageId: string, _title: string): void => {};
 
   private receiptValues(): Record<string, string | number> {
     const values: Record<string, string | number> = { '0': this.view.lines[0]?.v ?? '' };
@@ -324,6 +325,32 @@ export struct BlockContent {
         .fontSize(typeScale.secondary.fontSize)
         .fontColor(appearance.tokens().faintForeground)
         .width('100%')
+    } else if (this.view.kind === 'page' && this.view.page !== undefined) {
+      Row({ space: 12 }) {
+        SymbolGlyph($r('sys.symbol.doc_text'))
+          .fontSize('24vp')
+          .fontColor([appearance.tokens().mutedForeground])
+        Column({ space: 4 }) {
+          Text(this.view.page.title)
+            .fontSize(typeScale.cardTitle.fontSize)
+            .fontColor(appearance.tokens().foreground)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          if (!this.readOnly) {
+            Text(t('Open page'))
+              .fontSize(typeScale.secondary.fontSize)
+              .fontColor(appearance.tokens().link)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .enabled(!this.readOnly)
+      .width('100%')
+      .padding(12)
+      .backgroundColor(appearance.tokens().card)
+      .borderRadius(12)
+      .onClick((): void => { this.onOpenPage(this.view.page!.pageId, this.view.page!.title); })
     } else if (this.view.kind === 'computer' && this.view.computer !== undefined) {
       ComputerCardView({
         state: this.view.computer.state, text: this.view.computer.text, botId: this.botId,

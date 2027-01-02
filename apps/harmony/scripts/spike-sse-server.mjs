@@ -51,6 +51,7 @@ import {
   takeDropSendResponse,
   takeSendFailureSpec,
 } from "./outbox-fixture.mjs";
+import { dispatchPagesSpike, resetPagesFixture } from "./pages/fixture.mjs";
 import * as routines from "./routines/fixture.mjs";
 import { handleSpaceRoute, resetSpaces } from "./space-fixture.mjs";
 import { handleTasksRpc, resetTasksFixture } from "./tasks/fixture.mjs";
@@ -66,7 +67,6 @@ const port = Number(process.argv[2] ?? 8787);
 // 鸿 is U+9E3F (UTF-8 E9 B8 BF); cutting after its first byte forces one character to span two writes, so the client must reassemble UTF-8 across chunk boundaries.
 const splitFrame = Buffer.from('data: {"json":{"type":"split","seq":2,"text":"鸿蒙"}}\n\n');
 const cut = splitFrame.indexOf("鸿") + 1;
-
 // Every x-rakazo-client-build header the client sends, so tests can pin the build handshake.
 const clientBuilds = [];
 const ME = {
@@ -330,8 +330,7 @@ function handleThreadSubscribe(req, res, body) {
 }
 
 // ---- M3 consent state ------------------------------------------------------
-// The fake deployment's AI data recipients: two providers (model + memory), neither allowed
-// until aiConsent/allow saves the key. /__consentReset restores the unallowed state.
+// The fake deployment's AI data recipients: two providers (model + memory), neither allowed until aiConsent/allow saves the key. /__consentReset restores the unallowed state.
 const CONSENT_SCOPE = "fake-consent-scope";
 const CONSENT_VERSION = "2026-11-12";
 let consentRecipients = [];
@@ -719,8 +718,7 @@ function handleSse(req, res) {
   }, 200);
 }
 
-// notifications/subscribe: the roster signal stream. Opens with each signal once (reconnect
-// catches up), then stays open; /__signal pushes a frame so a test can drive a re-read on demand.
+// notifications/subscribe: the roster signal stream. Opens with each signal once (reconnect catches up), then stays open; /__signal pushes a frame so a test can drive a re-read on demand.
 function handleNotifications(req, res) {
   res.setHeader("connection", "close");
   if (req.headers.accept !== "text/event-stream") {
@@ -925,6 +923,7 @@ export const spikeServer = createServer((req, res) => {
       resetIntegrationsFixture();
       routines.resetRoutinesFixture();
       resetTasksFixture(bots);
+      resetPagesFixture();
       resetMarketFixture(bots);
       resetArtifacts();
       resetOutbox();
@@ -983,6 +982,7 @@ export const spikeServer = createServer((req, res) => {
     if (handleTasksRpc(req, res, body, sendSignal)) return;
     if (handleBotsRpc(req, res, body, sendSignal)) return;
     if (handleModelsRpc(req, res, body, ME, bots)) return;
+    if (dispatchPagesSpike(req, res, body, sendSignal)) return;
     if (routines.handleRoutinesRpc(req, res, body)) return;
     if (handleMarketRpc(req, res, body, bots)) return;
     if (req.url.startsWith("/rpc/")) return handleRpc(req, res, body);

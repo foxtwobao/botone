@@ -280,7 +280,9 @@
     "Sign in with SSO to use the model account.": "Sign in with SSO to use the model account.",
     "Authorize the model account to continue.": "Authorize the model account to continue.",
     "Home": "Home",
-    "Memory destination": "Memory destination"
+    "Memory destination": "Memory destination",
+    "Open page": "Open page",
+    "Pinned pages": "Pinned pages"
   },
   "zh-CN": {
     "Could not search": "无法搜索",
@@ -563,7 +565,9 @@
     "Sign in with SSO to use the model account.": "请使用 SSO 登录后使用模型账户。",
     "Authorize the model account to continue.": "请授权模型账户以继续。",
     "Home": "平台首页",
-    "Memory destination": "记忆保存位置"
+    "Memory destination": "记忆保存位置",
+    "Open page": "打开页面",
+    "Pinned pages": "置顶页面"
   },
   "zh-TW": {
     "Could not search": "無法搜尋",
@@ -846,6 +850,8 @@
     "Sign in with SSO to use the model account.": "請使用 SSO 登入後使用模型帳戶。",
     "Authorize the model account to continue.": "請授權模型帳戶以繼續。",
     "Home": "平台首頁",
-    "Memory destination": "記憶儲存位置"
+    "Memory destination": "記憶儲存位置",
+    "Open page": "開啟頁面",
+    "Pinned pages": "置頂頁面"
   }
 }
