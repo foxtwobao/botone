@@ -1,13 +1,15 @@
 // Called from Settings before sign-out. Each assertion checks the rendered UI or the state
 // changed by the real sandbox bridge, never a write issued by this script on the UI's behalf.
+import { chatSwipeRange } from "../computers/smoke-b08a.mjs";
+
 export function createB14SmokeSteps({
+  dumpNodes,
   findNode,
   fixture,
   sh,
   shot,
   sleep,
   step,
-  tap,
   tapExact,
   tapText,
   waitFor,
@@ -23,10 +25,15 @@ export function createB14SmokeSteps({
     }
     waitFor(label, variants);
   };
+  // Starts above the composer, so it scrolls the chat itself even while the keyboard is up.
+  const swipeChatUp = () => {
+    const [startY, endY] = chatSwipeRange(dumpNodes());
+    sh(`hdc shell "uitest uiInput swipe 540 ${startY} 540 ${endY} 350"`);
+  };
+  // Archived moved from the header to the end of the inbox list, so the spot beside it is no
+  // longer the settings control; the gear keeps its own id in either layout.
   const openSettings = () => {
-    const archived = findNode("已归档", "Archived", "已封存");
-    if (!archived) throw new Error("inbox header missing before B14 pages");
-    tap(archived.bounds[2] + 80, 205);
+    tapText("inbox-settings");
     waitFor("settings before B14 pages", ["Settings", "设置", "設定"]);
   };
   const PAGE = "Weekly dashboard";
@@ -164,7 +171,7 @@ export function createB14SmokeSteps({
           index < 5 && !findNode("Open page", "打开页面", "開啟頁面");
           index += 1
         ) {
-          sh("hdc shell uitest uiInput swipe 540 1450 540 650 350");
+          swipeChatUp();
           sleep(400);
         }
         waitFor("page card", ["Smoke page card"]);
