@@ -26,6 +26,7 @@ import { createB07SmokeSteps } from "./models/smoke-b07.mjs";
 import { createB13SmokeSteps } from "./organizations/smoke-b13.mjs";
 import { createB14SmokeSteps } from "./pages/smoke-b14.mjs";
 import { claimedEmailTriggerSaved } from "./routines/claim-predicate.mjs";
+import { createB10SmokeSteps } from "./settings/smoke-b10.mjs";
 import { createB15SmokeSteps } from "./tasks/smoke-b15.mjs";
 
 const PORT = process.env.SMOKE_PORT ?? "8787";
@@ -210,6 +211,9 @@ try {
   });
   if (process.env.B15_SMOKE === "1") {
     for (const runStep of Object.values(createB15SmokeSteps(smokeTools))) runStep();
+  }
+  if (process.env.B10_SMOKE === "1") {
+    for (const runStep of Object.values(createB10SmokeSteps(smokeTools))) runStep();
   }
   b08b.globalUpdates();
   if (SHOT_DIR) b08a.lightBaseline();
@@ -825,6 +829,7 @@ try {
         ["Light", "light"],
         ["Dark", "dark"],
       ]) {
+        tapText("General", "通用", "一般");
         tapText("Appearance", "外观", "外觀");
         tapText(
           theme,
@@ -832,6 +837,7 @@ try {
           theme === "Light" ? "淺色" : "深色模式",
         );
         sleep(700);
+        sh('hdc shell "uitest uiInput keyEvent Back"');
         sh('hdc shell "uitest uiInput keyEvent Back"');
         waitFor(`inbox in ${name} theme`, ["Alpha", "Beta"]);
         tapText("+", "添加");

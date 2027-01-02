@@ -7,6 +7,8 @@ import { typeScale } from '../../uikit/tokens.generated';
 import { ErrorText } from '../../uikit/controls';
 import { t } from '../../i18n/i18n';
 import { app } from '../../app/app-state';
+import { devicePreferences } from '../settings/device/device-preferences';
+import { hapticImpact } from '../settings/device/haptics';
 import { cameraCaptureAvailable } from '../../thread/camera-capture';
 import type { DraftAttachment } from '../../thread/attachment-files';
 import type { LiveMessage, ThreadMember } from '../../thread/thread-snapshot';
@@ -134,7 +136,24 @@ export struct ComposerBar {
       });
       return;
     }
+    hapticImpact();
     this.onSend();
+  }
+
+  /** When a hardware keyboard's Enter was pressed; the line break it inserts becomes a send. */
+  private enterPressedAt: number = 0;
+
+  private enterKeyDown(event: KeyEvent): void {
+    if (event.type === KeyType.Down && (event.keyCode === 2054 || event.keyCode === 2119)) {
+      this.enterPressedAt = Date.now();
+    }
+  }
+
+  /** Enter sends when the switch is on and there is something to send; otherwise it starts a line. */
+  private newlineBecomesSend(value: InsertValue): boolean {
+    const fromEnter: boolean = value.insertValue === '\n' && Date.now() - this.enterPressedAt < 400;
+    this.enterPressedAt = 0;
+    return fromEnter && devicePreferences.enterToSend && this.canSend && !this.working;
   }
 
   @Monitor('dictation.status')
@@ -340,7 +359,7 @@ export struct ComposerBar {
       .enabled(this.room > 0 && !this.picking && !this.sending)
       .bindMenu(this.attachmentMenu)
       // Grows with the text up to five lines, then scrolls inside. The keyboard's return key
-      // starts a new line (the send button sends). The text follows the page's draft: what the
+      // starts a new line unless a hardware Enter and the Send with Enter switch send (B10). The text follows the page's draft: what the
       // field reports becomes the draft, and a draft the composer did not type (a send,
       // dictation, a share) comes back through the same param.
       TextArea({ text: this.draft, placeholder: t('Message…') })
@@ -354,6 +373,14 @@ export struct ComposerBar {
         .padding({ left: 14, right: 14, top: 12, bottom: 12 })
         .enterKeyType(EnterKeyType.NEW_LINE)
         .enabled(!this.sending)
+        .onKeyEvent((event: KeyEvent): void => { this.enterKeyDown(event); })
+        .onWillInsert((value: InsertValue): boolean => {
+          if (this.newlineBecomesSend(value)) {
+            this.sendOrFinish();
+            return false;
+          }
+          return true;
+        })
         .onChange((value: string): void => {
           if (value !== this.draft) {
             this.onEdit();

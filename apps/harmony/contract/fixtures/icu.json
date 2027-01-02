@@ -7854,6 +7854,15 @@
     },
     {
       "locale": "en",
+      "msgid": "Open a GitHub issue or email {email}.",
+      "message": "Open a GitHub issue or email {email}.",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "Open a GitHub issue or email ada@example.com."
+    },
+    {
+      "locale": "en",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -15947,6 +15956,15 @@
     },
     {
       "locale": "zh-CN",
+      "msgid": "Open a GitHub issue or email {email}.",
+      "message": "提交 GitHub issue 或发送邮件至 {email}。",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "提交 GitHub issue 或发送邮件至 ada@example.com。"
+    },
+    {
+      "locale": "zh-CN",
       "msgid": "{count, plural, offset:1 one {# item} other {# items}}",
       "message": "{count, plural, offset:1 one {# item} other {# items}}",
       "values": {
@@ -24037,6 +24055,15 @@
         "serviceName": "value"
       },
       "expected": "授權後，本應用將透過你的 value 帳號呼叫模型服務。模型使用費用將從你的 value 帳戶餘額中扣除。"
+    },
+    {
+      "locale": "zh-TW",
+      "msgid": "Open a GitHub issue or email {email}.",
+      "message": "提交 GitHub issue 或寄信至 {email}。",
+      "values": {
+        "email": "ada@example.com"
+      },
+      "expected": "提交 GitHub issue 或寄信至 ada@example.com。"
     },
     {
       "locale": "zh-TW",

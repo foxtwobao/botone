@@ -53,6 +53,7 @@ import {
 } from "./outbox-fixture.mjs";
 import { dispatchPagesSpike, resetPagesFixture } from "./pages/fixture.mjs";
 import * as routines from "./routines/fixture.mjs";
+import { handleSettings, resetSettingsFixture, settingsAccount } from "./settings/fixture.mjs";
 import { handleSpaceRoute, resetSpaces } from "./space-fixture.mjs";
 import { handleTasksRpc, resetTasksFixture } from "./tasks/fixture.mjs";
 import {
@@ -139,10 +140,7 @@ function sendSignal(type) {
 }
 
 // ---- M3 thread state -------------------------------------------------------
-// A scripted thread per target: threads/get returns its snapshot, threads/subscribe replays
-// events after the requested cursor then stays open, threads/send appends the durable events
-// (user echo + run.started) and answers the receipt, /__threadEvent injects one event (another
-// device's activity), /__threadReset restores the script. Every id here is a fake probe.
+// A scripted thread per target: threads/get returns its snapshot, threads/subscribe replays events after the requested cursor then stays open, threads/send appends the durable events (user echo + run.started) and answers the receipt, /__threadEvent injects one event (another device's activity), /__threadReset restores the script. Every id here is a fake probe.
 const THREAD_SCRIPTS = new Map();
 const threadClients = new Map(); // threadId -> Set<res>
 let threadRefusals = 0;
@@ -207,8 +205,7 @@ function threadState(target) {
 
 // A seeded long thread (/__threadSeed): `count` durable user/bot message pairs numbered so the
 // transcript order is provable, plus an optional trailing event script (an open ask, a running
-// run, an unknown block). Seeded history lives outside `events` — pages read it directly, the
-// snapshot returns only the server-shaped recent page (100 messages, olderCursor at its floor).
+// run, an unknown block). Seeded history lives outside `events` — pages read it directly, the snapshot returns only the server-shaped recent page (100 messages, olderCursor at its floor).
 function seedThread(threadId, botId, count, tail = []) {
   const history = [];
   for (let i = 1; i <= count; i += 1) {
@@ -651,7 +648,7 @@ function handleRpc(req, res, body) {
   if (path === "/rpc/me") {
     if (token !== "fake-token") return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
     if (space === "space-stale") return rpcError(res, 401, "UNAUTHORIZED", "Space inaccessible");
-    return json(res, 200, { json: ME });
+    return json(res, 200, { json: settingsAccount(ME) });
   }
   if (path === "/rpc/bots/list") {
     if (token !== "fake-token") return rpcError(res, 401, "UNAUTHORIZED", "Session expired");
@@ -919,6 +916,7 @@ export const spikeServer = createServer((req, res) => {
       threadUnreadAfterSeq = null;
       resetModelsFixture(ME);
       resetModelAccountFixture(ME);
+      resetSettingsFixture();
       resetApprovalsFixture();
       resetIntegrationsFixture();
       routines.resetRoutinesFixture();
@@ -970,6 +968,7 @@ export const spikeServer = createServer((req, res) => {
     if (handleVoiceHttp(req, res, body)) return;
     if (handleArtifactRoute(req, res, body)) return;
     if (handleVoiceRpc(req, res, body)) return;
+    if (handleSettings(req, res, body)) return;
     if (organizations.handleOrganizationsSpike(req, res, body, sendSignal)) return;
     if (handleSpaceRoute(req, res, body, sendSignal)) return;
     if (req.url === "/rpc/notifications/subscribe") return handleNotifications(req, res);

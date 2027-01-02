@@ -54,9 +54,11 @@ export function createB08aSmokeSteps({
       step("light theme baseline", () => {
         tapText("inbox-settings");
         waitFor("settings before light captures", ["Settings", "设置"]);
+        tapText("General", "通用", "一般");
         tapText("Appearance", "外观", "外觀");
         tapText("Light", "浅色", "淺色");
         sleep(700);
+        back();
         back();
         waitFor("inbox in light theme", ["Alpha", "Beta"]);
       });

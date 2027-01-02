@@ -3,7 +3,7 @@
 // flattened here, each run carrying the styles it inherits. Pure: no ArkUI, so the hypium render
 // test replays it.
 import { sanitizeMarkdownUrl } from '../../thread/message-links';
-import type { MdNode } from '../../thread/markdown-types';
+import { MdNode } from '../../thread/markdown-types';
 
 /** One piece of text with the styles every enclosing node gives it. */
 export interface TextRun {
@@ -34,6 +34,46 @@ function wordsOf(node: MdNode): string {
     parts.push(wordsOf(child));
   }
   return parts.join('');
+}
+
+/** One stretch of a paragraph (B10): the inline text up to an image, or that image itself. */
+export interface ParagraphSegment {
+  key: string;
+  text: MdNode | null;
+  image: MdNode | null;
+}
+
+/** The words a node stands in with: an image's alternative text. */
+export function inlineWords(node: MdNode): string {
+  return wordsOf(node);
+}
+
+/** Splits a paragraph at its images; a paragraph without any is one segment holding it all. */
+export function paragraphSegments(node: MdNode): ParagraphSegment[] {
+  const segments: ParagraphSegment[] = [];
+  let words: MdNode[] = [];
+  const flush = (index: number): void => {
+    if (words.length === 0) {
+      return;
+    }
+    const text: MdNode = new MdNode();
+    text.type = 'p';
+    text.children = words;
+    const segment: ParagraphSegment = { key: `t${index}`, text: text, image: null };
+    segments.push(segment);
+    words = [];
+  };
+  node.children.forEach((child: MdNode, index: number): void => {
+    if (child.type === 'img') {
+      flush(index);
+      const segment: ParagraphSegment = { key: `i${index}`, text: null, image: child };
+      segments.push(segment);
+      return;
+    }
+    words.push(child);
+  });
+  flush(node.children.length);
+  return segments;
 }
 
 function pushRun(runs: TextRun[], text: string, style: RunStyle): void {

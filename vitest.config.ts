@@ -119,6 +119,12 @@ export default defineConfig({
         ),
       },
       {
+        // The harmony port tests compare against chat-ui's markdown helpers, which its
+        // exports map does not expose; resolve the comparison import to the source.
+        find: /^chat-ui-markdown-port$/,
+        replacement: fileURLToPath(new URL("./packages/chat-ui/src/markdown.ts", import.meta.url)),
+      },
+      {
         find: /^@lingui\/core\/macro$/,
         replacement: fileURLToPath(
           new URL("./packages/testkit/src/lingui-core-macro.ts", import.meta.url),

@@ -13,6 +13,24 @@ export interface HealthOutput {
 export interface ChatPreferencesView {
   /** Null follows this device's preference, as the shared contract specifies. */
   composerModelPicker: boolean | null;
+  streamReplies: boolean | null;
+  /** The switches below are absent on servers that predate them; their rows stay hidden. */
+  shortReplies?: boolean;
+  unifiedInbox?: boolean;
+  notificationSounds?: boolean;
+  openLinksWithoutPrompt?: boolean;
+}
+
+/** The self-hosted server access `me` grants this account (serverAdminSetup). */
+export interface ServerAdminSetupView {
+  role: string;
+  needsVerification?: boolean;
+  standalone?: boolean;
+}
+
+export interface PaymentWalletProviderView {
+  id: string;
+  name: string;
 }
 
 export interface MeView extends UploadLimits {
@@ -30,8 +48,15 @@ export interface MeView extends UploadLimits {
   hostCredentialSource?: string | null;
   botAvatarSet?: string;
   labs?: string[];
+  /** Labs features this account may switch; absent where the server predates Labs. */
+  labsAvailable?: string[];
   templateSharingEnabled?: boolean;
   chatPreferences?: ChatPreferencesView;
+  billingEnabled?: boolean;
+  serverAdminSetup?: ServerAdminSetupView;
+  paymentWalletProvider?: PaymentWalletProviderView | null;
+  /** The app language this account last reported, null until one does. */
+  locale?: string | null;
 }
 
 export interface SpaceNavigationView {
@@ -290,19 +315,64 @@ export function decodeMe(json: Object | null): MeView | null {
     }
     result.labs = labs;
   }
+  const availableLabs = readOptionalStringList(record, 'labsAvailable');
+  if (availableLabs === undefined) return null;
+  if (availableLabs !== null) result.labsAvailable = availableLabs;
   if (record['templateSharingEnabled'] !== undefined) {
     if (typeof record['templateSharingEnabled'] !== 'boolean') return null;
     result.templateSharingEnabled = record['templateSharingEnabled'] as boolean;
   }
+  const billingEnabled = readOptionalBooleanValue(record, 'billingEnabled');
+  if (billingEnabled === undefined) return null;
+  if (billingEnabled !== null) result.billingEnabled = billingEnabled;
+  const admin = asRecord(record['serverAdminSetup']);
+  if (record['serverAdminSetup'] !== undefined && admin === null) return null;
+  if (admin !== null) {
+    const role = readString(admin, 'role');
+    if (role === null) return null;
+    const setup: ServerAdminSetupView = { role: role };
+    const needsVerification = readOptionalBooleanValue(admin, 'needsVerification');
+    const standalone = readOptionalBooleanValue(admin, 'standalone');
+    if (needsVerification === undefined || standalone === undefined) return null;
+    if (needsVerification !== null) setup.needsVerification = needsVerification;
+    if (standalone !== null) setup.standalone = standalone;
+    result.serverAdminSetup = setup;
+  }
+  const rawWallet = record['paymentWalletProvider'];
+  const wallet = asRecord(rawWallet);
+  if (rawWallet !== undefined && rawWallet !== null && wallet === null) return null;
+  if (wallet !== null) {
+    const id = readString(wallet, 'id');
+    const name = readString(wallet, 'name');
+    if (id === null || name === null) return null;
+    result.paymentWalletProvider = { id: id, name: name };
+  }
+  const reportedLocale = readOptionalText(record, 'locale');
+  if (reportedLocale === undefined) return null;
+  result.locale = reportedLocale;
   const rawPreferences = record['chatPreferences'];
   if (rawPreferences !== undefined && rawPreferences !== null) {
     const preferences = asRecord(rawPreferences);
     if (preferences === null) return null;
     const rawPicker = preferences['composerModelPicker'];
     if (rawPicker !== undefined && rawPicker !== null && typeof rawPicker !== 'boolean') return null;
+    const rawStreaming = preferences['streamReplies'];
+    if (rawStreaming !== undefined && rawStreaming !== null && typeof rawStreaming !== 'boolean') return null;
     const preference: ChatPreferencesView = {
       composerModelPicker: typeof rawPicker === 'boolean' ? rawPicker as boolean : null,
+      streamReplies: typeof rawStreaming === 'boolean' ? rawStreaming as boolean : null,
     };
+    const switches: string[] = ['shortReplies', 'unifiedInbox', 'notificationSounds', 'openLinksWithoutPrompt'];
+    for (const key of switches) {
+      const value = readOptionalBooleanValue(preferences, key);
+      if (value === undefined) return null;
+      if (value !== null) {
+        if (key === 'shortReplies') preference.shortReplies = value;
+        if (key === 'unifiedInbox') preference.unifiedInbox = value;
+        if (key === 'notificationSounds') preference.notificationSounds = value;
+        if (key === 'openLinksWithoutPrompt') preference.openLinksWithoutPrompt = value;
+      }
+    }
     result.chatPreferences = preference;
   }
   const maxBytes = record['maxUploadSizeBytes'];
@@ -601,7 +671,7 @@ function readOptionalFlag(record: Record<string, Object>, key: string): boolean 
 }
 
 /** An optional boolean whose absence stays distinct from false; undefined means a bad wire value. */
-function readOptionalBooleanValue(record: Record<string, Object>, key: string): boolean | null
+export function readOptionalBooleanValue(record: Record<string, Object>, key: string): boolean | null
   | undefined {
   const value = record[key];
   if (value === undefined || value === null) return null;
@@ -609,7 +679,7 @@ function readOptionalBooleanValue(record: Record<string, Object>, key: string): 
 }
 
 /** An optional finite number; undefined means a bad wire value. */
-function readOptionalNumberValue(record: Record<string, Object>, key: string): number | null
+export function readOptionalNumberValue(record: Record<string, Object>, key: string): number | null
   | undefined {
   const value = record[key];
   if (value === undefined || value === null) return null;
@@ -617,7 +687,7 @@ function readOptionalNumberValue(record: Record<string, Object>, key: string): n
 }
 
 /** An optional string list; undefined means a bad wire value. */
-function readOptionalStringList(record: Record<string, Object>, key: string): string[] | null
+export function readOptionalStringList(record: Record<string, Object>, key: string): string[] | null
   | undefined {
   const raw = record[key];
   if (raw === undefined || raw === null) return null;

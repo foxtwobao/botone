@@ -3,6 +3,7 @@
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { t } from '../../i18n/i18n';
+import { referral } from '../settings/usage/referral';
 import { PinnedPagesStrip } from '../pages/PinnedPagesStrip';
 import { ChatAvatar } from '../../uikit/avatar';
 
@@ -29,6 +30,11 @@ export struct ThreadHeader {
     Menu() {
       MenuItem({ content: this.groupId ? t('Group settings') : t('View profile') })
         .onClick((): void => { this.onOpenProfile(); })
+      // Only where the deployment offers the gift; the menu reads the remembered link when it opens.
+      if (referral.current() !== null) {
+        MenuItem({ content: t('Invite a friend') })
+          .onClick((): void => { this.stack.pushPathByName('invite', null); })
+      }
       MenuItem({ content: t('Export chat') }).onClick((): void => { this.onExport(); })
       if (!this.groupId) MenuItem({ content: t('Clear conversation') })
         .contentFontColor(appearance.tokens().destructive).onClick((): void => { this.onClear(); })

@@ -31,6 +31,7 @@ import { speakQueue, speakText, type SpeechQueueItem } from '../../voice/speech'
 import { resolveBotColor } from '../../uikit/avatar';
 import { rosterStore } from '../../stores/roster-store';
 import { foreground } from '../../realtime/foreground';
+import { AnswerFinish } from './answer-haptic';
 import { errorText } from '../../net/errors';
 import { drawsNothing } from '../../thread/block-view';
 import { otherAuthor, sameSender, shouldShowBotSenderName } from '../../thread/message-text';
@@ -217,6 +218,7 @@ export struct ThreadPage {
         this.scroller.scrollEdge(Edge.Bottom);
       }
       this.autoSpeak();
+      this.finish.settle(this.store.working(), this.active, this.store.snapshot?.run?.status);
     });
     this.offForeground = foreground.subscribe((): void => {
       this.autoSpeak();
@@ -489,6 +491,8 @@ export struct ThreadPage {
     }
     return null;
   }
+
+  private finish: AnswerFinish = new AnswerFinish();
 
   /** Reads a bot's finished reply aloud when it has auto-speak on and its chat is in front. */
   private autoSpeak(): void {
