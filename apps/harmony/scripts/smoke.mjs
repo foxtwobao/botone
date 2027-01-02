@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import process from "node:process";
 import { createB06bSmokeSteps } from "./bots/smoke-b06b.mjs";
-import { createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
+import { chatSwipeRange, createB08aSmokeSteps } from "./computers/smoke-b08a.mjs";
 import { createB08bSmokeSteps } from "./computers/smoke-b08b.mjs";
 import { createB09aSmokeSteps } from "./inbox/smoke-b09a.mjs";
 import {
@@ -716,7 +716,10 @@ try {
     }
     waitFor("explicit account name", ["Account name", "账户名称", "帳號名稱"]);
     for (let attempt = 0; attempt < 6 && !findNode("Cancel", "取消"); attempt += 1) {
-      sh("hdc shell uitest uiInput swipe 660 1750 660 950 300");
+      // Same keyboard rule as the card step: a fixed start lands on the keyboard and the gesture
+      // types into the draft instead of scrolling the transcript.
+      const [startY, endY] = chatSwipeRange(dumpNodes());
+      sh(`hdc shell "uitest uiInput swipe 660 ${startY} 660 ${endY} 300"`);
       sleep(400);
     }
     tapText("Cancel", "取消");

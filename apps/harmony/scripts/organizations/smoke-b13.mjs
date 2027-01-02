@@ -100,8 +100,11 @@ export function createB13SmokeSteps({
   };
   const actions = (id) => beside(id, (node) => node.text === "⋯");
   const settings = () => {
-    const archived = wait("Archived");
-    tap(archived.bounds[2] + 80, center(archived.bounds)[1]);
+    // Archived moved from the header to the end of the inbox list, so the spot beside it is no
+    // longer the settings control; the gear keeps its own id in either layout.
+    const gear = dumpNodes().find((entry) => entry.id === "inbox-settings");
+    if (!gear) throw new Error("B13: the inbox settings gear is not on screen");
+    tap(...center(gear.bounds));
     wait("Settings");
   };
   const open = (name) => {

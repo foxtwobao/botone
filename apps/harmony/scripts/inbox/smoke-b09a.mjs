@@ -153,6 +153,14 @@ export function createB09aSmokeSteps({
     }
     throw new Error(`${label} did not scroll into view`);
   };
+  // The inbox menu runs longer than the screen: Delete sits below Archive at its end and leaves
+  // the reported layout whenever the long-pressed row sits low. The menu itself scrolls.
+  const scrollMenuTo = (...variants) => {
+    for (let index = 0; index < 5 && !findNode(...variants); index += 1) {
+      sh('hdc shell "uitest uiInput swipe 900 1900 900 1000 300"');
+      sleep(350);
+    }
+  };
 
   return {
     all() {
@@ -476,6 +484,7 @@ export function createB09aSmokeSteps({
         if (!cascade.id) throw new Error("could not seed the two-bot group");
         scrollTo("restored temporary chat", ["B09a Temp"]);
         longPressText("B09a Temp");
+        scrollMenuTo("Delete", "删除", "刪除");
         tapExact("Delete", "删除", "刪除");
         const cascadeWarning = () =>
           until("group removal warning", dumpNodes, (nodes) =>
@@ -494,6 +503,7 @@ export function createB09aSmokeSteps({
           throw new Error("cancel deleted the chat");
         }
         longPressText("B09a Temp");
+        scrollMenuTo("Delete", "删除", "刪除");
         tapExact("Delete", "删除", "刪除");
         cascadeWarning();
         tapExact("Keep memories", "保留记忆", "保留記憶");
@@ -559,11 +569,11 @@ export function createB09aSmokeSteps({
         until("second Space selected", dumpNodes, (nodes) =>
           nodes.some((node) => node.text === "Second Space" && node.bounds[1] < 250),
         );
-        waitFor("second Space inbox", ["Solo"], 20_000);
+        scrollTo("second Space inbox", ["Solo"]);
         offlineColdStart("cached offline second Space", ["Solo"], ["Alpha", "Beta"]);
         fixture("/__offline", { on: false });
         coldStart();
-        waitFor("second Space recovered", ["Solo"], 20_000);
+        scrollTo("second Space recovered", ["Solo"]);
         switchToDefault();
       });
 
