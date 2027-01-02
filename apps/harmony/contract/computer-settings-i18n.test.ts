@@ -8,7 +8,6 @@ import { readCatalog } from "../scripts/po.ts";
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sources = [
   "features/computers/ComputerUpdateProgress.ets",
-  "features/computers/ExecutionSettings.ets",
   "features/computers/BotAdvancedSettings.ets",
   "features/computers/BotComputerSettings.ets",
   "features/computers/ComputerSizeRow.ets",

@@ -175,7 +175,7 @@ export function ComposerModelPicker({
   thinkingStep.current =
     thinkingLevels.length && !busy
       ? () => {
-          const current = thinkingLevels.indexOf(level);
+          const current = thinkingLevels.findIndex((option) => option === level);
           const next = thinkingLevels[(current + 1) % thinkingLevels.length];
           if (next === undefined) return false;
           const value = savedThinkingLevel(next);

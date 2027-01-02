@@ -52,8 +52,9 @@ struct AskCard {
           : this.ask.answer ? t('Answered: {answer}', this.answerValues()) : t('Done'))
           .fontSize(typeScale.secondary.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
-      } else if (this.readOnly) {
-        Text(t('No longer active'))
+      } else if (this.readOnly || this.ask.nativeDelivery) {
+        Text(this.ask.nativeDelivery === 'pending' ? t('Reply on the desktop that started this task.')
+          : this.ask.nativeDelivery === 'submitted' ? t('Sending…') : t('No longer active'))
           .fontSize(typeScale.caption.fontSize)
           .fontColor(appearance.tokens().mutedForeground)
       } else if (this.ask.answerable) {

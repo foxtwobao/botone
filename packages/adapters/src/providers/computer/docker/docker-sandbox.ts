@@ -187,13 +187,6 @@ export class DockerSandboxProvider implements SandboxProvider {
     };
   }
 
-  async execution(computer: ComputerRef, context: AdapterContext, identity?: string) {
-    if (computer.kind !== "docker") return undefined;
-    const { SupervisorExecution } = await import("../../../native-harness/http-client.js");
-    const headers = this.headers(context, computer.botId);
-    return new SupervisorExecution(this.supervisorUrl, headers, computer, context, identity);
-  }
-
   async provision(
     request: { botId: string; homePath: string; timezone?: string; language?: string },
     context: AdapterContext,

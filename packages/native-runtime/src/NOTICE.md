@@ -15,13 +15,11 @@ The applicable portion of the source tree's root NOTICE is reproduced above.
 The repository's Apache-2.0 license also applies to these adaptations; see the
 root LICENSE. Other entries in the source NOTICE concern modules not included here.
 
-Source portions: `server/drivers/codex.ts`, `codex-questions.ts`,
-`codex-app-approval.ts`, `claude.ts`, `claude-elicitation.ts`,
-`server/permission-proxy.ts`, and `server/drivers/acp/{core,host,turn-state,
-config-options,session-model-controls,deepseek}.ts`.
+Source portions: `server/drivers/codex.ts`, `codex-questions.ts`, and
+`codex-app-approval.ts`.
 
 Local changes replace product configuration, account management, scheduling,
 logging, process launch, events, and persistence with this application's
 provider-neutral execution boundary. Unaccepted tasks are never automatically
 replayed, permissions are once-only, unsupported interactions are declined,
-and startup has no global queue. Optional engines are loaded only on selection.
+and startup has no global queue.

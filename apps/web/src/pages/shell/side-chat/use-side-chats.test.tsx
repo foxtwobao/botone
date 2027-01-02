@@ -21,7 +21,7 @@ it("does not replace the new chat's panel when the previous start finishes", asy
       activeSnapshot: { botId: id, threadId: id },
       transcript: { messages: [{ id: "message" }] },
     } as unknown as Parameters<typeof useSideChats>[2];
-    start = useSideChats(rpc, "user", view, setPanel).start;
+    start = useSideChats(rpc, "user", view, setPanel, "space").start;
     return null;
   }
   const show = (id: string) =>

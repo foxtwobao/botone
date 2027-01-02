@@ -31,7 +31,7 @@ import type { useComposerActions } from "./use-composer-actions";
 import { useModelSignInRecovery } from "./use-model-sign-in-recovery";
 
 const ComposerModelPicker = lazyComponent(() =>
-  import("./composer-model-picker").then((module) => module.ComposerModelPicker),
+  import("./execution-model-picker").then((module) => module.ComposerModelPicker),
 );
 
 type ComposerProps = ComponentProps<typeof Composer>;

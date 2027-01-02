@@ -33,6 +33,7 @@ import {
   createPushDelivery,
   createRunReconciler,
   createRunRuntime,
+  createRunSandbox,
   drainRunAttempts,
   fetchGitHubRepo,
   GraphileJobPublisher,
@@ -121,7 +122,7 @@ import { mountEmailInboundRoute } from "./email/email-inbound.js";
 import { lifecycleEmailScheduler } from "./email/lifecycle-email.js";
 import { marketingEmailRoutes, sendWelcomeEmail } from "./email/marketing-email.js";
 import { sendReferralEmails } from "./email/referral-email.js";
-import { createAccountModelSandbox, loadForkEnv, startForkFeatures } from "./fork-features.js";
+import { loadForkEnv, startForkFeatures } from "./fork-features.js";
 import { mountAppAssociation } from "./http/app-association.js";
 import type { AppLifecycle, AppTestOverrides } from "./http/app-lifecycle.js";
 import { clientSurfaceLogging } from "./http/client-build.js";
@@ -291,7 +292,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   });
   const sandbox: SandboxProvider =
     sandboxOverride ??
-    (await createAccountModelSandbox(env, env.sandboxProvider, {
+    (await createRunSandbox(env.sandboxProvider, {
       ...env.sandboxOptions,
       supervisorUrl: env.sandboxSupervisorUrl,
       supervisorToken: env.sandboxSupervisorToken,
@@ -612,7 +613,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
           onEmailError,
         )
       : undefined;
-
   const stopHomeCleanup = startHomeCleanup(
     home,
     { pool: created.pool, sandbox },
@@ -663,7 +663,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     env.pluginRegistriesEnabled === false ? [] : undefined,
   );
   const routerDeps: RouterDeps = {
-    hostPlatformTool: executor.hostPlatformTool,
+    hostExecution: executor.hostExecution,
     realtime,
     phoneCalls: phoneCalls.service,
     organizationLoginBrowser: await organizationLoginBrowser(env.encryptionKey),

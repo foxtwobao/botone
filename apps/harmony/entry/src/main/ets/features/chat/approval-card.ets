@@ -619,7 +619,7 @@ export struct ApprovalAskCard {
           || this.ask.nativeDelivery === 'expired' || this.ask.nativeDelivery === 'dismissed') {
           Text(this.status())
             .fontSize(typeScale.secondary.fontSize)
-            .fontColor(this.ask.approval?.answer === 'deny' ? appearance.tokens().mutedForeground
+            .fontColor(this.ask.expired || this.ask.approval?.answer === 'deny' ? appearance.tokens().mutedForeground
               : appearance.tokens().success)
         } else if (this.canAnswer()) {
           if (this.ask.approval?.instruction) {
@@ -649,7 +649,8 @@ export struct ApprovalAskCard {
             }, (action: AskActionView): string => action.id)
           }
         } else {
-          Text(this.ask.nativeDelivery === 'submitted' ? t('Sending…') : t('No longer active'))
+          Text(this.ask.nativeDelivery === 'pending' ? t('Reply on the desktop that started this task.')
+            : this.ask.nativeDelivery === 'submitted' ? t('Sending…') : t('No longer active'))
             .fontSize(typeScale.caption.fontSize)
             .fontColor(appearance.tokens().mutedForeground)
         }

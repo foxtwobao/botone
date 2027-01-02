@@ -6,8 +6,7 @@ import type { RunExecutorServices } from "../runs/lifecycle/run-attempt.js";
 import { holdRun } from "../runs/lifecycle/run-attempt.js";
 import { takeoverContinuePlan } from "../runs/turn/takeover-resume.js";
 import { authorizedHostExecution, HostExecutionError } from "./host-execution.js";
-import { nativePlatformTools } from "./platform-tools.js";
-import { executionRelations } from "./run-state.js";
+import { callHostPlatformTool } from "./platform-tools.js";
 
 export type HostPlatformCaller = { actor: Actor; sessionId?: string; signal?: AbortSignal };
 export type HostPlatformRequest = HostGrant & { id: string; call: HostPlatformCall };
@@ -37,10 +36,9 @@ export async function executeHostPlatformTool(
       },
     },
     include: {
-      ...executionRelations,
       routine: true,
       sourceMessage: { select: { createdAt: true } },
-      bot: { select: { executionConfiguration: true, disabledBuiltinTools: true } },
+      bot: { select: { disabledBuiltinTools: true } },
       attempts: { where: { status: "running" } },
     },
   });
@@ -76,13 +74,14 @@ export async function executeHostPlatformTool(
       generation: saved.generation,
       resumeApproval: input.call.resumeApproval,
     };
-    const tools = nativePlatformTools(
+    const result = await callHostPlatformTool(
       services,
       hold,
       { provider: saved.profileId, id: saved.profileId },
       host,
+      { id: input.id, ...input.call },
+      run.bot.disabledBuiltinTools,
     );
-    const result = await tools.call({ id: input.id, ...input.call }, run.bot.disabledBuiltinTools);
     const text = JSON.stringify(result);
     return {
       result:

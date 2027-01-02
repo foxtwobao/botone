@@ -43,8 +43,7 @@ import {
 import { bestEffort } from "@rakazo/logging";
 import { assertTeachingSendAllowed, teachingHoldsChat } from "../bots/taught-skills.js";
 import { createReplyPage } from "../content/reply-page.js";
-import { answerExecutionInput } from "../execution-answer.js";
-import { stopThreadExecutionRuns } from "../execution-stop.js";
+import { assertPlatformAnswer } from "../execution-answer.js";
 import {
   createRoutineTestRun,
   manualRoutineInstructions,
@@ -544,7 +543,8 @@ export function threadsRoutes(ctx: RouterContext) {
       }),
       stop: authed.threads.stop.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        await stopThreadExecutionRuns(deps, context.actor, target);
+        assertShownThread(target, input.expectedThreadId);
+        await stopThreadRuns(deps, context.actor, target);
         return { ok: true as const };
       }),
       retry: authed.threads.retry.handler(async ({ context, input }) => {
@@ -850,8 +850,7 @@ export function threadsRoutes(ctx: RouterContext) {
       answer: authed.threads.answer.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         assertShownThread(target, input.expectedThreadId);
-        const native = await answerExecutionInput(deps, context.actor, target.threadId, input);
-        if (native) return native;
+        await assertPlatformAnswer(deps.prisma, context.actor, target.threadId, input);
         return answerCard(context.actor, target.threadId, input);
       }),
       answerToolQuestion: authed.threads.answerToolQuestion.handler(async ({ context, input }) => {

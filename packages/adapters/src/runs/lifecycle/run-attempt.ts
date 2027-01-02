@@ -30,7 +30,6 @@ import {
 } from "../../computers/computer-lifecycle.js";
 import { runComputerTarget } from "../../computers/member-computers.js";
 import { billedComputerTimeLeft } from "../../computers/sandbox/sandbox-billing.js";
-import { loadRunForExecution } from "../../native-harness/run-state.js";
 import { lateRoutineRunDueAt } from "../../routines/routine-lateness.js";
 import type {
   RunComputerUseState,
@@ -70,8 +69,13 @@ export async function findContinuableRun(
   // A stopping process must not claim work it cannot finish. The row stays
   // queued or expired for a worker that is still running.
   if (deps.stoppingSignal?.aborted || deps.shutdownSignal?.aborted) return;
-  const row = await loadRunForExecution(deps.prisma, runId);
-  if (!row) return;
+  const row = await deps.prisma.run.findUnique({ where: { id: runId, hostExecution: null } });
+  if (!row) {
+    // A desktop owns its turn. Its backup can only settle the result, even after cancellation.
+    const { finishHostExecution } = await import("../../native-harness/host-execution.js");
+    await finishHostExecution(deps, runId);
+    return;
+  }
   // Prisma loads included relations serially, even for a null routine id.
   // The timestamp and routine are independent of the initial admission check.
   const [sourceMessage, routine, eligible] = await Promise.all([
@@ -102,12 +106,6 @@ export async function findContinuableRun(
     ...(run.routineId ? { "routine.id": run.routineId } : {}),
     ...(run.userId ? { "user.id": run.userId } : {}),
   });
-  // Host runs finish through the device harness, even when the run already ended elsewhere.
-  if (run.hostExecution) {
-    const { finishHostExecution } = await import("../../native-harness/host-execution.js");
-    await finishHostExecution(deps, runId);
-    return;
-  }
   if (isTerminal(run.status as RunStatus)) {
     // Finalized elsewhere (cancelled while waiting, another worker): this
     // worker's run-scoped state for it may end now; until a next touch, the

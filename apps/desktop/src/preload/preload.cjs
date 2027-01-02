@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
     selection: (input) => ipcRenderer.invoke("desktop.harness.selection", input),
     configure: (input) => ipcRenderer.invoke("desktop.harness.configure", input),
     send: (input) => ipcRenderer.invoke("desktop.harness.send", input),
+    ownsRun: (input) => ipcRenderer.invoke("desktop.harness.ownsRun", input),
     answer: (input) => ipcRenderer.invoke("desktop.harness.answer", input),
     stop: (input) => ipcRenderer.invoke("desktop.harness.stop", input),
     disconnect: () => ipcRenderer.invoke("desktop.harness.disconnect", {}),

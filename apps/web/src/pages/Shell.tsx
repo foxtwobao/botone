@@ -418,7 +418,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
   }, [openSpaceChat]);
   useRailSpaceSwitch(openSpaceChat);
   const { activeSnapshot, transcript, composerRunning } = view;
-  const sideChats = useSideChats(rpc, userId, view, setPanel);
+  const sideChats = useSideChats(rpc, userId, view, setPanel, openSpaceId);
   const { composerMentionTargets, footerLogos, setFooterLogos, onMentionOpen } =
     useComposerMentions({
       activeBot: active ?? undefined,

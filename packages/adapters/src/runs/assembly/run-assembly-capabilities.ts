@@ -247,26 +247,20 @@ export async function startTurnModel(
         })
         .then(() => undefined)
     : Promise.resolve();
-  const mainRunModel: AgentRunRequest["model"] = pinnedTurnModels?.main ?? {
-    provider: runModelProvider,
-    id: runModelId,
-    ...(credential ? { connectionId: credential.id } : {}),
-    fixedPersonalConnection: resolved.fixedPersonalConnection,
-    ...resolvedModelRunFields(resolved, thinkingLevel),
-  };
   return {
     scripted,
     backups,
     runModelProvider,
     runModelId,
-    mainRunModel,
+    credential,
+    thinkingLevel,
     resolved,
     recordModelWrite,
   };
 }
 
 export type StartedTurnModel = NonNullable<Awaited<ReturnType<typeof startTurnModel>>>;
-export type ToolModel = Pick<StartedTurnModel, "scripted" | "mainRunModel">;
+type ToolModel = Omit<StartedTurnModel, "backups" | "recordModelWrite">;
 
 export async function prepareRunComputer(
   hold: RunHold,
@@ -281,7 +275,7 @@ export async function prepareRunComputer(
   const { bot, computerOff } = parts.records;
   const { context, runAbortController } = parts.connected;
   const { currentTurnMessage, history, historyMessages, turnBlocks } = parts.turnContext;
-  const { mainRunModel } = parts.model;
+  const { resolved, runModelId, runModelProvider } = parts.model;
   if (!bot.computer) throw new Error("Bot has no computer");
   const storedComputer = bot.computer;
   const computerMode = parseComputerMode(storedComputer.scope);
@@ -479,9 +473,9 @@ export async function prepareRunComputer(
   // Gate on the pair written to the run row above; re-deriving it would drop the
   // deployment fallback and gate a vision-capable default as text-only.
   const modelSeesImages = modelAcceptsImageInput(
-    mainRunModel.provider,
-    mainRunModel.id,
-    mainRunModel.acceptsImages,
+    runModelProvider,
+    runModelId,
+    resolved.acceptsImages,
   );
   return {
     storedComputer,
@@ -529,7 +523,8 @@ export async function resolveRunCapabilities(
     origin,
   } = parts.records;
   const { people } = parts.thread;
-  const { mainRunModel, scripted } = parts.model;
+  const { credential, resolved, runModelId, runModelProvider, scripted, thinkingLevel } =
+    parts.model;
   const { computerAvailable, graphical, modelSeesImages } = parts.computer;
   const [groupContext, hasMessagingIdentity, paymentWalletEnabled, emailName] = await Promise.all([
     conversationThread.groupId
@@ -596,6 +591,13 @@ export async function resolveRunCapabilities(
   // Pausing for the takeover saved nothing, so this turn saves the work from before and during it.
   if (hold.takeover.resumeCheckpoint) parts.computer.workspaceCheckpoint.markDirty();
   const { heldForTakeover } = hold.takeover;
+  const mainRunModel: AgentRunRequest["model"] = pinnedTurnModels?.main ?? {
+    provider: runModelProvider,
+    id: runModelId,
+    ...(credential ? { connectionId: credential.id } : {}),
+    fixedPersonalConnection: resolved.fixedPersonalConnection,
+    ...resolvedModelRunFields(resolved, thinkingLevel),
+  };
   // Saved identities win on resume, including when the setting was cleared meanwhile.
   const computerModel =
     pinnedTurnModels?.computer ??

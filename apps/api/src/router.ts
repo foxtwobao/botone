@@ -83,7 +83,7 @@ import { contentRoutes } from "./routes/content.js";
 import { createRouterContext } from "./routes/context.js";
 import { credentialProviderRoutes } from "./routes/credential-providers.js";
 import { devicesRoutes } from "./routes/devices.js";
-import { executionRoutes } from "./routes/executions/index.js";
+import { hostExecutionRoutes } from "./routes/executions/host.js";
 import { mailRoutes } from "./routes/mail.js";
 import { mcpRoutes } from "./routes/mcp.js";
 import { memoryRoutes } from "./routes/memory.js";
@@ -104,7 +104,7 @@ export { enqueueBotIntroRun } from "./routes/bots.js";
 export { HEARTBEAT_MS, SESSION_RECHECK_MS } from "./routes/shared.js";
 
 export interface RouterDeps {
-  hostPlatformTool: ReturnType<typeof createRunExecutor>["hostPlatformTool"];
+  hostExecution: ReturnType<typeof createRunExecutor>["hostExecution"];
   meetings?: MeetingService;
   /** Calls bots place to phone numbers; absent where telephony is not configured. */
   phoneCalls?: PhoneCallService;
@@ -261,7 +261,7 @@ export function createRouter(deps: RouterDeps) {
   const { os } = ctx;
 
   return os.router({
-    ...executionRoutes(ctx),
+    executions: { host: hostExecutionRoutes(ctx) },
     ...accountRoutes(ctx),
     ...apiKeysRoutes(ctx),
     ...meetingRoutes(ctx),

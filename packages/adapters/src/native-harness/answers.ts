@@ -57,9 +57,9 @@ export async function updateNativeInteraction(
 }
 
 /** Call while holding the run lock, before notifying the thread after commit. */
-export async function expireNativeInteractions(tx: Prisma.TransactionClient, runId: string) {
+export async function expireNativeInteractions(tx: Prisma.TransactionClient, runIds: string[]) {
   const pending = await tx.nativeInteraction.findMany({
-    where: { runId, status: { in: ["pending", "submitted"] } },
+    where: { runId: { in: runIds }, status: { in: ["pending", "submitted"] } },
   });
   const events: { seq: number }[] = [];
   for (const interaction of pending)
@@ -77,13 +77,12 @@ export async function answerNativeInteraction(
     runId: string;
     messageId: string;
     answer: string;
-    hostAuthorized?: boolean;
   },
-): Promise<boolean | null> {
+): Promise<boolean> {
   const interaction = await deps.prisma.nativeInteraction.findFirst({
     where: { runId: input.runId, messageId: input.messageId, spaceId: input.spaceId },
   });
-  if (!interaction) return null;
+  if (!interaction) return false;
   if (interaction.userId !== input.userId || !input.answer || input.answer.length > 16_384)
     return false;
   const result = await deps.prisma.$transaction(async (tx) => {
@@ -92,13 +91,11 @@ export async function answerNativeInteraction(
       where: { id: input.runId, threadId: input.threadId, userId: input.userId, status: "running" },
       select: {
         hostExecution: { select: { generation: true } },
-        nativeExecution: { select: { generation: true } },
       },
     });
-    if (!run || (run.hostExecution && !input.hostAuthorized)) return false;
+    if (!run?.hostExecution) return false;
     const current = await tx.nativeInteraction.findUniqueOrThrow({ where: { id: interaction.id } });
-    const execution = run.hostExecution ?? run.nativeExecution;
-    if (current.generation !== execution?.generation) return false;
+    if (current.generation !== run.hostExecution.generation) return false;
     const message = await tx.message.findUniqueOrThrow({ where: { id: input.messageId } });
     const block = storedMessageBlocks(message).find(
       (block) => block.kind === "ask" && block.nativeRequestId === current.requestId,

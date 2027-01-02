@@ -46,6 +46,7 @@ import { AskReceiptView } from "../cards/ask-receipt";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
+import { DeviceAskCard } from "../cards/DeviceAskCard";
 import { FeedbackReceiptCard } from "../cards/feedback-receipt-card";
 import { ImportSetupCard } from "../cards/ImportSetupCard";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
@@ -80,6 +81,7 @@ export type MessageActionProps = Pick<
   TextProps,
   "onLongPress" | "accessibilityActions" | "onAccessibilityAction"
 >;
+
 export const MessageBubble = memo(function MessageBubble({
   mentions,
   ...props
@@ -105,6 +107,7 @@ export const MessageBubble = memo(function MessageBubble({
     body
   );
 });
+
 function MessageBubbleWithMentions({
   mentions,
   ...props
@@ -137,6 +140,7 @@ function MessageBubbleWithMentions({
     </MessageMentions>
   );
 }
+
 /** Blocks drawn as their own card between the message's text pieces. */
 function isOwnCardBlock(block: MessageBlock): boolean {
   return (
@@ -357,6 +361,11 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     (block): block is Extract<MessageBlock, { kind: "trial_upgrade" }> =>
       block.kind === "trial_upgrade",
   );
+  const deviceAsk = message.blocks.find(
+    (block) =>
+      block.kind === "ask" && block.nativeRequestId && block.nativeDelivery !== "delivered",
+  );
+  if (deviceAsk?.kind === "ask") return <DeviceAskCard ask={deviceAsk} actionProps={actionProps} />;
   const undoBlock = message.blocks.find(isUndoableChange);
   if (undoBlock?.kind === "ask") return <ChangeUndo block={undoBlock} />;
   const ask = message.blocks.find(
@@ -519,10 +528,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   );
   if (askBlock?.kind === "ask" && askBlock.actions?.length) {
     const question = isQuestionAskBlock(askBlock);
-    const answered = askBlock.nativeRequestId
-      ? askBlock.nativeDelivery === "delivered"
-      : askBlock.status === "answered";
-    canAnswer = canAnswer && (!askBlock.nativeRequestId || askBlock.nativeDelivery === "pending");
+    const answered = askBlock.status === "answered";
     const answeredQuestion = question && answered;
     const hideAnswerStatus =
       separateAnswers?.has(askBlock) || (answeredQuestion && Boolean(askBlock.answer?.trim()));
@@ -660,7 +666,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                     {...actionProps}
                     style={{ color: tokens.mutedForeground, marginTop: 12, ...typeScale.caption }}
                   >
-                    {askBlock.nativeDelivery === "submitted" ? t`Sending…` : t`No longer active`}
+                    {t`No longer active`}
                   </Text>
                 )}
               </>

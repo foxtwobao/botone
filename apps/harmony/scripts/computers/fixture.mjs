@@ -24,9 +24,6 @@ const PROCEDURES = new Map([
   ["/rpc/computer/update", "computer.update"],
   ["/rpc/computer/homeVersions", "computer.homeVersions"],
   ["/rpc/computer/restoreHomeVersion", "computer.restoreHomeVersion"],
-  ["/rpc/executions/list", "executions.list"],
-  ["/rpc/executions/get", "executions.get"],
-  ["/rpc/executions/configure", "executions.configure"],
   ["/rpc/cloudComputers/size/get", "cloudComputers.size.get"],
   ["/rpc/cloudComputers/size/set", "cloudComputers.size.set"],
   ["/rpc/bots/setComputer", "bots.setComputer"],
@@ -38,9 +35,6 @@ let writes = [];
 let pendingBoots = new Set();
 let updates = [];
 let homeVersions = [];
-let executionConnections = [];
-let executionConfigurations = new Map();
-let executionConflict = false;
 let repairError = false;
 let restoreError = false;
 let homeReadError = false;
@@ -92,37 +86,6 @@ export function resetComputersFixture(currentBots) {
     { id: "home-version-2", savedAt: "2026-12-29T10:30:00.000Z" },
     { id: "home-version-1", savedAt: "2026-12-28T09:00:00.000Z" },
   ];
-  executionConnections = [
-    {
-      id: "connection-fixture",
-      computerId: "computer-bot-1",
-      label: "Fixture computer",
-      online: true,
-      profiles: [
-        {
-          id: "fixture-agent",
-          revision: 1,
-          label: "Fixture Agent",
-          engineVersion: "1.0.0",
-          status: "ready",
-          defaultModel: "fake-model",
-          models: [
-            { id: "fake-model", label: "Fake Fast Model" },
-            { id: "fake-slow", label: "Fake Careful Model" },
-          ],
-        },
-        {
-          id: "missing-agent",
-          revision: 1,
-          label: "Missing Agent",
-          engineVersion: "1.0.0",
-          status: "missing",
-        },
-      ],
-    },
-  ];
-  executionConfigurations = new Map();
-  executionConflict = false;
   repairError = false;
   restoreError = false;
   homeReadError = false;
@@ -261,18 +224,6 @@ export function handleComputerRpc(req, res, body, signal) {
       return true;
     }
     outputJson(res, procedure, { ok: true });
-  } else if (procedure === "executions.list") {
-    outputJson(res, procedure, executionConnections);
-  } else if (procedure === "executions.get") {
-    outputJson(res, procedure, executionConfigurations.get(input.botId) ?? null);
-  } else if (procedure === "executions.configure") {
-    if (executionConflict && !input.stopActiveRuns) {
-      rpcError(res, 409, "CONFLICT", "Active tasks are running");
-      return true;
-    }
-    executionConflict = false;
-    executionConfigurations.set(input.botId, input.configuration);
-    outputJson(res, procedure, { ok: true });
   } else if (procedure === "cloudComputers.size.get") {
     outputJson(res, procedure, cloudSize);
   } else if (procedure === "cloudComputers.size.set") {
@@ -371,8 +322,6 @@ export function handleComputerRpc(req, res, body, signal) {
       "computer.heartbeat",
       "computer.updates",
       "computer.homeVersions",
-      "executions.list",
-      "executions.get",
       "cloudComputers.size.get",
     ].includes(procedure)
   ) {
@@ -414,11 +363,6 @@ export function configureComputer(input) {
 export function configureComputerSettings(input) {
   if (Array.isArray(input.updates)) updates = input.updates;
   if (Array.isArray(input.homeVersions)) homeVersions = input.homeVersions;
-  if (Array.isArray(input.executionConnections)) executionConnections = input.executionConnections;
-  if (input.configuration !== undefined) {
-    executionConfigurations.set(input.botId ?? "bot-1", input.configuration);
-  }
-  if (typeof input.executionConflict === "boolean") executionConflict = input.executionConflict;
   if (typeof input.repairError === "boolean") repairError = input.repairError;
   if (typeof input.restoreError === "boolean") restoreError = input.restoreError;
   if (typeof input.homeReadError === "boolean") homeReadError = input.homeReadError;
@@ -434,9 +378,6 @@ function settingsState() {
   return {
     updates,
     homeVersions,
-    executionConnections,
-    executionConfigurations: Object.fromEntries(executionConfigurations),
-    executionConflict,
     repairError,
     restoreError,
     homeReadError,

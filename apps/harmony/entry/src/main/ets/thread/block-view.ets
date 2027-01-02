@@ -198,8 +198,8 @@ function askView(block: Record<string, Object>): AskView | null {
       }
     }
   }
-  const textInput = !protectedCard && (input === '' || input === 'text') && actions.length === 0;
-  const answerable = !answered && !protectedCard && (!nativeRequestId || nativeDelivery === 'pending')
+  const textInput = !nativeRequestId && !protectedCard && (input === '' || input === 'text') && actions.length === 0;
+  const answerable = !answered && !protectedCard && !nativeRequestId
     && (actions.length > 0 || textInput);
   const view: AskView = {
     text: str(block, 'text'),
@@ -214,7 +214,7 @@ function askView(block: Record<string, Object>): AskView | null {
   const detailFormat = str(block, 'detailFormat');
   if (detailFormat === 'text' || detailFormat === 'code') view.detailFormat = detailFormat;
   if (block['detailMarkdown'] === true) view.detailMarkdown = true;
-  if (block['expired'] === true) view.expired = true;
+  if (block['expired'] === true || nativeDelivery === 'expired') view.expired = true;
   if (block['dismissed'] === true) view.dismissed = true;
   if (nativeDelivery) view.nativeDelivery = nativeDelivery;
   const approval = decodeApprovalAsk(block);

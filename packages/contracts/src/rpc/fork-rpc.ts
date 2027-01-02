@@ -16,10 +16,10 @@ import {
   MarketplaceBotListingSchema,
   MarketplaceBotSourceSchema,
 } from "../bot-marketplace.js";
-import { executionContract } from "../executions.js";
+import { hostExecutionContract } from "../host-executions.js";
 
 export const forkRpc = {
-  executions: executionContract,
+  executions: { host: hostExecutionContract },
   botMarketplace: {
     catalog: oc.input(MarketplaceBotCatalogInput).output(MarketplaceBotCatalogSchema),
     get: oc.input(MarketplaceBotGetInput).output(MarketplaceBotListingSchema),

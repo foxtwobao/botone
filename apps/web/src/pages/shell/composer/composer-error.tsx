@@ -20,7 +20,7 @@ import { AccountAuthError, useAccountAuthError } from "../../model-account/Accou
 import type { ModelFallbackTarget } from "./composer-model-picker";
 
 const ModelFallbackButton = lazyComponent(() =>
-  import("./composer-model-picker").then((module) => module.ModelFallbackButton),
+  import("./execution-model-picker").then((module) => module.ModelFallbackButton),
 );
 
 export type ModelSignInRecovery = {

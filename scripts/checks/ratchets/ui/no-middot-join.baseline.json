@@ -7,7 +7,7 @@
   "apps/mobile/components/cards/ImportSetupCard.tsx": 1,
   "apps/mobile/components/cards/ask-receipt.tsx": 1,
   "apps/mobile/components/vault/vault-item-sheet.tsx": 1,
-  "apps/web/src/components/ExecutionSettings.tsx": 3,
+  "apps/web/src/components/ExecutionSettings.tsx": 1,
   "apps/web/src/components/billing/ModelCredits.tsx": 1,
   "apps/web/src/components/billing/SpendingLimitSettings.tsx": 1,
   "apps/web/src/components/computers/ComputerCard.tsx": 1,

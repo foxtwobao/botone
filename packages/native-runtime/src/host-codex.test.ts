@@ -1,7 +1,7 @@
-import type { NativeExecutionEvent } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { createHostCodexDriver } from "./codex.js";
 import { FakeHarnessProcess, startRequest, tick } from "./protocol.test-support.js";
+import type { NativeExecutionEvent } from "./types.js";
 
 describe("host sandbox policy", () => {
   const sandbox = { type: "dangerFullAccess" };

@@ -2,22 +2,18 @@
 import { i18n } from "@lingui/core";
 import {
   applySavedComputerSize,
-  BotExecutionSchema,
   ComputerSizeSettingSchema,
   ComputerStatusSchema,
   ComputerUpdateSchema,
   computerRepairAction,
   computerRepairBlocked,
   computerSizeOptions,
-  ExecutionConnectionSchema,
   pickComputerSize,
   userDeviceListSchema,
 } from "@rakazo/contracts";
 import {
   computerUpdateNeedsAttention,
   computerUpdateStages,
-  executionModelChoices,
-  executionProfileChoices,
   homeVersionChoices,
   listPairedDevicesWith,
   removeUserDeviceWith,
@@ -123,54 +119,6 @@ describe("Harmony B08b pure ports", () => {
     expect(settings.applySavedComputerSize(undefined, "standard")).toBeUndefined();
   });
 
-  it("matches execution profile labels, duplicate disambiguation, retry and models", () => {
-    const connections = ExecutionConnectionSchema.array().parse([
-      {
-        id: "connection-1",
-        computerId: "computer-1",
-        label: "Office",
-        online: true,
-        profiles: [
-          { id: "a", revision: 1, label: "Agent", engineVersion: "1", status: "ready" },
-          { id: "b", revision: 2, label: "Missing", engineVersion: "1", status: "missing" },
-        ],
-      },
-      {
-        id: "connection-2",
-        computerId: "computer-2",
-        label: "Laptop",
-        online: false,
-        profiles: [
-          {
-            id: "c",
-            revision: 3,
-            label: "Agent",
-            engineVersion: "2",
-            status: "ready",
-            defaultModel: "default-id",
-            models: [{ id: "default-id", label: "Default model" }],
-          },
-        ],
-      },
-    ]);
-    const configurations = [
-      null,
-      { connectionId: "connection-1", profileId: "a", revision: 1, model: null },
-      { connectionId: "connection-2", profileId: "c", revision: 2, model: "removed-model" },
-    ].map((value) => BotExecutionSchema.nullable().parse(value));
-    for (const saved of configurations) {
-      expect(settings.executionProfileChoices(connections, saved)).toEqual(
-        executionProfileChoices(connections, saved),
-      );
-      const profile = executionProfileChoices(connections, saved).profile;
-      for (const selected of [null, "default-id", "removed-model"]) {
-        expect(settings.executionModelChoices(profile, selected, "Default", "Unavailable")).toEqual(
-          executionModelChoices(profile, selected, "Default", "Unavailable"),
-        );
-      }
-    }
-  });
-
   it("matches home-version labels and all user-facing update/awake/size copy", () => {
     const versions = [
       { id: "home-1", savedAt: "2026-12-28T09:00:00.000Z" },
@@ -214,15 +162,6 @@ describe("Harmony B08b pure ports", () => {
     expect(
       settings.decodeComputerSizeSetting({ ...sizeSettings[1], available: ["giant"] }),
     ).toBeNull();
-    expect(settings.decodeExecutionConfiguration(null)).toBeNull();
-    expect(
-      settings.decodeExecutionConfiguration({
-        connectionId: "connection-1",
-        profileId: "a",
-        revision: 0,
-        model: null,
-      }),
-    ).toBeUndefined();
   });
 });
 

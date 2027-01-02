@@ -230,14 +230,11 @@ export function isContiguousAfterCursor(rows: ReadonlyArray<{ seq: number }>, cu
 export async function loadRunRecords(
   services: RunExecutorServices,
   hold: RunHold,
-  parts: { saved: SavedTurn; timing: AssemblyTiming },
+  parts: { saved: SavedTurn; timing: AssemblyTiming; toolsOnly?: boolean },
 ) {
   const { contextStrategy, credentialProxy } = services;
   const { deps, run, secrets: runSecrets } = hold;
   const { pinnedTurnModels } = parts.saved;
-  const nativeTools = Boolean(
-    run.hostExecution || run.nativeExecution || run.bot?.executionConfiguration,
-  );
   const origin = await loadRunOrigin(deps.prisma, run);
   if (isDelegatedRun(run.trigger) && run.delegatedFromRunId && !origin)
     throw new RunOriginUnauthorizedError();
@@ -399,13 +396,13 @@ export async function loadRunRecords(
       },
     }),
     loadRunCatalog(deps.prisma, run),
-    nativeTools || pinnedTurnModels
+    parts.toolsOnly || pinnedTurnModels
       ? Promise.resolve({ main: null, mainRole: undefined })
       : resolveMainModelSettings(deps, run),
     deps.prisma.deploymentSettings.findUnique({
       where: { id: "default" },
     }),
-    nativeTools ? null : deps.memoryProviders.resolve(run.spaceId),
+    parts.toolsOnly ? null : deps.memoryProviders.resolve(run.spaceId),
     deps.prisma.taughtSkill.findMany({
       where: { botId: run.botId, spaceId: run.spaceId, status: "saved" },
     }),
@@ -515,7 +512,7 @@ export async function loadRunRecords(
     : ownChoice;
   const hasModelOverride = Boolean(modelChoice.modelProvider && modelChoice.modelId);
   const [overrideCredential, privateMemberUserId] = await Promise.all([
-    !nativeTools && !pinnedTurnModels && hasModelOverride && modelChoice.modelProvider
+    !parts.toolsOnly && !pinnedTurnModels && hasModelOverride && modelChoice.modelProvider
       ? findConnectedModelCredential(
           deps.prisma,
           deps.secretStore,
@@ -549,14 +546,12 @@ export async function loadRunRecords(
     ? await businessComputerSharedWithOthers(deps.prisma, bot, businessChat.memberUserId)
     : false;
   return {
-    nativeTools,
     sourceMessage,
     personalCheckAllowed,
     privateMemberUserId,
     // A private bot's shared computer is off for every chat (a private chat gets its member's
     // own), and a Business chat stays off any computer another Space member can reach.
     computerOff:
-      nativeTools ||
       (!memberComputer && (Boolean(privateMemberUserId) || isPrivateBot(bot))) ||
       businessComputerOff,
     historyReach,
@@ -650,11 +645,7 @@ export async function connectRun(
   if (!nonOwnerAppsHidden) {
     const composioRows = personalComposioConnections(storedConnections);
     let liveSlugs: string[] = [];
-    if (
-      !parts.records.nativeTools &&
-      !isPersonalCheckIn(run) &&
-      needsLivePluginSync(composioRows)
-    ) {
+    if (!isPersonalCheckIn(run) && needsLivePluginSync(composioRows)) {
       const listing = await parts.timing.measure("live_plugins", () =>
         loadLivePlugins(deps.listConnectedPlugins, run.userId),
       );
@@ -691,43 +682,38 @@ export async function connectRun(
     ? null
     : (configuredMemory?.provider ?? null);
 
-  // A desktop tool borrows the live attempt. Its start and interactions belong to host sync.
-  if (!run.hostExecution) {
-    await deps.events.append({
-      spaceId: run.spaceId,
-      threadId: thread.id,
-      botId: bot.id,
-      type: "run.started",
-      runId,
-      payload: {
-        trigger: run.trigger,
-        runCreatedAt: run.createdAt?.toISOString(),
-        // Whose cards a viewer may answer while the run runs, before the next snapshot.
-        userId: run.userId,
-        routineId: run.routineId,
-        ...(run.routine ? { routineName: run.routine.name } : {}),
-      },
-    });
+  await deps.events.append({
+    spaceId: run.spaceId,
+    threadId: thread.id,
+    botId: bot.id,
+    type: "run.started",
+    runId,
+    payload: {
+      trigger: run.trigger,
+      runCreatedAt: run.createdAt?.toISOString(),
+      // Whose cards a viewer may answer while the run runs, before the next snapshot.
+      userId: run.userId,
+      routineId: run.routineId,
+      ...(run.routine ? { routineName: run.routine.name } : {}),
+    },
+  });
 
-    // A question a tool asked in an earlier attempt lost its call with that attempt's process.
-    if (hold.fence !== 1 || hold.current.startedAt != null)
-      await bestEffort(
-        "tool questions",
-        expireRunToolQuestions(
-          deps.prisma,
-          { id: runId, spaceId: run.spaceId },
-          async (threadId, seq) => {
-            await deps.events.notify(threadId, seq);
-            // The attempt's own run signal went out before this card closed.
-            await deps.events.publishSpaceChange?.(run.spaceId, "runs");
-          },
-        ),
-      );
-  }
-  const connector =
-    parts.records.nativeTools || run.trigger === "created" || nonOwnerAppsHidden
-      ? undefined
-      : deps.connector;
+  // A question a tool asked in an earlier attempt lost its call with that attempt's process.
+  if (hold.fence !== 1 || hold.current.startedAt != null)
+    await bestEffort(
+      "tool questions",
+      expireRunToolQuestions(
+        deps.prisma,
+        { id: runId, spaceId: run.spaceId },
+        async (threadId, seq) => {
+          await deps.events.notify(threadId, seq);
+          // The attempt's own run signal went out before this card closed.
+          await deps.events.publishSpaceChange?.(run.spaceId, "runs");
+        },
+      ),
+    );
+
+  const connector = run.trigger === "created" || nonOwnerAppsHidden ? undefined : deps.connector;
   // Pinned watches call discoverTools directly without mcpDiscovery; saved routine scripts
   // persist their deferred connector tool bindings alongside the script.
   const mcpDiscovery = parts.records.checkpointNeedsDirectTools ? "resume" : "deferred";

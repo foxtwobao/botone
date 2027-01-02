@@ -1,6 +1,5 @@
-import type { NativeExecutionScope, NativeExecutionStart } from "@rakazo/adapter-kit";
-import { computerMcpServer } from "./bridge-tools.js";
 import type { HarnessProcess } from "./driver.js";
+import type { NativeExecutionScope, NativeExecutionStart } from "./types.js";
 
 export { safeHostConfiguration } from "./host-policy.test-support.js";
 
@@ -30,16 +29,10 @@ export class FakeHarnessProcess implements HarnessProcess {
   platformTool?: HarnessProcess["platformTool"];
   externalTools?: HarnessProcess["externalTools"];
   readonly workspace = "/workspace";
-  readonly mcpServer = computerMcpServer("/tmp/fixture.sock");
   readonly sent: Record<string, unknown>[] = [];
   stopped = false;
   private line: (line: string) => void = () => {};
   private exit: () => void = () => {};
-  permission: Parameters<NonNullable<HarnessProcess["onPermission"]>>[0] | undefined;
-  tool: Parameters<NonNullable<HarnessProcess["onTool"]>>[0] | undefined;
-  onTool(listener: NonNullable<typeof this.tool>) {
-    this.tool = listener;
-  }
   reply: (frame: Record<string, unknown>) => void = () => {};
 
   onLine(listener: (line: string) => void) {
@@ -47,9 +40,6 @@ export class FakeHarnessProcess implements HarnessProcess {
   }
   onExit(listener: () => void) {
     this.exit = listener;
-  }
-  onPermission(listener: NonNullable<typeof this.permission>) {
-    this.permission = listener;
   }
   receive(frame: unknown) {
     this.line(JSON.stringify(frame));

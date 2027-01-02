@@ -8,24 +8,35 @@ import { secretEquals } from "@rakazo/core/node/secret-equals";
 import type { HostExecution, Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   appendEventInTransaction,
+  assertBotChatOpen,
+  ChatMovedError,
   cancelRunsInTransaction,
   createThreadMessageInTransaction,
   expireComputerExecutionLeases,
   lockRows,
+  lockSpacePolicy,
+  ModelLockedError,
+  PrivateChatComputerOffError,
   partialReplyClientNonce,
+  readSpacePolicy,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { wrapJobPayload } from "@rakazo/logging";
 import { cancelComputerRunWork, scheduleComputerSleep } from "./../computers/computer-idle.js";
 import { toComputerRef } from "./../computers/screens/computer-support.js";
 import { persistMessageInTransaction } from "./../runs/assembly/run-messages.js";
+import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
+import { enqueueSteeringContinuation } from "../runs/lifecycle/run-lifecycle.js";
 import {
   answerNativeInteraction,
   expireNativeInteractions,
   submittedNativeAnswers,
 } from "./answers.js";
 import { recordNativeEvent } from "./events.js";
-import { nativeContext } from "./history.js";
+import { hostConversation } from "./history.js";
+import { hostComputerTarget } from "./host-computer-target.js";
+import { openPendingOutput, sealPendingOutput, splitHostOutput } from "./host-output.js";
+import { nativeOutput, nativeRedactions, outputFrames, terminalType } from "./output.js";
 
 const LEASE_MS = 90_000;
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -101,23 +112,41 @@ export async function startHostExecution(
   deps: HostExecutionDeps,
   who: HostActor,
   input: HostStart,
+  threadRef: { id: string; sideChatOfMessageId: string | null },
 ) {
   if (!who.sessionId) throw new HostExecutionError("FORBIDDEN");
   const { actor, sessionId } = who;
-  const threadRef = await deps.prisma.thread.findFirst({
-    where: { botId: input.botId, spaceId: actor.spaceId, userId: actor.userId, groupId: null },
-    select: { id: true },
-  });
-  if (!threadRef) throw new HostExecutionError("NOT_FOUND");
-  const nonce = `host:${digest([actor.userId, input.botId, input.installationId, input.clientNonce])}`;
+  const { botId } = input.chat;
+  const nonce = `host:${digest([actor.userId, botId, threadRef.id, input.installationId, input.clientNonce])}`;
   const result = await deps.prisma.$transaction(async (tx) => {
-    await lockRows(tx, { threads: threadRef.id });
-    // Clear may have advanced the history while this start waited for the lock.
-    const thread = await tx.thread.findUniqueOrThrow({ where: { id: threadRef.id } });
+    const anchor = threadRef.sideChatOfMessageId
+      ? await tx.message.findUnique({
+          where: { id: threadRef.sideChatOfMessageId },
+          select: { threadId: true, seq: true, thread: { select: { nextEventSeq: true } } },
+        })
+      : null;
+    if (threadRef.sideChatOfMessageId && !anchor) throw new ChatMovedError();
+    const parent = anchor
+      ? { threadId: anchor.threadId, cursor: anchor.thread.nextEventSeq - 1 }
+      : undefined;
+    // A mode change locks the parent chat. Clear can remove the side chat while we wait.
+    await lockRows(tx, { threads: anchor ? [anchor.threadId, threadRef.id] : threadRef.id });
+    await assertBotChatOpen(tx, anchor?.threadId ?? threadRef.id);
+    const thread = await tx.thread.findUnique({ where: { id: threadRef.id } });
+    if (!thread || thread.sideChatOfMessageId !== threadRef.sideChatOfMessageId)
+      throw new ChatMovedError();
     const bot = await tx.bot.findFirst({
-      where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+      where: { id: botId, spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
     });
     if (!bot) throw new HostExecutionError("NOT_FOUND");
+    // A device model name cannot verify the provider pinned by the Space.
+    await lockSpacePolicy(tx, actor.spaceId);
+    if ((await readSpacePolicy(tx, actor.spaceId)).model !== null) throw new ModelLockedError();
+    const checkComputer = async (computerId: string | null) => {
+      if (thread.memberUserId) throw new PrivateChatComputerOffError();
+      if (!computerId || !(await hostComputerTarget(tx, actor, botId, thread.id, computerId)))
+        throw new HostExecutionError("CONFLICT", "Computer unavailable");
+    };
     const existing = await tx.run.findUnique({
       where: { spaceId_clientNonce: { spaceId: actor.spaceId, clientNonce: nonce } },
       include: { hostExecution: true },
@@ -135,6 +164,12 @@ export async function startHostExecution(
         existing.hostExecution.engineVersion !== input.engineVersion
       )
         throw new HostExecutionError("CONFLICT");
+      if (
+        input.target === "computer" &&
+        existing.status === "running" &&
+        !existing.hostExecution.terminal
+      )
+        await checkComputer(existing.hostExecution.targetComputerId);
       const source = await tx.message.findUniqueOrThrow({
         where: { id: existing.sourceMessageId },
       });
@@ -142,29 +177,20 @@ export async function startHostExecution(
         run: existing,
         saved: existing.hostExecution,
         cursor: thread.nextEventSeq - 1,
+        parent,
         messageSeq: source.seq,
       };
     }
     if (
-      await tx.run.findFirst({ where: { botId: bot.id, status: { in: [...ACTIVE_RUN_STATUSES] } } })
+      await tx.run.findFirst({
+        where: { botId, threadId: thread.id, status: { in: [...ACTIVE_RUN_STATUSES] } },
+      })
     )
       throw new HostExecutionError(
         "CONFLICT",
         "Stop the current task before starting a local task",
       );
-    if (input.target === "computer") {
-      const computer = bot.computerId
-        ? await tx.computer.findFirst({
-            where: {
-              id: bot.computerId,
-              spaceId: actor.spaceId,
-              OR: [{ scope: "team" }, { scope: "personal", userId: actor.userId }],
-            },
-          })
-        : null;
-      if (!computer || ["desktop", "user-device"].includes(computer.kind) || bot.computerSwitching)
-        throw new HostExecutionError("CONFLICT", "Computer unavailable");
-    }
+    if (input.target === "computer") await checkComputer(bot.computerId);
     const bindingKey = digest([
       actor.spaceId,
       actor.userId,
@@ -181,42 +207,20 @@ export async function startHostExecution(
       // Codex persists dynamic tools at thread creation. Never resume a pre-bridge session.
       ...(input.platformTools ? ["platform"] : []),
     ]);
-    const latest = await tx.hostExecution.findFirst({
-      where: {
-        spaceId: actor.spaceId,
-        userId: actor.userId,
-        bindingKey,
-      },
-      include: { run: { select: { status: true } } },
-      orderBy: { createdAt: "desc" },
+    const conversation = await hostConversation(tx, {
+      instructions: bot.instructions,
+      spaceId: actor.spaceId,
+      userId: actor.userId,
+      bindingKey,
+      engineVersion: input.engineVersion,
+      threadId: thread.id,
+      beforeSeq: thread.nextMessageSeq,
+      anchor,
     });
-    const previous =
-      latest?.terminal === "completed" && latest.run.status === "completed" && latest.sessionRef
-        ? latest
-        : null;
-    const lastMessage = previous
-      ? await tx.message.findFirst({
-          where: { runId: previous.runId, threadId: thread.id },
-          orderBy: { seq: "desc" },
-          select: { seq: true },
-        })
-      : null;
-    const context = await nativeContext(
-      tx,
-      {
-        threadId: thread.id,
-        role: { in: ["user", "bot"] },
-        ...(lastMessage ? { seq: { gt: lastMessage.seq } } : {}),
-      },
-      100,
-    );
     const dispatch = HostDispatchSchema.parse({
       ...(input.platformTools ? { platformTools: true } : {}),
       instructions: bot.instructions,
-      context,
-      ...(previous?.sessionRef
-        ? { session: { id: previous.sessionRef, engineVersion: input.engineVersion } }
-        : {}),
+      ...conversation,
     });
     const now = new Date();
     const leaseExpiresAt = new Date(now.getTime() + LEASE_MS);
@@ -281,7 +285,7 @@ export async function startHostExecution(
       },
     });
     await scheduleHostBackup(tx, run.id, leaseExpiresAt);
-    return { run, saved, cursor: started.seq, messageSeq: message.seq };
+    return { run, saved, cursor: started.seq, parent, messageSeq: message.seq };
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   await deps.events.notify(threadRef.id, result.cursor);
   return {
@@ -295,6 +299,7 @@ export async function startHostExecution(
     generation: result.saved.generation,
     leaseExpiresAt: (result.run.leaseExpiresAt ?? new Date(0)).toISOString(),
     cursor: result.cursor,
+    parent: result.parent,
     stopped:
       result.run.status !== "running" ||
       Boolean(result.saved.terminal) ||
@@ -323,11 +328,24 @@ function checkHostFrames(after: number, frames: HostFrame[]) {
 }
 
 export async function syncHostExecution(
-  deps: HostExecutionDeps,
+  deps: ExecutorDeps,
   who: HostActor,
   input: HostGrant & { frames: HostFrame[] },
 ) {
   const authorized = await authorizedHostExecution(deps, who, input);
+  const secrets = [...deps.secrets, input.token];
+  if (
+    input.frames.some(
+      ({ sequence, event }) =>
+        sequence > authorized.saved.lastSequence &&
+        (event.type === "text" ||
+          event.type === "operation" ||
+          event.type === "interaction" ||
+          terminalType(event)),
+    )
+  ) {
+    secrets.push(...(await nativeRedactions(deps, authorized.run)));
+  }
   const result = await deps.prisma.$transaction(async (tx) => {
     await lockRows(tx, { threads: authorized.run.threadId, runs: input.runId });
     const run = await tx.run.findUniqueOrThrow({ where: { id: input.runId } });
@@ -342,21 +360,25 @@ export async function syncHostExecution(
         answers: [],
         seq: undefined,
       };
-    checkHostFrames(saved.lastSequence, input.frames);
-    let assembled = saved.resultText;
+    const sequence = checkHostFrames(saved.lastSequence, input.frames);
+    const fresh = input.frames.filter((frame) => frame.sequence > saved.lastSequence);
+    const changesText = fresh.some(({ event }) => event.type === "text" || terminalType(event));
+    const pending = changesText ? await openPendingOutput(deps.prisma, saved) : undefined;
+    const { published, appended } = splitHostOutput(saved.resultText, pending);
+    const output = changesText
+      ? nativeOutput(secrets, published, pending?.state, appended)
+      : undefined;
+    let bytes = pending
+      ? pending.bytes + Buffer.byteLength(appended)
+      : output
+        ? Buffer.byteLength(published)
+        : 0;
     let terminal = saved.terminal;
-    let sequence = saved.lastSequence;
     let seq: number | undefined;
     const lease = { owner: saved.installationId, fence: run.leaseFence };
-    for (const frame of input.frames) {
-      if (frame.sequence <= saved.lastSequence) continue;
+    for (const frame of outputFrames(fresh, saved.lastSequence)) {
       if (terminal) throw new HostExecutionError("CONFLICT");
       const event = frame.event;
-      if (event.type === "text") {
-        assembled += event.text;
-        if (Buffer.byteLength(assembled) > 2 * 1024 * 1024)
-          throw new HostExecutionError("BAD_REQUEST", "Execution output too large");
-      }
       if (event.type === "session") {
         if (event.session.engineVersion !== saved.engineVersion)
           throw new HostExecutionError("BAD_REQUEST");
@@ -364,27 +386,41 @@ export async function syncHostExecution(
           where: { runId: run.id },
           data: { sessionRef: event.session.id },
         });
-      } else if (
-        event.type === "completed" ||
-        event.type === "cancelled" ||
-        event.type === "failed"
-      ) {
-        terminal = event.type;
-      } else {
-        seq =
-          (await recordNativeEvent(tx, run, frame, {
-            source: "host",
-            generation: saved.generation,
-            lease,
-          })) ?? seq;
+        continue;
       }
-      sequence = frame.sequence;
+      if (event.type === "text") {
+        bytes += Buffer.byteLength(event.text);
+        if (bytes > 2 * 1024 * 1024)
+          throw new HostExecutionError("BAD_REQUEST", "Execution output too large");
+      }
+      terminal = terminalType(event) ?? null;
+      seq =
+        (await recordNativeEvent(tx, run, frame, {
+          source: "host",
+          generation: saved.generation,
+          lease,
+          secrets,
+          progress: output?.progress(event),
+        })) ?? seq;
     }
     const expires = new Date(now.getTime() + LEASE_MS);
-    await tx.hostExecution.update({
-      where: { runId: run.id },
-      data: { lastSequence: sequence, resultText: assembled, terminal },
-    });
+    if (fresh.length) {
+      const data: Prisma.HostExecutionUpdateInput = { lastSequence: sequence, terminal };
+      if (output && terminal) {
+        data.resultText = output.reply();
+        data.outputState = null;
+      } else if (output) {
+        const { text, state, tail } = output.checkpoint();
+        data.resultText = text;
+        data.outputState = await sealPendingOutput(deps.prisma, saved, {
+          state,
+          bytes,
+          tail,
+          publishedLength: text.length,
+        });
+      }
+      await tx.hostExecution.update({ where: { runId: run.id }, data });
+    }
     await tx.run.update({ where: { id: run.id }, data: { leaseExpiresAt: expires } });
     if (saved.targetComputerId)
       await tx.computerExecutionLease.updateMany({
@@ -397,12 +433,13 @@ export async function syncHostExecution(
       after: sequence,
       leaseExpiresAt: expires.toISOString(),
       stopped: Boolean(terminal),
+      redactedSequence: output && terminal ? sequence : undefined,
       answers,
       seq,
     };
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (result.seq !== undefined) await deps.events.notify(authorized.run.threadId, result.seq);
-  if (result.stopped) await finishHostExecution(deps, input.runId);
+  if (result.stopped) await finishHostExecution(deps, input.runId, result.redactedSequence);
   return {
     after: result.after,
     leaseExpiresAt: result.leaseExpiresAt,
@@ -412,7 +449,11 @@ export async function syncHostExecution(
 }
 
 /** Retrying this only commits a terminal outcome. It never contacts a desktop. */
-export async function finishHostExecution(deps: HostExecutionDeps, runId: string) {
+export async function finishHostExecution(
+  deps: ExecutorDeps,
+  runId: string,
+  redactedSequence?: number,
+) {
   const run = await deps.prisma.run.findUnique({
     where: { id: runId },
     include: { hostExecution: true, attempts: { where: { status: "running" }, take: 1 } },
@@ -435,21 +476,42 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
         signal: AbortSignal.timeout(20_000),
       });
   }
+  const pending = await openPendingOutput(deps.prisma, saved);
+  // compat-shim(after v0.50.0) An old writer can persist the terminal frame before finalization.
+  const { published, appended } = splitHostOutput(saved.resultText, pending);
+  const text = published + (pending?.tail ?? "") + appended;
+  const legacy =
+    saved.lastSequence !== redactedSequence &&
+    (running || run.status === "cancelled") &&
+    (!pending || appended.length > 0) &&
+    text.length > 0;
+  const resultText = legacy
+    ? nativeOutput([...deps.secrets, ...(await nativeRedactions(deps, run))], text).reply()
+    : text;
   const closed = await deps.prisma.$transaction(async (tx) => {
     await lockRows(tx, { threads: run.threadId, runs: run.id });
     const current = await tx.run.findUnique({
       where: { id: runId },
-      select: { status: true, sourceMessageId: true },
+      select: { status: true, sourceMessageId: true, leaseExpiresAt: true },
     });
-    if (!current || (running && current.status !== "running")) return [];
-    const events = await expireNativeInteractions(tx, runId);
+    if (!current || (running && current.status !== "running")) return;
+    if (running && !saved.terminal && current.leaseExpiresAt && current.leaseExpiresAt > new Date())
+      return;
+    if (pending || resultText !== saved.resultText) {
+      const flushed = await tx.hostExecution.updateMany({
+        where: {
+          runId,
+          lastSequence: saved.lastSequence,
+          outputState: pending ? { not: null } : null,
+        },
+        data: { resultText, outputState: null },
+      });
+      if (!flushed.count) return;
+    }
+    const events = await expireNativeInteractions(tx, [runId]);
     const cancelling = running && saved.terminal === "cancelled";
     // Clear removes the source. A repeated Stop must not recreate a reply or add it twice.
-    if (
-      (cancelling || current.status === "cancelled") &&
-      current.sourceMessageId &&
-      saved.resultText
-    ) {
+    if ((cancelling || current.status === "cancelled") && current.sourceMessageId && resultText) {
       const clientNonce = partialReplyClientNonce(runId);
       const existing = await tx.message.findUnique({
         where: { threadId_clientNonce: { threadId: run.threadId, clientNonce } },
@@ -460,7 +522,7 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
           tx,
           run,
           "bot",
-          [{ kind: "text", text: saved.resultText }],
+          [{ kind: "text", text: resultText }],
           true,
           clientNonce,
           true,
@@ -484,13 +546,12 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
     }
     return events;
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
+  if (!closed) return;
   for (const event of closed) await deps.events.notify(run.threadId, event.seq);
   if (!running) return;
   if (saved.terminal !== "cancelled" && run.attempts[0] && run.leaseOwner) {
-    const blocks: MessageBlock[] = saved.resultText
-      ? [{ kind: "text", text: saved.resultText }]
-      : [];
-    await deps.events.finalizeRun({
+    const blocks: MessageBlock[] = resultText ? [{ kind: "text", text: resultText }] : [];
+    const result = await deps.events.finalizeRun({
       spaceId: run.spaceId,
       threadId: run.threadId,
       botId: run.botId,
@@ -509,6 +570,7 @@ export async function finishHostExecution(deps: HostExecutionDeps, runId: string
             partialReply: blocks,
           }),
     });
+    if (result) await enqueueSteeringContinuation(deps, result.continuationRunId);
   }
   if (saved.targetComputerId) {
     await expireComputerExecutionLeases(deps.prisma, { runId, computerId: saved.targetComputerId });
@@ -528,16 +590,13 @@ export async function answerHostExecution(
   if (run.status !== "running" || !run.leaseExpiresAt || run.leaseExpiresAt <= new Date())
     return { ok: false };
   return {
-    ok: Boolean(
-      await answerNativeInteraction(deps, {
-        spaceId: who.actor.spaceId,
-        userId: who.actor.userId,
-        threadId: run.threadId,
-        runId: run.id,
-        messageId: input.messageId,
-        answer: input.answer,
-        hostAuthorized: true,
-      }),
-    ),
+    ok: await answerNativeInteraction(deps, {
+      spaceId: who.actor.spaceId,
+      userId: who.actor.userId,
+      threadId: run.threadId,
+      runId: run.id,
+      messageId: input.messageId,
+      answer: input.answer,
+    }),
   };
 }

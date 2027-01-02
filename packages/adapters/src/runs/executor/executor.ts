@@ -5,10 +5,7 @@ import { bestEffort, enrichLogContext, runWithLogContext } from "@rakazo/logging
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createCredentialProxyProvider } from "../../credential-proxy/credential-proxy-factory.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
-import type {
-  HostPlatformCaller,
-  HostPlatformRequest,
-} from "../../native-harness/host-platform.js";
+import { hostExecutionHandlers } from "../../native-harness/host-handlers.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
@@ -98,10 +95,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
     ),
     retryRoutineRun: retryRoutineRun.bind(undefined, baseDeps),
 
-    async hostPlatformTool(who: HostPlatformCaller, input: HostPlatformRequest) {
-      const { executeHostPlatformTool } = await import("../../native-harness/host-platform.js");
-      return executeHostPlatformTool(services, who, input);
-    },
+    hostExecution: hostExecutionHandlers(services, baseDeps),
 
     async continueRun(runId: string, workerId: string, onRunStarted?: () => void) {
       return runWithLogContext(
@@ -142,9 +136,10 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
       onRunStarted?.();
       hold.dispatchHandedOff = Boolean(onRunStarted);
       if (hold.setupFailure) throw hold.setupFailure.error;
-      if (run.nativeExecution || run.bot?.executionConfiguration) {
-        const { continueNativeRun } = await import("../../native-harness/run.js");
-        return await continueNativeRun(services, hold);
+      // compat-shim(after v0.50.0) Replaying an already dispatched CLI turn could repeat effects.
+      if ("nativeExecution" in hold.current && hold.current.nativeExecution) {
+        const { failRetiredExecution } = await import("../../native-harness/retired-execution.js");
+        return await failRetiredExecution(hold);
       }
       const turn = await assembleRunTurn(services, hold);
       if (!turn) return;

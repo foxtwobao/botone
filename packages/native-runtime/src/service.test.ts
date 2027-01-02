@@ -1,106 +1,44 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { NativeExecutionControl, NativeExecutionEvent } from "@rakazo/adapter-kit";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHostCodexDriver } from "./codex.js";
 import type { HarnessDriverFactory } from "./driver.js";
 import { FakeHarnessProcess, scope, startRequest, tick } from "./protocol.test-support.js";
 import { NativeHarnessExecutionService } from "./service.js";
+import type { NativeExecutionControl, NativeExecutionEvent } from "./types.js";
 
 const cleanup: Array<() => void | Promise<void>> = [];
-it("launches only the admitted revision for the requesting user when profile IDs overlap", async () => {
-  const { service, profiles, processes } = fixture();
-  const allowed = profiles[0]!;
-  const other = {
-    ...allowed,
-    launch: async () => {
-      throw new Error("wrong profile");
-    },
-  };
-  service.replaceComputerProfiles(scope.computerId, [
-    { ...other, userIds: ["other"] },
-    { ...other, revision: allowed.revision + 1 },
-    allowed,
-  ]);
-  await service.start(startRequest());
-  await tick();
-  expect(processes).toHaveLength(1);
-});
-
-it("records stop before dispatch and never launches the stopped run", async () => {
-  const { service, processes, profiles } = fixture();
-  const admitted = [...profiles];
-  service.replaceComputerProfiles(scope.computerId, []);
-  await service.stop({ runId: "run-a", scope, fence: 1 });
-  service.replaceComputerProfiles(scope.computerId, admitted);
-  await expect(service.start(startRequest())).rejects.toThrow("execution_conflict");
+it("requires the device owner's current admission before starting", async () => {
+  const { service, profile, processes } = fixture();
+  for (const change of [
+    { userId: "other" },
+    { revision: 2 },
+    { computerId: "other" },
+    { spaceId: "other" },
+    { id: "other" },
+  ])
+    await expect(service.start({ ...profile, ...change }, startRequest())).rejects.toThrow(
+      "execution_not_authorized",
+    );
   expect(processes).toHaveLength(0);
 });
 
-it("never reads an attachment when the platform permission is denied", async () => {
-  const { service, profiles, processes, control } = fixture();
-  const reads: string[] = [];
-  service.replaceComputerProfiles(scope.computerId, [
-    {
-      ...profiles[0]!,
-      async readWorkspaceFile(name) {
-        reads.push(name);
-        return { name, content: "dGVzdA==" };
-      },
-    },
-  ]);
-  const request = startRequest();
-  const run = control((await service.start(request)).generation);
-  await tick();
-  const result = processes[0]!.tool!({ name: "publish_file", input: { path: "plan.txt" } });
-  const { frames } = await service.attach({
-    ...run,
-    after: 0,
-    leaseExpiresAt: request.leaseExpiresAt,
-  });
-  const prompt = frames.find(({ event }) => event.type === "interaction")?.event;
-  if (prompt?.type !== "interaction") throw new Error("Missing attachment permission");
-  await service.respond({ ...run, requestId: prompt.request.id, answer: "deny" });
-  await expect(result).resolves.toHaveProperty("error");
-  expect(reads).toEqual([]);
+it("records stop before dispatch and never launches the stopped run", async () => {
+  const { root, processes, profile } = fixture();
+  const service = new NativeHarnessExecutionService(root);
+  await service.stop({ runId: "run-a", scope, fence: 1 });
+  await expect(service.start(profile, startRequest())).rejects.toThrow("execution_conflict");
+  expect(processes).toHaveLength(0);
 });
 
-it("requires a fresh approval before a bridged message and correlates the tool result", async () => {
-  const { service, processes } = fixture();
-  const started = await service.start(startRequest());
-  await tick();
-  const control = { runId: "run-a", scope, fence: 1, generation: started.generation };
-  const result = processes[0]!.tool!({ name: "message_bot", input: { message: "Test message" } });
-  const waiting = await service.attach({
-    ...control,
-    after: 0,
-    leaseExpiresAt: startRequest().leaseExpiresAt,
-  });
-  expect(waiting.frames.some((frame) => frame.event.type === "tool_requested")).toBe(false);
-  const permission = waiting.frames.find((frame) => frame.event.type === "interaction")!.event;
-  if (permission.type !== "interaction") throw new Error("Missing permission");
-  await service.respond({ ...control, requestId: permission.request.id, answer: "allow" });
-  const approved = await service.attach({
-    ...control,
-    after: 0,
-    leaseExpiresAt: startRequest().leaseExpiresAt,
-  });
-  const tool = approved.frames.find((frame) => frame.event.type === "tool_requested")!.event;
-  if (tool.type !== "tool_requested") throw new Error("Missing tool");
-  await expect(
-    service.toolResult({ ...control, requestId: "unrelated", result: "{}" }),
-  ).resolves.toBe("expired");
-  await expect(
-    service.toolResult({ ...control, requestId: tool.id, result: '{"ok":true}' }),
-  ).resolves.toBe("delivered");
-  await expect(result).resolves.toEqual({ ok: true });
-  await expect(
-    service.toolResult({ ...control, requestId: tool.id, result: '{"ok":true}' }),
-  ).resolves.toBe("delivered");
-  await expect(
-    service.toolResult({ ...control, requestId: tool.id, result: '{"ok":false}' }),
-  ).resolves.toBe("expired");
-});
 afterEach(async () => {
   for (const fn of cleanup.splice(0).reverse()) await fn();
 });
@@ -113,14 +51,6 @@ function fixture(options: { limit?: number; launch?: () => Promise<FakeHarnessPr
   let starts = 0;
   let responses = 0;
   const driver: HarnessDriverFactory = (_process, _version, emit) => ({
-    capabilities: {
-      resume: true,
-      steer: true,
-      permissions: true,
-      questions: true,
-      images: false,
-      tools: false,
-    },
     async start(request) {
       starts++;
       events.set(request.runId, emit);
@@ -130,29 +60,24 @@ function fixture(options: { limit?: number; launch?: () => Promise<FakeHarnessPr
       return true;
     },
     async cancel() {},
-    async steer() {
-      return true;
-    },
   });
-  const profiles = [
-    {
-      id: scope.profileId,
-      revision: 1,
-      spaceId: scope.spaceId,
-      userIds: [scope.userId],
-      computerId: scope.computerId,
-      engineVersion: "test",
-      driver,
-      launch:
-        options.launch ??
-        (async () => {
-          const process = new FakeHarnessProcess();
-          processes.push(process);
-          return process;
-        }),
-    },
-  ];
-  const service = new NativeHarnessExecutionService(root, profiles, options.limit);
+  const profile = {
+    id: scope.profileId,
+    revision: 1,
+    spaceId: scope.spaceId,
+    userId: scope.userId,
+    computerId: scope.computerId,
+    engineVersion: "test",
+    driver,
+    launch:
+      options.launch ??
+      (async () => {
+        const process = new FakeHarnessProcess();
+        processes.push(process);
+        return process;
+      }),
+  };
+  const service = new NativeHarnessExecutionService(root, options.limit);
   cleanup.push(() => service.close());
   const control = (generation: string): NativeExecutionControl => ({
     runId: "run-a",
@@ -163,7 +88,7 @@ function fixture(options: { limit?: number; launch?: () => Promise<FakeHarnessPr
   return {
     service,
     root,
-    profiles,
+    profile,
     processes,
     events,
     control,
@@ -180,13 +105,13 @@ describe("native execution lifecycle", () => {
   it("deduplicates dispatch and rejects a changed prompt or cross-user attach", async () => {
     const f = fixture();
     const request = startRequest();
-    const result = await f.service.start(request);
+    const result = await f.service.start(f.profile, request);
     await tick();
-    expect((await f.service.start(request)).generation).toBe(result.generation);
+    expect((await f.service.start(f.profile, request)).generation).toBe(result.generation);
     expect(f.starts).toBe(1);
-    await expect(f.service.start({ ...request, prompt: "Different task" })).rejects.toThrow(
-      "execution_conflict",
-    );
+    await expect(
+      f.service.start(f.profile, { ...request, prompt: "Different task" }),
+    ).rejects.toThrow("execution_conflict");
     await expect(
       f.service.attach({
         ...f.control(result.generation),
@@ -200,7 +125,7 @@ describe("native execution lifecycle", () => {
   it("takes over the same execution with a new fence and refuses old approvals", async () => {
     const f = fixture();
     const request = startRequest();
-    const result = await f.service.start(request);
+    const result = await f.service.start(f.profile, request);
     await tick();
     f.events.get("run-a")!({ type: "text", text: "part" });
     const attached = await f.service.attach({
@@ -229,14 +154,157 @@ describe("native execution lifecycle", () => {
     ).rejects.toThrow("execution_event_gap");
   });
 
+  it("replays terminal pages from disk and keeps private session ownership after restart", async () => {
+    const f = fixture();
+    const request = startRequest();
+    const run = f.control((await f.service.start(f.profile, request)).generation);
+    await tick();
+    const emit = f.events.get("run-a")!;
+    const session = { id: "native-session", engineVersion: "test" };
+    emit({ type: "session", session });
+    for (let i = 0; i < 129; i++) emit({ type: "text", text: `正文 ${i} ${"🌏".repeat(32)}` });
+    emit({ type: "completed" });
+    await tick();
+    const replay = { ...run, after: 126, leaseExpiresAt: request.leaseExpiresAt };
+    const last = await f.service.attach(replay);
+    expect(last.frames.map((frame) => frame.sequence)).toEqual([127, 128, 129, 130, 131]);
+    expect(last.frames.at(-1)).toEqual({ sequence: 131, event: { type: "completed" } });
+    expect(f.service.recover(run.runId, scope)?.nextSequence).toBe(128);
+    const restarted = new NativeHarnessExecutionService(f.root);
+    cleanup.push(() => restarted.close());
+    expect((await restarted.attach(replay)).frames).toEqual(last.frames);
+    await expect(restarted.start({ ...f.profile, userId: "other" }, request)).rejects.toThrow(
+      "execution_not_authorized",
+    );
+    const retried = await restarted.start(f.profile, { ...request, fence: 2 });
+    expect(retried.generation).toBe(run.generation);
+    expect(retried.state).toBe("completed");
+    await expect(restarted.start(f.profile, request)).rejects.toThrow("execution_fenced");
+    await expect(restarted.start(f.profile, { ...request, prompt: "other" })).rejects.toThrow(
+      "execution_conflict",
+    );
+    expect(f.starts).toBe(1);
+    await expect(
+      restarted.start(
+        f.profile,
+        startRequest({ runId: "bad", session, scope: { ...scope, threadId: "other" } }),
+      ),
+    ).rejects.toThrow("execution_session_not_authorized");
+    expect((await restarted.start(f.profile, startRequest({ runId: "new", session }))).state).toBe(
+      "running",
+    );
+  });
+
+  it.each(["", '{"runId":'])(
+    "isolates a torn first write without allowing a second launch (%s)",
+    async (partial) => {
+      const f = fixture();
+      const request = startRequest();
+      await f.service.stop(request);
+      writeFileSync(path.join(f.root, readdirSync(f.root)[0]!), partial);
+      const restarted = new NativeHarnessExecutionService(f.root);
+      cleanup.push(() => restarted.close());
+      await expect(restarted.start(f.profile, request)).rejects.toThrow("execution_result_unknown");
+      expect((await restarted.start(f.profile, startRequest({ runId: "unrelated" }))).state).toBe(
+        "running",
+      );
+      await tick();
+      expect(f.starts).toBe(1);
+    },
+  );
+
+  it("rebuilds an unindexed journal and discards a torn UTF-8 line without rerunning", async () => {
+    const f = fixture();
+    const request = startRequest();
+    const run = f.control((await f.service.start(f.profile, request)).generation);
+    await tick();
+    f.events.get("run-a")!({ type: "text", text: "retained" });
+    await f.service.cancel(run);
+    const file = path.join(f.root, readdirSync(f.root)[0]!);
+    const [header, text] = readFileSync(file, "utf8").split("\n");
+    writeFileSync(file, `${header}\n${text}\n`);
+    appendFileSync(
+      file,
+      Buffer.from('{"sequence":2,"event":{"type":"text","text":"🌏').subarray(0, -1),
+    );
+    const restarted = new NativeHarnessExecutionService(f.root);
+    cleanup.push(() => restarted.close());
+    expect((await restarted.start(f.profile, request)).frames).toEqual([
+      { sequence: 1, event: { type: "text", text: "retained" } },
+      { sequence: 2, event: { type: "failed", code: "execution_process_lost" } },
+    ]);
+    expect(f.starts).toBe(1);
+  });
+
+  it("refuses to replay a replaced journal under a cached generation", async () => {
+    const f = fixture();
+    const run = f.control((await f.service.start(f.profile, startRequest())).generation);
+    await tick();
+    await f.service.cancel(run);
+    const file = path.join(f.root, readdirSync(f.root)[0]!);
+    const original = readFileSync(file, "utf8");
+    writeFileSync(file, original.replace(run.generation, "x".repeat(run.generation.length)));
+    expect(() => f.service.recover(run.runId, scope)).toThrow("execution_journal_corrupt");
+    await expect(f.service.start(f.profile, startRequest())).rejects.toThrow(
+      "execution_journal_corrupt",
+    );
+    expect(f.starts).toBe(1);
+  });
+
+  it("prevents a second process from stealing a live session", async () => {
+    const f = fixture();
+    const session = { id: "claimed", engineVersion: "test" };
+    const owner = f.control((await f.service.start(f.profile, startRequest())).generation);
+    await tick();
+    f.events.get("run-a")!({ type: "session", session });
+    for (const [runId, threadId, code] of [
+      ["same-chat", scope.threadId, "execution_session_busy"],
+      ["other-chat", "other", "execution_session_not_authorized"],
+    ] as const) {
+      const other = new FakeHarnessProcess();
+      other.reply = ({ method, id }) => {
+        if (method === "initialize") other.receive({ id, result: { protocolVersion: 1 } });
+        if (method === "thread/start")
+          other.receive({
+            id,
+            result: {
+              thread: session,
+              cwd: other.workspace,
+              sandbox: { type: "dangerFullAccess" },
+              approvalPolicy: "never",
+              approvalsReviewer: "user",
+            },
+          });
+      };
+      const request = startRequest({ runId, scope: { ...scope, threadId } });
+      await f.service.start(
+        { ...f.profile, driver: createHostCodexDriver, launch: async () => other },
+        request,
+      );
+      await tick();
+      expect(f.service.recover(runId, request.scope)?.frames.at(-1)?.event).toEqual({
+        type: "failed",
+        code,
+      });
+      expect(other.stopped).toBe(true);
+      const methods = other.sent.map((frame) => frame.method);
+      expect(methods).not.toContain("turn/start");
+      expect(methods).not.toContain("turn/interrupt");
+    }
+    const next = startRequest({ runId: "run-c", session });
+    await expect(f.service.start(f.profile, next)).rejects.toThrow("execution_session_busy");
+    await f.service.cancel(owner);
+    expect((await f.service.start(f.profile, next)).state).toBe("running");
+  });
+
   it("never reruns a dispatched prompt after service restart", async () => {
     const f = fixture();
     const request = startRequest();
-    await f.service.start(request);
+    await f.service.start(f.profile, request);
     await tick();
-    const restarted = new NativeHarnessExecutionService(f.root, f.profiles);
+    const restarted = new NativeHarnessExecutionService(f.root);
     cleanup.push(() => restarted.close());
-    const result = await restarted.start(request);
+    const result = await restarted.start(f.profile, request);
     expect(result.state).toBe("failed");
     expect(result.frames.at(-1)?.event).toEqual({ type: "failed", code: "execution_process_lost" });
     expect(f.starts).toBe(1);
@@ -255,8 +323,11 @@ describe("native execution lifecycle", () => {
         return new FakeHarnessProcess();
       },
     });
-    await f.service.start(startRequest());
-    await f.service.start(startRequest({ runId: "run-b", scope: { ...scope, botId: "bot-b" } }));
+    await f.service.start(f.profile, startRequest());
+    await f.service.start(
+      f.profile,
+      startRequest({ runId: "run-b", scope: { ...scope, botId: "bot-b" } }),
+    );
     await tick();
     expect(f.starts).toBe(1);
     expect(f.events.has("run-b")).toBe(true);
@@ -267,7 +338,7 @@ describe("native execution lifecycle", () => {
 
   it("confirms process termination before returning cancellation", async () => {
     const f = fixture();
-    const result = await f.service.start(startRequest());
+    const result = await f.service.start(f.profile, startRequest());
     await tick();
     await f.service.cancel(f.control(result.generation));
     expect(f.processes[0]?.stopped).toBe(true);
@@ -283,7 +354,7 @@ describe("native execution lifecycle", () => {
   it("stops on event overflow instead of returning a complete-looking truncated history", async () => {
     const f = fixture({ limit: 100 });
     const request = startRequest();
-    const result = await f.service.start(request);
+    const result = await f.service.start(f.profile, request);
     await tick();
     f.events.get("run-a")!({ type: "text", text: "x".repeat(200) });
     await tick();
@@ -301,44 +372,53 @@ describe("native execution lifecycle", () => {
   });
 });
 
-it("contains cleanup rejection and leaves explicit stop unconfirmed", async () => {
-  const root = mkdtempSync(path.join(tmpdir(), "native-cleanup-test-"));
-  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
-  const process = new FakeHarnessProcess();
-  process.stop = async () => {
-    throw new Error("computer_stop_unconfirmed");
-  };
-  const service = new NativeHarnessExecutionService(root, [
-    {
-      id: scope.profileId,
-      revision: 1,
-      spaceId: scope.spaceId,
-      userIds: [scope.userId],
-      computerId: scope.computerId,
-      engineVersion: "test",
-      launch: async () => process,
-      driver: (_process, _version, emit) => ({
-        capabilities: {
-          images: false,
-          resume: false,
-          steer: false,
-          permissions: false,
-          questions: false,
-          tools: false,
-        },
-        start: async () => {
-          emit({ type: "failed", code: "process_lost" });
-        },
-        cancel: async () => {},
-        respond: async () => false,
-        steer: async () => false,
-      }),
-    },
-  ]);
-  await service.start(startRequest());
-  await tick();
-  await expect(service.stop({ runId: "run-a", scope, fence: 1 })).rejects.toThrow(
-    "computer_stop_unconfirmed",
-  );
-  await expect(service.close()).rejects.toThrow("computer_stop_unconfirmed");
-});
+it.each([true, false])(
+  "retains session ownership through cleanup, transient=%s",
+  async (transient) => {
+    const f = fixture();
+    const request = startRequest();
+    const control = f.control((await f.service.start(f.profile, request)).generation);
+    await tick();
+    const process = f.processes[0]!;
+    const stop = process.stop.bind(process);
+    const emit = f.events.get("run-a")!;
+    const session = { id: "pending-cleanup", engineVersion: "test" };
+    emit({ type: "session", session });
+    const next = startRequest({ runId: "next", session });
+    const read = { ...control, after: 1, leaseExpiresAt: request.leaseExpiresAt };
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const failure = new Error("computer_stop_unconfirmed");
+      process.stop = transient
+        ? vi.fn(stop).mockRejectedValueOnce(failure)
+        : vi.fn().mockRejectedValue(failure);
+      emit({ type: "completed" });
+      await tick();
+      await expect(f.service.start(f.profile, next)).rejects.toThrow("execution_session_busy");
+      await vi.advanceTimersByTimeAsync(1000);
+      if (transient) {
+        expect((await f.service.attach(read)).frames).toEqual([
+          { sequence: 2, event: { type: "completed" } },
+        ]);
+      }
+      expect(vi.getTimerCount()).toBe(0);
+      if (!transient) {
+        await expect(f.service.attach(read)).rejects.toThrow("execution_cleanup_unconfirmed");
+        await expect(f.service.start(f.profile, next)).rejects.toThrow("execution_session_busy");
+        await expect(f.service.stop(control)).rejects.toThrow("computer_stop_unconfirmed");
+        await expect(f.service.close()).rejects.toThrow("computer_stop_unconfirmed");
+        process.stop = stop;
+        await f.service.close();
+        expect(f.service.recover("run-a", scope)?.frames.at(-1)?.event).toEqual({
+          type: "failed",
+          code: "execution_service_stopped",
+        });
+      }
+      expect(process.stopped).toBe(true);
+      expect((await f.service.start(f.profile, next)).state).toBe("running");
+    } finally {
+      process.stop = stop;
+      vi.useRealTimers();
+    }
+  },
+);

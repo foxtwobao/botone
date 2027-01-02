@@ -21,7 +21,6 @@ import type {
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
 } from "@rakazo/adapter-kit";
-import { routeComputerExecution } from "@rakazo/adapter-kit";
 import { RELEASED_CONTROL } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { draftRecordingsOfLease, runAsSystem } from "@rakazo/db";
@@ -166,7 +165,6 @@ async function createBaseRunSandbox(
 }
 
 export class HostAwareSandbox implements SandboxProvider {
-  readonly execution = routeComputerExecution((computer) => this.route(computer));
   readonly pageBrowser?: SandboxProvider["pageBrowser"];
   readonly configureBrowserEgress: NonNullable<SandboxProvider["configureBrowserEgress"]> = async (
     computer,

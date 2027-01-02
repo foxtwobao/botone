@@ -14,10 +14,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { NativeExecutionEvent } from "@rakazo/adapter-kit";
 import { createHostCodexDriver } from "@rakazo/native-runtime/codex";
 import type { HarnessProcess } from "@rakazo/native-runtime/driver";
 import { startRequest } from "@rakazo/native-runtime/testing";
+import type { NativeExecutionEvent } from "@rakazo/native-runtime/types";
 import { afterEach, describe, expect, it } from "vitest";
 import { launchHostProcess } from "./host-process.js";
 import {
@@ -112,7 +112,7 @@ describe.skipIf(!supported)("host protocol process", () => {
       expect(JSON.parse(await next())).toEqual({ value, cwd: await realpath(root) });
     }
     expect(child.workspace).toBe(await realpath(root));
-    expect(child.mcpServer).toBeUndefined();
+    expect(child).not.toHaveProperty("mcpServer");
     await child.stop();
     await expect(child.write({ after: "stop" })).rejects.toThrow("host_process_stopped");
   });

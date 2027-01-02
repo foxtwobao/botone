@@ -39,9 +39,6 @@ const procedures = [
   "computer.keepAwake",
   "computer.homeVersions",
   "computer.restoreHomeVersion",
-  "executions.list",
-  "executions.get",
-  "executions.configure",
   "cloudComputers.size.get",
   "cloudComputers.size.set",
   "bots.setComputer",
@@ -122,34 +119,6 @@ describe("Harmony B08b fixture contract", () => {
     expect(await call("computer.updates")).toEqual([]);
   });
 
-  it("round-trips execution choices, explicit null, conflict and confirmed configuration", async () => {
-    expect(await call("executions.get", { botId: "bot-1" })).toBeNull();
-    const list = await call("executions.list", { botId: "bot-1" });
-    expect(settings.decodeExecutionConnections(list as object)?.[0]?.profiles[0]?.label).toBe(
-      "Fixture Agent",
-    );
-    configureComputerSettings({ executionConflict: true });
-    const configuration = {
-      connectionId: "connection-fixture",
-      profileId: "fixture-agent",
-      revision: 1,
-      model: null,
-    };
-    const conflict = await fetch(`${base}/rpc/executions/configure`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer fake-token" },
-      body: JSON.stringify({ json: { botId: "bot-1", configuration, stopActiveRuns: false } }),
-    });
-    expect(conflict.status).toBe(409);
-    expect(
-      await call("executions.configure", { botId: "bot-1", configuration, stopActiveRuns: true }),
-    ).toEqual({
-      ok: true,
-    });
-    const saved = await call("executions.get", { botId: "bot-1" });
-    expect(settings.decodeExecutionConfiguration(saved as object)).toEqual(configuration);
-  });
-
   it("round-trips account size, home versions, recovery, dismiss and reset", async () => {
     const initial = await call("cloudComputers.size.get", { scope: "account" });
     expect(settings.decodeComputerSizeSetting(initial as object)?.savedSize).toBe("standard");
@@ -189,11 +158,6 @@ describe("Harmony B08b fixture contract", () => {
   it("rejects malformed RPC inputs at the real schema boundary", async () => {
     await rejected("cloudComputers.size.set", { scope: "account", size: null });
     await rejected("cloudComputers.size.set", { scope: "account", size: "giant" });
-    await rejected("executions.configure", {
-      botId: "bot-1",
-      configuration: null,
-      stopActiveRuns: "yes",
-    });
     await rejected("computer.dismissUpdate", { id: "" });
     await rejected("computer.keepAwake", { botId: "bot-1", computerId: "computer-1", hours: 2 });
   });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { NativeExecutionEvent, NativeInteraction } from "@rakazo/adapter-kit";
+import type { NativeExecutionEvent, NativeInteraction } from "./types.js";
 
 export class HarnessInteractions {
   private readonly pending = new Map<

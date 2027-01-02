@@ -3,6 +3,7 @@ import { isDurableMessage } from "@rakazo/core";
 import { Button, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { sendSideChatQuestion } from "../../../lib/host-harness";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
 import type { useTranscriptView } from "../chat/use-transcript-view";
@@ -18,6 +19,7 @@ export function useSideChats(
   userId: string | undefined,
   view: ReturnType<typeof useTranscriptView>,
   setPanel: (panel: Panel) => void,
+  spaceId: string | null,
 ) {
   const { t } = useLingui();
   const { botId, threadId } = view.activeSnapshot?.groupId ? {} : (view.activeSnapshot ?? {});
@@ -85,7 +87,7 @@ export function useSideChats(
               const { id } = await rpc.threads.startSideChat({ botId, messageId, clientNonce });
               if (pending.current === request) show({ threadId, sideThreadId: id });
               if (question) {
-                await rpc.threads.send({
+                await sendSideChatQuestion(rpc, spaceId, {
                   botId,
                   sideThreadId: id,
                   expectedThreadId: id,

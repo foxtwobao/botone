@@ -232,7 +232,8 @@ export function decodeApprovalAsk(block: Record<string, Object>): ApprovalAskVie
     || block['receipt'] !== undefined || block['emailEnvelope'] !== undefined;
   if (!relevant) return null;
   const actions = rawActions(block['actions']);
-  const answered = block['status'] === 'answered';
+  const answered = block['nativeRequestId'] ? block['nativeDelivery'] === 'delivered'
+    : block['status'] === 'answered';
   const email = emailEnvelope(block['emailEnvelope']);
   const routine = routineUpdate(block['routineUpdate']);
   const receipt = askReceipt(block['receipt']);
@@ -243,7 +244,7 @@ export function decodeApprovalAsk(block: Record<string, Object>): ApprovalAskVie
   return {
     isApproval: isApproval,
     answered: answered,
-    expired: block['expired'] === true,
+    expired: block['expired'] === true || block['nativeDelivery'] === 'expired',
     dismissed: block['dismissed'] === true,
     answer: text(block['answer']),
     nativeDelivery: text(block['nativeDelivery']),
@@ -340,10 +341,9 @@ export interface RichApprovalAnswerability {
   hasAnswers: boolean;
 }
 
-/** Native requests answer only while pending; instruction edits are the one protected-card exception. */
+/** The desktop that started a native request holds its grant. */
 export function richApprovalCanAnswer(input: RichApprovalAnswerability): boolean {
-  const nativePending = !input.nativeDelivery || input.nativeDelivery === 'pending';
-  return input.active && !input.answered && !input.expired && !input.dismissed && nativePending
+  return input.active && !input.answered && !input.expired && !input.dismissed && !input.nativeDelivery
     && (input.answerable || input.instruction) && input.hasAnswers;
 }
 

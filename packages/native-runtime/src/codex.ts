@@ -1,38 +1,25 @@
 // Adapted from OpenMausBot's codex.ts and codex-questions.ts. See NOTICE.md.
-import type { NativeExecutionEvent } from "@rakazo/adapter-kit";
-import { deviceToolInstructions, platformToolInstructions } from "./bridge.prompt.js";
-import { bridgeInputSchemas, bridgeToolDefinitions } from "./bridge-tools.js";
+
+import { deviceToolInstructions } from "./bridge.prompt.js";
+import { bridgeToolDefinitions } from "./bridge-tools.js";
 import type { HarnessDriverFactory } from "./driver.js";
 import { initialPrompt, record, text } from "./driver.js";
 import { assertRemoteHostConfiguration } from "./host-policy.js";
 import { HarnessInteractions, permissionActions } from "./interactions.js";
 import { HarnessProtocolError, HarnessRpc } from "./rpc.js";
-
-export const createCodexDriver: HarnessDriverFactory = (process, version, emit) =>
-  codexDriver(process, version, emit, false);
+import type { NativeExecutionEvent } from "./types.js";
 
 /** The desktop grants either local account access or tools on a specified remote computer. */
-export const createHostCodexDriver: HarnessDriverFactory = (process, version, emit) =>
-  codexDriver(process, version, emit, true);
-
-function codexDriver(
-  process: Parameters<HarnessDriverFactory>[0],
-  version: string,
-  emit: Parameters<HarnessDriverFactory>[2],
-  host: boolean,
-): ReturnType<HarnessDriverFactory> {
-  const remote = host ? process.externalTools : undefined;
-  const platform = host ? process.platformTool : undefined;
+export const createHostCodexDriver: HarnessDriverFactory = (process, version, emit) => {
+  const remote = process.externalTools;
+  const platform = process.platformTool;
   const dynamicTools: NonNullable<typeof remote>["specs"] = [
     ...(remote?.specs ?? []),
     ...(platform
-      ? bridgeToolDefinitions
-          .filter(({ name }) => name === "find_tool" || name === "use_tool")
-          .map((tool) => ({ ...tool, requiresApproval: false }))
+      ? bridgeToolDefinitions.map((tool) => ({ ...tool, requiresApproval: false }))
       : []),
   ];
-  const label = host ? process.hostPermissions : undefined;
-  const localDevice = host && !remote;
+  const label = process.hostPermissions;
   const approvalPolicy = "never";
   let threadId = "";
   let turnId = "";
@@ -40,7 +27,7 @@ function codexDriver(
   let starting = false;
   const early: Record<string, unknown>[] = [];
   const preview = (value: string, limit: number) =>
-    host && value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
+    value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
   const interactions = new HarnessInteractions((event) => {
     if (event.type !== "interaction") return emit(event);
     emit({
@@ -85,35 +72,7 @@ function codexDriver(
         return;
       }
       if (method === "mcpServer/elicitation/request") {
-        const metadata = record(params._meta);
-        const schema = record(params.requestedSchema);
-        const tool = text(metadata.tool_name);
-        const input = bridgeInputSchemas[tool as keyof typeof bridgeInputSchemas];
-        if (
-          params.serverName === "platform" &&
-          params.mode === "form" &&
-          metadata.codex_approval_kind === "mcp_tool_call" &&
-          schema.type === "object" &&
-          Object.keys(record(schema.properties)).length === 0 &&
-          (!Array.isArray(schema.required) || schema.required.length === 0) &&
-          input?.safeParse(metadata.tool_params).success
-        ) {
-          interactions.open(
-            {
-              kind: "permission",
-              title: `Run ${tool}?`,
-              detail: JSON.stringify(metadata.tool_params),
-              actions: permissionActions,
-            },
-            (answer) =>
-              rpc.reply(id, {
-                action: answer === "allow" ? "accept" : "decline",
-                ...(answer === "allow" ? { content: {} } : {}),
-              }),
-          );
-          return;
-        }
-        // Credential forms and URL flows require a separate UI contract. Never auto-accept.
+        // The desktop uses dynamic tools. Never grant access through an MCP form.
         await rpc.reply(id, { action: "decline" });
         return;
       }
@@ -271,14 +230,6 @@ function codexDriver(
   const rpc = new HarnessRpc(process, receive, failed);
 
   return {
-    capabilities: {
-      images: false,
-      resume: true,
-      steer: true,
-      permissions: true,
-      questions: true,
-      tools: false,
-    },
     async start(request) {
       await rpc.request("initialize", {
         clientInfo: { name: "rakazo", version: "1" },
@@ -295,21 +246,14 @@ function codexDriver(
         ? { permissions: remote.permissions, environments: [] }
         : undefined;
       const params = {
-        developerInstructions: [
-          platform
-            ? deviceToolInstructions
-            : !host && process.mcpServer?.name === "platform"
-              ? platformToolInstructions
-              : undefined,
-          request.instructions,
-        ]
+        developerInstructions: [platform ? deviceToolInstructions : undefined, request.instructions]
           .filter(Boolean)
           .join("\n\n"),
         cwd: process.workspace,
         approvalPolicy,
-        ...(host ? { approvalsReviewer: "user" } : {}),
+        approvalsReviewer: "user",
         ...(profileSelection ?? {
-          sandbox: localDevice ? "danger-full-access" : "workspace-write",
+          sandbox: "danger-full-access",
         }),
         ...(dynamicTools.length && !request.session
           ? {
@@ -327,29 +271,27 @@ function codexDriver(
         await rpc.request(request.session ? "thread/resume" : "thread/start", {
           ...params,
           ...(request.session
-            ? { threadId: request.session.id, ...(host ? { excludeTurns: true } : {}) }
+            ? { threadId: request.session.id, excludeTurns: true }
             : { ephemeral: false }),
         }),
       );
       threadId = text(record(result.thread).id);
       if (!threadId) throw new HarnessProtocolError("missing_session");
-      if (host) {
-        const sandbox = record(result.sandbox);
-        const correctPolicy = remote
-          ? record(result.activePermissionProfile).id === remote.permissions &&
-            sandbox.type === "readOnly" &&
-            sandbox.networkAccess === false
-          : sandbox.type === "dangerFullAccess";
-        if (
-          !correctPolicy ||
-          result.cwd !== process.workspace ||
-          result.approvalPolicy !== approvalPolicy ||
-          result.approvalsReviewer !== "user"
-        )
-          throw new HarnessProtocolError(
-            remote ? "host_remote_boundary_not_confirmed" : "host_sandbox_not_confirmed",
-          );
-      }
+      const sandbox = record(result.sandbox);
+      const correctPolicy = remote
+        ? record(result.activePermissionProfile).id === remote.permissions &&
+          sandbox.type === "readOnly" &&
+          sandbox.networkAccess === false
+        : sandbox.type === "dangerFullAccess";
+      if (
+        !correctPolicy ||
+        result.cwd !== process.workspace ||
+        result.approvalPolicy !== approvalPolicy ||
+        result.approvalsReviewer !== "user"
+      )
+        throw new HarnessProtocolError(
+          remote ? "host_remote_boundary_not_confirmed" : "host_sandbox_not_confirmed",
+        );
       if (request.session && threadId !== request.session.id)
         throw new HarnessProtocolError("session_mismatch");
       emit({ type: "session", session: { id: threadId, engineVersion: version } });
@@ -359,11 +301,9 @@ function codexDriver(
           threadId,
           // Reapply on every turn, including sessions created with an older approval policy.
           approvalPolicy,
-          ...(host ? { approvalsReviewer: "user" } : {}),
+          approvalsReviewer: "user",
           ...(profileSelection ?? {
-            sandboxPolicy: localDevice
-              ? { type: "dangerFullAccess" }
-              : { type: "externalSandbox", networkAccess: "enabled" },
+            sandboxPolicy: { type: "dangerFullAccess" },
           }),
           input: [{ type: "text", text: initialPrompt({ ...request, instructions: "" }) }],
         }),
@@ -382,14 +322,5 @@ function codexDriver(
       await process.stop();
       finish({ type: "cancelled" });
     },
-    async steer(value) {
-      if (settled || !turnId) return false;
-      await rpc.request(
-        "turn/steer",
-        { threadId, expectedTurnId: turnId, input: [{ type: "text", text: value }] },
-        10_000,
-      );
-      return true;
-    },
   };
-}
+};

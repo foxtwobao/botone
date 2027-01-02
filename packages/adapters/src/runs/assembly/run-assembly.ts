@@ -9,7 +9,6 @@ import { mayOpenModelStream, requeueComputerRun } from "../lifecycle/run-lifecyc
 import { takeoverCheckpointOf } from "../turn/takeover-resume.js";
 import type { AssemblyTiming } from "./assembly-timing.js";
 import { assemblyTiming } from "./assembly-timing.js";
-import type { ToolModel } from "./run-assembly-capabilities.js";
 import {
   prepareRunComputer,
   resolveRunCapabilities,
@@ -37,7 +36,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
   try {
     const result = await withReadCache(() => assemble(services, hold, timing));
     outcome = result ? "ready" : "stopped";
-    return result?.model ? result : undefined;
+    return result;
   } finally {
     getLogger().info("run.assembly_timing", {
       "run.id": hold.runId,
@@ -49,16 +48,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
   }
 }
 
-export function assembleRunTools(services: RunExecutorServices, hold: RunHold, native: ToolModel) {
-  return withReadCache(() => assemble(services, hold, assemblyTiming(), native));
-}
-
-async function assemble(
-  services: RunExecutorServices,
-  hold: RunHold,
-  timing: AssemblyTiming,
-  native?: ToolModel,
-) {
+async function assemble(services: RunExecutorServices, hold: RunHold, timing: AssemblyTiming) {
   const saved = await loadSavedTurn(services, hold);
   timing.stage("records");
   const records = await loadRunRecords(services, hold, { saved, timing });
@@ -76,7 +66,7 @@ async function assemble(
           ).then((rows) => rows ?? []),
         )
       : Promise.resolve([]),
-    !native && hold.deps.artifacts
+    hold.deps.artifacts
       ? timing.measure("media", () =>
           resolveRunMediaSources(
             { ...hold.deps, mediaGeneration: services.mediaGeneration },
@@ -97,7 +87,7 @@ async function assemble(
   // Model setup only needs records and run.started; start it before awaiting history so
   // model checks overlap with history loading and decryption.
   const modelPromise = timing.measure("model_start", () =>
-    native ? Promise.resolve(undefined) : startTurnModel(hold, { saved, records }),
+    startTurnModel(hold, { saved, records }),
   );
   void bestEffort(
     "start turn model",
@@ -108,30 +98,22 @@ async function assemble(
   const turnContext = await loadTurnContext(hold, { records, connected, thread, timing });
   timing.stage("model");
   const model = await modelPromise;
-  const toolModel = model ?? native;
-  if (!toolModel) return;
+  if (!model) return;
   timing.stage("computer");
-  const computer = await prepareRunComputer(hold, {
-    records,
-    connected,
-    turnContext,
-    model: toolModel,
-  });
+  const computer = await prepareRunComputer(hold, { records, connected, turnContext, model });
   // Recent turn images and checkpoint answers depend only on history, model, and computer vision;
   // start loading them now so object-storage reads overlap with capability and tool setup.
-  const promptHistory =
-    model &&
-    loadPromptHistory(hold, {
-      timing,
-      saved,
-      records,
-      connected,
-      thread,
-      turnContext,
-      model,
-      computer,
-    });
-  if (promptHistory) void bestEffort("load prompt history", promptHistory);
+  const promptHistory = loadPromptHistory(hold, {
+    timing,
+    saved,
+    records,
+    connected,
+    thread,
+    turnContext,
+    model,
+    computer,
+  });
+  void bestEffort("load prompt history", promptHistory);
   timing.stage("capabilities_media");
   const preloaded = await preloadedMetadata;
   const [capabilities, [meetings, media]] = await Promise.all([
@@ -141,7 +123,7 @@ async function assemble(
         records,
         deviceAccess,
         thread,
-        model: toolModel,
+        model,
         computer,
         preloaded,
       }),
@@ -149,10 +131,10 @@ async function assemble(
     auxiliary,
   ]);
   timing.stage("tools");
-  const fallbacksPromise =
-    model &&
-    timing.measure("fallbacks", () => loadModelFallbacks(hold, { records, model, capabilities }));
-  if (fallbacksPromise) void bestEffort("load model fallbacks", fallbacksPromise);
+  const fallbacksPromise = timing.measure("fallbacks", () =>
+    loadModelFallbacks(hold, { records, model, capabilities }),
+  );
+  void bestEffort("load model fallbacks", fallbacksPromise);
   const tools = await selectRunTools(services, hold, {
     media,
     saved,
@@ -178,7 +160,7 @@ async function assemble(
     connected,
     thread,
     turnContext,
-    model: toolModel,
+    model,
     computer,
     capabilities,
     tools,
@@ -186,7 +168,6 @@ async function assemble(
     meetingChat,
     media,
   });
-  if (!model || !fallbacksPromise) return { ctx };
   timing.stage("prompt_fallbacks");
   const [prompt, fallbacks] = await Promise.all([
     timing.measure("prompt_build", () =>

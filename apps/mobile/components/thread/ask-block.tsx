@@ -55,10 +55,7 @@ export function AskBlock({
   const [saved, setSaved] = useState(false);
   const [sentOnce, setSentOnce] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const answered = ask.nativeRequestId
-    ? ask.nativeDelivery === "delivered"
-    : saved || dismissed || ask.status === "answered";
-  canAnswer = canAnswer && (!ask.nativeRequestId || ask.nativeDelivery === "pending");
+  const answered = saved || dismissed || ask.status === "answered";
   const answeredQuestion = answered && isQuestionAskBlock(ask);
   const secretInput = isSecretAskBlock(ask);
   const loginInput = secretInput && ask.credential?.auth.type === "login";
@@ -320,11 +317,7 @@ export function AskBlock({
         </>
       ) : (
         <Text style={{ color: tokens.mutedForeground, ...typeScale.caption }}>
-          {ask.nativeRequestId
-            ? ask.nativeDelivery === "submitted"
-              ? t`Sending…`
-              : t`No longer active`
-            : t`Waiting for this bot’s response.`}
+          {t`Waiting for this bot’s response.`}
         </Text>
       )}
       {error ? (

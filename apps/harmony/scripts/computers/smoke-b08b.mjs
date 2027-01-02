@@ -85,7 +85,7 @@ export function createB08bSmokeSteps({
   const openAdvanced = () => {
     scrollTo("Advanced", ["Advanced", "高级", "高級", "進階"]);
     tapText("Advanced", "高级", "高級", "進階");
-    scrollTo("B08b execution settings", ["Agent", "智能体", "代理程式"]);
+    scrollTo("B08b model settings", ["Model", "模型"]);
   };
   const pullRefresh = () => {
     const before = settings().deviceRequests.filter((row) => row.method === "GET").length;
@@ -188,55 +188,6 @@ export function createB08bSmokeSteps({
         fixture("/__computerSettings", { updates: [] });
         signal();
         waitGone("remaining recovery pill", ["computer-update-update-bot-1-recover"]);
-      });
-    },
-
-    executionSettings() {
-      step("B08b execution profile conflict cancel and confirmed switch", () => {
-        openBotSettings();
-        openAdvanced();
-        scrollTo("execution problem status", ["Not installed", "未安装", "未安裝"]);
-        scrollTo("execution retry", ["Retry", "重试", "重試"]);
-        fixture("/__computerSettings", { executionConflict: true });
-        scrollTo("execution picker", ["Built-in", "内置", "內建"]);
-        tapText("Built-in", "内置", "內建");
-        tapText("Fixture Agent");
-        waitFor("stop tasks confirmation", [
-          "Stop current tasks?",
-          "停止当前任务？",
-          "停止目前任務？",
-        ]);
-        shot("execution-stop-confirm-light");
-        tapText("Cancel", "取消");
-        if (settings().executionConfigurations["bot-1"]) {
-          throw new Error("cancelling conflict changed the execution profile");
-        }
-        if (
-          state().writes.some(
-            (row) => row.procedure === "executions.configure" && row.input.stopActiveRuns === true,
-          )
-        ) {
-          throw new Error("cancelling conflict stopped active tasks");
-        }
-        scrollTo("execution picker after cancel", ["Built-in", "内置", "內建"]);
-        tapText("Built-in", "内置", "內建");
-        tapText("Fixture Agent");
-        tapText("Stop and switch", "停止并切换", "停止並切換");
-        waitState(
-          "confirmed execution configure",
-          (current) =>
-            current.writes.some(
-              (row) =>
-                row.procedure === "executions.configure" && row.input.stopActiveRuns === true,
-            ) && current.settings.executionConfigurations["bot-1"]?.profileId === "fixture-agent",
-        );
-        scrollTo("selected execution profile", ["Fixture Agent"]);
-        scrollTo("execution model choices", ["Fake Fast Model"]);
-        shot("bot-settings-execution-light");
-        back();
-        waitFor("profile after execution", ["Edit", "编辑", "編輯"]);
-        back();
-        waitFor("chat after execution", ["thread-send"]);
       });
     },
 

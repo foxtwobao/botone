@@ -137,6 +137,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     "answer",
     "configure",
     "disconnect",
+    "ownsRun",
     "profiles",
     "selection",
     "send",

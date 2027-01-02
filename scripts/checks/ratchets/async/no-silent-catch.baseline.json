@@ -1,9 +1,7 @@
 {
   "apps/api/src/account/onboarding.ts": 1,
-  "apps/api/src/automatic-execution.ts": 1,
   "apps/api/src/calls/voice.ts": 1,
   "apps/api/src/cli/home-storage.ts": 2,
-  "apps/api/src/computer-model-initialization.ts": 1,
   "apps/api/src/computers/screen-proxy.ts": 1,
   "apps/api/src/content/artifacts.ts": 2,
   "apps/api/src/http/client-ip.ts": 1,
@@ -184,7 +182,6 @@
   "packages/adapters/src/models/model-credential-refresh.ts": 1,
   "packages/adapters/src/native-harness/host-adapter.ts": 1,
   "packages/adapters/src/native-harness/host-process.ts": 1,
-  "packages/adapters/src/native-harness/run.ts": 2,
   "packages/adapters/src/network/local-service-endpoint.ts": 2,
   "packages/adapters/src/notifications/realtime.ts": 2,
   "packages/adapters/src/providers/billing/stripe/stripe-billing.ts": 1,

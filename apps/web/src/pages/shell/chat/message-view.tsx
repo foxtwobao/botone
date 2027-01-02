@@ -878,6 +878,7 @@ export const MessageView = memo(function MessageView({
                   />
                 ) : (
                   <AskCard
+                    runId={message.runId}
                     block={block}
                     answerIsSeparate={separateAnswers?.has(block)}
                     canAnswer={canAnswer}
