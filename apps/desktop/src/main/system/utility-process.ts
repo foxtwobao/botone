@@ -30,13 +30,20 @@ class UtilityNodeProcess extends EventEmitter implements NodeProcess {
   exitCode: number | null = null;
   /** A stop asked for before the process started, sent once it has a PID. */
   private pendingKill: NodeJS.Signals | null = null;
+  private pendingMessages: unknown[] = [];
 
   constructor(private readonly child: UtilityProcess) {
     super();
     child.stdout?.pipe(this.stdout, { end: false });
     child.stderr?.pipe(this.stderr, { end: false });
+    child.on("message", (message) => this.emit("message", message));
     child.once("spawn", () => {
-      if (this.pendingKill) this.kill(this.pendingKill);
+      if (this.pendingKill) {
+        this.pendingMessages.length = 0;
+        this.kill(this.pendingKill);
+      } else {
+        for (const message of this.pendingMessages.splice(0)) this.child.postMessage(message);
+      }
       this.emit("spawn");
     });
     child.once("exit", (code) => {
@@ -71,8 +78,13 @@ class UtilityNodeProcess extends EventEmitter implements NodeProcess {
   }
 
   writeInput(input: string) {
-    if (this.child.pid !== undefined) this.child.postMessage(input);
-    else this.child.once("spawn", () => this.child.postMessage(input));
+    this.postMessage(input);
+  }
+
+  postMessage(message: unknown) {
+    if (this.exitCode !== null) return;
+    if (this.child.pid !== undefined) this.child.postMessage(message);
+    else this.pendingMessages.push(message);
   }
 }
 

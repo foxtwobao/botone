@@ -2,6 +2,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
+  accessSync,
   closeSync,
   constants,
   fstatSync,
@@ -9,9 +10,13 @@ import {
   mkdirSync,
   openSync,
   realpathSync,
+  statSync,
   unlinkSync,
 } from "node:fs";
 import { createRequire as createHostRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { errorMessage } from "@rakazo/core";
 import type { NativeProcessTree } from "../providers/computer/desktop/desktop-process-tree.js";
 import { controlHostProcess } from "./host-process-control.js";
 
@@ -104,8 +109,53 @@ function releaseMarker(marker: HostProcessMarker, remove: boolean) {
   markerFiles.delete(marker);
 }
 
-// This is a separate Node process, outside the CLI's sandbox. The existing native FFI
-// dependency is also shipped outside asar. No compiler, Python, service, or root is needed.
+export const MACOS_HOST_PROBE_OK = "host_owner_probe_ok";
+
+interface MacosHostOwnerOptions {
+  helperPath?: string;
+  resourcesPath?: string;
+  env?: NodeJS.ProcessEnv;
+  electron?: boolean;
+}
+
+const helperBinaryName = "rakazo-host-owner";
+
+function executableFile(candidate: string): string | undefined {
+  try {
+    accessSync(candidate, constants.X_OK);
+    return statSync(candidate).isFile() ? candidate : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveMacosHostOwnerPath(options?: MacosHostOwnerOptions): string | undefined {
+  const explicit = options?.helperPath ?? (options?.env ?? process.env).RAKAZO_HOST_OWNER_PATH;
+  if (explicit !== undefined) return explicit ? executableFile(explicit) : undefined;
+  const resourcesPath =
+    options?.resourcesPath ??
+    (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    ...(resourcesPath
+      ? [
+          path.join(resourcesPath, "host-owner", helperBinaryName),
+          path.join(resourcesPath, helperBinaryName),
+        ]
+      : []),
+    // Development and test builds outside packaged app resources.
+    path.resolve(dir, "../../../../apps/desktop/build/host-owner", helperBinaryName),
+    path.resolve(dir, "../build/host-owner", helperBinaryName),
+    path.resolve(dir, "../../build/host-owner", helperBinaryName),
+  ];
+  for (const candidate of candidates) {
+    const found = executableFile(candidate);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// Plain-Node fallback used only outside Electron when the native host-owner binary is absent.
 // libproc/sandbox SPI is capability-probed; unsupported OS versions fail admission.
 export const MACOS_HOST_OWNER = String.raw`
 const { spawn } = require('node:child_process');
@@ -305,6 +355,7 @@ async function probe() {
     // SIGKILL the child mid-cleanup and turn a slow host into an unsupported one.
     await cleanup(root, marker, undefined, 6000);
     marker.guard.remove();
+    fs.writeSync(1, '${MACOS_HOST_PROBE_OK}\n');
   } catch (error) {
     // Only capability facts, never PIDs, command output, paths, or account data.
     fs.writeSync(2, 'host_owner_probe ' + JSON.stringify({ stage, identity: !!root, positive, negative, selfMatch, exited: child.exitCode !== null || child.signalCode !== null }) + '\n');
@@ -402,33 +453,46 @@ export async function probeSignalWithRetries(
 
 const modulePath = () => createHostRequire(import.meta.url).resolve("koffi");
 
-export async function probeMacosHostOwnership(): Promise<{
+function macosOwnerSpawnSpec(
+  args: string[],
+  options?: MacosHostOwnerOptions,
+): { command: string; argv: string[]; env: NodeJS.ProcessEnv } {
+  const helper = resolveMacosHostOwnerPath(options);
+  if (helper) return { command: helper, argv: args, env: {} };
+  const isElectron = options?.electron ?? Boolean(process.versions.electron);
+  // Packaged Electron disables RunAsNode; never fall back to spawning process.execPath as Node.
+  if (isElectron) throw new Error("host_owner_binary_missing");
+  return {
+    command: process.execPath,
+    argv: ["-e", MACOS_HOST_OWNER, modulePath(), ...args],
+    env: {},
+  };
+}
+
+export async function probeMacosHostOwnership(options?: MacosHostOwnerOptions): Promise<{
   success: boolean;
   diagnostic?: string;
 }> {
   let marker: HostProcessMarker | undefined;
   try {
     marker = await createHostProcessMarker();
+    const spec = macosOwnerSpawnSpec(["probe", JSON.stringify(marker)], options);
     const fds = markerFiles.get(marker)!;
-    const child = spawn(
-      process.execPath,
-      ["-e", MACOS_HOST_OWNER, modulePath(), "probe", JSON.stringify(marker)],
-      {
-        env: { ELECTRON_RUN_AS_NODE: "1" },
-        stdio: ["ignore", "ignore", "pipe", "ignore", "ignore", ...fds],
-      },
-    );
+    const child = spawn(spec.command, spec.argv, {
+      env: spec.env,
+      stdio: ["ignore", "pipe", "pipe", "ignore", "ignore", ...fds],
+    });
     releaseMarker(marker, !child.pid);
     return await new Promise((resolve) => {
+      let stdout = "";
       let stderr = "";
-      // Probe budget: node+koffi startup ~500ms, label loop 50x10ms = 500ms,
-      // signal retries 20x25ms = 500ms, exit close <100ms, cleanup scans
-      // 2x20ms + enumeration <100ms. Nominal stages total ~1.7s; under heavy
-      // scheduler load the in-kernel work multiplies by ~3, giving ~4.8s
-      // pre-cleanup. Cleanup adds its own 6s probe-scoped budget, so the worst
-      // sum is ~10.8s and 15s leaves ~1.4x margin over it while keeping
-      // admission bounded.
+      // Probe budget: startup, label loop 50x10ms, signal retries 20x25ms, exit close,
+      // and 6s probe-scoped cleanup, with margin for heavy scheduler load.
       const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
+      child.stdout!.setEncoding("utf8");
+      child.stdout!.on("data", (data: string) => {
+        if (stdout.length < 1024) stdout += data;
+      });
       child.stderr!.setEncoding("utf8");
       child.stderr!.on("data", (data: string) => {
         if (stderr.length < 1024) stderr += data;
@@ -439,20 +503,30 @@ export async function probeMacosHostOwnership(): Promise<{
       });
       child.once("close", (code) => {
         clearTimeout(timer);
-        resolve({
-          success: code === 0,
-          diagnostic: stderr
+        // Require the explicit probe receipt on stdout so an unrelated exit-0 process
+        // (such as a GUI single-instance exit) can never pass admission.
+        const success = code === 0 && stdout.trim() === MACOS_HOST_PROBE_OK;
+        const diagnostic =
+          stderr
             .split("\n")
             .find(
               (line) =>
                 line.startsWith("host_owner_probe ") || line.startsWith("host_owner_failure "),
-            ),
-        });
+            ) ??
+          (!success && code === 0
+            ? 'host_owner_failure {"code":"host_owner_probe_token_missing"}'
+            : undefined);
+        resolve({ success, diagnostic });
       });
     });
-  } catch {
+  } catch (error) {
     if (marker) releaseMarker(marker, true);
-    return { success: false };
+    const message = errorMessage(error, "");
+    const code = /^host_[a-z_]+$/.test(message) ? message : undefined;
+    return {
+      success: false,
+      diagnostic: code ? `host_owner_failure ${JSON.stringify({ code })}` : undefined,
+    };
   }
 }
 
@@ -465,14 +539,21 @@ export async function spawnMacosHostCommand(
   cwd: string,
   env: NodeJS.ProcessEnv,
   marker?: HostProcessMarker,
+  options?: MacosHostOwnerOptions,
 ): Promise<{ child: ChildProcessWithoutNullStreams; tree: NativeProcessTree }> {
-  const koffiPath = modulePath();
   const actualMarker = marker ?? (await createHostProcessMarker());
   const fds = markerFiles.get(actualMarker);
   if (!fds) throw new Error("host_process_marker_unavailable");
-  const child = spawn(process.execPath, ["-e", MACOS_HOST_OWNER, koffiPath], {
+  let spec: { command: string; argv: string[]; env: NodeJS.ProcessEnv };
+  try {
+    spec = macosOwnerSpawnSpec(["run"], options);
+  } catch (error) {
+    releaseMarker(actualMarker, true);
+    throw error;
+  }
+  const child = spawn(spec.command, spec.argv, {
     cwd,
-    env: { ELECTRON_RUN_AS_NODE: "1" },
+    env: spec.env,
     shell: false,
     stdio: ["pipe", "pipe", "pipe", "pipe", "pipe", ...fds],
   });

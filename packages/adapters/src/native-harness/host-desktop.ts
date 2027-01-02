@@ -26,7 +26,18 @@ import { NativeHarnessExecutionService } from "@rakazo/native-runtime/service";
 import type { NativeExecutionControl, NativeExecutionScope } from "@rakazo/native-runtime/types";
 import { z } from "zod";
 import type { HostHarnessAdapter } from "./host-adapter.js";
-import { inspectHostHarness } from "./host-adapter.js";
+import { inspectHostHarness, resolveHostExecutable } from "./host-adapter.js";
+import { launchHostProcess } from "./host-process.js";
+import { probeMacosHostOwnership } from "./host-process-macos.js";
+import { hostProcessOwnershipAvailable } from "./host-process-owner.js";
+
+export {
+  hostProcessOwnershipAvailable,
+  inspectHostHarness,
+  launchHostProcess,
+  probeMacosHostOwnership,
+  resolveHostExecutable,
+};
 
 type Client = ContractRouterClient<AppContract>;
 const key = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");

@@ -132,8 +132,22 @@ export async function launchHostProcess(options: {
   }
   try {
     await new Promise<void>((resolve, reject) => {
-      child.once("spawn", resolve);
-      child.once("error", () => reject(new Error("host_process_start_failed")));
+      const settle = (fn: () => void) => {
+        child.off("spawn", onSpawn);
+        child.off("error", onError);
+        child.off("close", onClose);
+        fn();
+      };
+      const onSpawn = () =>
+        settle(() => {
+          if (failed) reject(new Error("host_process_start_failed"));
+          else resolve();
+        });
+      const onError = () => settle(() => reject(new Error("host_process_start_failed")));
+      const onClose = () => settle(() => reject(new Error("host_process_start_failed")));
+      child.once("spawn", onSpawn);
+      child.once("error", onError);
+      child.once("close", onClose);
     });
   } catch (error) {
     await stop();
@@ -153,18 +167,40 @@ export async function launchHostProcess(options: {
     write(frame) {
       if (closed || stopping) return Promise.reject(new Error("host_process_stopped"));
       const input = `${JSON.stringify(frame)}\n`;
-      if (Buffer.byteLength(input) + child.stdin.writableLength > MAX_BYTES) {
+      const stdin = "stdin" in child ? child.stdin : undefined;
+      if (stdin) {
+        if (Buffer.byteLength(input) + stdin.writableLength > MAX_BYTES) {
+          fail();
+          return Promise.reject(new Error("host_input_limit"));
+        }
+        return new Promise<void>((resolve, reject) => {
+          stdin.write(input, (error) => {
+            if (error) {
+              fail();
+              reject(new Error("host_process_write_failed"));
+            } else resolve();
+          });
+        });
+      }
+      const postMessage =
+        "postMessage" in child && typeof child.postMessage === "function"
+          ? child.postMessage.bind(child)
+          : undefined;
+      if (!postMessage) {
+        fail();
+        return Promise.reject(new Error("host_process_write_failed"));
+      }
+      if (Buffer.byteLength(input) > MAX_BYTES) {
         fail();
         return Promise.reject(new Error("host_input_limit"));
       }
-      return new Promise<void>((resolve, reject) => {
-        child.stdin.write(input, (error) => {
-          if (error) {
-            fail();
-            reject(new Error("host_process_write_failed"));
-          } else resolve();
-        });
-      });
+      try {
+        postMessage(input);
+        return Promise.resolve();
+      } catch {
+        fail();
+        return Promise.reject(new Error("host_process_write_failed"));
+      }
     },
     stop,
   };

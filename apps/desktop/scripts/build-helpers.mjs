@@ -17,6 +17,7 @@ const HELPERS = [
   { folder: "mac-apps", embedInfo: true },
   // Only the SwiftUI panel needs Liquid Glass. Other helpers keep Electron's macOS minimum.
   { folder: "mini-chat", macOS: "26.0", swift: "6" },
+  { folder: "host-owner", compiler: "clang" },
 ];
 
 if (process.platform !== "darwin") process.exit(0);
@@ -34,14 +35,15 @@ function runTool(cmd, args) {
   });
 }
 
-const [scriptSource, swiftVersion] = await Promise.all([
+const [scriptSource, swiftVersion, clangVersion] = await Promise.all([
   readFile(scriptPath),
   runTool("xcrun", ["swiftc", "--version"]).then((res) => res.stdout?.trim() ?? ""),
+  runTool("xcrun", ["clang", "--version"]).then((res) => res.stdout?.trim() ?? ""),
 ]);
 
-async function computeStamp(files, infoPlistPath) {
+async function computeStamp(compilerVersion, files, infoPlistPath) {
   const hash = createHash("sha256");
-  hash.update(swiftVersion);
+  hash.update(compilerVersion);
   hash.update("\0");
   hash.update(scriptSource);
   for (const file of files) {
@@ -60,18 +62,23 @@ async function computeStamp(files, infoPlistPath) {
 await mkdir(stampDir, { recursive: true });
 
 await Promise.all(
-  HELPERS.map(async ({ folder, embedInfo, macOS = "12", swift = "5" }) => {
+  HELPERS.map(async ({ folder, embedInfo, macOS = "12", swift = "5", compiler = "swiftc" }) => {
     const binary = `rakazo-${folder}`;
     const source = path.join(root, "native", folder);
     const out = path.join(root, "build", folder);
     const helper = path.join(out, binary);
     const stampPath = path.join(stampDir, `${folder}.sha256`);
+    const ext = compiler === "clang" ? ".c" : ".swift";
     const files = (await readdir(source))
-      .filter((file) => file.endsWith(".swift"))
+      .filter((file) => file.endsWith(ext))
       .sort()
       .map((file) => path.join(source, file));
     const infoPlistPath = embedInfo ? path.join(source, "Info.plist") : null;
-    const expectedStamp = await computeStamp(files, infoPlistPath);
+    const expectedStamp = await computeStamp(
+      compiler === "clang" ? clangVersion : swiftVersion,
+      files,
+      infoPlistPath,
+    );
 
     const isUpToDate = await Promise.all([
       access(helper).then(
@@ -92,23 +99,38 @@ await Promise.all(
     const compiled = await Promise.all(
       ["arm64", "x86_64"].map(async (arch) => {
         const slice = path.join(out, `${binary}-${arch}`);
-        const result = await runTool("xcrun", [
-          "swiftc",
-          "-O",
-          "-swift-version",
-          swift,
-          "-target",
-          `${arch}-apple-macos${macOS}`,
-          ...files,
-          ...(infoPlistPath
-            ? ["-sectcreate", "__TEXT", "__info_plist", infoPlistPath].flatMap((arg) => [
-                "-Xlinker",
-                arg,
-              ])
-            : []),
-          "-o",
-          slice,
-        ]);
+        const args =
+          compiler === "clang"
+            ? [
+                "clang",
+                "-O2",
+                "-Wall",
+                "-Wextra",
+                "-Wno-deprecated-declarations",
+                "-target",
+                `${arch}-apple-macos${macOS}`,
+                ...files,
+                "-o",
+                slice,
+              ]
+            : [
+                "swiftc",
+                "-O",
+                "-swift-version",
+                swift,
+                "-target",
+                `${arch}-apple-macos${macOS}`,
+                ...files,
+                ...(infoPlistPath
+                  ? ["-sectcreate", "__TEXT", "__info_plist", infoPlistPath].flatMap((arg) => [
+                      "-Xlinker",
+                      arg,
+                    ])
+                  : []),
+                "-o",
+                slice,
+              ];
+        const result = await runTool("xcrun", args);
         if (result.status === 0) return slice;
         // Command Line Tools alone cannot link x86_64 for macOS 12; release builds verify both slices.
         console.warn(`Skipped the ${arch} ${binary}: ${result.stderr?.trim() || result.error}`);

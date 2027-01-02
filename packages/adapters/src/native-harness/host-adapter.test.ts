@@ -34,7 +34,7 @@ function file(root: string, relative: string) {
 }
 
 describe("native host admission", () => {
-  it.each(["0.167.0", "0.169.0"])(
+  it.each(["0.167.0", "0.169.0", "0.180.0"])(
     "discovers an authenticated CLI %s without a version allowlist",
     async (version) => {
       const root = fixture();

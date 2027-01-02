@@ -1,5 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { execFile, spawn } from "node:child_process";
+import type { NodeProcess } from "@rakazo/core/node/node-process";
 import type { NativeProcessTree } from "../providers/computer/desktop/desktop-process-tree.js";
 import { controlHostProcess } from "./host-process-control.js";
 import type { HostProcessMarker } from "./host-process-macos.js";
@@ -102,7 +103,7 @@ export async function spawnOwnedHostCommand(
   env: NodeJS.ProcessEnv,
   marker?: HostProcessMarker,
 ): Promise<{
-  child: ChildProcessWithoutNullStreams;
+  child: ChildProcessWithoutNullStreams | NodeProcess;
   tree: NativeProcessTree;
 }> {
   if (process.platform === "win32") return spawnWindowsHostCommand(argv, cwd, env);

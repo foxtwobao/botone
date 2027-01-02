@@ -12,6 +12,13 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { spawnOwnedCommand } from "@rakazo/adapters/desktop-process-tree";
 import { removeOwnedWorkspaceChildren } from "@rakazo/adapters/desktop-workspace-cleanup";
+import {
+  hostProcessOwnershipAvailable,
+  inspectHostHarness,
+  launchHostProcess,
+  probeMacosHostOwnership,
+  resolveHostExecutable,
+} from "@rakazo/adapters/host-harness";
 import type { NodeProcess } from "@rakazo/core/node/node-process";
 import { forkNode, nodeExit, setForkNode } from "@rakazo/core/node/node-process";
 import { app } from "electron";
@@ -37,8 +44,12 @@ function alive(pid: number) {
 }
 
 async function check() {
-  const dir = env("CHECK_SERVER_DIR");
   const work = env("CHECK_WORK_DIR");
+  await mkdir(work, { recursive: true });
+  await checkNativeHarness(work);
+  if (process.env.CHECK_NATIVE_HARNESS_ONLY === "1") return;
+
+  const dir = env("CHECK_SERVER_DIR");
   const entry = (name: string) =>
     path.join(
       dir,
@@ -173,6 +184,76 @@ async function check() {
   log("workspace cleanup removed the workspace");
 
   if (process.platform === "win32") await checkOwnedCommandTree(work);
+}
+
+/** Native-harness ownership probe, owned command execution, and Codex CLI discovery under RunAsNode=false. */
+async function checkNativeHarness(work: string) {
+  const workspace = path.join(work, "native-harness");
+  await mkdir(workspace, { recursive: true });
+  if (process.platform === "darwin") {
+    const probe = await probeMacosHostOwnership();
+    if (!probe.success) {
+      throw new Error(`macOS host ownership probe failed: ${probe.diagnostic ?? "no diagnostic"}`);
+    }
+    log("macOS host ownership probe passed");
+  }
+  const owned = await hostProcessOwnershipAvailable();
+  if (!owned)
+    throw new Error(`hostProcessOwnershipAvailable() returned false on ${process.platform}`);
+  log("hostProcessOwnershipAvailable passed");
+
+  const isWin = process.platform === "win32";
+  const executable = isWin
+    ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe")
+    : "/bin/sh";
+  const args = isWin
+    ? ["/d", "/s", "/c", "echo native-harness-ok"]
+    : ["-c", "printf 'native-harness-ok\\n'"];
+  const proc = await launchHostProcess({
+    executable,
+    args,
+    workspace,
+    env: isWin ? { SystemRoot: process.env.SystemRoot ?? "C:\\Windows" } : {},
+  });
+  try {
+    const lines: string[] = [];
+    proc.onLine((line) => lines.push(line));
+    const exitCode = await new Promise<number | null | undefined>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("native-harness command timed out")), 10_000);
+      proc.onExit((code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
+    if (exitCode !== 0) throw new Error(`native-harness command exited with ${exitCode}`);
+    if (lines.join("") !== "native-harness-ok") {
+      throw new Error(`unexpected native-harness command output: ${JSON.stringify(lines)}`);
+    }
+  } finally {
+    await proc.stop();
+  }
+  log("native-harness owned command execution passed");
+
+  const codex = await resolveHostExecutable();
+  const adapter = await inspectHostHarness();
+  log(
+    "inspectHostHarness:",
+    JSON.stringify({
+      foundExecutable: Boolean(codex),
+      status: adapter.profile.status,
+      version: adapter.version ?? null,
+    }),
+  );
+  if (adapter.profile.status === "unsupported") {
+    throw new Error("inspectHostHarness returned unsupported under RunAsNode=false");
+  }
+  if (codex) {
+    if (!adapter.version || !/^\d+\.\d+\.\d+$/.test(adapter.version)) {
+      throw new Error(`expected semver version from codex CLI, got ${String(adapter.version)}`);
+    }
+  } else if (adapter.profile.status !== "missing") {
+    throw new Error(`expected status missing without codex CLI, got ${adapter.profile.status}`);
+  }
 }
 
 /** A command's own child dies with it when its Job is killed mid-run. */
