@@ -42,7 +42,10 @@ function rulesUnder(root: number): string[] {
     // A node carrying the ICANN or PRIVATE bit ends a rule.
     if ((trie.nodeFlags[node] & 3) !== 0) rules.push(suffix);
     for (let edge = trie.edgeStart[node]; edge < trie.edgeStart[node + 1]; edge += 1) {
-      const label = trie.labelText.slice(edgeOffset[edge], edgeOffset[edge] + trie.edgeLength[edge]);
+      const label = trie.labelText.slice(
+        edgeOffset[edge],
+        edgeOffset[edge] + trie.edgeLength[edge],
+      );
       visit(trie.edgeChild[edge], suffix ? `${label}.${suffix}` : label);
     }
   };

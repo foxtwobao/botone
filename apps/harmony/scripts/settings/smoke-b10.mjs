@@ -58,9 +58,26 @@ export function createB10SmokeSteps({
       step("settings hub groups and usage", () => {
         openSettings();
         waitFor("account card", ["ada@example.com"]);
-        for (const id of ["General", "Models", "Approvals", "Spending limit", "Computers", "Integrations",
-          "Skills", "Bot templates", "Artifacts", "Pages shared with you", "Pages", "Tasks", "Lists",
-          "Usage", "Credits", "Changelog", "Send feedback", "Sign out"]) {
+        for (const id of [
+          "General",
+          "Models",
+          "Approvals",
+          "Spending limit",
+          "Computers",
+          "Integrations",
+          "Skills",
+          "Bot templates",
+          "Artifacts",
+          "Pages shared with you",
+          "Pages",
+          "Tasks",
+          "Lists",
+          "Usage",
+          "Credits",
+          "Changelog",
+          "Send feedback",
+          "Sign out",
+        ]) {
           scrollTo(label(id));
         }
         back();
@@ -73,9 +90,22 @@ export function createB10SmokeSteps({
         openSettings();
         tapText(...label("General"));
         waitFor("general page", label("Appearance"));
-        for (const id of ["Bot style", "Language", "Haptics", "Notifications", "Live working status",
-          "Agent messages", "Scheduled tasks", "Needs attention", "Notification sounds", "Stream replies",
-          "Model picker in chat", "Send with Enter", "Load web images automatically", "Import an agent"]) {
+        for (const id of [
+          "Bot style",
+          "Language",
+          "Haptics",
+          "Notifications",
+          "Live working status",
+          "Agent messages",
+          "Scheduled tasks",
+          "Needs attention",
+          "Notification sounds",
+          "Stream replies",
+          "Model picker in chat",
+          "Send with Enter",
+          "Load web images automatically",
+          "Import an agent",
+        ]) {
           scrollTo(label(id));
         }
         tapText(...label("Notification sounds"));
@@ -123,12 +153,16 @@ export function createB10SmokeSteps({
         waitFor("labs page", label("Dashboard"));
         tapText(...label("Dashboard"));
         sleep(700);
-        wrote("preferences/update",
-          (input) => input.labToggle?.feature === "dashboard" && input.labToggle?.enabled === false);
+        wrote(
+          "preferences/update",
+          (input) => input.labToggle?.feature === "dashboard" && input.labToggle?.enabled === false,
+        );
         tapText(...label("Dashboard"));
         sleep(700);
-        wrote("preferences/update",
-          (input) => input.labToggle?.feature === "dashboard" && input.labToggle?.enabled === true);
+        wrote(
+          "preferences/update",
+          (input) => input.labToggle?.feature === "dashboard" && input.labToggle?.enabled === true,
+        );
         back();
         waitFor("settings after labs", ["Settings", "设置", "設定"]);
         back();
@@ -150,8 +184,10 @@ export function createB10SmokeSteps({
         sleep(700);
         waitFor("feedback thanks", label("Thanks for your feedback"));
         tapText(...label("OK"));
-        wrote("feedback/submit",
-          (input) => input.kind === "bug" && input.description === "The smoke found a bug.");
+        wrote(
+          "feedback/submit",
+          (input) => input.kind === "bug" && input.description === "The smoke found a bug.",
+        );
         waitFor("settings after feedback", ["Settings", "设置", "設定"]);
         back();
         waitFor("inbox after feedback", ["Alpha", "Beta"]);
@@ -164,13 +200,19 @@ export function createB10SmokeSteps({
         scrollTo(label("Spending limit"));
         tapText(...label("Spending limit"));
         waitFor("spending page", label("Amount"));
-        waitFor("spent line", label("{amount} spent this month").map((text) => text.replace("{amount}", "$23.40")));
+        waitFor(
+          "spent line",
+          label("{amount} spent this month").map((text) => text.replace("{amount}", "$23.40")),
+        );
         waitFor("recent payments", label("Recent payments"));
         tapText(...label("Currency"));
         sleep(500);
         tapText("EUR");
         sleep(700);
-        wrote("spendingLimit/set", (input) => input.limit?.currency === "eur" && input.limit?.amount === 20000);
+        wrote(
+          "spendingLimit/set",
+          (input) => input.limit?.currency === "eur" && input.limit?.amount === 20000,
+        );
         back();
         waitFor("settings after spending", ["Settings", "设置", "設定"]);
         back();
