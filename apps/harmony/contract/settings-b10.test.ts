@@ -29,14 +29,15 @@ import {
 import { hostSite } from "@rakazo/core/egress";
 import * as coreLabels from "@rakazo/core/usage-model-labels";
 import { IN_APP_PAYMENTS } from "@rakazo/mobile/lib/billing/store-payments.js";
+import { tableTextDirection as upstreamTableTextDirection } from "@rakazo/chat-ui/text-direction";
 import { describe, expect, it } from "vitest";
+// Resolved to chat-ui's markdown source by a vitest alias: the exports map does not expose it.
 import {
   isProseFence,
   markdownLinkNeedsPrompt,
   markdownLinkSite,
   remoteImageRenders,
-} from "../../../packages/chat-ui/src/markdown";
-import { tableTextDirection as upstreamTableTextDirection } from "../../../packages/chat-ui/src/text-direction";
+} from "chat-ui-markdown-port";
 import type { MdNode as MarkdownNode } from "../entry/src/main/ets/thread/markdown-types.ets";
 import {
   adminCopy,
