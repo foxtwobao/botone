@@ -125,7 +125,7 @@ export default function testsuite() {
   b06bTest();
   // B08a: computer boot, screen, lease, mode, disk and card writes against the fixture.
   computerTest();
-  // B08b: execution profiles, account size, paired-device HTTP and global recovery.
+  // B08b: account size, paired-device HTTP and global recovery.
   computerSettingsTest();
   // M10 A1: the selected Space's persistence, isolation and stale-Space recovery.
   spaceSelectionTest();

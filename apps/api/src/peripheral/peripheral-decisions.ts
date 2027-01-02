@@ -1,5 +1,4 @@
-import { ORPCError } from "@orpc/server";
-import { settleCallRequest, wakeRun } from "@rakazo/adapters";
+import { settleCallRequest, stopThreadRuns, wakeRun } from "@rakazo/adapters";
 import type { Actor, MessageBlock } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -10,8 +9,6 @@ import {
 import type { PrismaClient } from "@rakazo/db";
 import { answerToolQuestion, storedMessageBlocks } from "@rakazo/db";
 import * as z from "zod";
-import { answerExecutionInput } from "../execution-answer.js";
-import { stopThreadExecutionRuns } from "../execution-stop.js";
 import type { RouterDeps } from "../router.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";
 
@@ -260,7 +257,7 @@ export async function peripheralDecision(
       groupId: thread.groupId ?? undefined,
     });
     // The admitted thread belongs to the device owner, as in the signed-in Stop path.
-    await stopThreadExecutionRuns(deps, actor, target);
+    await stopThreadRuns(deps, actor, target);
     return { ok: true };
   }
 
@@ -316,14 +313,7 @@ export async function peripheralDecision(
             ? input.answer
             : undefined;
   if (!answer) return null;
-  const native = await answerExecutionInput(deps, actor, input.threadId, {
-    ...input,
-    answer,
-  }).catch((error: unknown) => {
-    if (error instanceof ORPCError && error.code === "CONFLICT") return false;
-    throw error;
-  });
-  if (native !== null) return native || null;
+  if (block.nativeRequestId) return null;
   const accepted = await deps.events.answerRunInput({
     ...input,
     spaceId: actor.spaceId,

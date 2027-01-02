@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
   selection: vi.fn(),
   configure: vi.fn(),
   send: vi.fn(),
+  ownsRun: vi.fn(),
   answer: vi.fn(),
   stop: vi.fn(),
   disconnectedWindow: vi.fn(),
@@ -94,6 +95,7 @@ describe("desktop harness boundary", () => {
     f.setOrigin(null);
     expect(await f.invoke("profiles", null)).toEqual([]);
     expect(await f.invoke("selection", null)).toBeNull();
+    expect(await f.invoke("ownsRun", null)).toBe(false);
     expect(await f.invoke("answer", null)).toBe(false);
     expect(await f.invoke("stop", null)).toBeUndefined();
     expect(await f.invoke("disconnect", null)).toBeUndefined();
@@ -102,6 +104,7 @@ describe("desktop harness boundary", () => {
     for (const method of [
       "profiles",
       "selection",
+      "ownsRun",
       "answer",
       "stop",
       "disconnectedWindow",
@@ -136,7 +139,16 @@ describe("desktop harness boundary", () => {
   it("validates trusted IPC and rejects injected launch parameters", async () => {
     const f = fixture();
     const scope = { spaceId: "space", botId: "bot" };
-    const message = { ...scope, text: "  Do the task  ", clientNonce: "message" };
+    const message = {
+      ...scope,
+      expectedThreadId: "thread",
+      text: "  Do the task  ",
+      clientNonce: "message",
+    };
+    await expect(
+      f.invoke("send", { ...scope, text: "legacy", clientNonce: "old" }),
+    ).rejects.toThrow();
+    await expect(f.invoke("stop", scope)).rejects.toThrow();
     await expect(f.invoke("send", { ...message, argv: ["untrusted-command"] })).rejects.toThrow();
     expect(harness.send).not.toHaveBeenCalled();
     await f.invoke("send", message);

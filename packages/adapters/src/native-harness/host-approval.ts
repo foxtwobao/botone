@@ -51,7 +51,7 @@ export async function gateHostApproval(
             },
           },
         },
-        { source: "platform", generation: host.generation, lease },
+        { source: "platform", generation: host.generation, lease, secrets: ctx.secrets },
       );
       return { seq, answer: "pending" };
     }

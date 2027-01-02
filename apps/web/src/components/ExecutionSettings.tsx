@@ -1,218 +1,161 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { BotExecutionConfiguration, ExecutionConnectionView } from "@rakazo/contracts";
-import type { ChatModelChoice } from "@rakazo/core";
-import { executionModelChoices, executionProfileChoices } from "@rakazo/core";
-import { Button, NativeSelect, NativeSelectOption } from "@rakazo/ui-web";
-import { useQuery } from "@tanstack/react-query";
+import type { DesktopHostProfile } from "@rakazo/contracts";
+import { Button, Field, NativeSelect, NativeSelectOption } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
-import { useSave, useSpaceQueries } from "../lib/query/query";
-import { errorCode, errorText } from "../lib/query/user-error";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { useId } from "react";
+import { useSave } from "../lib/query/query";
+import { errorText } from "../lib/query/user-error";
 import { HostExecutionTarget } from "./HostExecutionTarget";
 import { Notice } from "./Notice";
 import { useHostExecutionSettings } from "./use-host-execution-settings";
 
-type AgentChange =
-  | { profileId: string; target?: "workspace" | "computer"; model?: string | null }
-  | { configuration: BotExecutionConfiguration | null; stopActiveRuns?: boolean };
+type AgentModel = {
+  choices: { key: string; label: string }[];
+  value: string;
+  label?: string;
+  disabled: boolean;
+  onChange: (key: string) => void;
+};
 
-/** Advanced configuration stays beside the model it replaces. Electron shares this screen. */
 export function ExecutionSettings({
   botId,
+  ownerId,
+  locked = false,
+  expanded = true,
   children,
 }: {
   botId: string;
-  children: (
-    model: {
-      choices: readonly ChatModelChoice[];
-      value: string;
-      onChange: (key: string) => void;
-    } | null,
-  ) => ReactNode;
+  ownerId?: string;
+  locked?: boolean;
+  expanded?: boolean;
+  children: (model: AgentModel | null, resolved: boolean) => ReactNode;
 }) {
   const { t } = useLingui();
   const ids = useId();
-  const queries = useSpaceQueries();
-  const local = useHostExecutionSettings(botId);
-  const list = useQuery(queries.executions.list.queryOptions({ input: { botId } }));
-  const saved = useQuery(queries.executions.get.queryOptions({ input: { botId } }));
-  const [pending, setPending] = useState<{ configuration: BotExecutionConfiguration | null }>();
-  const server = executionProfileChoices(list.data ?? [], saved.data);
+  const discover = expanded && !locked;
+  const local = useHostExecutionSettings(botId, discover ? "all" : "none", ownerId);
+  const profiles = locked ? [] : local.profiles;
+  const { selected: device, model } = local;
   const needsRetry =
     local.error ||
-    local.profiles.some((profile) => profile.status !== "ready" || profile.modelsUnavailable) ||
-    (!local.selected && server.needsRetry);
-  const profileStatus = (status: ExecutionConnectionView["profiles"][number]["status"]) =>
+    model?.unavailable ||
+    profiles.some((profile) => profile.status !== "ready" || profile.modelsUnavailable);
+  const profileStatus = (status: DesktopHostProfile["status"]) =>
     status === "missing"
       ? t`Not installed`
       : status === "unsupported"
         ? t`Unsupported version`
-        : status === "unauthenticated"
-          ? t`Sign in required`
-          : status === "stopped"
-            ? t`Computer stopped`
-            : t`Model unavailable`;
-  const { options } = server;
-  const value = local.selected ? `device:${local.selected.profileId}` : server.value;
-  const deviceProfile = local.profiles.find(({ id }) => id === local.selected?.profileId);
-  const active = local.selected ?? saved.data;
-  const profile = local.selected ? deviceProfile : server.profile;
-  const change = useSave<AgentChange>({
-    save: async (input, rpc) => {
-      if ("profileId" in input) return local.select(input.profileId, input.target, input.model);
-      const { configuration, stopActiveRuns = false } = input;
-      if (local.selected && stopActiveRuns) await local.stop();
-      await rpc.executions.configure({ botId, configuration, stopActiveRuns });
-      if (local.selected) await local.select(null);
-    },
-    stale: (input) =>
-      "configuration" in input
-        ? [queries.executions.get.queryOptions({ input: { botId } }).queryKey]
-        : [],
-    onSaved: () => setPending(undefined),
-    onFailed: (error, input) => {
-      if ("configuration" in input && !input.stopActiveRuns && errorCode(error) === "CONFLICT")
-        setPending({ configuration: input.configuration });
-    },
+        : t`Sign in required`;
+  const change = useSave({
+    save: (input: {
+      profileId: string | null;
+      target?: "workspace" | "computer";
+      model?: string | null;
+    }) => local.select(input.profileId, input.target, input.model),
   });
-  const busy = change.pending;
-  const error =
-    change.error &&
-    !(pending && change.input && "configuration" in change.input && !change.input.stopActiveRuns)
-      ? errorText(change.error)
-      : undefined;
+  const busy = change.pending || local.loading;
+  const error = change.error ? errorText(change.error) : undefined;
+  if (!local.own && device) {
+    return (
+      <div className="space-y-2">
+        <Field orientation="horizontal" className="min-h-12 justify-between gap-3">
+          <span id={ids}>
+            <Trans>Agent</Trans>
+            <span className="block text-label text-muted-foreground">
+              <Trans>This device</Trans>
+            </span>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-describedby={ids}
+            disabled={busy}
+            onClick={() => change.run({ profileId: null })}
+          >
+            <Trans>Reset</Trans>
+          </Button>
+        </Field>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+      </div>
+    );
+  }
   return (
     <>
-      {list.data?.length || saved.data || local.profiles.length || local.selected || local.error ? (
+      {local.own && (profiles.length || device || local.error) ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-label font-medium text-muted-foreground" htmlFor={ids}>
               <Trans>Agent</Trans>
             </label>
-            <div className="flex items-center gap-1">
-              {needsRetry ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={list.isFetching}
-                  onClick={() => void Promise.all([list.refetch(), local.retry()])}
-                >
-                  <Trans>Retry</Trans>
-                </Button>
-              ) : null}
-            </div>
+            {!locked && needsRetry ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={local.loading && local.resolved}
+                onClick={() => void local.retry()}
+              >
+                <Trans>Retry</Trans>
+              </Button>
+            ) : null}
           </div>
           <NativeSelect
             className="w-full"
             id={ids}
-            value={value}
-            disabled={busy || local.loading}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (value.startsWith("device:")) {
-                change.run({ profileId: value.slice(7) });
-                return;
-              }
-              const option = options.find((option) => option.key === value);
-              if (!value || option) change.run({ configuration: option?.configuration ?? null });
-            }}
+            value={device?.profileId ?? ""}
+            disabled={busy}
+            onChange={(event) => change.run({ profileId: event.target.value || null })}
           >
             <NativeSelectOption value="">
               <Trans>Built-in</Trans>
             </NativeSelectOption>
-            {saved.data && !local.selected && !server.profile ? (
-              <NativeSelectOption value={value}>
+            {device && !profiles.some(({ id }) => id === device.profileId) ? (
+              <NativeSelectOption value={device.profileId} disabled>
                 <Trans>Unavailable</Trans>
               </NativeSelectOption>
             ) : null}
-            {options.map((option) => (
-              <NativeSelectOption key={option.key} value={option.key}>
-                {option.label}
-              </NativeSelectOption>
-            ))}
-            {local.profiles.map((profile) => (
+            {profiles.map((profile) => (
               <NativeSelectOption
-                key={`device:${profile.id}`}
-                value={`device:${profile.id}`}
+                key={profile.id}
+                value={profile.id}
                 disabled={profile.status !== "ready"}
               >
                 {profile.label}
                 {profile.status !== "ready" ? ` · ${profileStatus(profile.status)}` : ""}
               </NativeSelectOption>
             ))}
-            {(list.data ?? []).flatMap((connection) =>
-              connection.profiles
-                .filter((profile) => profile.status !== "ready")
-                .map((profile) => (
-                  <NativeSelectOption
-                    key={`${connection.id}:${profile.id}`}
-                    value={`pending:${connection.id}:${profile.id}`}
-                    disabled
-                  >
-                    {profile.label} · {profileStatus(profile.status)}
-                  </NativeSelectOption>
-                )),
-            )}
-            {(list.data ?? [])
-              .filter((connection) => !connection.online)
-              .map((connection) => (
-                <NativeSelectOption key={connection.id} value={`offline:${connection.id}`} disabled>
-                  {connection.label} · <Trans>Offline</Trans>
-                </NativeSelectOption>
-              ))}
           </NativeSelect>
-          {local.selected ? (
+          {device && !locked ? (
             <HostExecutionTarget
-              selection={local.selected}
+              selection={device}
               busy={busy}
-              onChange={(target) => change.run({ profileId: local.selected!.profileId, target })}
+              onChange={(target) => change.run({ profileId: device.profileId, target })}
             />
           ) : null}
-          {(error || local.error) && !pending ? (
+          {error || local.error ? (
             <Notice tone="error">{error ?? errorText(local.error)}</Notice>
           ) : null}
         </div>
       ) : null}
-      {!local.selected || profile?.models ? (
-        <fieldset disabled={busy || local.loading} className="min-w-0">
-          {children(
-            active
-              ? {
-                  choices: executionModelChoices(
-                    profile,
-                    active.model,
-                    t`Default`,
-                    local.selected ? t`Unavailable` : undefined,
-                  ),
-                  value: active.model ?? "",
-                  onChange: (model) =>
-                    local.selected
-                      ? change.run({ profileId: local.selected.profileId, model: model || null })
-                      : change.run({ configuration: { ...saved.data!, model: model || null } }),
-                }
-              : null,
-          )}
-        </fieldset>
-      ) : null}
-      {pending !== undefined ? (
-        <ConfirmDialog
-          open={pending !== undefined}
-          title={t`Stop current tasks?`}
-          description={t`Unfinished tasks will stop before the new agent settings are applied.`}
-          confirmLabel={t`Stop and switch`}
-          variant="default"
-          busy={busy}
-          error={error}
-          onCancel={() => {
-            setPending(undefined);
-            change.reset();
-          }}
-          onConfirm={() => {
-            if (pending) change.run({ configuration: pending.configuration, stopActiveRuns: true });
-          }}
-        />
-      ) : null}
+      <fieldset disabled={busy} className="min-w-0">
+        {children(
+          device && model
+            ? {
+                ...model,
+                disabled: busy || !model.choices.length,
+                onChange: (key) => {
+                  if (
+                    busy ||
+                    key === model.value ||
+                    !model.choices.some((choice) => choice.key === key)
+                  )
+                    return;
+                  change.run({ profileId: device.profileId, model: key || null });
+                },
+              }
+            : null,
+          local.resolved,
+        )}
+      </fieldset>
     </>
   );
 }

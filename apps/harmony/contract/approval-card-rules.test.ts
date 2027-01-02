@@ -324,6 +324,19 @@ describe("Harmony rich approval decoding", () => {
         { id: "deny", label: "Deny" },
       ],
     });
+    expect(native).toMatchObject({ expired: true, settled: false, answered: false });
+    expect(
+      port.richApprovalCanAnswer({
+        active: true,
+        answerable: true,
+        answered: false,
+        expired: false,
+        dismissed: false,
+        nativeDelivery: "pending",
+        instruction: false,
+        hasAnswers: true,
+      }),
+    ).toBe(false);
     expect(
       port.richApprovalCanAnswer({
         active: true,

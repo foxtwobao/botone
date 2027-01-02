@@ -12,7 +12,7 @@ import type { RouterDeps } from "./router.js";
 import { botsRunOwnModels } from "./routes/shared.js";
 
 it.skipIf(process.env.VERIFY_DATABASE !== "1")(
-  "only bots with a live native connection can skip the built-in model check",
+  "a retired cloud agent configuration cannot bypass model authorization",
   async ({ onTestFinished }) => {
     const { prisma, pool } = createDb(process.env.DATABASE_URL!);
     const system = asSystem(prisma);
@@ -32,9 +32,6 @@ it.skipIf(process.env.VERIFY_DATABASE !== "1")(
     const check = (...ids: string[]) =>
       runAsTenant(actor, () => botsRunOwnModels({ prisma } as RouterDeps, actor, ids));
     const bot = await system.bot.findUniqueOrThrow({ where: { id: botId } });
-    const other = await system.bot.create({
-      data: { spaceId, userId, name: "Built-in", color: "primary" },
-    });
     const connection = await system.executionConnection.create({
       data: {
         spaceId,
@@ -54,18 +51,6 @@ it.skipIf(process.env.VERIFY_DATABASE !== "1")(
         profileId: "test",
         revision: 1,
       },
-    });
-    expect(await check(botId)).toBe(true);
-    expect(await check(botId, other.id)).toBe(false);
-    const teammate = { ...actor, userId: "another-user" };
-    expect(
-      await runAsTenant(teammate, () =>
-        botsRunOwnModels({ prisma } as RouterDeps, teammate, [botId]),
-      ),
-    ).toBe(false);
-    await system.executionConnection.update({
-      where: { id: connection.id },
-      data: { revokedAt: new Date() },
     });
     expect(await check(botId)).toBe(false);
   },

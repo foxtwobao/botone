@@ -1,5 +1,5 @@
 // Chat settings: read first, immediate switches, and one Save for the form fields Expo saves together.
-// B08b adds execution profiles and the Own computer/maintenance/home-version group in Advanced.
+// B08b adds the Own computer/maintenance/home-version group in Advanced.
 import { appearance } from '../../uikit/theme';
 import { typeScale } from '../../uikit/tokens.generated';
 import { ActionButton, ErrorText, Field } from '../../uikit/controls';

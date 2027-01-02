@@ -115,8 +115,6 @@ export const SESSIONLESS_ROUTES: Readonly<Record<string, string>> = {
     "a one-time ticket in the link, hashed, TTL-bound and claimed exactly once",
   "GET /api/model-account/callback":
     "the OAuth state and code, bound to a stored transaction and its browser proof",
-  "POST /api/model-account/computer":
-    "a signed initialization grant as a bearer token; unconfigured, a constant disabled error",
   "POST /internal/apps/:id":
     "the application forward secret as a bearer token, compared timing-safely; an unknown app id answers a constant 404",
 };

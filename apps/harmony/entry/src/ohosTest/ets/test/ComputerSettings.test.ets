@@ -1,4 +1,4 @@
-// B08b nullable RPC, execution configuration, paired-device HTTP and maintenance against the fixture.
+// B08b nullable RPC, paired-device HTTP and maintenance against the fixture.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { app } from '../../../main/ets/app/app-state';
@@ -7,14 +7,13 @@ import { asRecord } from '../../../main/ets/contract/decode';
 import { captureContext, rpc, rpcNullable } from '../../../main/ets/net/rpc';
 import { initServerStore, switchServer } from '../../../main/ets/net/server-store';
 import { clearSessionToken, saveSessionToken, setSelectedSpace } from '../../../main/ets/net/session';
-import { RpcError } from '../../../main/ets/net/errors';
 import { computerTargetBody } from '../../../main/ets/features/computers/computer-rules';
 import {
-  decodeComputerUpdate, decodeComputerUpdates, decodeComputerSizeSetting, decodeExecutionConfiguration,
-  decodeExecutionConnections, decodeHomeVersions,
+  decodeComputerUpdate, decodeComputerUpdates, decodeComputerSizeSetting,
+  decodeHomeVersions,
 } from '../../../main/ets/features/computers/computer-settings-rules';
 import type {
-  BotExecutionConfigurationView, ComputerUpdateView,
+  ComputerUpdateView,
 } from '../../../main/ets/features/computers/computer-settings-rules';
 import { computerUpdates } from '../../../main/ets/features/computers/computer-updates-client';
 import { listUserDevices, removeUserDevice } from '../../../main/ets/features/computers/user-devices';
@@ -57,35 +56,8 @@ export default function computerSettingsTest() {
       setSelectedSpace('');
     });
 
-    it('reads_nullable_execution_and_size_results_and_confirms_conflict_switch', 0, async () => {
+    it('reads_and_updates_the_account_computer_size', 0, async () => {
       const context = await captureContext('space-fake');
-      const input = computerTargetBody('bot-1');
-      expect(await rpcNullable('executions/get', input, { context: context })).assertNull();
-      const connections = decodeExecutionConnections(await rpc('executions/list', input, { context: context }));
-      expect(connections?.length).assertEqual(1);
-      const configuration: BotExecutionConfigurationView = {
-        connectionId: 'connection-fixture', profileId: 'fixture-agent', revision: 1, model: null,
-      };
-      const configure: Record<string, Object> = {};
-      configure['botId'] = 'bot-1';
-      configure['configuration'] = JSON.parse(JSON.stringify(configuration)) as Object;
-      configure['stopActiveRuns'] = false;
-      const conflict: Record<string, Object> = {};
-      conflict['executionConflict'] = true;
-      await control('__computerSettings', conflict);
-      try {
-        await rpc('executions/configure', configure, { context: context });
-        throw new Error('expected conflict');
-      } catch (err) {
-        expect(err instanceof RpcError).assertTrue();
-        expect((err as RpcError).code).assertEqual('CONFLICT');
-      }
-      configure['stopActiveRuns'] = true;
-      await rpc('executions/configure', configure, { context: context });
-      const saved = decodeExecutionConfiguration(
-        await rpcNullable('executions/get', input, { context: context }));
-      expect(saved?.profileId).assertEqual('fixture-agent');
-
       const scope: Record<string, Object> = {};
       scope['scope'] = 'account';
       const initial = decodeComputerSizeSetting(

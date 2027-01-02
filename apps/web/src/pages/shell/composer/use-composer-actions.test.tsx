@@ -20,6 +20,7 @@ import { createQueryRoot } from "../../../lib/query/query-root.test-support";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { loadPointAskUi } from "../point-ask/point-ask-lazy";
 import { usePointAsk } from "../point-ask/use-point-ask";
+import { testHostComposer, testHostPointAsk } from "./host-composer.test-support";
 import { useComposerActions } from "./use-composer-actions";
 
 vi.mock("../../../lib/query/rpc", async (importOriginal) => ({
@@ -152,61 +153,14 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   localStorage.clear();
-  delete window.rakazoDesktop;
 });
 
-it("sends an explicitly selected device agent through its native bridge", async () => {
-  const send = vi.fn(async () => ({ runId: "device-run", taskId: "device-task", seq: 1 }));
-  Object.assign(window, {
-    rakazoDesktop: { harness: { selection: async () => ({ profileId: "device" }), send } },
-  });
-  me = { spaceId: "fixture-space" } as Me;
-  act(() => root.render(<Harness />));
-  await act(async () => expect(await latest.sendMessage("hello", [], "device-nonce")).toBe(true));
-  expect(send).toHaveBeenCalledWith({
-    spaceId: "fixture-space",
-    botId: "bot-1",
-    text: "hello",
-    clientNonce: "device-nonce",
-  });
-  expect(rpc.threads.send).not.toHaveBeenCalled();
-});
-
-it.each(["selection", "send"])(
-  "never falls back to a server agent after device %s fails",
-  async (failure) => {
-    const selection = vi.fn(async () => ({ profileId: "device" }));
-    const send = vi.fn(async () => ({ runId: "device-run", taskId: "device-task", seq: 1 }));
-    if (failure === "selection") selection.mockRejectedValue(new Error("Device unavailable"));
-    else send.mockRejectedValue(new Error("Device unavailable"));
-    Object.assign(window, { rakazoDesktop: { harness: { selection, send } } });
-    me = { spaceId: "fixture-space" } as Me;
-    act(() => root.render(<Harness />));
-    await act(async () =>
-      expect(await latest.sendMessage("hello", [], "device-nonce")).toBe(false),
-    );
-    expect(latest.sendError).toBeTruthy();
-    expect(rpc.threads.send).not.toHaveBeenCalled();
-    expect(rpc.threads.sendWithRoutines).not.toHaveBeenCalled();
-  },
-);
-
-it("keeps unsupported attachments local when a device agent is selected", async () => {
-  const send = vi.fn();
-  Object.assign(window, {
-    rakazoDesktop: { harness: { selection: async () => ({ profileId: "device" }), send } },
-  });
-  me = { spaceId: "fixture-space" } as Me;
-  act(() => root.render(<Harness />));
-  act(
-    () =>
-      void latest.onAttachmentPick([new File(["fixture"], "fixture.txt", { type: "text/plain" })]),
-  );
-  await act(async () => expect(await latest.sendMessage("hello", [], "device-nonce")).toBe(false));
-  expect(latest.activePendingAttachments).toHaveLength(1);
-  expect(rpc.artifacts.create).not.toHaveBeenCalled();
-  expect(send).not.toHaveBeenCalled();
-  expect(rpc.threads.send).not.toHaveBeenCalled();
+testHostComposer((chat) => {
+  me = chat.me;
+  botsRef.current = chat.bots;
+  activeSnapshot = chat.snapshot;
+  act(() => root.render(<Harness extras={chat.extras} />));
+  return { current: () => latest, rpc };
 });
 
 it.each([undefined, 1, 8])(
@@ -558,7 +512,7 @@ it.each(["bot-2", "bot-1"])(
     const response = deferred<{ runId: string; taskId: string; seq: number }>();
     rpc.threads.send.mockReturnValueOnce(response.promise);
     let submitted!: Promise<boolean>;
-    await act(async () => {
+    act(() => {
       submitted = latest.sendMessage("@Team hi all", [team], "nonce-1");
     });
     expect(rpc.threads.send).toHaveBeenCalledWith(expect.objectContaining({ groupId: "group-2" }));
@@ -583,7 +537,6 @@ it("asks the chat to follow on submit, before the send lands", async () => {
   act(() => {
     sent = latest.sendMessage("hello", [], "nonce-1");
   });
-  await flush();
   expect(latest.sentCount).toBe(1);
   expect(latest.pendingSendBotId).toBe("bot-1");
   finishSend();
@@ -1040,7 +993,7 @@ describe("in the Point and Ask window", () => {
     },
   ] as const;
 
-  async function mountPointAsk(shared = false, extra: Record<string, unknown> = {}) {
+  async function mountPointAsk(shared = false) {
     me = { userId: "user-1", spaceId: "space-1" } as Me;
     botsRef.current = [
       {
@@ -1058,7 +1011,7 @@ describe("in the Point and Ask window", () => {
       sent: vi.fn(async () => undefined),
       close: vi.fn(async () => undefined),
     };
-    (window as { rakazoDesktop?: unknown }).rakazoDesktop = { pointAsk: bridge, ...extra };
+    (window as { rakazoDesktop?: unknown }).rakazoDesktop = { pointAsk: bridge };
     act(() => root.unmount());
     root = createQueryRoot(document.createElement("div"));
     act(() => root.render(<Harness />));
@@ -1068,6 +1021,12 @@ describe("in the Point and Ask window", () => {
 
   afterEach(() => {
     delete (window as { rakazoDesktop?: unknown }).rakazoDesktop;
+  });
+
+  testHostPointAsk(async () => {
+    await mountPointAsk();
+    await flush();
+    return { current: () => latest, rpc };
   });
 
   it("sends each pick as its own source, the crop as an attachment of the same send", async () => {
@@ -1114,46 +1073,6 @@ describe("in the Point and Ask window", () => {
     expect(latest.pointAsk?.since).toBeNull();
   });
 
-  it("refuses a selected local agent before uploading picks", async () => {
-    const selection = vi.fn(async () => ({ profileId: "device" }));
-    const send = vi.fn();
-    await mountPointAsk(false, { harness: { selection, send } });
-    await flush();
-    vi.mocked(uploadArtifactFile).mockResolvedValue({ id: "artifact-crop" });
-
-    await act(async () => {
-      expect(await latest.sendMessage("Which is closer?", [], "nonce-1")).toBe(false);
-    });
-
-    expect(selection).toHaveBeenCalledWith({ botId: "bot-1", spaceId: "space-1" });
-    expect(uploadArtifactFile).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-    expect(rpc.threads.send).not.toHaveBeenCalled();
-    expect(latest.sendError).toBe(
-      "Local agents accept text messages. Send attachments, replies and routines with a server agent.",
-    );
-  });
-
-  it("sends picks to the server when no local agent is selected", async () => {
-    const selection = vi.fn(async () => null);
-    const send = vi.fn();
-    await mountPointAsk(false, { harness: { selection, send } });
-    await flush();
-    vi.mocked(uploadArtifactFile).mockResolvedValue({ id: "artifact-crop" });
-    rpc.threads.send.mockResolvedValue({ runId: "run-1", taskId: "task-1" });
-
-    await act(async () => {
-      expect(await latest.sendMessage("Which is closer?", [], "nonce-1")).toBe(true);
-    });
-
-    expect(selection).toHaveBeenCalledWith({ botId: "bot-1", spaceId: "space-1" });
-    expect(uploadArtifactFile).toHaveBeenCalledOnce();
-    expect(send).not.toHaveBeenCalled();
-    expect(rpc.threads.send).toHaveBeenCalledWith(
-      expect.objectContaining({ botId: "bot-1", artifactIds: ["artifact-crop"] }),
-    );
-  });
-
   it("blocks a shared chat before uploading anything", async () => {
     await mountPointAsk(true);
     await flush();
@@ -1182,7 +1101,7 @@ describe("in the Point and Ask window", () => {
     const upload = deferred<{ id: string }>();
     vi.mocked(uploadArtifactFile).mockReturnValue(upload.promise);
     let pending!: Promise<boolean>;
-    await act(async () => {
+    act(() => {
       pending = latest.sendMessage("What?", [], "nonce");
     });
     expect(uploadArtifactFile).toHaveBeenCalledOnce();

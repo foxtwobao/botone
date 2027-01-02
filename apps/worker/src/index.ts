@@ -30,7 +30,6 @@ import {
   createCloudAgentConnection,
   createConnectorRuntime,
   createDeadJobPruner,
-  createInitializedRunSandbox,
   createLifecycleEmailSender,
   createMediaGenerationProvider,
   createMeetingServices,
@@ -41,6 +40,7 @@ import {
   createRoutineRetryNoticeReconciler,
   createRunReconciler,
   createRunRuntime,
+  createRunSandbox,
   drainRunAttempts,
   emailProviderConfigFromEnv,
   GraphileJobPublisher,
@@ -205,17 +205,13 @@ async function main() {
     { prisma, secrets, events, jobs },
     { connectors: connectedApps.connectors },
   );
-  const sandbox = await createInitializedRunSandbox(sandboxProvider, {
+  const sandbox = await createRunSandbox(sandboxProvider, {
     ...sandboxOptions,
     supervisorUrl: env.sandboxSupervisorUrl,
     supervisorToken: sandboxProvider === "docker" ? resolveSupervisorToken(process.env) : undefined,
     dataDir: env.dataDir,
     prisma,
     secrets,
-    initialization:
-      process.env.BETTER_AUTH_URL && process.env.ENCRYPTION_KEY
-        ? { url: process.env.BETTER_AUTH_URL, signingKey: process.env.ENCRYPTION_KEY }
-        : undefined,
     unreferencedMachines: machineCleanupRecords(jobs),
     remoteDiskHome: home instanceof RemoteDiskAgentHomeStore ? home : undefined,
   });

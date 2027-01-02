@@ -927,7 +927,10 @@ export function replySecretRanges(text: string, secrets: string[]) {
   return rangesAcrossBreaks(matcher, text, breaks);
 }
 
-export function createStreamingRedactor(secrets: string[]) {
+export function createStreamingRedactor(
+  secrets: string[],
+  state?: { buffer: string; covered: number; breaks: number[] },
+) {
   const values = protectedValues(secrets);
   const numeric = coordinateValues(values);
   const matcher = protectedMatcher(values, numeric);
@@ -935,14 +938,15 @@ export function createStreamingRedactor(secrets: string[]) {
   // those streams at finish, when a subsequent chunk cannot extend a match.
   const holdUntilFinish = numeric.size > 0;
   const maxLength = values.reduce((longest, value) => Math.max(longest, value.length), 0);
-  let buffer = "";
-  let covered = 0;
-  let breaks: number[] = [];
+  let buffer = state?.buffer ?? "";
+  let covered = state?.covered ?? 0;
+  let breaks: number[] = state?.breaks.slice() ?? [];
 
   const drain = (final: boolean) => {
     let output: string;
     if (values.length === 0) {
-      output = buffer;
+      output = buffer.slice(covered);
+      covered = 0;
       buffer = "";
     } else {
       // A match a later chunk completes starts in the last maxLength - 1 units, so text before
@@ -975,6 +979,8 @@ export function createStreamingRedactor(secrets: string[]) {
   };
 
   return {
+    /** The unfinished match can contain sensitive text. Seal it before persisting. */
+    snapshot: () => ({ buffer, covered, breaks: breaks.slice() }),
     push(chunk: string, separator = "") {
       if (separator === "\n\n" && values.length) breaks.push(buffer.length);
       buffer += separator + chunk;

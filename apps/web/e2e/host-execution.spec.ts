@@ -40,8 +40,8 @@ test("device agents disclose a workspace or remote computer only after selection
   const agent = page.getByRole("combobox", { name: "Agent", exact: true });
   const target = page.getByRole("combobox", { name: "Work on", exact: true });
   await expect(target).toHaveCount(0);
-  await expect(page.getByRole("option", { name: "Personal account", exact: true })).toHaveCount(1);
-  await agent.selectOption("device:device-account");
+  await expect(agent.locator("option")).toHaveCount(2);
+  await agent.selectOption("device-account");
   await expect(target).toHaveValue("workspace");
   await expect(page.getByRole("button", { name: "Change workspace", exact: true })).toHaveText(
     "sample-project",
@@ -55,31 +55,34 @@ test("device agents disclose a workspace or remote computer only after selection
   await expect(target).toHaveValue("computer");
   await expect(page.getByRole("button", { name: "Change workspace", exact: true })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "host-remote-computer");
-  await agent.selectOption(JSON.stringify(["connection", "account", 1]));
+  await agent.selectOption("");
   await expect(target).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Model/ })).toBeVisible();
-  await expect(agent).toHaveValue(JSON.stringify(["connection", "account", 1]));
+  await expect(agent).toHaveValue("");
 });
 
-test("a failed server switch preserves the device choice", async ({ page }) => {
-  await page.goto("/e2e/fixtures/native-execution.html?screen=settings&state=stop-failed");
-  const agent = page.getByRole("combobox", { name: "Agent", exact: true, includeHidden: true });
-  await agent.selectOption("device:device-account");
-  await expect(agent).toHaveValue("device:device-account");
-  await agent.selectOption(JSON.stringify(["connection", "account", 1]));
-  await expect(page.getByRole("alertdialog")).toBeVisible();
-  await page.getByRole("button", { name: "Stop and switch", exact: true }).click();
+test("a busy local task prevents resetting the device choice", async ({ page }) => {
+  await page.goto("/e2e/fixtures/native-execution.html?screen=settings");
+  const agent = page.getByRole("combobox", { name: "Agent", exact: true });
+  await agent.selectOption("device-account");
+  await expect(agent).toHaveValue("device-account");
+  await page.evaluate(() => {
+    window.rakazoDesktop!.harness!.configure = async () => {
+      throw new Error("Stop the current local task before changing its agent");
+    };
+  });
+  await agent.selectOption("");
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(agent).toHaveValue("device:device-account");
+  await expect(agent).toHaveValue("device-account");
 });
 
-test("a declined native directory dialog preserves the server choice", async ({ page }) => {
+test("a declined native directory dialog preserves the built-in choice", async ({ page }) => {
   await page.addInitScript(() => {
     window.rakazoDesktop!.harness!.configure = async () => null;
   });
   await page.goto("/e2e/fixtures/native-execution.html?screen=settings");
   const agent = page.getByRole("combobox", { name: "Agent", exact: true });
-  await agent.selectOption("device:device-account");
+  await agent.selectOption("device-account");
   await expect(agent).toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Work on", exact: true })).toHaveCount(0);
 });

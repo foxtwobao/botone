@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import type { NativeExecutionEvent, NativeExecutionFrame } from "@rakazo/adapter-kit";
+import { redactSecrets, sanitizeUtf16ForJson } from "@rakazo/core";
 import type { Prisma, Run, RunLease } from "@rakazo/db";
 import { appendEventInTransaction } from "@rakazo/db";
+import type { NativeExecutionEvent, NativeExecutionFrame } from "@rakazo/native-runtime/types";
 import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
 import { updateNativeInteraction } from "./answers.js";
 
@@ -13,9 +14,18 @@ export async function recordNativeEvent(
     source,
     generation,
     lease,
-  }: { source: "host" | "native" | "platform"; generation: string; lease: RunLease },
+    secrets,
+    progress,
+  }: {
+    source: "host" | "platform";
+    generation: string;
+    lease: RunLease;
+    secrets: string[];
+    progress?: { text: string; streaming: boolean } | { delta: string; streaming: boolean };
+  },
 ) {
   const { event } = frame;
+  const clean = (value: string) => sanitizeUtf16ForJson(redactSecrets(value, secrets));
   if (event.type === "interaction") {
     const message = await persistMessageInTransaction(
       tx,
@@ -24,10 +34,10 @@ export async function recordNativeEvent(
       [
         {
           kind: "ask",
-          text: event.request.title,
-          detail: event.request.detail,
+          text: clean(event.request.title),
+          detail: event.request.detail && clean(event.request.detail),
           input: "text",
-          actions: event.request.actions,
+          actions: event.request.actions.map(({ id, label }) => ({ id, label: clean(label) })),
           nativeRequestId: event.request.id,
           nativeKind: event.request.kind,
           nativeDelivery: "pending",
@@ -61,7 +71,9 @@ export async function recordNativeEvent(
     if (interaction) return (await updateNativeInteraction(tx, interaction, event.status)).seq;
     return;
   }
-  const mapped = activity(event);
+  const mapped = progress
+    ? { type: "thread.progress" as const, payload: progress }
+    : activity(event, clean);
   if (!mapped) return;
   const recorded = await appendEventInTransaction(tx, {
     spaceId: run.spaceId,
@@ -74,13 +86,11 @@ export async function recordNativeEvent(
   return recorded.seq;
 }
 
-function activity(event: NativeExecutionEvent) {
-  if (event.type === "text")
-    return { type: "thread.progress" as const, payload: { delta: event.text, streaming: true } };
+function activity(event: NativeExecutionEvent, clean: (value: string) => string) {
   if (event.type === "operation")
     return {
       type: "thread.progress" as const,
-      payload: { text: event.detail || event.name, activity: true },
+      payload: { text: clean(event.detail || event.name), activity: true },
     };
   if (event.type === "usage")
     return {

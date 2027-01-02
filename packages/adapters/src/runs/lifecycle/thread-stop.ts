@@ -17,10 +17,11 @@ import { getLogger } from "@rakazo/logging";
 import { screenLeaseIdForRun } from "../../computers/computer-execution-lease.js";
 import { cancelComputerRunWork } from "../../computers/computer-idle.js";
 import { toComputerRef } from "../../computers/screens/computer-support.js";
+import { expireNativeInteractions } from "../../native-harness/answers.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";
 
 type StopTarget =
-  | { kind: "bot"; botId: string; threadId: string; onlyBot?: true }
+  | { kind: "bot"; botId: string; threadId: string }
   | { kind: "group"; memberBotIds: string[]; threadId: string };
 
 /** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */
@@ -106,8 +107,7 @@ export function cancelThreadRuns(
       : conversationRunsWhere(target.threadId);
   return async (tx: Prisma.TransactionClient) => {
     await lockRows(tx, { threads: target.threadId });
-    const where: Prisma.RunWhereInput = { ...work, status: runStatusSources("cancelled") };
-    if (target.kind === "bot" && target.onlyBot) where.botId = target.botId;
+    const where = { ...work, status: runStatusSources("cancelled") };
     const stoppedAt = new Date();
     const cancelled = routineRun
       ? await cancelRunsInTransaction(
@@ -121,6 +121,7 @@ export function cancelThreadRuns(
           select: stopRunSelect,
         });
     const ids = cancelled.map((run) => run.id);
+    if (!scope && ids.length) await expireNativeInteractions(tx, ids);
     if (!routineRun) await clearEndedRunState(tx, ids);
     if (!scope) {
       await tx.steeringMessage.deleteMany({

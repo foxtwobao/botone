@@ -1,9 +1,8 @@
 # GitHub Actions for self-hosted deployments
 
-The default pipeline validates changes. Docker Hub application and prepared computer images
-are published only through manual runs on `main`. Optional upstream services remain in the
-repository to keep upstream merges small; see [workflow controls](workflow-controls.zh-CN.md)
-for repository-level disabling and manual publication.
+The default pipeline validates changes. The application image is published to Docker Hub
+only through manual runs on `main`. See [workflow controls](workflow-controls.zh-CN.md)
+for repository-level settings and manual publication.
 
 ## Default pipeline
 
@@ -17,8 +16,6 @@ for repository-level disabling and manual publication.
 - `publish-dockerhub.yml`: publishes the application only on manual runs on main,
   using the existing Docker Hub credentials. It publishes full commit tags and `latest` after
   image checks. See [Docker Hub configuration](self-host-model-account.md#docker-hub-amd64-publication).
-- `publish-execution.yml`: validates and publishes the prepared computer image only on manual
-  runs on main. Computer execution tests remain in `computer-replay.yml` and core CI.
 
 ## Optional repository variables
 

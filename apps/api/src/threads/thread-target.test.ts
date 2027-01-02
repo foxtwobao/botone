@@ -4712,6 +4712,7 @@ describe("stopThreadRuns", () => {
       thread: {
         update: vi.fn(async () => ({ nextEventSeq: ++nextEventSeq })),
       },
+      nativeInteraction: { findMany: vi.fn().mockResolvedValue([]) },
       message: { findMany: vi.fn(async () => []) },
       run: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -4845,6 +4846,7 @@ describe("stopThreadRuns", () => {
       thread: {
         update: vi.fn(async () => ({ nextEventSeq: ++nextEventSeq })),
       },
+      nativeInteraction: { findMany: vi.fn().mockResolvedValue([]) },
       message: { findMany: vi.fn(async () => []) },
       run: {
         findMany: vi.fn().mockResolvedValue([

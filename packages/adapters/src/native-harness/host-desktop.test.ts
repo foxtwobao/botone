@@ -2,9 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ContractRouterClient } from "@orpc/contract";
-import type { NativeExecutionEvent, NativeExecutionStart } from "@rakazo/adapter-kit";
 import type { AppContract, HostFrame, HostStart } from "@rakazo/contracts";
+import { deferred } from "@rakazo/core/test-async";
 import { FakeHarnessProcess, tick } from "@rakazo/native-runtime/testing";
+import type { NativeExecutionEvent, NativeExecutionStart } from "@rakazo/native-runtime/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostHarnessAdapter } from "./host-adapter.js";
 import { DesktopHarness, hostIpcSchemas } from "./host-desktop.js";
@@ -14,7 +15,13 @@ afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
 });
 const origin = "https://product.example.test";
-const input = { spaceId: "space", botId: "bot", text: "Do the task", clientNonce: "message" };
+const input = {
+  spaceId: "space",
+  botId: "bot",
+  expectedThreadId: "thread",
+  text: "Do the task",
+  clientNonce: "message",
+};
 
 function fixture(platformTools = true) {
   const root = mkdtempSync(path.join(tmpdir(), "device-agent-fixture-"));
@@ -45,14 +52,6 @@ function fixture(platformTools = true) {
       return process;
     }),
     driver: (_process, _version, emit) => ({
-      capabilities: {
-        resume: true,
-        steer: false,
-        permissions: true,
-        questions: true,
-        images: false,
-        tools: false,
-      },
       async start(request) {
         dispatches.push(request);
         emitters.set(request.runId, emit);
@@ -62,9 +61,6 @@ function fixture(platformTools = true) {
         return true;
       },
       async cancel() {},
-      async steer() {
-        return false;
-      },
     }),
   };
   const starts = new Map<string, HostStart>();
@@ -73,7 +69,7 @@ function fixture(platformTools = true) {
     return {
       runId: `run-${request.clientNonce}`,
       taskId: "task",
-      threadId: "thread",
+      threadId: request.chat.expectedThreadId,
       seq: 1,
       token: request.token,
       userId: account,
@@ -81,13 +77,14 @@ function fixture(platformTools = true) {
       generation: "server-generation",
       leaseExpiresAt: new Date(Date.now() + 90_000).toISOString(),
       cursor: 2,
+      parent: request.chat.sideThreadId ? { threadId: "parent", cursor: 7 } : undefined,
       stopped: false,
       ...(platformTools ? { platformTools: request.platformTools } : {}),
       instructions: "Server instructions",
       context: [],
     };
   });
-  const sync = vi.fn(async (request: { frames: HostFrame[] }) => {
+  const sync = vi.fn(async (request: { runId: string; frames: HostFrame[] }) => {
     if (offline) throw new Error("transport unavailable");
     for (const frame of request.frames)
       if (!frames.some((old) => old.sequence === frame.sequence)) frames.push(frame);
@@ -102,7 +99,10 @@ function fixture(platformTools = true) {
   });
   const rpc = {
     me: vi.fn(async () => ({ userId: account, spaceId: "space" })),
-    bots: { get: vi.fn(async () => ({ id: "bot", name: "Notes" })) },
+    spacePolicy: {
+      get: vi.fn(async () => ({ model: null as { provider: string; modelId: string } | null })),
+    },
+    bots: { get: vi.fn(async () => ({ id: "bot", name: "Notes", ownerId: account })) },
     executions: {
       host: {
         start,
@@ -116,8 +116,8 @@ function fixture(platformTools = true) {
       },
     },
     threads: {
-      subscribe: vi.fn(async (_input: unknown, options: { signal: AbortSignal }) =>
-        (async function* () {
+      subscribe: vi.fn(async (_input: { cursor: number }, options: { signal: AbortSignal }) =>
+        (async function* (): AsyncGenerator<{ type: string; threadId: string; seq: number }> {
           await new Promise<void>((resolve) => {
             if (options.signal.aborted) resolve();
             else options.signal.addEventListener("abort", () => resolve(), { once: true });
@@ -138,7 +138,8 @@ function fixture(platformTools = true) {
   const controller = new DesktopHarness(options);
   cleanups.push(() => controller.close());
   async function configure(target: "workspace" | "computer" = "workspace") {
-    return controller.configure(origin, { ...input, profileId: adapter.profile.id, target });
+    const { spaceId, botId } = input;
+    return controller.configure(origin, { spaceId, botId, profileId: adapter.profile.id, target });
   }
   return {
     root,
@@ -182,19 +183,46 @@ describe("desktop-owned execution", () => {
     },
   );
 
-  it("only stops runs matching the trusted window, space and bot", async () => {
+  it("subscribes to the selected side chat and ignores stops from another chat", async () => {
     const f = fixture();
     await f.configure();
-    await f.controller.send(origin, input);
+    const side = { ...input, sideThreadId: "side", expectedThreadId: "side" };
+    await f.controller.send(origin, side);
     await tick();
+    expect(f.rpc.threads.subscribe).toHaveBeenCalledWith(
+      { botId: input.botId, sideThreadId: "side", cursor: 2 },
+      expect.anything(),
+    );
     await expect(f.controller.stop("https://other.example.test", input)).rejects.toThrow(
       "Local agent unavailable",
     );
-    await f.controller.stop(origin, { ...input, spaceId: "other-space" });
-    await f.controller.stop(origin, { ...input, botId: "other-bot" });
-    expect(f.processes[0]!.stopped).toBe(false);
+    await f.controller.stop(origin, { ...side, spaceId: "other-space" });
+    await f.controller.stop(origin, { ...side, botId: "other-bot" });
     await f.controller.stop(origin, input);
+    expect(f.processes[0]!.stopped).toBe(false);
+    await f.controller.stop(origin, side);
     expect(f.processes[0]!.stopped).toBe(true);
+  });
+
+  it("stops a silent side chat when its parent is cleared", async () => {
+    const f = fixture();
+    await f.configure();
+    const clear = deferred();
+    const listen = f.rpc.threads.subscribe.getMockImplementation()!;
+    f.rpc.threads.subscribe.mockImplementation(async (target, options) => {
+      if (target.cursor !== 7) return listen(target, options);
+      return (async function* () {
+        yield { type: "thread.cleared", threadId: "other", seq: 8 };
+        await clear.promise;
+        yield { type: "thread.cleared", threadId: "parent", seq: 9 };
+        yield* await listen(target, options);
+      })();
+    });
+    await f.controller.send(origin, { ...input, sideThreadId: "side", expectedThreadId: "side" });
+    await tick();
+    expect(f.processes[0]!.stopped).toBe(false);
+    clear.resolve();
+    await vi.waitFor(() => expect(f.processes[0]!.stopped).toBe(true));
   });
 
   it.each(["disconnect", "stop", "configure", "close"])(
@@ -262,6 +290,37 @@ describe("desktop-owned execution", () => {
     expect(f.adapter.launch).not.toHaveBeenCalled();
   });
 
+  it("does not share a pending send or its proof between chats with the same nonce", async () => {
+    const f = fixture();
+    await f.configure();
+    const start = f.rpc.executions.host.start;
+    const original = start.getMockImplementation()!;
+    start.mockImplementation(async (request) => ({
+      ...(await original(request)),
+      runId: request.chat.expectedThreadId,
+      stopped: true,
+    }));
+    const receipts = await Promise.all([
+      f.controller.send(origin, input),
+      f.controller.send(origin, { ...input, expectedThreadId: "side", sideThreadId: "side" }),
+    ]);
+    expect(receipts.map((result) => result.runId)).toEqual(["thread", "side"]);
+    expect(start.mock.calls[0]![0].token).not.toBe(start.mock.calls[1]![0].token);
+  });
+
+  it("refuses a grant for a different thread before launching the device agent", async () => {
+    const f = fixture();
+    await f.configure();
+    const start = f.rpc.executions.host.start;
+    const original = start.getMockImplementation()!;
+    start.mockImplementationOnce(async (request) => ({
+      ...(await original(request)),
+      threadId: "other",
+    }));
+    await expect(f.controller.send(origin, input)).rejects.toThrow("scope changed");
+    expect(f.adapter.launch).not.toHaveBeenCalled();
+  });
+
   it("reauthenticates a granted launch after the signed-in account changes", async () => {
     const f = fixture();
     await f.configure();
@@ -298,6 +357,48 @@ describe("desktop-owned execution", () => {
       ).toEqual({});
     },
   );
+
+  it("batches text for a bounded time and sends approvals and completion immediately", async () => {
+    const f = fixture();
+    await f.configure();
+    await f.controller.send(origin, input);
+    await tick();
+    const emit = f.emitters.get("run-message")!;
+    const sync = f.rpc.executions.host.sync;
+    sync.mockClear();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      emit({ type: "text", text: "a" });
+      await vi.advanceTimersByTimeAsync(100);
+      emit({ type: "text", text: "b" });
+      await tick();
+      expect(sync).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(25);
+      await tick();
+      expect(sync.mock.calls[0]![0].frames.map((f) => f.event.type)).toEqual(["text", "text"]);
+      emit({ type: "text", text: "c" });
+      await tick();
+      emit({
+        type: "interaction",
+        request: { id: "ask", kind: "permission", title: "Allow?", actions: [] },
+      });
+      await tick();
+      emit({ type: "text", text: "d" });
+      await tick();
+      emit({ type: "completed" });
+      await tick();
+      expect(
+        sync.mock.calls.slice(1).map(([{ frames }]) => frames.map((f) => f.event.type)),
+      ).toEqual([
+        ["text", "interaction"],
+        ["text", "completed"],
+      ]);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(sync).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("uploads cancellation and partial output only after orderly shutdown confirms cleanup", async () => {
     const f = fixture();
@@ -375,27 +476,84 @@ describe("desktop-owned execution", () => {
     const pending = f.controller.send(origin, input);
     await vi.waitFor(() => expect(f.rpc.executions.host.start).toHaveBeenCalled());
     await f.controller.stop(origin, { ...input, botId: "other-bot" });
+    await f.controller.stop(origin, { ...input, expectedThreadId: "side" });
     release();
     await pending;
     await tick();
     expect(f.adapter.launch).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps unacknowledged shutdown frames when the final sync fails", async () => {
+  it("reconciles unacknowledged journals without an engine and uses the next verified launch", async () => {
     const f = fixture();
     await f.configure();
     await f.controller.send(origin, input);
+    await f.controller.send(origin, { ...input, clientNonce: "second" });
     await tick();
     f.setOffline(true);
     await f.controller.close();
-    expect(f.processes[0]!.stopped).toBe(true);
-    expect(readdirSync(f.root).some((name) => name.startsWith("run-"))).toBe(true);
+    expect(f.processes.every((process) => process.stopped)).toBe(true);
+    const journals = () => readdirSync(f.root).filter((name) => name.startsWith("run-"));
+    expect(journals()).toHaveLength(2);
     f.setOffline(false);
+    f.options.inspect.mockClear();
+    f.rpc.executions.host.sync.mockClear();
     const restarted = new DesktopHarness(f.options);
     cleanups.push(() => restarted.close());
-    await restarted.profiles(origin, input);
+    const unavailable = {
+      ...f.adapter,
+      profile: { ...f.adapter.profile, status: "missing" as const },
+      launch: vi.fn(),
+    };
+    f.options.inspect.mockResolvedValue(unavailable);
+    await restarted.selection(origin, input);
+    expect(f.options.inspect).not.toHaveBeenCalled();
+    expect(f.rpc.executions.host.sync.mock.calls.map(([request]) => request.runId).sort()).toEqual([
+      "run-message",
+      "run-second",
+    ]);
+    expect(journals()).toHaveLength(0);
     expect(f.frames.map((frame) => frame.event)).toContainEqual({ type: "cancelled" });
-    expect(f.adapter.launch).toHaveBeenCalledTimes(1);
+    expect(f.adapter.launch).toHaveBeenCalledTimes(2);
+    f.frames.length = 0;
+    f.options.inspect.mockResolvedValue(f.adapter);
+    await restarted.send(origin, { ...input, clientNonce: "fresh" });
+    await tick();
+    expect(unavailable.launch).not.toHaveBeenCalled();
+    expect(f.adapter.launch).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores a late sync after a disconnected journal is restored", async () => {
+    const f = fixture();
+    await f.configure();
+    const late = deferred();
+    const restored = deferred();
+    const sync = f.rpc.executions.host.sync;
+    const original = sync.getMockImplementation()!;
+    sync
+      .mockImplementationOnce(async (request) => {
+        const reply = await original(request);
+        await late.promise;
+        return { ...reply, stopped: true };
+      })
+      .mockImplementationOnce(async (request) => {
+        await restored.promise;
+        return original(request);
+      });
+    f.rpc.threads.subscribe.mockRejectedValueOnce({ code: "UNAUTHORIZED" });
+    await f.controller.send(origin, input);
+    await tick();
+    expect(f.controller.hasRuns()).toBe(false);
+    const replay = f.controller.selection(origin, input);
+    await tick();
+    expect(sync).toHaveBeenCalledTimes(2);
+    late.resolve();
+    await tick();
+    const retained = readdirSync(f.root).some((name) => name.startsWith("run-"));
+    restored.resolve();
+    await replay;
+    expect(retained).toBe(true);
+    expect(f.controller.hasRuns()).toBe(false);
+    expect(f.adapter.launch).toHaveBeenCalledOnce();
   });
 
   it("bounds final synchronization even when its transport ignores cancellation", async () => {
@@ -441,6 +599,43 @@ describe("desktop-owned execution", () => {
       expect(f.frames.some((frame) => frame.event.type === "completed")).toBe(true),
     );
     expect(f.processes[0]!.stopped).toBe(true);
+    await f.controller.send(origin, input);
+    await tick();
+    expect(f.controller.hasRuns()).toBe(false);
+    expect(f.adapter.launch).toHaveBeenCalledOnce();
+  });
+
+  it("releases a completed run ID without forwarding its old tools to another server", async () => {
+    const f = fixture();
+    await f.configure();
+    await f.controller.send(origin, input);
+    await tick();
+    const oldTool = f.processes[0]!.platformTool!;
+    f.emitters.get("run-message")!({ type: "completed" });
+    await tick();
+    expect(f.controller.hasRuns()).toBe(false);
+    const other = "https://another.example.test";
+    f.setOrigin(other);
+    f.frames.length = 0;
+    await f.controller.configure(other, { ...input, profileId: f.adapter.profile.id });
+    await f.controller.send(other, input);
+    await tick();
+    expect(f.adapter.launch).toHaveBeenCalledTimes(2);
+    expect(f.controller.hasRuns()).toBe(true);
+    await expect(oldTool("late", "find_tool", {})).rejects.toThrow("stopped");
+    expect(f.rpc.executions.host.tool).not.toHaveBeenCalled();
+  });
+
+  it("allows a former owner to clear but not change a device selection", async () => {
+    const f = fixture();
+    const selected = await f.configure();
+    f.rpc.bots.get.mockResolvedValue({ id: "bot", name: "Notes", ownerId: "other" });
+    f.options.inspect.mockClear();
+    await expect(f.configure("computer")).rejects.toThrow("owner");
+    expect(f.options.inspect).not.toHaveBeenCalled();
+    expect(await f.controller.selection(origin, input)).toEqual(selected);
+    await f.controller.configure(origin, { ...input, profileId: null });
+    expect(await f.controller.selection(origin, input)).toBeNull();
   });
 
   it("requires native consent and isolates the selected workspace by server and signed-in user", async () => {
@@ -455,6 +650,26 @@ describe("desktop-owned execution", () => {
     f.setOrigin("https://another.example.test");
     await expect(f.controller.profiles(origin, input)).rejects.toThrow("Local agent unavailable");
     expect(f.adapter.launch).not.toHaveBeenCalled();
+  });
+
+  it("refuses device changes under a Space model lock but allows clearing the selection", async () => {
+    const f = fixture();
+    const selected = await f.configure();
+    f.rpc.spacePolicy.get.mockResolvedValue({
+      model: { provider: "managed", modelId: "fixture-model" },
+    });
+    const scope = { spaceId: input.spaceId, botId: input.botId };
+    await expect(
+      f.controller.configure(origin, {
+        ...scope,
+        profileId: f.adapter.profile.id,
+        model: "fixture-model",
+      }),
+    ).rejects.toThrow("Space");
+    expect(await f.controller.selection(origin, scope)).toEqual(selected);
+    await f.controller.configure(origin, { ...scope, profileId: null });
+    await expect(f.configure()).rejects.toThrow("Space");
+    expect(await f.controller.selection(origin, scope)).toBeNull();
   });
 
   it("sends the selected device model after restart using the original folder grant", async () => {
@@ -519,6 +734,11 @@ describe("desktop-owned execution", () => {
     await f.configure();
     await f.controller.send(origin, input);
     await tick();
+    expect(f.controller.ownsRun(origin, { runId: "run-message" })).toBe(true);
+    expect(f.controller.ownsRun(origin, { runId: "other-run" })).toBe(false);
+    expect(f.controller.ownsRun("https://other.example.test", { runId: "run-message" })).toBe(
+      false,
+    );
     f.setAccount("another-user");
     await expect(
       f.controller.answer(origin, { runId: "run-message", messageId: "ask", answer: "allow" }),
@@ -528,6 +748,7 @@ describe("desktop-owned execution", () => {
     await f.controller.disconnectedWindow();
     expect(f.processes[0]!.stopped).toBe(true);
     expect(f.controller.hasRuns()).toBe(false);
+    expect(f.controller.ownsRun(origin, { runId: "run-message" })).toBe(false);
   });
 
   it("keeps older servers on their existing tool set", async () => {
@@ -576,6 +797,44 @@ describe("desktop-owned execution", () => {
       expect(tool).toHaveBeenCalledTimes(3);
     },
   );
+
+  it("ignores an approval already in flight when Stop revokes a tool", async () => {
+    const f = fixture();
+    await f.configure();
+    const { runId } = await f.controller.send(origin, input);
+    await tick();
+    const { tool, sync } = f.rpc.executions.host;
+    const pendingApproval = "platform:edit";
+    tool.mockResolvedValueOnce({ result: "pending", pendingApproval });
+    const result = expect(
+      f.processes[0]!.platformTool!("edit", "use_tool", {
+        name: "save_page",
+        arguments: { pageId: "shared", title: "Plan" },
+      }),
+    ).rejects.toThrow();
+    await tick();
+    const started = deferred();
+    const release = deferred();
+    const original = sync.getMockImplementation()!;
+    sync.mockImplementationOnce(async (request) => {
+      const ack = await original(request);
+      started.resolve();
+      await release.promise;
+      return { ...ack, answers: [{ requestId: pendingApproval, answer: "allow" }] };
+    });
+    const answering = f.controller.answer(origin, {
+      runId,
+      messageId: "approval",
+      answer: "allow",
+    });
+    await started.promise;
+    const stopping = f.controller.stop(origin, input);
+    await vi.waitFor(() => expect(f.processes[0]?.stopped).toBe(true));
+    release.resolve();
+    await Promise.all([answering, stopping, result]);
+    expect(tool).toHaveBeenCalledTimes(1);
+    expect(f.frames.at(-1)?.event.type).toBe("cancelled");
+  });
 
   it("uses a private read-only scratch area and grants only the selected remote computer's tools", async () => {
     const f = fixture();

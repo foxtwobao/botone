@@ -6,11 +6,8 @@ import { createRootLogger } from "@rakazo/logging/axiom";
 import { computerResourceLimits } from "./computer-spec.js";
 import { computerEgressSetting, screenNetworkMode } from "./context.js";
 import { ensureComputerEgress } from "./egress.js";
-import { registerNativeExecution } from "./native-execution.js";
 import { reclaimIdleComputerNetworks, watchWebPeerStarts } from "./networks.js";
 import { supervisorApp } from "./routes.js";
-
-const closeNativeExecution = registerNativeExecution(supervisorApp);
 
 export { supervisorApp };
 
@@ -41,7 +38,6 @@ async function startSupervisor() {
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
-    await closeNativeExecution();
     await closeListeningServer(server);
     await logger.flush({ timeoutMs: 2_000 });
     process.exit(0);

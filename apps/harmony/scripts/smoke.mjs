@@ -372,7 +372,6 @@ try {
     sh('hdc shell "uitest uiInput keyEvent Back"');
     waitFor("chat after settings", ["thread-send"]);
   });
-  b08b.executionSettings();
   b08b.ownComputer();
   b08b.maintenanceAndHome();
   b08a.profileAndDesktop();

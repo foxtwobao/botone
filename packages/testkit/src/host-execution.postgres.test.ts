@@ -5,7 +5,8 @@ import path from "node:path";
 import { runJobKey } from "@rakazo/adapter-kit";
 import type { createApp } from "@rakazo/api/app";
 import type { HostFrame, HostStart, RunActivityRow, ThreadSnapshot } from "@rakazo/contracts";
-import { computerUsingRuns } from "@rakazo/core";
+import { computerUsingRuns, REDACTED_MARKER } from "@rakazo/core";
+import { deferred } from "@rakazo/core/test-async";
 import { createPool, createThreadMessageInTransaction, runAsSystem, runAsTenant } from "@rakazo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "./discard-bot-intro.js";
@@ -18,6 +19,8 @@ integration("desktop-originated runs through the authenticated API", () => {
   let cookie: string;
   let actor: { spaceId: string; userId: string };
   let botId: string;
+  let mainThreadId: string;
+  const protectedText = "fixture-host-output";
   const email = "host-agent@rakazo.test";
   const root = mkdtempSync(path.join(tmpdir(), "host-product-fixture-"));
   beforeAll(async () => {
@@ -29,6 +32,7 @@ integration("desktop-originated runs through the authenticated API", () => {
       agentRuntime: "scripted",
       wakeupDriver: "memory",
       deploymentModelConfigured: false,
+      deploymentModelKey: protectedText,
     });
     db = asSystem(app.prisma);
     const response = await app.app.request("/api/auth/sign-up/email", {
@@ -50,6 +54,7 @@ integration("desktop-originated runs through the authenticated API", () => {
         notifyOnFinish: false,
       })
     ).id;
+    mainThreadId = (await rpc<ThreadSnapshot>("threads/get", { botId })).threadId;
   });
   // Vitest undoes spies before each test, so the guard is set again before each one.
   beforeEach(() => {
@@ -81,7 +86,7 @@ integration("desktop-originated runs through the authenticated API", () => {
   }
   function request(overrides: Partial<HostStart> = {}): HostStart {
     return {
-      botId,
+      chat: { botId, expectedThreadId: mainThreadId },
       text: "Run on my device",
       clientNonce: randomUUID(),
       token: randomUUID(),
@@ -101,6 +106,7 @@ integration("desktop-originated runs through the authenticated API", () => {
     token: string;
     generation: string;
     stopped: boolean;
+    parent?: { threadId: string; cursor: number };
     session?: { id: string; engineVersion: string };
     context: { role: string; content: string }[];
   };
@@ -114,6 +120,34 @@ integration("desktop-originated runs through the authenticated API", () => {
       answers: { requestId: string; answer: string }[];
     }>("executions/host/sync", { runId: grant.runId, token: grant.token, frames });
   }
+
+  it("prevents new grants and further device tool calls when the Space locks its model", async () => {
+    const spaceId = actor.spaceId;
+    const grant = await start(request({ platformTools: true }));
+    await db.spacePolicy.create({
+      data: { spaceId, modelProvider: "fixture-provider", modelId: "locked-model" },
+    });
+    try {
+      expect(
+        (
+          await response("executions/host/tool", {
+            runId: grant.runId,
+            token: grant.token,
+            id: "locked",
+            call: { name: "find_tool", input: {} },
+          })
+        ).status,
+      ).toBe(403);
+      for (const model of [undefined, "another-model", "locked-model"]) {
+        const input = request({ model, profileId: "fixture-provider" });
+        expect((await response("executions/host/start", input)).status).toBe(403);
+        expect(await db.message.count({ where: { clientNonce: input.clientNonce } })).toBe(0);
+      }
+    } finally {
+      await db.spacePolicy.delete({ where: { spaceId } });
+      await sync(grant, [{ sequence: 1, event: { type: "cancelled" } }]);
+    }
+  });
 
   it("starts immediately, records one message for a retry, and keeps an atomic delayed backup", async () => {
     const input = request();
@@ -268,6 +302,9 @@ integration("desktop-originated runs through the authenticated API", () => {
           data: { disabledBuiltinTools: ["save_page"] },
         });
         expect(await save("blocked", args)).toHaveProperty("error");
+        expect(await db.event.count({ where: { runId: grant.runId, type: "run.started" } })).toBe(
+          1,
+        );
       } finally {
         await db.bot.update({ where: { id: botId }, data: { disabledBuiltinTools: [] } });
         await sync(grant, [{ sequence: 1, event: { type: "completed" } }]);
@@ -427,6 +464,76 @@ integration("desktop-originated runs through the authenticated API", () => {
     await sync(next, [{ sequence: 1, event: { type: "cancelled" } }]);
   });
 
+  it("merges text and redacts across sync, approval, replay and cancellation", async () => {
+    const grant = await start();
+    const head = "Visible text ".repeat(12);
+    const first: HostFrame[] = [
+      { sequence: 1, event: { type: "text", text: head } },
+      { sequence: 2, event: { type: "text", text: head } },
+      { sequence: 3, event: { type: "text", text: protectedText.slice(0, 8) } },
+      {
+        sequence: 4,
+        event: {
+          type: "interaction",
+          request: {
+            id: "ask-fixture",
+            kind: "permission",
+            title: `Read ${protectedText}`,
+            detail: grant.token,
+            actions: [{ id: "deny", label: `Deny ${protectedText}` }],
+          },
+        },
+      },
+    ];
+    expect((await sync(grant, first)).after).toBe(4);
+    expect((await sync(grant, first)).after).toBe(4);
+    const where = { runId: grant.runId };
+    const saved = await db.hostExecution.findUniqueOrThrow({ where });
+    expect(saved.outputState).toBeTruthy();
+    expect(JSON.stringify([saved.outputState, saved.resultText])).not.toContain(
+      protectedText.slice(0, 8),
+    );
+    const card = await db.message.findFirstOrThrow({ where: { ...where, role: "bot" } });
+    expect(card.blocks).toMatchObject([
+      {
+        kind: "ask",
+        text: `Read ${REDACTED_MARKER}`,
+        detail: REDACTED_MARKER,
+        actions: [{ id: "deny", label: `Deny ${REDACTED_MARKER}` }],
+      },
+    ]);
+    const next: HostFrame[] = [
+      { sequence: 5, event: { type: "text", text: protectedText.slice(8) } },
+      { sequence: 6, event: { type: "text", text: head + grant.token.slice(0, 12) } },
+    ];
+    expect((await sync(grant, next)).after).toBe(6);
+    const progress = await db.event.findMany({
+      where: { ...where, type: "thread.progress" },
+      orderBy: { seq: "asc" },
+    });
+    expect(progress.map((row) => row.payload)).toMatchObject([
+      { streaming: true, text: expect.stringContaining(head) },
+      { streaming: true, delta: expect.stringContaining(REDACTED_MARKER) },
+    ]);
+    expect(JSON.stringify(progress)).not.toContain(protectedText.slice(0, 8));
+    const last: HostFrame[] = [
+      ...next,
+      { sequence: 7, event: { type: "text", text: `${grant.token.slice(12)} end` } },
+      { sequence: 8, event: { type: "cancelled" } },
+    ];
+    expect(await sync(grant, last)).toMatchObject({ stopped: true, after: 8 });
+    await sync(grant, last);
+    const text = `${head.repeat(2)}${REDACTED_MARKER}${head}${REDACTED_MARKER} end`;
+    expect(await db.hostExecution.findUniqueOrThrow({ where })).toMatchObject({
+      resultText: text,
+      outputState: null,
+    });
+    const replies = await db.message.findMany({
+      where: { ...where, role: "bot", id: { not: card.id } },
+    });
+    expect(replies.map((row) => row.blocks)).toEqual([[{ kind: "text", text }]]);
+  });
+
   it("rejects gaps, different sessions and other tenant reads", async () => {
     const grant = await start();
     expect(
@@ -464,7 +571,14 @@ integration("desktop-originated runs through the authenticated API", () => {
   });
 
   it("expires disconnected work without invoking any model or replaying its prompt", async () => {
+    const value = "fixture-device-variable";
+    await rpc("vault/put", {
+      destination: { origin: "", auth: { type: "command" } },
+      title: "Device variable",
+      value,
+    });
     const grant = await start();
+    await sync(grant, [{ sequence: 1, event: { type: "text", text: `Before ${value}` } }]);
     await db.run.update({ where: { id: grant.runId }, data: { leaseExpiresAt: new Date(0) } });
     await runAsSystem("expire a host test run", () =>
       app.executor.continueRun(grant.runId, "fixture-worker"),
@@ -472,6 +586,118 @@ integration("desktop-originated runs through the authenticated API", () => {
     expect((await db.run.findUniqueOrThrow({ where: { id: grant.runId } })).status).toBe("failed");
     expect(app.runtime.run).not.toHaveBeenCalled();
     expect((await sync(grant, [])).stopped).toBe(true);
+    const where = { runId: grant.runId };
+    const text = `Before ${REDACTED_MARKER}`;
+    expect(await db.hostExecution.findUniqueOrThrow({ where })).toMatchObject({
+      outputState: null,
+      resultText: text,
+    });
+    const replies = await db.message.findMany({ where: { ...where, role: "bot" } });
+    expect(replies.map((row) => row.blocks)).toEqual([[{ kind: "text", text }]]);
+  });
+
+  it("binds a dedicated computer to its bot and rechecks ownership after provisioning", async () => {
+    const bot = await rpc<{ id: string }>("bots/create", {
+      name: "Dedicated fixture",
+      computerMode: "dedicated",
+    });
+    const { threadId } = await rpc<ThreadSnapshot>("threads/get", { botId: bot.id });
+    const computer = await db.computer.findFirstOrThrow({
+      where: { bots: { some: { id: bot.id } } },
+    });
+    const where = { id: computer.id };
+    const input = request({
+      target: "computer",
+      chat: { botId: bot.id, expectedThreadId: threadId },
+    });
+    await db.computer.update({ where, data: { scopeKey: `bot:${randomUUID()}` } });
+    expect((await response("executions/host/start", input)).status).toBe(409);
+    await db.computer.update({ where, data: { scopeKey: computer.scopeKey } });
+    const grant = await start(input);
+    const lease = { runId: grant.runId, computerId: computer.id, expiresAt: { gt: new Date() } };
+    const write = vi.spyOn(app.sandbox, "writeFile");
+    const call = {
+      runId: grant.runId,
+      token: grant.token,
+      id: "dedicated-write",
+      call: { name: "computer_write_file", input: { path: "note.txt", text: "fixture" } },
+    };
+    try {
+      expect(await rpc("executions/host/tool", call)).toEqual({ result: '{"written":true}' });
+      expect(write.mock.calls.at(-1)?.[1].path).toBe("note.txt");
+      expect(await db.computerExecutionLease.count({ where: lease })).toBe(1);
+      write.mockClear();
+      vi.spyOn(app.sandbox, "prepare").mockImplementationOnce(async () => {
+        await db.computer.update({ where, data: { userId: randomUUID() } });
+      });
+      expect((await response("executions/host/tool", { ...call, id: "reassigned" })).status).toBe(
+        403,
+      );
+      // A replay must not return a grant or a cached result after loss of access either.
+      expect((await response("executions/host/start", input)).status).toBe(409);
+      expect((await response("executions/host/tool", call)).status).toBe(403);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      await db.computer.update({ where, data: { userId: computer.userId } });
+      await sync(grant, [{ sequence: 1, event: { type: "completed" } }]);
+    }
+    expect(await db.computerExecutionLease.count({ where: lease })).toBe(0);
+  });
+
+  it.each(["discovery", "execution"])("honors Stop during remote command %s", async (stage) => {
+    const grant = await start(request({ target: "computer" }));
+    const entered = deferred<AbortSignal>();
+    const release = deferred();
+    const environment = app.sandbox.environment;
+    app.sandbox.environment = async (ref, context) => {
+      if (stage === "discovery" && context.runId === grant.runId) {
+        entered.resolve(context.signal);
+        await release.promise;
+      }
+      return environment?.(ref, context);
+    };
+    const execute = app.sandbox.execute.bind(app.sandbox);
+    let dispatches = 0;
+    const command = vi
+      .spyOn(app.sandbox, "execute")
+      .mockImplementation(async function* (ref, request, context) {
+        if (!request.argv.some((arg) => arg.includes("fixture-command"))) {
+          yield* execute(ref, request, context);
+          return;
+        }
+        dispatches++;
+        entered.resolve(context.signal);
+        await release.promise;
+        yield { type: "exit", code: 0 };
+      });
+    const tool = response("executions/host/tool", {
+      runId: grant.runId,
+      token: grant.token,
+      id: "stopped-command",
+      call: { name: "computer_execute", input: { argv: ["echo", "fixture-command"] } },
+    });
+    try {
+      const signal = await Promise.race([
+        entered.promise,
+        tool.then((res) => {
+          throw new Error(`Command returned early (${res.status})`);
+        }),
+      ]);
+      await rpc("threads/stop", { botId });
+      if (stage === "execution") await vi.waitFor(() => expect(signal.aborted).toBe(true));
+      release.resolve();
+      expect((await tool).status).toBe(stage === "discovery" ? 409 : 200);
+      expect(dispatches).toBe(stage === "discovery" ? 0 : 1);
+      const effect = await db.externalEffect.findFirstOrThrow({
+        where: { runId: grant.runId, kind: "host_computer_tool" },
+      });
+      expect(effect.status).toBe(stage === "discovery" ? "denied" : "uncertain");
+    } finally {
+      release.resolve();
+      app.sandbox.environment = environment;
+      command.mockRestore();
+      await sync(grant, []);
+    }
   });
 
   it("runs remote workspace tools once and rejects a changed computer", async () => {
@@ -534,55 +760,147 @@ integration("desktop-originated runs through the authenticated API", () => {
     write.mockRestore();
   });
 
-  it.each(["desktop", "thread"])("%s stop expires approvals and saves one partial", async (via) => {
-    const grant = await start();
-    await sync(grant, [
-      { sequence: 1, event: { type: "text", text: "Acknowledged partial result" } },
-      {
-        sequence: 2,
-        event: {
-          type: "interaction",
-          request: {
-            id: "stop-permission",
-            kind: "permission",
-            title: "Run a command?",
-            actions: [{ id: "deny", label: "Deny" }],
+  it.each(["sync", "takeover"])(
+    "orders and redacts text appended by an older writer on %s",
+    async (finish) => {
+      const grant = await start();
+      const where = { runId: grant.runId };
+      const first = "first 🌏 ".repeat(32);
+      await sync(grant, [
+        { sequence: 1, event: { type: "text", text: first + protectedText.slice(0, 8) } },
+      ]);
+      const saved = await db.hostExecution.findUniqueOrThrow({ where });
+      expect(saved.resultText).toBeTruthy();
+      await db.hostExecution.update({
+        where,
+        data: {
+          resultText: `${saved.resultText}${protectedText.slice(8)} second`,
+          lastSequence: 2,
+          terminal: finish === "takeover" ? "completed" : null,
+        },
+      });
+      if (finish === "sync") {
+        await sync(grant, [
+          { sequence: 3, event: { type: "text", text: " last" } },
+          { sequence: 4, event: { type: "completed" } },
+        ]);
+      } else {
+        await runAsSystem("legacy takeover", () =>
+          app.executor.continueRun(grant.runId, "fixture-worker"),
+        );
+      }
+      const resultText = `${first}${REDACTED_MARKER} second${finish === "sync" ? " last" : ""}`;
+      expect(await db.hostExecution.findUniqueOrThrow({ where })).toMatchObject({
+        resultText,
+        outputState: null,
+      });
+      const reply = await db.message.findFirstOrThrow({ where: { ...where, role: "bot" } });
+      expect(reply.blocks).toEqual([{ kind: "text", text: resultText }]);
+    },
+  );
+
+  it("redacts a legacy terminal frame left for a replacement worker", async () => {
+    const { runId } = await start();
+    await db.hostExecution.update({
+      where: { runId },
+      data: {
+        lastSequence: 2,
+        terminal: "completed",
+        resultText: `legacy output ${protectedText}`,
+      },
+    });
+    await runAsSystem("legacy terminal", () => app.executor.continueRun(runId, "fixture-worker"));
+    const replies = await db.message.findMany({ where: { runId, role: "bot" } });
+    expect(replies).toHaveLength(1);
+    expect(JSON.stringify(replies[0]!.blocks)).toContain("legacy output ");
+    expect(JSON.stringify(replies[0]!.blocks)).not.toContain(protectedText);
+  });
+
+  it.each(["desktop", "thread", "legacy"])(
+    "%s stop expires approvals and saves one partial",
+    async (via) => {
+      const grant = await start();
+      await sync(grant, [
+        {
+          sequence: 1,
+          event: { type: "text", text: `Acknowledged partial result ${protectedText}` },
+        },
+        {
+          sequence: 2,
+          event: {
+            type: "interaction",
+            request: {
+              id: "stop-permission",
+              kind: "permission",
+              title: "Run a command?",
+              actions: [{ id: "deny", label: "Deny" }],
+            },
           },
         },
-      },
-    ]);
-    if (via === "desktop") {
-      await sync(grant, [{ sequence: 3, event: { type: "cancelled" } }]);
-    } else {
-      await rpc("threads/stop", { botId });
-    }
-    expect((await sync(grant, [])).stopped).toBe(true);
-    await sync(grant, []);
-    expect(
-      (
-        await db.nativeInteraction.findUniqueOrThrow({
-          where: { runId_requestId: { runId: grant.runId, requestId: "stop-permission" } },
-        })
-      ).status,
-    ).toBe("expired");
-    const messages = await db.message.findMany({ where: { runId: grant.runId, role: "bot" } });
-    expect(
-      messages.filter((message) =>
-        JSON.stringify(message.blocks).includes("Acknowledged partial result"),
-      ),
-    ).toHaveLength(1);
-    expect(
-      await rpc("executions/host/answer", {
-        runId: grant.runId,
-        token: grant.token,
-        messageId: messages[0]!.id,
-        answer: "deny",
-      }),
-    ).toEqual({ ok: false });
+      ]);
+      if (via === "legacy") {
+        await db.hostExecution.update({
+          where: { runId: grant.runId },
+          data: { resultText: `Acknowledged partial result ${protectedText}`, outputState: null },
+        });
+      }
+      if (via === "desktop") {
+        await sync(grant, [{ sequence: 3, event: { type: "cancelled" } }]);
+      } else {
+        await rpc("threads/stop", { botId });
+      }
+      // Stopping from another client must settle the card even if the desktop stays offline.
+      expect(
+        (
+          await db.nativeInteraction.findUniqueOrThrow({
+            where: { runId_requestId: { runId: grant.runId, requestId: "stop-permission" } },
+          })
+        ).status,
+      ).toBe("expired");
+      expect((await sync(grant, [])).stopped).toBe(true);
+      await sync(grant, []);
+      const messages = await db.message.findMany({ where: { runId: grant.runId, role: "bot" } });
+      expect(JSON.stringify(messages)).not.toContain(protectedText);
+      expect(
+        messages.filter((message) =>
+          JSON.stringify(message.blocks).includes(`Acknowledged partial result ${REDACTED_MARKER}`),
+        ),
+      ).toHaveLength(1);
+      expect(
+        await rpc("executions/host/answer", {
+          runId: grant.runId,
+          token: grant.token,
+          messageId: messages[0]!.id,
+          answer: "deny",
+        }),
+      ).toEqual({ ok: false });
+    },
+  );
+
+  it("starts a pending follow-up immediately after a desktop reply", async () => {
+    const grant = await start();
+    await rpc("threads/send", { botId, text: "Follow up while busy", clientNonce: randomUUID() });
+    await sync(grant, [{ sequence: 1, event: { type: "completed" } }]);
+    await app.awaitIdle?.();
+    const next = await db.run.findFirstOrThrow({
+      where: { threadId: grant.threadId, trigger: "follow_up" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(next.status).not.toBe("queued");
   });
 
   it("adds intervening messages on resume and forgets native sessions when the conversation is cleared", async () => {
     const grant = await start();
+    const addMessage = (text: string) =>
+      db.$transaction((tx) =>
+        createThreadMessageInTransaction(tx, {
+          threadId: grant.threadId,
+          role: "user",
+          authorUserId: actor.userId,
+          blocks: [{ kind: "text", text }],
+        }),
+      );
+    await addMessage("Sent while the desktop was working");
     await sync(grant, [
       {
         sequence: 1,
@@ -594,24 +912,45 @@ integration("desktop-originated runs through the authenticated API", () => {
       { sequence: 2, event: { type: "text", text: "First reply" } },
       { sequence: 3, event: { type: "completed" } },
     ]);
-    await db.$transaction((tx) =>
-      createThreadMessageInTransaction(tx, {
-        threadId: grant.threadId,
-        role: "user",
-        authorUserId: actor.userId,
-        blocks: [{ kind: "text", text: "Intervening server message" }],
-      }),
-    );
+    await addMessage("Intervening server message");
     const next = await start();
-    expect(next.session?.id).toBe("context-session");
-    expect(next.context).toEqual([{ role: "user", content: "Intervening server message" }]);
     await sync(next, [{ sequence: 1, event: { type: "cancelled" } }]);
+    expect(next.session?.id).toBe("context-session");
+    expect(next.context).toEqual([
+      { role: "user", content: "Sent while the desktop was working" },
+      { role: "user", content: "Intervening server message" },
+    ]);
     await rpc("threads/clear", { botId });
     const fresh = await start();
     expect(fresh.session).toBeUndefined();
     expect(fresh.context).toEqual([]);
     await sync(fresh, [{ sequence: 1, event: { type: "cancelled" } }]);
   });
+
+  it("rebuilds desktop history when the bot's instructions change", async () => {
+    const grant = await start(request({ text: "Before the edit" }));
+    await sync(grant, [
+      {
+        sequence: 1,
+        event: {
+          type: "session",
+          session: { id: "before-edit", engineVersion: "fixture-version" },
+        },
+      },
+      { sequence: 2, event: { type: "completed" } },
+    ]);
+    const { instructions } = await db.bot.findUniqueOrThrow({ where: { id: botId } });
+    await db.bot.update({ where: { id: botId }, data: { instructions: "New instructions" } });
+    try {
+      const next = await start();
+      await sync(next, [{ sequence: 1, event: { type: "cancelled" } }]);
+      expect(next.session).toBeUndefined();
+      expect(next.context.at(-1)).toEqual({ role: "user", content: "Before the edit" });
+    } finally {
+      await db.bot.update({ where: { id: botId }, data: { instructions } });
+    }
+  });
+
   it("keeps a cleared conversation empty when an old run syncs", async () => {
     const input = request();
     const grant = await start(input);
@@ -623,6 +962,93 @@ integration("desktop-originated runs through the authenticated API", () => {
     expect((await response("executions/host/start", input)).status).toBe(409);
     expect((await sync(grant, [])).stopped).toBe(true);
     expect(await db.message.count({ where: { threadId: grant.threadId } })).toBe(0);
+  });
+
+  it("never accepts an unscoped desktop send or guesses a different chat", async () => {
+    const { chat, ...legacy } = request();
+    expect((await response("executions/host/start", { ...legacy, botId })).status).toBe(400);
+    expect(
+      (
+        await response("executions/host/start", {
+          ...legacy,
+          chat: { ...chat, expectedThreadId: "stale" },
+        })
+      ).status,
+    ).toBe(409);
+    expect(await db.message.count({ where: { clientNonce: legacy.clientNonce } })).toBe(0);
+  });
+
+  it("isolates a device side chat's history, receipt, reply and stop from its shared parent", async () => {
+    const main = await start(request({ text: "Visible at the fork" }));
+    const anchor = await db.message.findFirstOrThrow({ where: { runId: main.runId } });
+    const side = await rpc<{ id: string }>("threads/startSideChat", {
+      botId,
+      messageId: anchor.id,
+    });
+    await sync(main, [
+      { sequence: 1, event: { type: "text", text: "After the fork" } },
+      { sequence: 2, event: { type: "completed" } },
+    ]);
+    const chat = { botId, sideThreadId: side.id, expectedThreadId: side.id };
+    const input = request({ chat, text: "Private follow-up" });
+    const grant = await start(input);
+    try {
+      expect(grant.threadId).toBe(side.id);
+      expect(grant.parent?.threadId).toBe(main.threadId);
+      expect(grant.context.at(-1)?.content).toBe("Visible at the fork");
+      expect(grant.context.map((entry) => entry.content)).not.toContain("After the fork");
+      expect((await start(input)).runId).toBe(grant.runId);
+      expect((await response("threads/stop", { botId, expectedThreadId: side.id })).status).toBe(
+        409,
+      );
+      await rpc("threads/stop", { botId });
+      expect((await sync(grant, [])).stopped).toBe(false);
+      await sync(grant, [
+        { sequence: 1, event: { type: "text", text: "Private answer" } },
+        { sequence: 2, event: { type: "completed" } },
+      ]);
+      const rows = await db.message.findMany({
+        where: { runId: grant.runId },
+        orderBy: { seq: "asc" },
+      });
+      expect(rows.map((row) => row.threadId)).toEqual([side.id, side.id]);
+      expect(await db.event.count({ where: { runId: grant.runId, threadId: mainThreadId } })).toBe(
+        0,
+      );
+    } finally {
+      await rpc("threads/stop", chat);
+    }
+    const next = await start(request({ clientNonce: input.clientNonce }));
+    try {
+      expect(next.runId).not.toBe(grant.runId);
+      expect(next.context.map((entry) => entry.content)).not.toContain("Private follow-up");
+      await rpc("threads/stop", chat);
+      expect((await sync(next, [])).stopped).toBe(false);
+    } finally {
+      await sync(next, [{ sequence: 1, event: { type: "cancelled" } }]);
+    }
+  });
+
+  it("keeps local work in the member chat after a bot changes mode", async () => {
+    await db.bot.update({ where: { id: botId }, data: { conversationMode: "private" } });
+    try {
+      expect((await response("executions/host/start", request())).status).toBe(409);
+      const { threadId } = await rpc<ThreadSnapshot>("threads/get", { botId });
+      expect(threadId).not.toBe(mainThreadId);
+      const chat = { botId, expectedThreadId: threadId };
+      expect(
+        (await response("executions/host/start", request({ chat, target: "computer" }))).status,
+      ).toBe(400);
+      const grant = await start(request({ chat }));
+      try {
+        expect(grant.threadId).toBe(threadId);
+        expect(grant.context).toEqual([]);
+      } finally {
+        await sync(grant, [{ sequence: 1, event: { type: "cancelled" } }]);
+      }
+    } finally {
+      await db.bot.update({ where: { id: botId }, data: { conversationMode: "shared" } });
+    }
   });
 
   it("uses the locked generation when clear overtakes a starting run", async () => {
@@ -637,7 +1063,7 @@ integration("desktop-originated runs through the authenticated API", () => {
       },
       { sequence: 2, event: { type: "completed" } },
     ]);
-    const findFirst = app.prisma.thread.findFirst.bind(app.prisma.thread);
+    const findFirst = app.prisma.bot.findFirst.bind(app.prisma.bot);
     let release!: () => void;
     let read!: () => void;
     const barrier = new Promise<void>((resolve) => {
@@ -646,7 +1072,7 @@ integration("desktop-originated runs through the authenticated API", () => {
     const observed = new Promise<void>((resolve) => {
       read = resolve;
     });
-    const spy = vi.spyOn(app.prisma.thread, "findFirst").mockImplementationOnce((args) => {
+    const spy = vi.spyOn(app.prisma.bot, "findFirst").mockImplementationOnce((args) => {
       const query = findFirst(args);
       const then = query.then.bind(query);
       // biome-ignore lint/suspicious/noThenProperty: delay the real Prisma thenable after its read.

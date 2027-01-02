@@ -6,9 +6,6 @@ import type { ModelMenuChoice } from '../models/ui/model-controls';
 import { thinkingLevelLabel } from '../models/ui/model-controls';
 import type { BotModelState } from '../models/chat/chat-model-rules';
 import { BotComputerSettings } from './BotComputerSettings';
-import { ExecutionSettings } from './ExecutionSettings';
-import type { BotExecutionConfigurationView } from './computer-settings-rules';
-
 @ComponentV2
 export struct BotAdvancedSettings {
   @Param botId: string = '';
@@ -25,34 +22,25 @@ export struct BotAdvancedSettings {
   @Event onOpenModel: () => void = (): void => {};
   @Event onThinking: (level: string) => void = (): void => {};
   @Event onComputerModeChange: (mode: string) => void = (): void => {};
-  @Local executionConfiguration: BotExecutionConfigurationView | null = null;
 
   build() {
     Column({ space: 20 }) {
-      ExecutionSettings({
-        botId: this.botId, spaceId: this.spaceId, modelError: this.modelError,
-        onConfiguration: (configuration: BotExecutionConfigurationView | null): void => {
-          this.executionConfiguration = configuration;
-        },
-      })
-      if (this.executionConfiguration === null) {
-        ModelSectionLabel({ label: t('Model') })
-        Column() {
-          if (this.lockedModel) {
-            ModelSettingsRow({ title: t('Model'), value: this.lockedModel, disabled: true, interactive: false })
-          } else {
-            ModelSettingsRow({ title: t('Model'), value: this.modelValue, chevron: true, disabled: !this.canEdit,
-              onTap: (): void => { this.onOpenModel(); } })
-            if (this.thinkingChoices.length > 0) {
-              ModelMenuRow({ label: t('Thinking'), value: thinkingLevelLabel(this.thinkingValue),
-                choices: this.thinkingChoices, selected: this.thinkingValue, disabled: !this.canEdit,
-                onSelect: (level: string): void => { this.onThinking(level); } })
-            }
+      ModelSectionLabel({ label: t('Model') })
+      Column() {
+        if (this.lockedModel) {
+          ModelSettingsRow({ title: t('Model'), value: this.lockedModel, disabled: true, interactive: false })
+        } else {
+          ModelSettingsRow({ title: t('Model'), value: this.modelValue, chevron: true, disabled: !this.canEdit,
+            onTap: (): void => { this.onOpenModel(); } })
+          if (this.thinkingChoices.length > 0) {
+            ModelMenuRow({ label: t('Thinking'), value: thinkingLevelLabel(this.thinkingValue),
+              choices: this.thinkingChoices, selected: this.thinkingValue, disabled: !this.canEdit,
+              onSelect: (level: string): void => { this.onThinking(level); } })
           }
         }
-        .width('100%').clip(true).borderRadius(12)
-        if (this.modelError) ErrorText({ message: this.modelError })
       }
+      .width('100%').clip(true).borderRadius(12)
+      if (this.modelError) ErrorText({ message: this.modelError })
       BotComputerSettings({
         botId: this.botId, spaceId: this.spaceId, computerMode: this.computerMode,
         canEdit: this.canEdit, access: this.access,

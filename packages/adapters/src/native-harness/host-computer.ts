@@ -3,6 +3,7 @@ import type {
   AgentHomeStore,
   ArtifactStore,
   JobPublisher,
+  RealtimeFanout,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
@@ -11,11 +12,18 @@ import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
 import { deadlineSignal, isRecord, messageBlockForArtifact } from "@rakazo/core";
 import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { ExternalEffect } from "@rakazo/db";
-import { assertRunCanWriteHistory, isUniqueViolation, parseComputerMode } from "@rakazo/db";
+import {
+  assertRunCanWriteHistory,
+  isUniqueViolation,
+  parseComputerMode,
+  runAsTenant,
+  runLeaseTopic,
+} from "@rakazo/db";
 import { quote } from "shell-quote";
 import { BACKGROUND_WORK_LAUNCH } from "./../computers/computer-idle.js";
 import {
   acquireComputerExecutionLease,
+  acquireDedicatedScreenLeaseFence,
   provisionComputer,
 } from "./../computers/computer-lifecycle.js";
 import {
@@ -24,6 +32,7 @@ import {
 } from "./../computers/screens/computer-support.js";
 import { persistMessageInTransaction } from "./../runs/assembly/run-messages.js";
 import { attachWorkspaceFileToThread } from "./../storage/thread-artifacts.js";
+import { hostComputerTarget } from "./host-computer-target.js";
 import type { HostExecutionDeps } from "./host-execution.js";
 import { authorizedHostExecution, HostExecutionError } from "./host-execution.js";
 
@@ -32,7 +41,36 @@ interface HostComputerDeps extends HostExecutionDeps {
   home: AgentHomeStore;
   jobs: JobPublisher;
   artifacts: ArtifactStore;
+  realtime?: RealtimeFanout;
   dataDir?: string;
+}
+
+async function authorizedComputer(
+  deps: HostComputerDeps,
+  who: { actor: Actor; sessionId?: string },
+  input: HostGrant,
+) {
+  const { saved, run } = await authorizedHostExecution(deps, who, input);
+  if (
+    !saved.targetComputerId ||
+    saved.terminal ||
+    run.status !== "running" ||
+    run.leaseOwner !== saved.installationId ||
+    !run.leaseExpiresAt ||
+    run.leaseExpiresAt <= new Date() ||
+    run.bot.computerId !== saved.targetComputerId ||
+    run.bot.computerSwitching
+  )
+    throw new HostExecutionError("CONFLICT", "Computer unavailable");
+  const computer = await hostComputerTarget(
+    deps.prisma,
+    who.actor,
+    run.botId,
+    run.threadId,
+    saved.targetComputerId,
+  );
+  if (!computer) throw new HostExecutionError("FORBIDDEN");
+  return { saved, run, computer, leaseExpiresAt: run.leaseExpiresAt };
 }
 
 /** A native tool call is a single recorded dispatch. An unknown side effect is never retried. */
@@ -41,26 +79,7 @@ export async function executeHostComputerTool(
   who: { actor: Actor; sessionId?: string; signal?: AbortSignal },
   input: HostGrant & { id: string; call: HostComputerCall },
 ) {
-  const { saved, run } = await authorizedHostExecution(deps, who, input);
-  if (
-    !saved.targetComputerId ||
-    saved.terminal ||
-    run.status !== "running" ||
-    !run.leaseExpiresAt ||
-    run.leaseExpiresAt <= new Date() ||
-    run.bot.computerId !== saved.targetComputerId ||
-    run.bot.computerSwitching
-  )
-    throw new HostExecutionError("CONFLICT", "Computer unavailable");
-  const computer = await deps.prisma.computer.findFirst({
-    where: {
-      id: saved.targetComputerId,
-      spaceId: who.actor.spaceId,
-      OR: [{ scope: "team" }, { scope: "personal", userId: who.actor.userId }],
-    },
-  });
-  if (!computer || computer.kind === "desktop" || computer.kind === "user-device")
-    throw new HostExecutionError("FORBIDDEN");
+  const { saved, run, computer, leaseExpiresAt } = await authorizedComputer(deps, who, input);
   const fingerprint = stableJsonValue(input.call);
   const idempotencyKey = `host-tool:${createHash("sha256")
     .update(JSON.stringify([run.id, input.id]))
@@ -88,6 +107,7 @@ export async function executeHostComputerTool(
       where: { idempotencyKey },
     });
     if (stableJsonValue(previous.request) !== fingerprint) throw new HostExecutionError("CONFLICT");
+    if (previous.status === "denied") throw new HostExecutionError("CONFLICT");
     const { result } = previous;
     if (isRecord(result) && typeof result.text === "string") return { result: result.text };
     return {
@@ -96,40 +116,86 @@ export async function executeHostComputerTool(
       }),
     };
   }
-  const signal = deadlineSignal(45_000, who.signal);
+  const lost = new AbortController();
+  const signal = AbortSignal.any([
+    deadlineSignal(
+      Math.max(0, Math.min(45_000, leaseExpiresAt.getTime() - Date.now())),
+      who.signal,
+    ),
+    lost.signal,
+  ]);
   const context = {
     ...createAdapterContext(who.actor, run.botId, input.id),
     runId: run.id,
     signal,
   };
+  let dispatched = false;
+  let unsubscribe: (() => Promise<void>) | undefined;
   try {
-    await acquireComputerExecutionLease(deps.prisma, {
+    const active = () => ({
+      id: run.id,
+      status: "running",
+      leaseOwner: saved.installationId,
+      leaseFence: run.leaseFence,
+      leaseExpiresAt: { gt: new Date() },
+      hostExecution: { terminal: null },
+    });
+    // Listen before the final read. Reconnects also wake listeners, so verify the lease.
+    if (!deps.realtime) throw new HostExecutionError("CONFLICT");
+    const topic = deps.realtime.describe().capabilities.distributed
+      ? runLeaseTopic(run.id)
+      : `thread:${run.threadId}`;
+    unsubscribe = await deps.realtime.subscribe(topic, () => {
+      void runAsTenant(who.actor, () =>
+        deps.prisma.run.findUnique({ where: active(), select: { id: true } }),
+      ).then(
+        (current) => {
+          if (!current) lost.abort();
+        },
+        () => lost.abort(),
+      );
+    });
+    const lease = {
       computerId: computer.id,
       botId: run.botId,
       runId: run.id,
       workerId: saved.installationId,
       runFence: run.leaseFence,
-    });
+    };
+    if (!(await acquireComputerExecutionLease(deps.prisma, lease)))
+      await acquireDedicatedScreenLeaseFence(deps.prisma, lease);
     const reference = await provisionComputer(deps, computer.id, context, "bot");
-    // Provisioning can take long enough for a stop or revocation to win.
-    const current = await authorizedHostExecution(deps, who, input);
+    const call = input.call;
+    const environment =
+      call.name === "computer_execute"
+        ? await deps.sandbox.environment?.(reference, context)
+        : undefined;
+    // Provisioning and environment discovery can both outlive the grant.
+    const current = await authorizedComputer(deps, who, input);
     if (
-      current.saved.terminal ||
-      current.run.status !== "running" ||
-      !current.run.leaseExpiresAt ||
-      current.run.leaseExpiresAt <= new Date() ||
-      current.run.bot.computerId !== computer.id
+      current.run.leaseFence !== run.leaseFence ||
+      current.computer.id !== computer.id ||
+      current.computer.scope !== computer.scope ||
+      current.computer.kind !== reference.kind ||
+      current.computer.providerRef !== reference.providerRef ||
+      current.computer.homeKey !== reference.botId
     )
       throw new HostExecutionError("CONFLICT");
-    await deps.prisma.externalEffect.update({
-      where: { id: effect.id, status: "intended" },
+    if (
+      call.name === "computer_attach_file" &&
+      current.run.bot.disabledBuiltinTools.includes("attach_file")
+    )
+      throw new HostExecutionError("FORBIDDEN");
+    const claimed = await deps.prisma.externalEffect.updateMany({
+      where: { id: effect.id, status: "intended", run: active() },
       data: { status: "dispatched" },
     });
+    if (!claimed.count) throw new HostExecutionError("CONFLICT");
+    dispatched = true;
+    signal.throwIfAborted();
     const mode = parseComputerMode(computer.scope);
-    const call = input.call;
     let result: unknown;
     if (call.name === "computer_execute") {
-      const environment = await deps.sandbox.environment?.(reference, context);
       const marker = createHash("sha256").update(input.id).digest("hex");
       const argv = ["windows", "win32"].includes(environment?.platform ?? "")
         ? call.input.argv
@@ -181,8 +247,6 @@ export async function executeHostComputerTool(
       );
       result = { written: true };
     } else if (call.name === "computer_attach_file") {
-      if (current.run.bot.disabledBuiltinTools.includes("attach_file"))
-        throw new HostExecutionError("FORBIDDEN");
       const bytes = await deps.sandbox.readFile(
         reference,
         resolveBotWorkspacePath(mode, run.botId, call.input.path),
@@ -228,13 +292,21 @@ export async function executeHostComputerTool(
           )
         ).slice(0, 500),
       };
+    signal.throwIfAborted();
     const text = JSON.stringify(result);
     await deps.prisma.externalEffect.update({
       where: { id: effect.id, status: "dispatched" },
       data: { status: "completed", result: { text } },
     });
     return { result: text };
-  } catch {
+  } catch (error) {
+    if (!dispatched) {
+      await deps.prisma.externalEffect.updateMany({
+        where: { id: effect.id, status: "intended" },
+        data: { status: "denied" },
+      });
+      throw error;
+    }
     const text = JSON.stringify({
       error: "The operation did not finish reliably. Inspect the computer before retrying.",
     });
@@ -243,5 +315,7 @@ export async function executeHostComputerTool(
       data: { status: "uncertain", result: { text } },
     });
     return { result: text };
+  } finally {
+    await unsubscribe?.();
   }
 }

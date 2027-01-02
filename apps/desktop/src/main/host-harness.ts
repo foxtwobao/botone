@@ -104,6 +104,10 @@ export function prepareDesktopHarness(options: {
     if (!origin) throw new Error("Local agent unavailable");
     return harness.send(origin, hostIpcSchemas.send.parse(input));
   });
+  handleIpc("desktop.harness.ownsRun", async (event, input) => {
+    const origin = options.originForEvent(event);
+    return origin ? harness.ownsRun(origin, hostIpcSchemas.ownsRun.parse(input)) : false;
+  });
   handleIpc("desktop.harness.answer", async (event, input) => {
     const origin = options.originForEvent(event);
     return origin ? harness.answer(origin, hostIpcSchemas.answer.parse(input)) : false;

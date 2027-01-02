@@ -813,6 +813,8 @@ export function BotSettings({
             <SettingsCard>
               <ExecutionModelSection
                 botId={bot.id}
+                ownerId={bot.ownerId}
+                expanded={settingsOpen}
                 ids={ids}
                 containerRef={modelRef}
                 locked={lockedModelLabel}

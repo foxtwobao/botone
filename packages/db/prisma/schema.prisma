@@ -4061,7 +4061,8 @@ model CapabilityInstallSpace {
   @@map("capability_install_spaces")
 }
 
-// External execution is optional. Configuration and snapshots never contain CLI credentials.
+// compat-shim(after v0.50.0) Retain these three tables during rolling upgrades.
+// Previous workers can finish existing dispatches. New runs ignore saved configurations.
 model ExecutionConnection {
   id String @id @default(cuid())
   spaceId String
@@ -4151,6 +4152,7 @@ model HostExecution {
   dispatch Json
   lastSequence Int @default(0)
   resultText String @default("")
+  outputState String?
   terminal String?
   sessionRef String?
   createdAt DateTime @default(now())

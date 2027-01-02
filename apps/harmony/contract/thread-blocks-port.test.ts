@@ -146,6 +146,18 @@ describe("harmony block views", () => {
     );
   });
 
+  it("keeps desktop questions read-only even when the run is active", () => {
+    const pending = view.blockView({
+      kind: "ask",
+      text: "Which file?",
+      nativeRequestId: "id",
+      nativeDelivery: "pending",
+      status: "pending",
+      input: "text",
+    });
+    expect(pending.ask).toMatchObject({ answerable: false, answered: false, textInput: false });
+  });
+
   it("shows a protected ask read-only and never its answer", () => {
     const pending = view.blockView({
       kind: "ask",

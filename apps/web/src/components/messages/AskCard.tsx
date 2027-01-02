@@ -50,6 +50,7 @@ import { lazyComponent } from "../../lib/platform/preload-recovery";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
+import { useHostApproval } from "../../lib/use-host-approval";
 import { BuiCard } from "../ai/primitives";
 import { ErrorBoundary, SectionLoadFailed } from "../ErrorBoundary";
 import { ChatCard } from "./ChatCard";
@@ -168,6 +169,7 @@ function approvalActionLabel(
 
 export type AskCardProps = {
   block: AskBlock;
+  runId?: string | null;
   canAnswer: boolean;
   answerIsSeparate?: boolean;
   canDismiss: boolean;
@@ -202,6 +204,7 @@ export function AskCard(props: AskCardProps) {
 
 function PromptAskCard({
   block,
+  runId,
   canAnswer,
   answerIsSeparate,
   onAnswer,
@@ -226,7 +229,8 @@ function PromptAskCard({
   const answered = block.nativeRequestId
     ? block.nativeDelivery === "delivered"
     : block.status === "answered" || acceptedAnswer !== undefined;
-  canAnswer = canAnswer && (!block.nativeRequestId || block.nativeDelivery === "pending");
+  const ownsRun = useHostApproval(canAnswer && block.nativeDelivery === "pending" ? runId : null);
+  canAnswer = canAnswer && (!block.nativeRequestId || ownsRun);
   const result =
     block.status === "answered" ? (block.selectedIds ? block : block.answer) : acceptedAnswer;
   const otherAnswer = typeof result === "object" ? result.otherAnswer : undefined;
@@ -620,6 +624,14 @@ function PromptAskCard({
             <Trans>Cancel</Trans>
           </Button>
         </form>
+      ) : block.nativeRequestId && !answered && !canAnswer ? (
+        <ChatCardStatus>
+          {block.nativeDelivery === "pending"
+            ? t`Reply on the desktop that started this task.`
+            : block.nativeDelivery === "submitted"
+              ? t`Sending…`
+              : t`No longer active`}
+        </ChatCardStatus>
       ) : optionQuestion ? (
         <div className="mt-2.5 space-y-0.5">
           {shownOptions?.map((action) =>
@@ -802,11 +814,7 @@ function PromptAskCard({
         </ChatCardStatus>
       ) : !canAnswer ? (
         <ChatCardStatus>
-          {block.nativeDelivery === "submitted" ? (
-            <Trans>Sending…</Trans>
-          ) : (
-            <Trans>No longer active</Trans>
-          )}
+          <Trans>No longer active</Trans>
         </ChatCardStatus>
       ) : inlineActions?.length ? (
         <div

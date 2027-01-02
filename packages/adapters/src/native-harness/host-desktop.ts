@@ -14,15 +14,16 @@ import path from "node:path";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import type { NativeExecutionControl, NativeExecutionScope } from "@rakazo/adapter-kit";
-import type { AppContract, DesktopHostSelection, HostFrame, HostIpcInput } from "@rakazo/contracts";
+import type { AppContract, DesktopHostSelection, HostIpcInput } from "@rakazo/contracts";
 import {
   HostComputerCallSchema,
   HostPlatformCallSchema,
   hostComputerTools,
 } from "@rakazo/contracts";
 import { deadlineSignal, settleWithTimeout } from "@rakazo/core";
+import type { ExecutionProfileAdmission } from "@rakazo/native-runtime/service";
 import { NativeHarnessExecutionService } from "@rakazo/native-runtime/service";
+import type { NativeExecutionControl, NativeExecutionScope } from "@rakazo/native-runtime/types";
 import { z } from "zod";
 import type { HostHarnessAdapter } from "./host-adapter.js";
 import { inspectHostHarness } from "./host-adapter.js";
@@ -49,6 +50,7 @@ const metaSchema = z.object({
   runId: z.string(),
   taskId: z.string(),
   threadId: z.string(),
+  sideThreadId: z.string().optional(),
   clientNonce: z.string(),
   version: z.string(),
   identity: z.string(),
@@ -59,10 +61,10 @@ const metaSchema = z.object({
 });
 type Metadata = z.infer<typeof metaSchema>;
 interface Intent {
-  platformTools?: boolean;
   origin: string;
   spaceId: string;
   botId: string;
+  expectedThreadId?: string;
   abort: AbortController;
 }
 interface Active {
@@ -75,6 +77,7 @@ interface Active {
   approvals: Map<string, () => void>;
   heartbeat?: NodeJS.Timeout;
   retry?: NodeJS.Timeout;
+  textFlush?: NodeJS.Timeout;
   pumping?: Promise<void>;
   dirty: boolean;
   finished: boolean;
@@ -101,7 +104,6 @@ export class DesktopHarness {
   private readonly runs = new Map<string, Active>();
   private readonly restoring = new Set<string>();
   private readonly pending = new Set<Intent>();
-  private readonly launching = new Map<string, Intent>();
   private readonly dispatches = new Map<string, ReturnType<DesktopHarness["dispatch"]>>();
   private closing = false;
   private closed = false;
@@ -154,11 +156,15 @@ export class DesktopHarness {
     if (me.spaceId !== spaceId) throw new Error("Space unavailable");
     return { rpc, userId: me.userId, spaceId };
   }
-  private intent(origin: string, input: { spaceId: string; botId: string }) {
+  private intent(
+    origin: string,
+    input: { spaceId: string; botId: string; expectedThreadId?: string },
+  ) {
     const intent = {
       origin,
       spaceId: input.spaceId,
       botId: input.botId,
+      expectedThreadId: input.expectedThreadId,
       abort: new AbortController(),
     };
     this.assertIntent(intent);
@@ -173,13 +179,19 @@ export class DesktopHarness {
     )
       throw new Error("Local execution disconnected");
   }
-  private revoke(origin?: string, input?: { spaceId: string; botId: string }) {
+  private revoke(
+    origin?: string,
+    input?: { spaceId: string; botId: string; expectedThreadId?: string | null },
+  ) {
     for (const intent of this.pending)
       if (
         !input ||
         (intent.origin === origin &&
           intent.spaceId === input.spaceId &&
-          intent.botId === input.botId)
+          intent.botId === input.botId &&
+          (input.expectedThreadId == null ||
+            !intent.expectedThreadId ||
+            intent.expectedThreadId === input.expectedThreadId))
       )
         intent.abort.abort();
   }
@@ -213,7 +225,56 @@ export class DesktopHarness {
       )
       .digest("hex");
   }
-  private service(meta: Metadata, adapter: HostHarnessAdapter) {
+  private admission(
+    meta: Metadata,
+    adapter: HostHarnessAdapter,
+    intent: Intent,
+    platformTools?: boolean,
+  ): ExecutionProfileAdmission {
+    const { workspace, target } = meta.selection;
+    return {
+      id: this.profileId(meta.selection, meta.identity),
+      revision: 1,
+      spaceId: meta.spaceId,
+      userId: meta.userId,
+      computerId: this.state.installationId,
+      engineVersion: meta.version,
+      driver: adapter.driver,
+      launch: async ({ runId }) => {
+        this.assertIntent(intent);
+        // A restored journal can have the same run ID but never inherits this launch.
+        const active = () => {
+          const run = this.runs.get(runId);
+          if (!run || run.abort !== intent.abort || run.abort.signal.aborted)
+            throw new Error("Local execution stopped");
+          return run;
+        };
+        const process = await adapter.launch(
+          workspace,
+          target === "computer"
+            ? {
+                specs: hostComputerTools,
+                invoke: async (id, name, input) => {
+                  const run = active();
+                  const call = HostComputerCallSchema.parse({ name, input });
+                  return (
+                    await run.rpc.executions.host.tool(
+                      { runId: run.meta.runId, token: run.token, id, call },
+                      { signal: deadlineSignal(60_000, run.abort.signal) },
+                    )
+                  ).result;
+                },
+              }
+            : "this-device",
+        );
+        if (platformTools)
+          process.platformTool = async (id, name, input) =>
+            this.platformTool(active(), id, name, input);
+        return process;
+      },
+    };
+  }
+  private service(meta: Metadata) {
     const id = key([
       meta.origin,
       meta.userId,
@@ -225,56 +286,23 @@ export class DesktopHarness {
     if (!service) {
       service = new NativeHarnessExecutionService(
         path.join(this.options.root, "journals", id),
-        [
-          {
-            id: this.profileId(meta.selection, meta.identity),
-            revision: 1,
-            spaceId: meta.spaceId,
-            userIds: [meta.userId],
-            computerId: this.state.installationId,
-            engineVersion: meta.version,
-            driver: adapter.driver,
-            launch: async (request) => {
-              const intent = this.launching.get(request.runId);
-              if (!intent) throw new Error("Local execution disconnected");
-              this.assertIntent(intent);
-              const process = await adapter.launch(
-                meta.selection.workspace,
-                meta.selection.target === "computer"
-                  ? {
-                      specs: hostComputerTools,
-                      invoke: async (id, name, input) => {
-                        const run = this.runs.get(request.runId);
-                        if (!run || run.finished || run.abort.signal.aborted)
-                          throw new Error("Local execution stopped");
-                        const call = HostComputerCallSchema.parse({ name, input });
-                        return (
-                          await run.rpc.executions.host.tool(
-                            { runId: run.meta.runId, token: run.token, id, call },
-                            { signal: deadlineSignal(60_000, run.abort.signal) },
-                          )
-                        ).result;
-                      },
-                    }
-                  : "this-device",
-              );
-              if (intent.platformTools)
-                process.platformTool = (id, name, input) =>
-                  this.platformTool(request.runId, id, name, input);
-              return process;
-            },
-          },
-        ],
         undefined,
-        (runId) => {
+        (runId, frame) => {
           const run = this.runs.get(runId);
-          if (run) {
+          if (!run || run.service !== service || run.dirty || run.finished || this.closing) return;
+          const flush = () => {
             run.dirty = true;
             queueMicrotask(() => void this.pump(run));
+          };
+          if (frame.event.type === "text") {
+            // Bound the wait from the first token even if the CLI never pauses.
+            run.textFlush ??= setTimeout(flush, 125);
+          } else {
+            flush();
           }
         },
       );
-      this.services.set(id, service);
+      if (!this.closed) this.services.set(id, service);
     }
     return service;
   }
@@ -295,9 +323,8 @@ export class DesktopHarness {
           this.runs.has(meta.runId)
         )
           continue;
-        // Restore only journals. Inspection does not grant permission for another launch.
-        const adapter = await (this.options.inspect ?? inspectHostHarness)();
-        const service = this.service(meta, adapter);
+        if (this.closing) return;
+        const service = this.service(meta);
         const snapshot = service.recover(meta.runId, this.scope(meta));
         if (!snapshot) {
           rmSync(path.join(this.options.root, file));
@@ -315,6 +342,7 @@ export class DesktopHarness {
     meta: Metadata,
     service: NativeHarnessExecutionService,
     generation: string,
+    abort = new AbortController(),
   ): Active {
     return {
       meta,
@@ -323,7 +351,7 @@ export class DesktopHarness {
       control: { runId: meta.runId, scope: this.scope(meta), generation, fence: 1 },
       token: this.proof(meta),
       approvals: new Map(),
-      abort: new AbortController(),
+      abort,
       dirty: true,
       finished: false,
     };
@@ -366,6 +394,20 @@ export class DesktopHarness {
         this.saveState();
         return null;
       }
+      if (bot.ownerId !== userId) throw new Error("Only the bot owner can choose a local agent");
+      const saveSelection = async (selection: DesktopHostSelection) => {
+        const [owner, policy] = await Promise.all([
+          this.owner(origin, input.spaceId),
+          rpc.spacePolicy.get(),
+        ]);
+        if (owner.userId !== userId) throw new Error("Local execution scope changed");
+        this.assertIntent(intent);
+        assertIdle();
+        if (policy.model) throw new Error("This Space's owner chose the model for every bot");
+        this.state.selections[id] = selection;
+        this.saveState();
+        return selection;
+      };
       const adapter = await (this.options.inspect ?? inspectHostHarness)(
         typeof input.model === "string",
       );
@@ -378,14 +420,7 @@ export class DesktopHarness {
           throw new Error("Choose a local agent first");
         if (input.model !== null && !adapter.profile.models?.some(({ id }) => id === input.model))
           throw new Error("Model unavailable");
-        if ((await this.owner(origin, input.spaceId)).userId !== userId)
-          throw new Error("Local execution scope changed");
-        this.assertIntent(intent);
-        assertIdle();
-        const updated = { ...current, model: input.model ?? undefined };
-        this.state.selections[id] = updated;
-        this.saveState();
-        return updated;
+        return await saveSelection({ ...current, model: input.model ?? undefined });
       }
       const target = input.target ?? current?.target ?? "workspace";
       const scratch = path.join(this.options.root, "scratch", id);
@@ -396,11 +431,7 @@ export class DesktopHarness {
       const workspace = await realpath(picked);
       if (!(await this.options.confirm({ origin, workspace, target, botName: bot.name })))
         return this.state.selections[id] ?? null;
-      if ((await this.owner(origin, input.spaceId)).userId !== userId)
-        throw new Error("Local execution scope changed");
-      this.assertIntent(intent);
-      assertIdle();
-      const selection = {
+      return await saveSelection({
         profileId: input.profileId,
         workspace,
         target,
@@ -408,10 +439,7 @@ export class DesktopHarness {
           ? { model: current.model }
           : {}),
         ...(target === "workspace" ? { fullDeviceAccess: true as const } : {}),
-      };
-      this.state.selections[id] = selection;
-      this.saveState();
-      return selection;
+      });
     } finally {
       this.pending.delete(intent);
     }
@@ -421,7 +449,14 @@ export class DesktopHarness {
     try {
       const { rpc, userId } = await this.owner(origin, input.spaceId);
       this.assertIntent(intent);
-      const id = key([origin, userId, input.spaceId, input.botId, input.clientNonce]);
+      const id = key([
+        origin,
+        userId,
+        input.spaceId,
+        input.botId,
+        input.expectedThreadId,
+        input.clientNonce,
+      ]);
       const previous = this.dispatches.get(id);
       if (previous) return await previous;
       const dispatch = this.dispatch(intent, rpc, userId, input).finally(() =>
@@ -470,12 +505,18 @@ export class DesktopHarness {
       !adapter.identity
     )
       throw new Error("Local agent unavailable");
+    // Keep the proof input in the journal so older runs still reconcile with their original proof.
+    const proofNonce = key([input.expectedThreadId, input.clientNonce]);
     const grant = await rpc.executions.host.start(
       {
-        botId: input.botId,
+        chat: {
+          botId: input.botId,
+          expectedThreadId: input.expectedThreadId,
+          sideThreadId: input.sideThreadId,
+        },
         text: input.text,
         clientNonce: input.clientNonce,
-        token: this.proof({ ...input, origin, userId }),
+        token: this.proof({ ...input, origin, userId, clientNonce: proofNonce }),
         installationId: this.state.installationId,
         profileId: this.profileId(selection, adapter.identity),
         revision: 1,
@@ -486,19 +527,24 @@ export class DesktopHarness {
       },
       { signal: deadlineSignal(20_000, intent.abort.signal) },
     );
-    if (grant.userId !== userId || grant.spaceId !== input.spaceId)
+    if (
+      grant.userId !== userId ||
+      grant.spaceId !== input.spaceId ||
+      grant.threadId !== input.expectedThreadId
+    )
       throw new Error("Local execution scope changed");
     if (grant.stopped || this.runs.has(grant.runId))
       return { runId: grant.runId, taskId: grant.taskId, seq: grant.seq };
     const meta: Metadata = {
       botId: input.botId,
       spaceId: input.spaceId,
-      clientNonce: input.clientNonce,
+      clientNonce: proofNonce,
       origin,
       userId,
       runId: grant.runId,
       taskId: grant.taskId,
       threadId: grant.threadId,
+      sideThreadId: input.sideThreadId,
       version: adapter.version,
       identity: adapter.identity,
       selection,
@@ -506,7 +552,7 @@ export class DesktopHarness {
       after: 0,
       leaseExpiresAt: grant.leaseExpiresAt,
     };
-    const service = this.service(meta, adapter);
+    const service = this.service(meta);
     // Persist dispatch identity before the journal starts. Recovery never dispatches it again.
     this.write(this.metaFile(meta.runId), meta);
     try {
@@ -521,16 +567,17 @@ export class DesktopHarness {
         throw new Error("Local execution scope changed");
     } catch (error) {
       await service.stop({ runId: grant.runId, scope: this.scope(meta), fence: 1 });
+      if (this.closed || this.runs.has(meta.runId)) throw error;
       const snapshot = service.recover(meta.runId, this.scope(meta))!;
       const run = this.entry(meta, service, snapshot.generation);
       this.runs.set(meta.runId, run);
       if (!this.closing) await this.pump(run);
       throw error;
     }
-    intent.platformTools = grant.platformTools;
-    this.launching.set(grant.runId, intent);
-    const snapshot = await service
-      .start({
+    // Journal recovery needs no executable. Each new launch uses the adapter just verified.
+    const snapshot = await service.start(
+      this.admission(meta, adapter, intent, grant.platformTools),
+      {
         runId: grant.runId,
         scope: this.scope(meta),
         fence: 1,
@@ -540,11 +587,11 @@ export class DesktopHarness {
         context: grant.context,
         session: grant.session,
         ...(selection.model ? { model: selection.model } : {}),
-      })
-      .finally(() => this.launching.delete(grant.runId));
-    if (this.runs.has(meta.runId))
+      },
+    );
+    if (this.closed || this.runs.has(meta.runId))
       return { runId: grant.runId, taskId: grant.taskId, seq: grant.seq };
-    const run = this.entry(meta, service, snapshot.generation);
+    const run = this.entry(meta, service, snapshot.generation, intent.abort);
     this.runs.set(meta.runId, run);
     run.heartbeat = setInterval(() => {
       run.dirty = true;
@@ -552,23 +599,32 @@ export class DesktopHarness {
     }, 30_000);
     run.heartbeat.unref();
     void this.listen(run);
+    // Clearing the parent deletes the side chat and its stream of events.
+    if (run.meta.sideThreadId && grant.parent) void this.listen(run, grant.parent);
     void this.pump(run);
     return { runId: grant.runId, taskId: grant.taskId, seq: grant.seq };
   }
-  private async listen(run: Active) {
+  private async listen(run: Active, parent?: { threadId: string; cursor: number }) {
     try {
       const stream = await run.rpc.threads.subscribe(
-        { botId: run.meta.botId, cursor: run.meta.cursor },
+        {
+          botId: run.meta.botId,
+          sideThreadId: parent ? undefined : run.meta.sideThreadId,
+          cursor: parent?.cursor ?? run.meta.cursor,
+        },
         { signal: run.abort.signal },
       );
       for await (const event of stream) {
         if (run.finished) break;
-        run.meta.cursor = event.seq;
+        if (event.threadId !== (parent?.threadId ?? run.meta.threadId)) continue;
+        if (parent && event.type !== "thread.cleared") continue;
+        if (!parent) run.meta.cursor = event.seq;
         if (
-          event.runId === run.meta.runId &&
-          ["run.cancelled", "run.failed", "run.completed"].includes(event.type)
+          event.type === "thread.cleared" ||
+          (event.runId === run.meta.runId &&
+            ["run.cancelled", "run.failed", "run.completed"].includes(event.type))
         ) {
-          await run.service.cancel(run.control);
+          await this.cancel(run);
           run.dirty = true;
           await this.pump(run);
         } else if (event.type === "thread.message.updated") {
@@ -578,13 +634,12 @@ export class DesktopHarness {
       }
       if (!run.finished) throw new Error("Execution stream ended");
     } catch (error) {
-      if (!run.finished && !this.closing) await this.disconnected(run, error);
+      if (!run.finished && !this.closing && !run.abort.signal.aborted)
+        await this.disconnected(run, error);
     }
   }
-  private async platformTool(runId: string, id: string, name: string, input: unknown) {
-    const run = this.runs.get(runId);
-    if (!run || run.finished || run.abort.signal.aborted)
-      throw new Error("Local execution stopped");
+  private async platformTool(run: Active, id: string, name: string, input: unknown) {
+    const { runId } = run.meta;
     const call = HostPlatformCallSchema.parse({ name, input });
     const invoke = (resumeApproval?: string) =>
       run.rpc.executions.host.tool(
@@ -607,49 +662,51 @@ export class DesktopHarness {
       run.dirty = true;
       void this.pump(run);
     }).finally(() => run.approvals.delete(pendingApproval));
+    signal.throwIfAborted();
     return (await invoke(pendingApproval)).result;
   }
   private async pump(run: Active, shutdown?: AbortSignal): Promise<void> {
     if (run.pumping || run.finished || (this.closing && !shutdown)) return run.pumping;
     run.pumping = (async () => {
       while (run.dirty && !run.finished && (!this.closing || shutdown) && !shutdown?.aborted) {
+        clearTimeout(run.textFlush);
+        run.textFlush = undefined;
         run.dirty = false;
-        const snapshot = run.service.recover(run.meta.runId, run.control.scope);
-        if (!snapshot) throw new Error("Local execution journal unavailable");
-        const frames = snapshot.frames.filter((frame) => frame.sequence > run.meta.after);
-        // recover returns the first page; attach reads the next durable page.
         const page = await run.service.attach({
           ...run.control,
           after: run.meta.after,
           leaseExpiresAt: run.meta.leaseExpiresAt,
         });
         const result = await run.rpc.executions.host.sync(
-          { runId: run.meta.runId, token: run.token, frames: page.frames as HostFrame[] },
+          { runId: run.meta.runId, token: run.token, frames: page.frames },
           { signal: deadlineSignal(15_000, shutdown) },
         );
         shutdown?.throwIfAborted();
+        if (this.runs.get(run.meta.runId) !== run) break;
         if (result.after < run.meta.after || result.after > page.nextSequence)
           throw new Error("Execution acknowledgement mismatch");
         run.meta.after = result.after;
         run.meta.leaseExpiresAt = result.leaseExpiresAt;
         this.saveRun(run);
         if (result.stopped) {
-          await run.service.cancel(run.control);
-          this.finished(run);
+          await this.cancel(run);
+          this.release(run, "acknowledged");
           break;
         }
-        await run.service.attach({
-          ...run.control,
-          after: run.meta.after,
-          leaseExpiresAt: result.leaseExpiresAt,
-        });
-        for (const answer of this.closing ? [] : result.answers) {
+        if (page.state === "running")
+          await run.service.attach({
+            ...run.control,
+            after: run.meta.after,
+            leaseExpiresAt: result.leaseExpiresAt,
+          });
+        for (const answer of result.answers) {
+          if (run.abort.signal.aborted) break;
           const resume = run.approvals.get(answer.requestId);
           if (resume) resume();
           else if (!answer.requestId.startsWith("platform:"))
             await run.service.respond({ ...run.control, ...answer });
         }
-        if (page.frames.length === 128 || frames.length === 128) run.dirty = true;
+        if (page.frames.length === 128) run.dirty = true;
       }
     })()
       .catch((error) => {
@@ -662,17 +719,22 @@ export class DesktopHarness {
       });
     return run.pumping;
   }
+  private cancel(run: Active) {
+    // Revoke tool authority synchronously. The journal must still sync its cancellation.
+    run.abort.abort();
+    return run.service.cancel(run.control);
+  }
   private async disconnected(run: Active, error?: unknown) {
     // An uncertain transport result authorizes event replay only, never a prompt replay.
     let stopped = false;
     try {
-      await run.service.cancel(run.control);
+      await this.cancel(run);
       stopped = true;
     } catch {
       // Keep the entry live so Stop and Quit cannot claim unconfirmed process cleanup.
     }
     clearInterval(run.heartbeat);
-    run.abort.abort();
+    clearTimeout(run.textFlush);
     if (!stopped) return;
     const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
     if (
@@ -680,7 +742,7 @@ export class DesktopHarness {
       ["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"].includes(String(code)) ||
       Date.parse(run.meta.leaseExpiresAt) <= Date.now()
     ) {
-      this.park(run);
+      this.release(run, "park");
       return;
     }
     if (run.finished || this.closing || run.retry) return;
@@ -691,26 +753,33 @@ export class DesktopHarness {
     }, 3_000);
     run.retry.unref();
   }
-  private park(run: Active) {
+  private release(run: Active, outcome: "acknowledged" | "park") {
     run.finished = true;
     clearInterval(run.heartbeat);
+    clearTimeout(run.textFlush);
     clearTimeout(run.retry);
     run.abort.abort();
+    run.approvals.clear();
+    if (this.runs.get(run.meta.runId) !== run) return;
     this.runs.delete(run.meta.runId);
-    // Retain unacknowledged events for a future authenticated reconciliation.
+    // Only acknowledged runs can discard the pointer to their durable journal.
+    if (outcome === "acknowledged") rmSync(this.metaFile(run.meta.runId), { force: true });
   }
-  private finished(run: Active) {
-    run.finished = true;
-    clearInterval(run.heartbeat);
-    clearTimeout(run.retry);
-    run.abort.abort();
-    rmSync(this.metaFile(run.meta.runId), { force: true });
+  private localRun(origin: string, runId: string) {
+    if (this.closing || this.closed || this.options.currentOrigin() !== origin) return;
+    const run = this.runs.get(runId);
+    if (run && run.meta.origin === origin && !run.finished && !run.abort.signal.aborted) return run;
+  }
+  // A display hint only. The actual answer rechecks the account and uses the private grant.
+  ownsRun(origin: string, input: HostIpcInput<"ownsRun">) {
+    return Boolean(this.localRun(origin, input.runId));
   }
   async answer(origin: string, input: HostIpcInput<"answer">) {
-    const run = this.runs.get(input.runId);
-    if (!run || run.meta.origin !== origin || run.finished) return false;
+    const run = this.localRun(origin, input.runId);
+    if (!run) return false;
     const { userId } = await this.owner(origin, run.meta.spaceId);
     if (userId !== run.meta.userId) throw new Error("Local execution scope changed");
+    if (this.localRun(origin, input.runId) !== run) return false;
     const result = await run.rpc.executions.host.answer({
       runId: input.runId,
       token: run.token,
@@ -735,20 +804,18 @@ export class DesktopHarness {
             run.meta.origin === origin &&
             run.meta.spaceId === input.spaceId &&
             run.meta.botId === input.botId &&
+            (input.expectedThreadId === null || run.meta.threadId === input.expectedThreadId) &&
             !run.finished,
         )
         .map(async (run) => {
-          await run.service.cancel(run.control);
+          await this.cancel(run);
           run.dirty = true;
           await this.pump(run, this.closing ? AbortSignal.timeout(5000) : undefined);
         }),
     );
   }
   hasRuns() {
-    return (
-      !this.closed &&
-      (this.pending.size > 0 || [...this.runs.values()].some((run) => !run.finished))
-    );
+    return !this.closed && (this.pending.size > 0 || this.runs.size > 0);
   }
   close() {
     if (this.shutdown) return this.shutdown;
@@ -756,6 +823,7 @@ export class DesktopHarness {
     this.revoke();
     for (const run of this.runs.values()) {
       clearInterval(run.heartbeat);
+      clearTimeout(run.textFlush);
       clearTimeout(run.retry);
       run.abort.abort();
     }
@@ -776,6 +844,8 @@ export class DesktopHarness {
       } finally {
         abort.abort();
       }
+      for (const run of this.runs.values()) this.release(run, "park");
+      this.services.clear();
       this.closed = true;
     })().catch((error) => {
       this.shutdown = undefined;
@@ -790,10 +860,10 @@ export class DesktopHarness {
       [...this.runs.values()]
         .filter((run) => !run.finished)
         .map(async (run) => {
-          await run.service.cancel(run.control);
+          await this.cancel(run);
           run.dirty = true;
           await this.pump(run);
-          if (!run.finished) this.park(run);
+          if (!run.finished) this.release(run, "park");
         }),
     );
   }

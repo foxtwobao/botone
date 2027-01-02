@@ -1,8 +1,4 @@
-import type {
-  NativeEngineCapabilities,
-  NativeExecutionEvent,
-  NativeExecutionStart,
-} from "@rakazo/adapter-kit";
+import type { NativeExecutionEvent, NativeExecutionStart } from "./types.js";
 
 export interface HarnessProcess {
   workspace: string;
@@ -22,33 +18,18 @@ export interface HarnessProcess {
     }[];
     invoke(id: string, name: string, input: unknown): Promise<string>;
   };
-  /** Omitted for a host process until an authorized platform tool bridge is mounted. */
-  mcpServer?: { name: string; type: string; command: string; args: string[]; env: string[] };
-  onTool?(
-    listener: (request: { name: string; input: Record<string, unknown> }) => Promise<unknown>,
-  ): void;
   /** UTF-8 decoded incrementally by the transport. */
   onLine(listener: (line: string) => void): void;
   onExit(listener: (code?: number | null) => void): void;
-  /** A per-process permission broker, mounted only into this process's execution boundary. */
-  onPermission?(
-    listener: (request: {
-      id: string;
-      tool: string;
-      input: Record<string, unknown>;
-    }) => Promise<unknown>,
-  ): void;
   write(frame: unknown): Promise<void>;
   /** Resolves only after the process and its descendants have exited. */
   stop(): Promise<void>;
 }
 
 export interface HarnessDriver {
-  capabilities: NativeEngineCapabilities;
   start(request: NativeExecutionStart): Promise<void>;
   respond(id: string, answer: string): Promise<boolean>;
   cancel(): Promise<void>;
-  steer(text: string): Promise<boolean>;
 }
 
 export type HarnessDriverFactory = (

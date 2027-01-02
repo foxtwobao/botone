@@ -1,6 +1,5 @@
 import type { ArtifactStore, BillingProvider } from "@rakazo/adapter-kit";
 import type { ServerFoundation } from "@rakazo/adapters";
-import { configuredModelAccount, createInitializedRunSandbox } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
 import type { Hono } from "hono";
 import { createConnectedApps } from "./connected-apps.js";
@@ -13,29 +12,10 @@ import type { PeripheralBridgeRuntime } from "./peripheral/peripheral-setup.js";
 import { loadPeripheralBridge } from "./peripheral/peripheral-setup.js";
 import type { RouterDeps } from "./router.js";
 
-/** The routes and the sandbox share the same overrides, including the account model. */
 export function loadForkEnv(
   overrides: Partial<AppEnv & ModelAccountEnv> = {},
 ): AppEnv & ModelAccountEnv {
   return { ...loadModelAccountEnv(), ...withEnvOverrides(loadEnv(process.env), overrides) };
-}
-
-/**
- * The run sandbox, which on a new computer also sets up the account's model, when one is named.
- * Reads the connection from `env`, the app's merged configuration, and asks the same question
- * the routes do, so a computer is set up for the account the routes serve and no other.
- */
-export function createAccountModelSandbox(
-  env: Pick<AppEnv, "authUrl" | "encryptionKey"> & ModelAccountEnv,
-  kind: string,
-  options: Omit<Parameters<typeof createInitializedRunSandbox>[1], "initialization">,
-) {
-  return createInitializedRunSandbox(kind, {
-    ...options,
-    initialization: configuredModelAccount(env.modelAccountConnection)
-      ? { url: env.authUrl, signingKey: env.encryptionKey }
-      : undefined,
-  });
 }
 
 /**

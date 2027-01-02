@@ -55,8 +55,8 @@ import {
   withoutDeliveredSends,
   withPendingSends,
 } from "../../../lib/composer/pending-send";
-import { canPrepareImage } from "../../../lib/composer/prepare-image";
-import { answerHostHarness, selectedHostSend, stopHostHarness } from "../../../lib/host-harness";
+import { canPrepareImage, prepareImage } from "../../../lib/composer/prepare-image";
+import { answerBotChat, retryChat, selectedHostSend, stopBotChat } from "../../../lib/host-harness";
 import { uploadArtifactFile } from "../../../lib/pages/artifact-open";
 import type { PageSession } from "../../../lib/pages/pages";
 import { requestBrowserNotificationPermission } from "../../../lib/platform/browser-notifications";
@@ -72,7 +72,6 @@ import type { PendingAttachment } from "../chat/chat-shared";
 import type { usePointAsk } from "../point-ask/use-point-ask";
 import type { useShellNavigation } from "../use-shell-navigation";
 import type { ComposerTranscriptProps, RetryTarget } from "./composer-transcript-props";
-import { uploadSendArtifacts } from "./upload-send-artifacts";
 
 type ThreadRefresh = RefObject<(id: string) => Promise<ThreadSnapshot>>;
 
@@ -157,19 +156,13 @@ export function useComposerActions({
   // Updated before each state change, so a second request in the same tick sees the first.
   const sendingThreadsRef = useRef(sendingThreads);
   const stoppingThreadsRef = useRef(stoppingThreads);
+  const shownThread = (id: string | undefined) =>
+    shownBotThreadId(id, activeSnapshot, botsRef.current.find((bot) => bot.id === id)?.threadId);
   // Files wait in the thread on screen, so a bot that moves this person between its shared and
   // private chats never carries them into the other one.
   const attachmentKey = inGroup
     ? groupId
-    : activeId &&
-      chatThreadKey(
-        activeId,
-        shownBotThreadId(
-          activeId,
-          activeSnapshot,
-          botsRef.current.find((bot) => bot.id === activeId)?.threadId,
-        ),
-      );
+    : activeId && chatThreadKey(activeId, shownThread(activeId));
   const attachmentTarget = useRef({ botId: activeId, key: attachmentKey });
   attachmentTarget.current = { botId: inGroup ? undefined : activeId, key: attachmentKey };
   /** The thread a bot chat's files wait in while that bot is still the one on screen. */
@@ -316,7 +309,7 @@ export function useComposerActions({
       ? activeGroupId.current === target.groupId
       : activeBotId.current === target.botId;
   const retrySave = useSave({
-    save: (target: RetryTarget) => rpc.threads.retry({ ...target, sideThreadId }),
+    save: (target: RetryTarget) => retryChat(rpc, spaceId, { ...target, sideThreadId }),
     stale: (target) => [
       queries.threads.get.queryKey({
         input: target.groupId !== undefined ? { groupId: target.groupId } : { botId: target.botId },
@@ -409,17 +402,16 @@ export function useComposerActions({
       const groupId = activeGroupId.current;
       if (!botId && !groupId) return;
       clearReadBoundary();
-      if (!(await answerHostHarness(message, text)))
-        await rpc.threads.answer({
-          sideThreadId,
-          ...(groupId ? { groupId } : { botId: botId! }),
-          runId: message.runId ?? "",
-          messageId: message.id,
-          answer: text,
-          ...(fields ? { fields } : {}),
-          ...(remember === false ? { remember } : {}),
-          ...(dismiss ? { dismiss: true as const } : {}),
-        });
+      await answerBotChat(rpc, message, {
+        sideThreadId,
+        ...(groupId ? { groupId } : { botId: botId! }),
+        runId: message.runId ?? "",
+        messageId: message.id,
+        answer: text,
+        ...(fields ? { fields } : {}),
+        ...(remember === false ? { remember } : {}),
+        ...(dismiss ? { dismiss: true as const } : {}),
+      });
       // The answer is saved; live events can reconcile a failed refresh.
       try {
         if (groupId && activeGroupId.current === groupId) {
@@ -429,7 +421,7 @@ export function useComposerActions({
         }
       } catch {}
     },
-    [],
+    [rpc, sideThreadId],
   );
   const reactToMessage = useCallback(
     async (message: ThreadMessage, reaction: MessageReaction) => {
@@ -580,11 +572,7 @@ export function useComposerActions({
         return false;
       }
       // The chat on screen: a bot that has since switched between shared and private chats refuses it.
-      const expectedThreadId = shownBotThreadId(
-        botTarget,
-        activeSnapshot,
-        botsRef.current.find((bot) => bot.id === botTarget)?.threadId,
-      );
+      const expectedThreadId = shownThread(botTarget);
       const stillCurrent = () =>
         !pointSend ||
         (originStillOpen() &&
@@ -689,6 +677,11 @@ export function useComposerActions({
       // Keep the draft cleared once the submission is confirmed accepted.
       let accepted = false;
       try {
+        const selection = selectedHostSend(
+          { botId: botTarget, groupId: groupTarget, spaceId, sideThreadId, expectedThreadId },
+          { plan, attachments, pointPicks, reply, sentQuotes },
+        );
+        const hostSend = selection && (await selection);
         if (!plan.shouldSend) {
           if (plan.shouldRunRoutines) {
             await rpc.threads.sendWithRoutines({
@@ -721,32 +714,40 @@ export function useComposerActions({
           const limit = new Intl.NumberFormat(i18n.locale).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
           throw new Error(t`Messages can be up to ${limit} characters.`);
         }
-        const selection = selectedHostSend({
-          botId: botTarget,
-          groupId: groupTarget,
-          spaceId: bootstrapMe?.spaceId,
-          textOnly: !(
-            attachments.length ||
-            pointPicks ||
-            plan.shouldRunRoutines ||
-            replyAtSend ||
-            replyToMessageId ||
-            plan.mentionPayload.length
-          ),
-        });
-        const hostSend = selection && (await selection);
-        const target = groupTarget ? { groupId: groupTarget } : { botId: botTarget! };
+        const artifactIds: string[] = [];
         const uploaded =
           uploadedSendArtifacts.current.get(clientNonce) ?? new WeakMap<File, string>();
         uploadedSendArtifacts.current.set(clientNonce, uploaded);
-        const artifactIds = await uploadSendArtifacts({
-          unsupportedFile: (name) => t`Unsupported file type: ${name}`,
-          target,
-          expectedThreadId,
-          spaceId,
-          attachments,
-          uploaded,
-        });
+        for (const pending of attachments) {
+          const existing = uploaded.get(pending.file);
+          if (existing) {
+            artifactIds.push(existing);
+            continue;
+          }
+          const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
+          if (!mimeType) {
+            throw new Error(t`Unsupported file type: ${pending.file.name}`);
+          }
+          const file = await prepareImage(pending.file);
+          // Stable per pending attachment, so a retry under a new send nonce
+          // (an edited draft) gets back the artifact this upload already made.
+          // Scoped to the target: a retry rerouted to a group uploads afresh
+          // rather than replaying another chat's artifact.
+          const uploadNonce = `attachment:${groupTarget ?? botTarget}:${pending.id}`;
+          const artifact = await uploadArtifactFile(
+            groupTarget ? { groupId: groupTarget } : { botId: botTarget! },
+            file,
+            {
+              name: pending.file.name,
+              mimeType,
+              clientNonce: uploadNonce,
+              ...(groupTarget || !expectedThreadId ? {} : { expectedThreadId }),
+            },
+            spaceId,
+          );
+          uploaded.set(pending.file, artifact.id);
+          artifactIds.push(artifact.id);
+        }
         const pointSources =
           pointPicks && botTarget && expectedThreadId
             ? await pointPicks.input(botTarget, expectedThreadId, spaceId, stillCurrent, {
@@ -759,7 +760,7 @@ export function useComposerActions({
           if (source.imageArtifactId) artifactIds.push(source.imageArtifactId);
         const payload = {
           sideThreadId,
-          ...target,
+          ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
           clientNonce,
           imageHandling: imageHandling ?? "confirm",
           text: trimmed || undefined,
@@ -850,10 +851,11 @@ export function useComposerActions({
     },
     [
       chainReplyId,
+      sideThreadId,
+      spaceId,
       activeSnapshot?.messages,
       activeSnapshot?.botId,
       activeSnapshot?.threadId,
-      bootstrapMe?.spaceId,
       pageSession,
       clearSentReply,
       flushPendingBrowserNotifications,
@@ -896,8 +898,8 @@ export function useComposerActions({
       if (!botTarget) return;
       setSendError(null);
       try {
-        await stopHostHarness({ botId: botTarget, spaceId: bootstrapMe?.spaceId });
-        await rpc.threads.stop({ botId: botTarget, sideThreadId });
+        const expectedThreadId = sideThreadId ?? shownThread(botTarget);
+        await stopBotChat(rpc, spaceId, { botId: botTarget, sideThreadId, expectedThreadId });
       } catch (error) {
         if (activeBotId.current === botTarget) {
           setSendError(errorText(error, t`Failed to stop`));
@@ -923,7 +925,7 @@ export function useComposerActions({
       stoppingThreadsRef.current = next;
       setStoppingThreads(next);
     }
-  }, [bootstrapMe?.spaceId, sideThreadId, t]);
+  }, [rpc, spaceId, sideThreadId, activeSnapshot?.botId, activeSnapshot?.threadId, t]);
 
   function dismissComposerError() {
     // The strip shows one message at a time, so only dismiss the run failure when it is the

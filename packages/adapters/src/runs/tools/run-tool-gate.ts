@@ -20,6 +20,7 @@ import {
   toolRequiresExplicitApproval,
 } from "@rakazo/core";
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
+import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { Prisma } from "@rakazo/db";
 import { organizationPolicyForSpace, readJsonColumn, runSecretKind } from "@rakazo/db";
 import { z } from "zod";
@@ -44,7 +45,6 @@ import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
-import { runToolEffectKey } from "../../approvals/run-tool-effect-key.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import { resumeDeviceInvocation } from "../../devices/execution/device-invocations.js";
@@ -65,6 +65,7 @@ import { watchFromTool } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   approvalModeForRunContext,
+  nextMutatingEffectOccurrence,
   pauseForApproval,
   pauseForSecret,
   persistTurnCheckpoint,
@@ -457,7 +458,30 @@ export async function gateToolCall(
   // Preparation can replace the original input with a routed call or a stored approval.
   const blocked = locationInputRefusal(ctx, [args, connectorCall.args, effectRequest]);
   if (blocked) return { result: blocked };
-  const effectKey = runToolEffectKey(ctx, request, args, Boolean(usesApprovalKey));
+  // Count before choosing a key so an approved replay (occurrence 0 / base
+  // key) cannot collide with a later identical-args call in this attempt.
+  // request_secret stays single-use: retries must reuse the same card. A code is the exception:
+  // a wrong or expired one needs a new card, so each request counts, and a retry still finds its
+  // own through the saved turn.
+  const occurrence =
+    (name === "request_secret" && args.oneTimeCode === undefined) || name === "connect_app"
+      ? 0
+      : nextMutatingEffectOccurrence(
+          ctx,
+          replayEffectToolName,
+          args,
+          executionId,
+          approvedEffectKey,
+        );
+  // An approved replay claims the row the user approved. A derived key can differ
+  // (another call's occurrence count), which would ask again and strand the approval.
+  const host = ctx.hostApproval;
+  const effectKey =
+    (host && approvalEffectKey(runId, replayEffectToolName, { executionId, args })) ??
+    approvedEffectKey ??
+    (usesApprovalKey && occurrence === 0
+      ? approvalEffectKey(runId, replayEffectToolName, args)
+      : toolEffectIdempotencyKey(runId, replayEffectToolName, args, occurrence));
   // Connector read-only hints must not bypass approval, review, or replay decisions.
   const transient =
     (READ_ONLY_AGENT_TOOLS.has(name) || toolDiscoveryRead) &&
@@ -658,7 +682,6 @@ export async function gateToolCall(
         !ctx.thread.groupId),
   };
 
-  const host = ctx.hostApproval;
   if (host && (needsApproval || host.resumeApproval) && applied?.effect.status === "intended")
     return gateHostApproval(ctx, host, call, applied.effect.id, card);
 

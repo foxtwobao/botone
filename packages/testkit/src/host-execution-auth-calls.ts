@@ -2,7 +2,7 @@ export const hostExecutionAuthCalls = [
   [
     "executions/host/start",
     {
-      botId: "missing",
+      chat: { botId: "missing", expectedThreadId: "missing" },
       text: "fixture",
       clientNonce: "fixture",
       token: "offline-fixture-proof-with-32-characters",

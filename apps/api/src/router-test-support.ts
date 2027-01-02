@@ -39,11 +39,10 @@ function withUnpausedSpaces(prisma: RouterDeps["prisma"]) {
 
 const withRoleDeps = (deps: RouterDeps) => {
   withModelRoles(deps.prisma);
-  // The execution answer path queries native interactions; the initialized sandbox prepares runs.
+  // Only the originating desktop can answer a device prompt.
   Object.assign(deps.prisma, {
     nativeInteraction: { findFirst: vi.fn(async () => null) },
   });
-  if (deps.sandbox) deps.sandbox.prepare ??= vi.fn(async () => undefined);
   withUnpausedSpaces(deps.prisma);
   return deps;
 };

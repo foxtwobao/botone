@@ -35,6 +35,7 @@ async function render(block: AskBlock, onAnswer: AskCardProps["onAnswer"] = asyn
   await act(async () =>
     root.render(
       <AskCard
+        runId="run"
         block={block}
         canAnswer
         canDismiss={false}
@@ -63,6 +64,15 @@ it("shows native delivery separately from submission and never approves an expir
       { id: "deny", label: "Deny" },
     ],
   };
+  await render(block, onAnswer);
+  expect(button("Allow once")).toBeUndefined();
+  expect(container.textContent).toContain("Reply on the desktop");
+  vi.stubGlobal("rakazoDesktop", { harness: { ownsRun: async () => false } });
+  await render(block, onAnswer);
+  expect(button("Allow once")).toBeUndefined();
+  vi.stubGlobal("rakazoDesktop", {
+    harness: { ownsRun: async ({ runId }: { runId: string }) => runId === "run" },
+  });
   await render(block, onAnswer);
   await act(async () => button("Allow once")!.click());
   expect(onAnswer).toHaveBeenCalledWith("allow");

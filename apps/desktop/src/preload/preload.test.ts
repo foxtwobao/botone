@@ -89,14 +89,25 @@ describe("desktop preload bridge", () => {
     const { invoke, exposeInMainWorld } = runPreload("preload.cjs");
     const bridge = (exposeInMainWorld.mock.calls[0] as [string, RakazoDesktop])[1].harness!;
     const scope = { botId: "bot", spaceId: "space" };
-    const methods = ["profiles", "selection", "configure", "send", "answer", "stop", "disconnect"];
+    const methods = [
+      "profiles",
+      "selection",
+      "configure",
+      "send",
+      "ownsRun",
+      "answer",
+      "stop",
+      "disconnect",
+    ];
     expect(Object.keys(bridge).sort()).toEqual([...methods].sort());
     await bridge.profiles({ spaceId: scope.spaceId });
     await bridge.selection(scope);
     await bridge.configure({ ...scope, profileId: "profile", target: "computer" });
-    await bridge.send({ ...scope, text: "fixture", clientNonce: "nonce" });
+    const chat = { ...scope, expectedThreadId: "thread" };
+    await bridge.send({ ...chat, text: "fixture", clientNonce: "nonce" });
+    await bridge.ownsRun({ runId: "run" });
     await bridge.answer({ runId: "run", messageId: "message", answer: "deny" });
-    await bridge.stop(scope);
+    await bridge.stop(chat);
     await bridge.disconnect();
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual(
       methods.map((name) => `desktop.harness.${name}`),

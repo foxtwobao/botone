@@ -36,6 +36,5 @@
   "packages/testkit/src/evals/suites/eval-group.postgres.test.ts": 1,
   "packages/testkit/src/host-execution.postgres.test.ts": 2,
   "packages/testkit/src/infra/providers.canary.test.ts": 1,
-  "packages/testkit/src/infra/release-watch.canary.test.ts": 1,
-  "packages/testkit/src/native-execution.postgres.test.ts": 1
+  "packages/testkit/src/infra/release-watch.canary.test.ts": 1
 }

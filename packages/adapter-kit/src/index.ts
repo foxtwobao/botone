@@ -14,7 +14,6 @@ export * from "./credential-proxy.js";
 export * from "./decisions.js";
 export * from "./dev-sandboxes/jobs.js";
 export * from "./email-errors.js";
-export * from "./execution/native-runtime.js";
 export * from "./ingress.js";
 export * from "./interfaces.js";
 export * from "./jobs/messaging.js";

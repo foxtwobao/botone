@@ -22,29 +22,18 @@
 
 保留翻译目录同步及手动 macOS 截图、Android 截图、拓扑验证。`pr-screenshots.yml` 是被调用的流程，没有独立自动触发入口。
 
-核心 CI 仍可编译应用、构建用于验证的容器并保留诊断产物；“手动镜像发布”指下面两个 Docker Hub 发布流程，不关闭这些自动检查。
+核心 CI 仍可编译应用、构建用于验证的容器并保留诊断产物。
 
 ## 手动发布镜像
 
-在镜像 workflow 修改尚未合并期间，先在 GitHub 暂停 `publish-dockerhub.yml` 和 `publish-execution.yml`，防止旧触发条件继续自动发布。确认默认分支中的两个文件都只保留 `workflow_dispatch` 后，再启用它们。不要在旧版本上提前恢复。
+在 Actions 中选择 **Publish Docker Hub amd64**，点击 **Run workflow** 并选择 `main`。检查通过后，`publish-dockerhub.yml` 会发布带有 `sha-<commit>` 和 `latest` 标签的 `linux/amd64` 应用镜像。发布镜像不会自动部署服务器。
 
-1. 打开 Actions，选择 **Publish Docker Hub amd64** 或 **Publish prepared computer image**。
-2. 如仍显示禁用，按上一段确认默认分支配置后选择 **Enable workflow**。
-3. 点击 **Run workflow**，选择 `main`；其他分支会跳过发布任务。
-4. 等待检查、构建和推送完成，再部署对应镜像。发布镜像本身不部署服务器。
-
-| Workflow | 产物 |
-| --- | --- |
-| `publish-dockerhub.yml` | `linux/amd64` 应用镜像，包含 `sha-<commit>` 标签和当前主分支的 `latest` |
-| `publish-execution.yml` | 配套的预制电脑环境镜像，仓库名带 `_computer` 后缀，包含 `sha-<commit>` 和 `latest` |
-
-需要应用与电脑环境配套更新时，在同一个 `main` 提交上分别运行两个 workflow，记录各自的提交标签；不要在两个运行之间合并新提交。四端客户端的发布入口见 `docs/github-client-releases.zh-CN.md`：手动构建照旧，另外 `publish-server-image.yml` 仍监听 `v*` tag，稳定 `vX.Y.Z` tag 也会触发「BotONE release on tag」一次发布四端客户端。
+四端客户端的发布入口见 `docs/github-client-releases.zh-CN.md`：手动构建照旧，另外 `publish-server-image.yml` 仍监听 `v*` tag，稳定 `vX.Y.Z` tag 也会触发「BotONE release on tag」一次发布四端客户端。
 
 命令行示例，先替换 `OWNER/REPO`：
 
 ```sh
 gh workflow run publish-dockerhub.yml --repo OWNER/REPO --ref main
-gh workflow run publish-execution.yml --repo OWNER/REPO --ref main
 ```
 
-这些命令会实际构建并推送镜像，只在准备发布时执行。使用已有的 `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN` Secrets 和可选的 `DOCKERHUB_IMAGE` variable，不把真实值写入仓库。
+该命令会实际构建并推送镜像，只在准备发布时执行。使用已有的 `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN` Secrets 和可选的 `DOCKERHUB_IMAGE` variable，不把真实值写入仓库。

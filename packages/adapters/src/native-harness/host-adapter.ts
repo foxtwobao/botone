@@ -3,7 +3,6 @@ import { access, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { DesktopHostProfile } from "@rakazo/contracts";
-import { ExecutionModelsSchema } from "@rakazo/contracts";
 import { createHostCodexDriver } from "@rakazo/native-runtime/codex";
 import type { HarnessDriverFactory, HarnessProcess } from "@rakazo/native-runtime/driver";
 import { hostDisabledFeatures } from "@rakazo/native-runtime/host-policy";
@@ -183,6 +182,9 @@ export interface HostHarnessAdapter {
   driver: HarnessDriverFactory;
 }
 
+const deviceModels = z
+  .array(z.object({ id: z.string().min(1).max(256), label: z.string().min(1).max(100) }))
+  .max(500);
 const modelPage = z.object({
   data: z.array(
     z.object({ model: z.string(), displayName: z.string(), hidden: z.boolean().optional() }),
@@ -206,7 +208,7 @@ async function listDeviceModels(rpc: HarnessRpc) {
     if (cursor && visited.has(cursor)) throw new Error("Invalid model list cursor");
     if (cursor) visited.add(cursor);
   } while (cursor);
-  return ExecutionModelsSchema.parse([...models.values()]);
+  return deviceModels.parse([...models.values()]);
 }
 
 export async function inspectHostHarness(includeModels = false): Promise<HostHarnessAdapter> {

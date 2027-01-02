@@ -37,7 +37,6 @@ import { MemorySuggestions } from "../components/bots/memory-suggestions";
 import { ProfileEditDialog } from "../components/bots/profile-edit-dialog";
 import { useComputerHomeVersionRows } from "../components/computers/computer-home-versions";
 import { useComputerMaintenanceRows } from "../components/computers/computer-maintenance-actions";
-import { ExecutionSettings } from "../components/execution-settings";
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
@@ -676,7 +675,7 @@ function BotSettings() {
                 canEditBotMemory={canEdit}
               />
             ) : null}
-            <ExecutionSettings botId={botId!} label={t`Model`} footer={modelMetaError ?? undefined}>
+            <SettingsGroup label={t`Model`} footer={modelMetaError ?? undefined}>
               {lockedModelLabel ? (
                 // The Space runs every bot on this model.
                 <MenuPicker
@@ -717,7 +716,7 @@ function BotSettings() {
                   value={thinkingLevel || defaultThinkingLevel}
                 />
               ) : null}
-            </ExecutionSettings>
+            </SettingsGroup>
             <SettingsGroup>
               <SettingsSwitch
                 label={t`Own computer`}

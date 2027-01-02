@@ -321,10 +321,6 @@ describeAuthorization("API authorization and resource isolation", () => {
 
   it("rejects unauthenticated calls to every protected RPC family", async () => {
     const calls = exhaustiveProtectedCalls([
-      ["executions/list", {}],
-      ["executions/revoke", { id: "missing" }],
-      ["executions/get", { botId: "missing" }],
-      ["executions/configure", { botId: "missing", configuration: null }],
       ...hostExecutionAuthCalls,
       ["me"],
       ["dashboard/list"],

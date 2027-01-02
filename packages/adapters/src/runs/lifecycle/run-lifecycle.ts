@@ -669,7 +669,12 @@ export async function claimRun(
       ? { startedAt: run.startedAt, lateSince: run.lateSince }
       : await deps.prisma.run.findUniqueOrThrow({
           where: { id: run.id },
-          select: { startedAt: true, lateSince: true },
+          select: {
+            startedAt: true,
+            lateSince: true,
+            // compat-shim(after v0.50.0) Only an earlier lease could have dispatched a CLI.
+            nativeExecution: run.leaseFence > 0 && { select: { runId: true } },
+          },
         });
   assertTransition("leased", "running");
   if (firstChat) {

@@ -47,8 +47,15 @@ const HostFrameSchema = z.object({
 export type HostFrame = z.infer<typeof HostFrameSchema>;
 const HostGrantSchema = z.object({ runId: Id, token: z.string().min(32).max(256) });
 export type HostGrant = z.infer<typeof HostGrantSchema>;
+// Older servers require a top-level botId. They must reject a thread-bound send
+// instead of dropping its thread fields and posting the text to the shared chat.
+const hostChat = z.object({
+  botId: Id.max(256),
+  expectedThreadId: Id.max(256),
+  sideThreadId: Id.max(256).optional(),
+});
 const HostStartSchema = z.object({
-  botId: Id,
+  chat: hostChat,
   text: z.string().trim().min(1).max(100000),
   clientNonce: Key,
   token: z.string().min(32).max(256),
@@ -97,6 +104,7 @@ export const hostExecutionContract = {
       generation: Key,
       leaseExpiresAt: z.string(),
       cursor: z.number().int(),
+      parent: z.object({ threadId: Id, cursor: z.number().int() }).optional(),
       stopped: z.boolean(),
     }).extend(HostDispatchSchema.shape),
   ),
@@ -136,9 +144,11 @@ export const hostIpcSchemas = {
     target: HostStartSchema.shape.target.optional(),
     model: z.string().trim().min(1).max(256).nullable().optional(),
   }),
-  send: hostBot.extend({ text: HostStartSchema.shape.text, clientNonce: Key }),
+  send: hostBot.extend({ ...hostChat.shape, text: HostStartSchema.shape.text, clientNonce: Key }),
+  ownsRun: z.strictObject({ runId: Key }),
   answer: z.strictObject({ runId: Key, messageId: Key, answer: z.string().min(1).max(16_384) }),
-  stop: hostBot,
+  // Only an explicit agent change in settings stops all of this bot's threads.
+  stop: hostBot.extend({ expectedThreadId: hostChat.shape.expectedThreadId.nullable() }),
   disconnect: z.strictObject({}),
 } satisfies Record<keyof DesktopHostBridge, z.ZodType>;
 
@@ -151,6 +161,7 @@ export interface DesktopHostBridge {
   selection(input: HostIpcInput<"selection">): Promise<DesktopHostSelection | null>;
   configure(input: HostIpcInput<"configure">): Promise<DesktopHostSelection | null>;
   send(input: HostIpcInput<"send">): Promise<{ runId: string; taskId: string; seq: number }>;
+  ownsRun(input: HostIpcInput<"ownsRun">): Promise<boolean>;
   answer(input: HostIpcInput<"answer">): Promise<boolean>;
   stop(input: HostIpcInput<"stop">): Promise<void>;
   disconnect(input?: Record<string, never>): Promise<void>;
