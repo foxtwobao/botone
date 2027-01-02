@@ -322,10 +322,6 @@ describe("page bridge rules port", () => {
     expect(sent).toEqual([]);
     emit({ source: window, origin: window.origin, data });
     expect(sent).toEqual([JSON.stringify(data)]);
-    const reply = bridge.pageAskAnswer("a1", "ok");
-    emit({ source: null, origin: "", data: JSON.stringify(reply) });
-    emit({ source: null, origin: "", data: JSON.stringify(data) });
-    expect(replies).toEqual([reply]);
   });
 
   it("does not deliver a deferred native reply to a replacement or closed document", () => {
@@ -355,7 +351,10 @@ describe("page bridge rules port", () => {
     proxy.documentUrl = DOC;
     proxy.controller = {
       getLastJavascriptProxyCallingFrameUrl: () => proxy.documentUrl,
-      postMessage: (raw) => delivered.push(raw),
+      runJavaScript: (script: string) => {
+        delivered.push(script);
+        return Promise.resolve();
+      },
     };
     proxy.listener = (_data, reply) => pending.push(reply);
     const payload = JSON.stringify({ type: "rakazo-page:ask", id: "a1", text: "question" });
@@ -366,7 +365,10 @@ describe("page bridge rules port", () => {
     proxy.postMessage(payload);
     const current = bridge.pageAskAnswer("a1", "current");
     pending[1]?.(current);
-    expect(delivered).toEqual([JSON.stringify(current)]);
+    expect(delivered).toHaveLength(1);
+    const parseArg = delivered[0]!.match(/JSON\.parse\((.+)\), '\*'\)$/)?.[1];
+    if (!parseArg) throw new Error(delivered[0]);
+    expect(JSON.parse(JSON.parse(parseArg))).toEqual(current);
     proxy.postMessage(payload);
     expect(pending).toHaveLength(3);
     proxy.listener = null;

@@ -85,7 +85,7 @@ export function createB14SmokeSteps({
         tapExact("Share", "共享", "分享");
         tapExact("Specific people", "特定人员", "特定人員");
         waitState("people", (state) => state.visibility === "people");
-        waitFor("account picker", ["Account email", "账户邮箱", "帳號電子郵件"]);
+        waitFor("people grants row", ["Add", "添加"]);
         tapExact("Anyone with the link", "任何拥有链接的人", "任何擁有連結的人");
         waitFor("public link actions", ["Copy link", "复制链接", "複製連結"]);
         shot("page-share");

@@ -27,8 +27,13 @@ class PagePreviewBridge {
     this.listener(payload, (message: Object): void => {
       if (this.documentUrl !== url || this.controller === null || this.listener === null) return;
       try {
-        // ArkWeb delivers a string to the current main frame. Never evaluate a reply as code.
-        this.controller.postMessage(JSON.stringify(message), [], '*');
+        // ArkWeb's postMessage refuses every target URI for a document on the custom URL (401), so
+        // the reply enters the page as a JSON string literal inside a fixed script: data, never code.
+        void this.controller.runJavaScript(
+          `window.postMessage(JSON.parse(${JSON.stringify(JSON.stringify(message))}), '*')`,
+        ).catch((): void => {
+          // The document was closed before the reply could land.
+        });
       } catch (err) {
         // The document was closed between receiving the request and answering it.
       }
@@ -36,17 +41,12 @@ class PagePreviewBridge {
   }
 }
 
-// The custom URL has an opaque origin on ArkWeb. Both the source and the origin must match.
+// The custom URL has an opaque origin on ArkWeb. A message the page sends to its host has this
+// window as its source and this origin, and only that may reach the proxy.
 const FORWARD_WINDOW_MESSAGES = `<script>
 if (window === window.top) window.addEventListener('message', function (event) {
   try {
-    if (event.source === null && typeof event.data === 'string') {
-      const reply = JSON.parse(event.data);
-      if (reply && ['rakazo-page:answer', 'rakazo-page:source', 'rakazo-page:copied',
-          'rakazo-page:list-answer', 'rakazo-page:lists-changed'].includes(reply.type)) {
-        window.postMessage(reply, '*');
-      }
-    } else if (event.source === window && event.origin === window.origin && event.data &&
+    if (event.source === window && event.origin === window.origin && event.data &&
         typeof event.data.type === 'string' && event.data.type.startsWith('rakazo-page:')) {
       window.__rakazoPage.postMessage(JSON.stringify(event.data));
     }

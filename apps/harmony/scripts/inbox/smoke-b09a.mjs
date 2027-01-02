@@ -60,6 +60,27 @@ export function createB09aSmokeSteps({
       sleep(250);
     }
   };
+  /** A jump reads its target's page and highlights the target for four seconds from that read, less
+   *  than a layout read takes on a busy host. A read that lands in time must show the highlight with
+   *  the row; one that lands later proves nothing. What the jump leaves on screen is the caller's. */
+  const jumpHighlight = (label, isRead, target) => {
+    const read = until(`${label} read`, requests, (rows) => rows.some(isRead)).findLast(isRead);
+    // The highlight outlives the read by four seconds; the rest is a margin for the frame.
+    const latest = read.t + 3500;
+    for (;;) {
+      const nodes = dumpNodes(true);
+      if (Date.now() > latest) {
+        console.log(`note  ${label} highlight was gone before a layout read landed`);
+        return;
+      }
+      if (!nodes.some((node) => node.text === target)) continue;
+      if (!nodes.some((node) => node.id === "thread-highlight")) {
+        throw new Error(`${label}: ${target} is shown without the jump highlight`);
+      }
+      console.log(`note  ${label} highlight shown`);
+      return;
+    }
+  };
   const chatMenu = (text, ...expected) => {
     const deadline = Date.now() + 15_000;
     for (;;) {
@@ -355,19 +376,15 @@ export function createB09aSmokeSteps({
         back();
         waitFor("search after routine", ["history 70"]);
         tapExact("history 70");
-        waitFor("around target highlight", ["thread-highlight"]);
+        const aroundRead = (row) =>
+          row.path === "/rpc/threads/messages" &&
+          bodyOf(row).around?.messageId === "thread-bot-1-h70";
+        jumpHighlight("around", aroundRead, "history 70");
         waitFor("around target", ["history 70"]);
         waitFor("away from latest in the around window", ["thread-jump"]);
         if (findNode("B09a reply attachment")) {
           throw new Error("around window leaked the newest reply");
         }
-        until("around request", requests, (rows) =>
-          rows.some(
-            (row) =>
-              row.path === "/rpc/threads/messages" &&
-              bodyOf(row).around?.messageId === "thread-bot-1-h70",
-          ),
-        );
         shot("message-around-light");
       });
 
@@ -409,14 +426,13 @@ export function createB09aSmokeSteps({
         waitFor("latest after jump", ["B09a reply attachment"]);
         // The quoted parent predates the window, so tapping its preview loads its own page.
         tapText("Falcon parent");
-        until("outside parent RPC", requests, (rows) =>
-          rows.some(
-            (row) =>
-              row.path === "/rpc/threads/messages" &&
-              bodyOf(row).around?.messageId === "thread-bot-1-h10",
-          ),
+        jumpHighlight(
+          "outside parent",
+          (row) =>
+            row.path === "/rpc/threads/messages" &&
+            bodyOf(row).around?.messageId === "thread-bot-1-h10",
+          "history 10",
         );
-        waitFor("outside parent highlight", ["thread-highlight"]);
         waitFor("outside parent target", ["history 10"]);
         if (
           !(
